@@ -12,7 +12,16 @@ const String studyGoLoginUrl = 'https://studygo.com/login';
 /// Cookie names that plausibly carry the session. Checked as a set
 /// because the exact name is not yet confirmed — Phase 0 (HAR capture)
 /// will narrow this to the real one.
+/// `__Host-token-master` was confirmed by manual capture on 2026-08-24: it is
+/// the cookie StudyGo actually uses. The `__Host-` prefix is a browser security
+/// prefix (Secure, path=/, no Domain), which is why it is safe to treat its
+/// presence as "signed in" — it cannot have been set by a subdomain.
+///
+/// The remaining names are the original pre-capture guesses. None of them
+/// matched. They are kept only as a cheap fallback in case StudyGo renames the
+/// cookie; the first entry is the one that works today.
 const List<String> sessionCookieNames = [
+  '__Host-token-master',
   '_studygo_session',
   '_session',
   '_session_id',
