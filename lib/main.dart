@@ -33,7 +33,7 @@ class _HomePageState extends State<HomePage> {
   final SessionStore _store = SecureSessionStore();
   final http.Client _httpClient = http.Client();
   final TextEditingController _pathController =
-      TextEditingController(text: '/results');
+      TextEditingController(text: '/api/v3/get_user_data');
   SessionCookies? _session;
   String _dump = 'No session yet.';
 
@@ -186,7 +186,7 @@ class _HomePageState extends State<HomePage> {
                     controller: _pathController,
                     decoration: const InputDecoration(
                       labelText: 'Endpoint path',
-                      hintText: '/results',
+                      hintText: '/api/v3/get_user_data',
                       isDense: true,
                       border: OutlineInputBorder(),
                     ),
@@ -203,18 +203,20 @@ class _HomePageState extends State<HomePage> {
             Wrap(spacing: 8, children: [
               ElevatedButton(
                   onPressed: _login, child: const Text('Sign in')),
-              // Shortcuts that populate the field above rather than probing
-              // directly: /results and /lists are inherited guesses from a
-              // pre-rebrand client and may 404, so exploring other paths
-              // must not require editing Dart and rebuilding.
-              OutlinedButton(
-                  onPressed: () =>
-                      setState(() => _pathController.text = '/results'),
-                  child: const Text('/results')),
-              OutlinedButton(
-                  onPressed: () =>
-                      setState(() => _pathController.text = '/lists'),
-                  child: const Text('/lists')),
+              // Confirmed to exist by observing StudyGo's own client. The
+              // original /results and /lists shortcuts are gone: they came
+              // from a 2016 pre-rebrand client and both 404.
+              for (final shortcut in const [
+                '/api/v3/get_user_data',
+                '/api/v3/items_overview',
+                '/api/v3/recent_items',
+              ])
+                OutlinedButton(
+                    onPressed: () {
+                      setState(() => _pathController.text = shortcut);
+                      _probe(shortcut);
+                    },
+                    child: Text(shortcut.replaceFirst('/api/v3', ''))),
               ElevatedButton(
                   onPressed: _clearSession,
                   child: const Text('Clear session')),
@@ -235,11 +237,14 @@ class _HomePageState extends State<HomePage> {
                         ActionChip(
                           label: Text(endpoint,
                               style: const TextStyle(fontSize: 11)),
-                          // Fills the field with the FULL url, not just the
-                          // path — the endpoint may be on a different host
-                          // than the default, and _probe handles both forms.
-                          onPressed: () =>
-                              setState(() => _pathController.text = endpoint),
+                          // The label promises "tap to probe", so probe.
+                          // Passes the FULL url, not just the path — the
+                          // endpoint may be on a different host than the
+                          // default, and _probe handles both forms.
+                          onPressed: () {
+                            setState(() => _pathController.text = endpoint);
+                            _probe(endpoint);
+                          },
                         ),
                     ],
                   ),
