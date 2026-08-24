@@ -9,9 +9,8 @@ import 'session_cookies.dart';
 /// client-side and the redirect is the stable entry point.
 const String studyGoLoginUrl = 'https://studygo.com/login';
 
-/// Cookie names that plausibly carry the session. Checked as a set
-/// because the exact name is not yet confirmed — Phase 0 (HAR capture)
-/// will narrow this to the real one.
+/// Cookie names that carry the session, most-likely first.
+///
 /// `__Host-token-master` was confirmed by manual capture on 2026-08-24: it is
 /// the cookie StudyGo actually uses. The `__Host-` prefix is a browser security
 /// prefix (Secure, path=/, no Domain), which is why it is safe to treat its
@@ -36,7 +35,20 @@ const List<String> sessionCookieNames = [
 class LoginPage extends StatefulWidget {
   final void Function(SessionCookies) onSessionCaptured;
 
-  const LoginPage({super.key, required this.onSessionCaptured});
+  /// Reports each StudyGo endpoint the site itself requests, so we can learn
+  /// the real API surface by watching the official client rather than by
+  /// guessing paths against their server.
+  ///
+  /// Receives `scheme://host/path` only — the query string is stripped before
+  /// this is called, because tokens and identifiers routinely travel in query
+  /// parameters and nothing here should surface them.
+  final void Function(String endpoint)? onEndpointObserved;
+
+  const LoginPage({
+    super.key,
+    required this.onSessionCaptured,
+    this.onEndpointObserved,
+  });
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -108,6 +120,29 @@ class _LoginPageState extends State<LoginPage> {
     _capture(cookies);
   }
 
+  /// File extensions that are page furniture rather than API surface.
+  static const _staticSuffixes = [
+    '.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp',
+    '.ico', '.woff', '.woff2', '.ttf', '.mp4', '.map',
+  ];
+
+  /// Observes a resource the page loaded. Read-only: this never modifies,
+  /// blocks, or inspects the body of any request — it records the address
+  /// only, so we can see which endpoints StudyGo's own client calls.
+  void _observeResource(WebUri? url) {
+    final callback = widget.onEndpointObserved;
+    if (callback == null || url == null) return;
+
+    final uri = Uri.tryParse(url.toString());
+    if (uri == null || !uri.host.contains('studygo.com')) return;
+
+    final path = uri.path.toLowerCase();
+    if (_staticSuffixes.any(path.endsWith)) return;
+
+    // Query stripped deliberately — see onEndpointObserved's doc comment.
+    callback('${uri.scheme}://${uri.host}${uri.path}');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -118,12 +153,21 @@ class _LoginPageState extends State<LoginPage> {
             onPressed: _captureNow,
             child: const Text('Capture cookies now'),
           ),
+          // The page deliberately does NOT close itself once the session is
+          // captured: staying here is how endpoints get discovered. Browse to
+          // the progress pages, then close manually.
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Done'),
+          ),
         ],
       ),
       body: InAppWebView(
         initialUrlRequest: URLRequest(url: WebUri(studyGoLoginUrl)),
+        initialSettings: InAppWebViewSettings(useOnLoadResource: true),
         onLoadStop: (_, _) => _checkForSession(),
         onUpdateVisitedHistory: (_, _, _) => _checkForSession(),
+        onLoadResource: (_, resource) => _observeResource(resource.url),
       ),
     );
   }

@@ -37,6 +37,12 @@ class _HomePageState extends State<HomePage> {
   SessionCookies? _session;
   String _dump = 'No session yet.';
 
+  /// StudyGo endpoints observed being requested by StudyGo's own site inside
+  /// the login web view. This is how the real API surface is discovered —
+  /// by watching the official client, rather than by probing paths against
+  /// their server. Addresses only; query strings are stripped upstream.
+  final Set<String> _endpoints = {};
+
   @override
   void initState() {
     super.initState();
@@ -78,14 +84,22 @@ class _HomePageState extends State<HomePage> {
           setState(() {
             _session = cookies;
             _dump = saveError == null
-                ? 'Captured session cookies: ${cookies.names.join(', ')}'
+                ? 'Captured session cookies: ${cookies.names.join(', ')}\n\n'
+                    'Now browse to the progress pages inside the login view. '
+                    'Every StudyGo endpoint the site requests is recorded '
+                    'below. Press Done when finished.'
                 : 'Captured session cookies: ${cookies.names.join(', ')}\n\n'
                     'Could not save to secure storage: $saveError';
           });
-          // Close the login page even on a save failure — a storage error
-          // must not cost the user the one thing this phase exists to
-          // find. The captured names are already in _dump above.
-          Navigator.of(context).pop();
+          // Deliberately does NOT pop. Endpoint discovery requires staying in
+          // the web view and navigating to the progress pages; the login page
+          // has its own Done button. A save failure likewise must not cost the
+          // user the capture — the names are already in _dump above.
+        },
+        onEndpointObserved: (endpoint) {
+          // Set semantics dedupe the repeats a SPA generates; only rebuild
+          // when something genuinely new shows up.
+          if (_endpoints.add(endpoint) && mounted) setState(() {});
         },
       ),
     ));
@@ -97,12 +111,25 @@ class _HomePageState extends State<HomePage> {
       setState(() => _dump = 'Sign in first.');
       return;
     }
+    // A discovered endpoint may live on a different host than the default
+    // (learn.studygo.com, teacher.studygo.com, ...), so accept a full URL as
+    // well as a bare path rather than forcing everything through
+    // api.studygo.com.
+    var baseUrl = StudyGoClient.defaultBaseUrl;
+    var target = path;
+    if (path.startsWith('http')) {
+      final uri = Uri.parse(path);
+      baseUrl = '${uri.scheme}://${uri.host}';
+      target = uri.path;
+    }
+
     final client = StudyGoClient(
       httpClient: _httpClient,
       session: session,
+      baseUrl: baseUrl,
     );
     try {
-      final result = await client.fetch(path);
+      final result = await client.fetch(target);
       if (!mounted) return;
       setState(
           () => _dump = '$path -> ${result.statusCode}\n\n${result.body}');
@@ -192,6 +219,33 @@ class _HomePageState extends State<HomePage> {
                   onPressed: _clearSession,
                   child: const Text('Clear session')),
             ]),
+            if (_endpoints.isNotEmpty) ...[
+              const Divider(),
+              Text('Endpoints observed (${_endpoints.length}) — tap to probe:',
+                  style: Theme.of(context).textTheme.labelLarge),
+              const SizedBox(height: 4),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 160),
+                child: SingleChildScrollView(
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 2,
+                    children: [
+                      for (final endpoint in _endpoints)
+                        ActionChip(
+                          label: Text(endpoint,
+                              style: const TextStyle(fontSize: 11)),
+                          // Fills the field with the FULL url, not just the
+                          // path — the endpoint may be on a different host
+                          // than the default, and _probe handles both forms.
+                          onPressed: () =>
+                              setState(() => _pathController.text = endpoint),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
             const Divider(),
             Expanded(
               child: SingleChildScrollView(
