@@ -30,6 +30,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final SessionStore _store = SecureSessionStore();
+  final http.Client _httpClient = http.Client();
   SessionCookies? _session;
   String _dump = 'No session yet.';
 
@@ -39,6 +40,12 @@ class _HomePageState extends State<HomePage> {
     _store.load().then((s) {
       if (s != null && mounted) setState(() => _session = s);
     });
+  }
+
+  @override
+  void dispose() {
+    _httpClient.close();
+    super.dispose();
   }
 
   Future<void> _login() async {
@@ -61,7 +68,7 @@ class _HomePageState extends State<HomePage> {
       return;
     }
     final client = StudyGoClient(
-      httpClient: http.Client(),
+      httpClient: _httpClient,
       session: session,
     );
     final result = await client.fetch(path);

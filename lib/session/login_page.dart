@@ -47,6 +47,7 @@ class _LoginPageState extends State<LoginPage> {
     };
     final cookies = SessionCookies(map);
 
+    if (_captured) return; // another call may have succeeded while we awaited
     if (cookies.hasAny(sessionCookieNames)) {
       _captured = true;
       widget.onSessionCaptured(cookies);
