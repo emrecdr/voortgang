@@ -95,6 +95,17 @@ WebView. The user types the credentials. The application then reads the
 resulting session cookies from the WebView's cookie store and uses them
 for subsequent API calls.
 
+**Validated end-to-end.** A throwaway probe was built and run against the
+live site on macOS 26.5.1 (Flutter 3.44.6, `flutter_inappwebview` 6.1.5).
+A `HeadlessInAppWebView` loaded `https://studygo.com/nl/`, returned the
+correct page title, and `CookieManager.instance().getCookies()` returned
+**9 cookies** for the `studygo.com` domain. The core mechanism — headless
+real-browser load plus cookie extraction — works on this toolchain.
+
+One implementation note from the probe: `evaluateJavascript` does not
+await promises and returns `null` for async expressions. Use
+`callAsyncJavaScript` when JavaScript evaluation is needed.
+
 Consequences:
 
 - The application never handles, stores, or transmits a plaintext
@@ -247,11 +258,21 @@ local midnight.
   Therefore: build locally, do not transfer the built artifact over the
   network. Proper signing/notarization ($99/yr) is only required for
   distribution to others, which is out of scope.
-- **Release entitlements.** Flutter's macOS template includes
-  `com.apple.security.network.client` in `DebugProfile.entitlements` but
-  **not** in `Release.entitlements`. Networking then works throughout
-  development and fails silently in release builds. Add it to
-  `Release.entitlements` in Phase 1.
+- **Network entitlement.** *(Verified empirically against a generated
+  Flutter 3.44.6 project.)* The macOS template ships:
+
+  ```
+  DebugProfile.entitlements : app-sandbox, cs.allow-jit, network.server
+  Release.entitlements      : app-sandbox
+  ```
+
+  `com.apple.security.network.client` is in **neither** file.
+  (`network.server` exists only so the Dart VM debugger can attach; it
+  does not permit outgoing requests.) Without it, every request fails
+  with `SocketException: Connection failed (OS Error: Operation not
+  permitted, errno = 1)`. Flutter's documentation states you *"must add
+  [it] if you make any network requests"* and that you *"should always
+  make identical changes to both files."* Add it to **both** in Phase 1.
 
 ### 7.2 Windows: WebView2 Runtime
 
@@ -270,14 +291,62 @@ if (defaultTargetPlatform == TargetPlatform.windows) {
 
 ## 8. Dependencies
 
-| Need | Package | Notes |
+Versions below were resolved against Flutter 3.44.6 / Dart 3.12.2 and
+verified to build.
+
+| Need | Package | Version | Notes |
+|---|---|---|---|
+| Embedded browser | `flutter_inappwebview` | **6.1.5 (pinned exactly)** | See 8.1 — do not float this constraint |
+| Database | `drift` | 2.34.3 | Zero native setup |
+| Session storage | `flutter_secure_storage` | 11.0.0 | Keychain / Credential Manager |
+| Charts | `fl_chart` | 1.2.0 | MIT. Degrades above ~5k points; our volumes are far below |
+| Notifications | `flutter_local_notifications` | 22.3.0 | Requires Flutter >= 3.38.1 (satisfied) |
+| PDF reports | `pdf` 3.13.0 + `printing` 5.15.0 | | `printing` requires Flutter >= 3.41.0 (satisfied) |
+| CSV export | `csv` | 8.0.0 | |
+
+`sqlite3_flutter_libs` must **not** be added. Its latest release is
+`0.6.0+eol`, described by its own author as *"Not used anymore"* — it is
+obsolete precisely because drift no longer needs a native companion.
+
+### 8.1 flutter_inappwebview: pin to 6.1.5 stable
+
+This choice was made empirically, and the reasoning is non-obvious.
+
+- Flutter 3.44 makes **Swift Package Manager the default** dependency
+  manager for iOS/macOS, replacing CocoaPods.
+- Stable `flutter_inappwebview` 6.1.5 (published 2024-10-08) has **no**
+  `Package.swift`, so Flutter falls back to CocoaPods for it. This works.
+- `6.2.0-beta.3` (2026-02-04) **does** add SPM support — but **fails to
+  compile for macOS**. Its `Package.swift` declares `.macOS("10.14")`
+  and the build dies in `WebAuthenticationSession.swift:85` with
+  *"requires 'presentationAnchor(for:)' to be available in macOS 10.14
+  and newer"*. Raising the app's `MACOSX_DEPLOYMENT_TARGET` to 11.0 does
+  **not** fix it — the app's target does not propagate to the SPM
+  package build. Reproduced twice.
+- Therefore: **6.1.5 exactly**, not `^6.1.5` — a caret constraint can
+  resolve forward onto the broken beta.
+
+**CocoaPods deadline, correctly stated:** the CocoaPods registry becomes
+read-only on 2 December 2026. Per Flutter's announcement *"existing
+builds will still work"* — no new pods can be published, but consumption
+continues. This is a migration to schedule, not an emergency. Revisit
+when `flutter_inappwebview` ships a stable release with working SPM
+support.
+
+### 8.2 Verified environment prerequisites
+
+Established by running the toolchain, not assumed:
+
+| Requirement | State | Action |
 |---|---|---|
-| Embedded browser | `flutter_inappwebview` | Verified Android/iOS/macOS/Windows + CookieManager + headless |
-| Database | `drift` | >= 2.32.0, zero native setup |
-| Session storage | `flutter_secure_storage` | Keychain / Credential Manager |
-| Charts | `fl_chart` | MIT. Degrades above ~5k points; our volumes are far below |
-| Notifications | `flutter_local_notifications` | Includes macOS and Windows; supports scheduled daily |
-| PDF reports | `pdf` + `printing` | All target platforms |
+| Flutter 3.44.6 / Dart 3.12.2 | present | — |
+| Android SDK **36** | was 35 — build-blocking | **installed** |
+| CocoaPods | 1.16.2 on Apple's deprecated system Ruby 2.6.10, broken with the ffi/arm64 error | **replaced with Homebrew CocoaPods 1.17.0** (own Ruby 4.0.6) |
+| `dart` on PATH | Homebrew's dart shadowed the Flutter SDK's | put `flutter/bin` first in PATH |
+| Free disk | hit 100% (118 MiB) mid-build; Xcode failed with *"volume out of space"* | keep headroom; Xcode/SPM builds are space-hungry |
+
+Do **not** install CocoaPods with `sudo gem install`. Homebrew's build is
+native arm64 and carries its own Ruby, which is what makes it work.
 
 `fl_chart` chosen over Syncfusion: Syncfusion's free tier is a
 *commercial community licence* with revenue and headcount conditions.
