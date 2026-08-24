@@ -167,6 +167,30 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  /// Describes the auth token's *shape* without ever revealing it.
+  ///
+  /// Bearer auth returned 401 invalid_token even with the cookie captured, so
+  /// the question is what the value actually is: a JWT, an opaque string, an
+  /// empty value, or something percent-encoded. Length and a JWT-segment count
+  /// answer that without exposing the credential. The 4-character prefix is
+  /// safe for the same reason `eyJ` is famously recognisable — it is the
+  /// base64 of a JSON brace, not a secret.
+  String _describeToken() {
+    final token = _session?.values[StudyGoClient.authCookieName];
+    if (token == null) return 'auth token: ABSENT';
+    if (token.isEmpty) return 'auth token: present but EMPTY';
+
+    final segments = token.split('.').length;
+    final looksJwt = segments == 3 && token.startsWith('eyJ');
+    final encoded = token.contains('%') ? ', percent-encoded' : '';
+    final quoted = token.startsWith('"') ? ', quoted' : '';
+    return 'auth token: ${token.length} chars, '
+        'starts "${token.substring(0, token.length < 4 ? token.length : 4)}", '
+        '$segments dot-segment(s)'
+        '${looksJwt ? ', looks like a JWT' : ', not JWT-shaped'}'
+        '$encoded$quoted';
+  }
+
   @override
   Widget build(BuildContext context) {
     final names = _session?.names.join(', ') ?? 'none';
@@ -178,6 +202,9 @@ class _HomePageState extends State<HomePage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text('Session cookies: $names'),
+            const SizedBox(height: 4),
+            SelectableText(_describeToken(),
+                style: Theme.of(context).textTheme.labelMedium),
             const SizedBox(height: 8),
             Row(
               children: [
