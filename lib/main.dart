@@ -116,17 +116,27 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _clearSession() async {
-    await _store.clear();
-    // Clearing only the keystore copy leaves the WebView's own cookie jar
-    // signed in, so the next "Sign in" instantly re-captures with no login
-    // prompt — the user cannot test a cold login. Clear the browser's
-    // cookies too.
-    await CookieManager.instance().deleteAllCookies();
-    if (mounted) {
-      setState(() {
-        _session = null;
-        _dump = 'Session cleared (secure storage and browser cookies).';
-      });
+    try {
+      await _store.clear();
+      // Clearing only the keystore copy leaves the WebView's own cookie jar
+      // signed in, so the next "Sign in" instantly re-captures with no login
+      // prompt — the user cannot test a cold login. Clear the browser's
+      // cookies too.
+      await CookieManager.instance().deleteAllCookies();
+      if (mounted) {
+        setState(() {
+          _session = null;
+          _dump = 'Session cleared (secure storage and browser cookies).';
+        });
+      }
+    } catch (e) {
+      // A failure here must not look like success: the user would press
+      // "Sign in" next, get instantly re-signed-in from a jar or keystore
+      // entry that was never actually cleared, and mistake that for I2
+      // having regressed.
+      if (mounted) {
+        setState(() => _dump = 'Failed to clear session: $e');
+      }
     }
   }
 
