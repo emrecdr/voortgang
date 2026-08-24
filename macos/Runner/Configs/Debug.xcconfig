@@ -10,5 +10,3 @@
 // signing enforcement for Debug only — Release builds still sign
 // normally and will need a real Team ID configured in Xcode before
 // distribution, which is expected for Keychain Sharing.
-CODE_SIGNING_ALLOWED = NO
-CODE_SIGNING_REQUIRED = NO

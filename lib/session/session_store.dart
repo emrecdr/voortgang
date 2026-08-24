@@ -32,16 +32,49 @@ class SecureSessionStore implements SessionStore {
   static const _key = 'studygo_session_v1';
   final FlutterSecureStorage _storage;
 
+  /// macOS uses the *legacy* file-based keychain rather than the modern
+  /// data-protection keychain.
+  ///
+  /// Established empirically on 2026-08-25 by `lib/keystore_probe.dart`,
+  /// which tries each configuration and reports which survive a round-trip:
+  ///
+  /// | app-sandbox | keychain          | result |
+  /// |-------------|-------------------|--------|
+  /// | true        | data-protection   | -34018 |
+  /// | true        | legacy            | -34018 |
+  /// | false       | data-protection   | -34018 |
+  /// | false       | legacy            | PASS   |
+  ///
+  /// Both conditions are required. The data-protection keychain needs an
+  /// `application-identifier` entitlement, and the sandbox needs a keychain
+  /// access group — both of which require a real Apple Development Team. An
+  /// ad-hoc-signed local build reports `TeamIdentifier=not set` and can
+  /// satisfy neither without a paid developer account.
+  ///
+  /// Adding `keychain-access-groups` does NOT help and actively hurts: it is
+  /// a restricted entitlement that then demands a provisioning profile,
+  /// breaking the build outright.
+  ///
+  /// The sandbox is therefore disabled for **Debug only** (see
+  /// `macos/Runner/DebugProfile.entitlements`); Release stays sandboxed and
+  /// would need a real team. The legacy keychain is still OS-protected
+  /// storage, just the older mechanism.
+  static const _macOptions =
+      MacOsOptions(usesDataProtectionKeychain: false);
+
   SecureSessionStore([FlutterSecureStorage? storage])
       : _storage = storage ?? const FlutterSecureStorage();
 
   @override
-  Future<void> save(SessionCookies cookies) =>
-      _storage.write(key: _key, value: jsonEncode(cookies.toJson()));
+  Future<void> save(SessionCookies cookies) => _storage.write(
+        key: _key,
+        value: jsonEncode(cookies.toJson()),
+        mOptions: _macOptions,
+      );
 
   @override
   Future<SessionCookies?> load() async {
-    final raw = await _storage.read(key: _key);
+    final raw = await _storage.read(key: _key, mOptions: _macOptions);
     if (raw == null) return null;
     try {
       return SessionCookies.fromJson(
@@ -61,5 +94,14 @@ class SecureSessionStore implements SessionStore {
   }
 
   @override
-  Future<void> clear() => _storage.delete(key: _key);
+  Future<void> clear() async {
+    // Deleting a key that was never written raises -34018 on macOS rather
+    // than succeeding quietly, so "Clear session" would error out whenever
+    // there was nothing to clear. Check first: a no-op clear is a success,
+    // not a failure. Verified by lib/keystore_probe.dart, where a pre-clean
+    // delete was the only failing call in an otherwise passing round-trip.
+    final existing = await _storage.read(key: _key, mOptions: _macOptions);
+    if (existing == null) return;
+    await _storage.delete(key: _key, mOptions: _macOptions);
+  }
 }
