@@ -30,43 +30,70 @@ flutter devices               # find your phone's id
 flutter run -d <device-id>    # Android
 ```
 
+## Confirmed by manual verification (2026-08-24, Android)
+
+| Question | Answer |
+|---|---|
+| Session cookie name | **`__Host-token-master`** |
+| Do the 2016 WRTS paths work? | **No.** `/results` and `/lists` both return 404 `page not found` on `api.studygo.com` |
+| Does the API return dated history? | **Still unknown** — blocked on finding the real endpoints |
+
+None of the five pre-capture guesses matched. Auto-detection never fired and the
+manual "Capture cookies now" button is what recovered the session — the exact
+case the final review insisted must not silently fail.
+
+The full jar is 31 cookies, all but one analytics (VWO, Google, Pinterest, Bing,
+Facebook, Snapchat, Clarity, BillyPix). The `squla-*` entries show StudyGo shares
+infrastructure with Squla, Futurewhiz's primary-school product.
+
+`__Host-` is a browser-enforced security prefix (Secure, `path=/`, no `Domain`),
+so its presence is a trustworthy "signed in" signal — no subdomain could have
+planted it. The name `token-master` also suggests a bearer token rather than a
+server-side session: if the real endpoints return 401 with cookie auth, switching
+`StudyGoClient` to send `Authorization: Bearer <value>` is the first thing to try.
+
 ## What to do, and what to look for
 
-1. **Press "Sign in".** StudyGo's genuine login page opens in an embedded
-   browser. Type the credentials there — the app never sees them; it only reads
-   the cookies afterwards.
+The app now discovers endpoints by observing which addresses StudyGo's own site
+requests while you browse — not by probing paths against their server. Their
+terms prohibit spidering; watching the official client inside your own session
+is a different thing.
 
-2. **Watch the snackbar.** On every page load it lists the **cookie names**
-   currently in the jar (never values). **Write these down.** This is the single
-   most valuable output of Phase 1.
+1. **Press "Sign in".** StudyGo's real login page opens in an embedded browser.
+   Type the credentials there — the app never sees them; it reads cookies
+   afterwards.
 
-   Why: `sessionCookieNames` in `login_page.dart` is a list of five *guesses*.
-   The design spec's probe found **nine** cookies on studygo.com and none of the
-   guesses is known to be among them. If auto-detection does not fire, that is
-   expected, not a bug.
+2. **A snackbar confirms capture.** The login page **stays open on purpose** —
+   staying in it is what makes discovery work.
 
-3. **If the page does not close by itself**, press **"Capture cookies now"** in
-   the app bar. It captures the jar regardless of name matching. This also covers
-   StudyGo setting the session by XHR with no navigation.
+3. **Browse to your son's progress inside that view.** Results, practised lists,
+   statistics, any chapter or summary pages. Click around properly; each page
+   load reveals more endpoints.
 
-4. **Probe an endpoint.** The path field is pre-filled with `/results`. Press
-   "Fetch". Record the status code and body. Then try `/lists`, `/user.json`,
-   and trailing-slash variants (`/results/`).
+4. **Watch the "Endpoints observed" chips** accumulate on the home screen.
 
-   The paths come from a 2016 client for WRTS, StudyGo's pre-rebrand product.
-   They may well 404. That is a finding, not a failure — it is why the path is
-   editable rather than hardcoded.
+5. **Press "Done"** to return.
 
-5. **Restart the app.** The cookie names should still be listed without signing
-   in again. That proves keystore persistence.
+6. **Tap any chip** to load it into the path field, then **Probe**. Record the
+   status code and body.
 
-6. **Press "Clear session"**, then "Sign in" again. You should get a real login
-   prompt. If you are logged straight back in, the WebView jar was not cleared —
-   report that.
+7. **Quit and relaunch** — the cookie names should persist without signing in
+   again. That proves keystore persistence.
 
-Every failure path now writes something readable to the screen. If a button
-appears to do nothing, that is itself a bug worth reporting — it should not
-happen any more.
+8. **Press "Clear session"**, then "Sign in". You should get a real login prompt.
+   If you are signed straight back in, the WebView jar was not cleared — report
+   that.
+
+Every failure path writes something readable to the screen. A button that
+appears to do nothing is itself a bug worth reporting.
+
+**Safeguards in the discovery code:** query strings are stripped before any
+address is recorded (tokens travel in query params); observation is read-only —
+it never modifies, blocks, or inspects a request body; static assets are filtered
+out. Full URLs are probeable, so an endpoint on `learn.studygo.com` or another
+host works without a rebuild. That last point matters: `api.studygo.com`
+answering `page not found` for both paths may mean the paths are wrong, or that
+the SPA talks to a different host entirely. The chips will settle it.
 
 ## The question Phase 1 exists to answer
 
