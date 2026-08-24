@@ -36,33 +36,85 @@ class LoginPage extends StatefulWidget {
 class _LoginPageState extends State<LoginPage> {
   bool _captured = false;
 
+  /// Reads the current cookie jar for studygo.com. Never inspects values
+  /// beyond wrapping them in [SessionCookies], which itself never renders
+  /// or logs them.
+  Future<SessionCookies> _readJar() async {
+    final jar = await CookieManager.instance()
+        .getCookies(url: WebUri('https://studygo.com'));
+    return SessionCookies({
+      for (final c in jar) c.name: c.value.toString(),
+    });
+  }
+
+  /// Surfaces the cookie *names* currently in the jar — never values —
+  /// so a guess-list miss is a visible finding instead of a silent dead
+  /// end. This is the one fact Phase 1 exists to discover.
+  void _showCookieNames(SessionCookies cookies) {
+    if (!mounted) return;
+    final names = cookies.names;
+    final message = names.isEmpty
+        ? 'No cookies found yet.'
+        : 'Cookies found: ${names.join(', ')}';
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(message),
+        duration: const Duration(seconds: 4),
+      ));
+  }
+
+  void _capture(SessionCookies cookies) {
+    _captured = true;
+    widget.onSessionCaptured(cookies);
+  }
+
+  /// Automatic check fired on navigation events. Only captures when one of
+  /// the guessed names is present, so it doesn't fire on every unrelated
+  /// page load before a session exists.
   Future<void> _checkForSession() async {
     if (_captured) return;
 
-    final jar = await CookieManager.instance()
-        .getCookies(url: WebUri('https://studygo.com'));
-
-    final map = <String, String>{
-      for (final c in jar) c.name: c.value.toString(),
-    };
-    final cookies = SessionCookies(map);
+    final cookies = await _readJar();
+    _showCookieNames(cookies);
 
     if (_captured) return; // another call may have succeeded while we awaited
     if (cookies.hasAny(sessionCookieNames)) {
-      _captured = true;
-      widget.onSessionCaptured(cookies);
+      _capture(cookies);
     }
+  }
+
+  /// Manual override: captures whatever is in the jar right now,
+  /// regardless of name matching. Covers both a guess-list miss and
+  /// StudyGo's SPA setting the session via XHR with no navigation, in
+  /// which case neither `onLoadStop` nor `onUpdateVisitedHistory` fires
+  /// again after the cookie appears.
+  Future<void> _captureNow() async {
+    if (_captured) return;
+
+    final cookies = await _readJar();
+    _showCookieNames(cookies);
+
+    if (_captured) return; // same TOCTOU guard as _checkForSession
+    _capture(cookies);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Sign in to StudyGo')),
+      appBar: AppBar(
+        title: const Text('Sign in to StudyGo'),
+        actions: [
+          TextButton(
+            onPressed: _captureNow,
+            child: const Text('Capture cookies now'),
+          ),
+        ],
+      ),
       body: InAppWebView(
-        initialUrlRequest:
-            URLRequest(url: WebUri(studyGoLoginUrl)),
-        onLoadStop: (_, __) => _checkForSession(),
-        onUpdateVisitedHistory: (_, __, ___) => _checkForSession(),
+        initialUrlRequest: URLRequest(url: WebUri(studyGoLoginUrl)),
+        onLoadStop: (_, _) => _checkForSession(),
+        onUpdateVisitedHistory: (_, _, _) => _checkForSession(),
       ),
     );
   }

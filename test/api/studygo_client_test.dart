@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -46,12 +48,34 @@ void main() {
       final client = StudyGoClient(
         httpClient: mock,
         session: SessionCookies.empty(),
+        baseUrl: 'https://api.example.com',
       );
       final result = await client.fetch('/results');
 
       expect(result.body, payload);
       expect(result.statusCode, 200);
-      expect(result.endpoint, '/results');
+      expect(result.endpoint, 'https://api.example.com/results');
+    });
+
+    test('decodes the body as UTF-8 regardless of response charset',
+        () async {
+      // No charset in the Content-Type header. `http`'s `response.body`
+      // would fall back to latin1 here and mangle every non-ASCII byte;
+      // StudyGoClient must decode as UTF-8 explicitly instead.
+      const payload = '[{"word":"café","note":"grüße"}]';
+      final mock = MockClient((_) async => http.Response.bytes(
+            utf8.encode(payload),
+            200,
+            headers: {'content-type': 'application/json'},
+          ));
+
+      final client = StudyGoClient(
+        httpClient: mock,
+        session: SessionCookies.empty(),
+      );
+      final result = await client.fetch('/results');
+
+      expect(result.body, payload);
     });
 
     test('returns non-200 responses rather than throwing', () async {

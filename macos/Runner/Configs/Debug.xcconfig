@@ -1,2 +1,14 @@
 #include "../../Flutter/Flutter-Debug.xcconfig"
 #include "Warnings.xcconfig"
+
+// `keychain-access-groups` (added to DebugProfile.entitlements /
+// Release.entitlements for flutter_secure_storage) is a "restricted"
+// entitlement: Xcode requires a real Development Team + provisioning
+// profile to sign it, which this machine (and most personal/family
+// dev setups without a paid Apple Developer account) does not have.
+// Local debug builds are ad-hoc signed with no team, so disable code
+// signing enforcement for Debug only — Release builds still sign
+// normally and will need a real Team ID configured in Xcode before
+// distribution, which is expected for Keychain Sharing.
+CODE_SIGNING_ALLOWED = NO
+CODE_SIGNING_REQUIRED = NO
