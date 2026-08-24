@@ -32,6 +32,19 @@ class RawResponse {
 class StudyGoClient {
   static const String defaultBaseUrl = 'https://api.studygo.com';
 
+  /// The cookie holding the bearer token, confirmed by manual capture.
+  ///
+  /// The API is token-authenticated, not cookie-session authenticated: an
+  /// unauthenticated call to `/api/v3/get_user_data` returns 401 with
+  /// `"error_type":"invalid_token"`.
+  ///
+  /// The `__Host-` prefix means the cookie carries no `Domain` attribute, so a
+  /// browser only returns it to the exact host that set it — `studygo.com`. It
+  /// would never be sent to `api.studygo.com` on its own. StudyGo's own
+  /// frontend must therefore read it in JavaScript and forward it as an
+  /// `Authorization` header, which is what this client mirrors.
+  static const String authCookieName = '__Host-token-master';
+
   final http.Client _http;
   final SessionCookies _session;
   final String _baseUrl;
@@ -59,6 +72,14 @@ class StudyGoClient {
     final headers = <String, String>{'Accept': 'application/json'};
     if (!_session.isEmpty) {
       headers['Cookie'] = _session.toHeaderValue();
+    }
+
+    // Sent in addition to the cookie, not instead of it: the cookie costs
+    // nothing if the server ignores it, and which of the two the API actually
+    // honours is not yet confirmed against a live authenticated call.
+    final token = _session.values[authCookieName];
+    if (token != null && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
     }
 
     final response = await _http.get(uri, headers: headers);

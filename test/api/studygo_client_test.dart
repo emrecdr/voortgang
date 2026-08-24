@@ -24,6 +24,42 @@ void main() {
       expect(sentCookie, '_session=abc; x=y');
     });
 
+    test('forwards the session token as a Bearer header', () async {
+      String? auth;
+      final mock = MockClient((req) async {
+        auth = req.headers['authorization'];
+        return http.Response('{}', 200);
+      });
+
+      final client = StudyGoClient(
+        httpClient: mock,
+        session: const SessionCookies({
+          StudyGoClient.authCookieName: 'tok-abc',
+          'unrelated': 'x',
+        }),
+      );
+      await client.fetch('/api/v3/get_user_data');
+
+      expect(auth, 'Bearer tok-abc');
+    });
+
+    test('sends no Authorization header when the token cookie is absent',
+        () async {
+      var sawAuth = true;
+      final mock = MockClient((req) async {
+        sawAuth = req.headers.containsKey('authorization');
+        return http.Response('{}', 200);
+      });
+
+      final client = StudyGoClient(
+        httpClient: mock,
+        session: const SessionCookies({'unrelated': 'x'}),
+      );
+      await client.fetch('/api/v3/get_user_data');
+
+      expect(sawAuth, isFalse);
+    });
+
     test('requests the given path against the base URL', () async {
       Uri? requested;
       final mock = MockClient((req) async {
