@@ -1,0 +1,83 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:studygo_tracker/api/studygo_client.dart';
+import 'package:studygo_tracker/session/session_cookies.dart';
+
+void main() {
+  group('StudyGoClient', () {
+    test('sends the session as a Cookie header', () async {
+      String? sentCookie;
+      final mock = MockClient((req) async {
+        sentCookie = req.headers['cookie'];
+        return http.Response('{"ok":true}', 200);
+      });
+
+      final client = StudyGoClient(
+        httpClient: mock,
+        session: const SessionCookies({'_session': 'abc', 'x': 'y'}),
+      );
+      await client.fetch('/results');
+
+      expect(sentCookie, '_session=abc; x=y');
+    });
+
+    test('requests the given path against the base URL', () async {
+      Uri? requested;
+      final mock = MockClient((req) async {
+        requested = req.url;
+        return http.Response('[]', 200);
+      });
+
+      final client = StudyGoClient(
+        httpClient: mock,
+        session: SessionCookies.empty(),
+        baseUrl: 'https://api.example.com',
+      );
+      await client.fetch('/lists');
+
+      expect(requested.toString(), 'https://api.example.com/lists');
+    });
+
+    test('returns the raw body untouched', () async {
+      const payload = '[{"id":1,"created_at":"2026-08-24T10:00:00Z"}]';
+      final mock = MockClient((_) async => http.Response(payload, 200));
+
+      final client = StudyGoClient(
+        httpClient: mock,
+        session: SessionCookies.empty(),
+      );
+      final result = await client.fetch('/results');
+
+      expect(result.body, payload);
+      expect(result.statusCode, 200);
+      expect(result.endpoint, '/results');
+    });
+
+    test('returns non-200 responses rather than throwing', () async {
+      final mock = MockClient((_) async => http.Response('nope', 401));
+
+      final client = StudyGoClient(
+        httpClient: mock,
+        session: SessionCookies.empty(),
+      );
+      final result = await client.fetch('/results');
+
+      expect(result.statusCode, 401);
+      expect(result.body, 'nope');
+    });
+
+    test('stamps fetchedAt so snapshots can be ordered', () async {
+      final mock = MockClient((_) async => http.Response('{}', 200));
+      final before = DateTime.now();
+
+      final client = StudyGoClient(
+        httpClient: mock,
+        session: SessionCookies.empty(),
+      );
+      final result = await client.fetch('/user');
+
+      expect(result.fetchedAt.isBefore(before), isFalse);
+    });
+  });
+}
