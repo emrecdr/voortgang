@@ -50,6 +50,11 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
 
+  # Only used in tests, to fake FlutterSecureStorage's platform channel so
+  # SecureSessionStore.load() can be exercised against a corrupt stored
+  # value without a real keystore.
+  flutter_secure_storage_platform_interface: ^2.0.3
+
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 

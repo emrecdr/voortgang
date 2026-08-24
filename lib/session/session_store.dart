@@ -43,8 +43,21 @@ class SecureSessionStore implements SessionStore {
   Future<SessionCookies?> load() async {
     final raw = await _storage.read(key: _key);
     if (raw == null) return null;
-    return SessionCookies.fromJson(
-        jsonDecode(raw) as Map<String, dynamic>);
+    try {
+      return SessionCookies.fromJson(
+          jsonDecode(raw) as Map<String, dynamic>);
+    } on FormatException {
+      // Malformed JSON (e.g. truncated by a partial write). Fail open:
+      // callers such as HomePage.initState have no recovery path for a
+      // thrown exception here, so treat a corrupt value the same as no
+      // value at all and force a fresh login instead of crashing on launch.
+      return null;
+    } on TypeError {
+      // Decoded to valid JSON of the wrong shape (e.g. a JSON array or a
+      // map missing the expected 'values' key), so the cast above fails.
+      // Same reasoning as above: fail open rather than crash on launch.
+      return null;
+    }
   }
 
   @override
