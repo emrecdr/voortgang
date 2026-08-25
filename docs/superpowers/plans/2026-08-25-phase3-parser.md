@@ -38,7 +38,7 @@ The vocabulary everything downstream speaks. Getting these wrong is expensive la
 - Consumes: nothing
 - Produces: immutable value types
 
-- [ ] **Step 1: Define the events**
+- [x] **Step 1: Define the events**
 
 Derived from confirmed payloads (spec §4), not from guesses:
 
@@ -56,10 +56,10 @@ Requirements:
 - Every event carries `observedAt` — the fetch time of the snapshot it came from — so Phase 4 can distinguish *when a thing happened* from *when we learned it*.
 - `givenAnswer`/`expectedAnswer` are free text a child typed. Keep them; they are the difference between a units slip and a misunderstanding (see spec §4). But they must never appear in a `toString()`, for the same reason cookie values never do.
 
-- [ ] **Step 2: Test equality, immutability, and the toString redaction**
+- [x] **Step 2: Test equality, immutability, and the toString redaction**
 
 **Verification:**
-- [ ] `flutter analyze` clean, `flutter test test/parser/` green
+- [x] `flutter analyze` clean, `flutter test test/parser/` green
 
 ---
 
@@ -71,11 +71,11 @@ One parser per response shape, each independently testable.
 - Create: `lib/parser/parsers.dart`, `lib/parser/parse_result.dart`
 - Create: `test/parser/parsers_test.dart`
 
-- [ ] **Step 1: `ParseResult`**
+- [x] **Step 1: `ParseResult`**
 
 A parse either yields events or explains itself. Model both: `ParseResult(events, failures)` where a failure records endpoint, a reason, and the JSON path that disappointed. Never an exception.
 
-- [ ] **Step 2: Write failing tests against the real fixtures first**
+- [x] **Step 2: Write failing tests against the real fixtures first**
 
 `test/fixtures/` holds seven scrubbed real responses from Phase 2. Use them. Assert exact parsed values — e.g. the sampled attempt is 3 questions, 2 correct, 66%, grade "7", 248 seconds, finished 2026-08-23T15:59:20Z.
 
@@ -86,13 +86,28 @@ Then the unhappy paths, which matter more:
 - an empty array → zero events, zero failures (legitimately empty, e.g. `qna_questions`)
 - a 401 HTML body → one failure, no events, no exception
 
-- [ ] **Step 3: Implement**
+- [x] **Step 3: Implement**
 
 Each parser takes `(String raw, DateTime observedAt)` and returns `ParseResult`. Prefer reading defensively over asserting shape: a missing optional field is not a failure, a missing *required* one is.
 
 **Verification:**
-- [ ] Every fixture parses to the values a human can check against spec §4
-- [ ] Malformed input never throws
+- [x] Every fixture parses to the values a human can check against spec §4
+- [x] Malformed input never throws
+
+**Finding 2026-08-25: `recent_items` gets no event type.** It looked like a
+seventh one, but the fixtures disagree. For topic 1620 — the only topic both
+captures cover — `recent_items.last_touched` is 16:06:03Z while
+`topics/1620.last_practiced_at` is 15:59:20Z, which is exactly the attempt's
+`finished_at`. **403 seconds apart**, verified directly against the fixtures.
+
+So `last_touched` is *interaction*, not practice: it keeps moving after the
+practising stops. Feeding it to a Phase 4 practice metric would count a day
+the child only looked. `SyncService` keeps using it for the one thing it is
+honestly good at — cheap change detection — which needs no event.
+
+Revisit if a capture ever shows the two agreeing, or if pagination is
+observed and the feed becomes the only view of topics the traversal never
+reaches.
 
 ---
 
