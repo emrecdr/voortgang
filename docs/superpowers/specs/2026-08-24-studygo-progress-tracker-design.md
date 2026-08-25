@@ -115,12 +115,59 @@ Consequences:
   platforms, Credential Manager on Windows).
 - Bot protection sees a real browser, because it is one. No arms race.
 
-## 4. Critical open assumption
+## 4. Critical open assumption — RESOLVED 2026-08-25
 
 > **Does the StudyGo API return dated historical results, or only
 > current state?**
 
 This single question determines the architecture.
+
+### Answer: yes, dated history exists. No server is required.
+
+`GET /api/v3/recent_items` returns, against the live account:
+
+```
+{"recent_items":[ 20 × {
+    "link":{"type":"topic","id":1780},
+    "title":"Aanzichten en de bijbehorende bouwwerken",
+    "item_count_display":"3 vragen",
+    "subject":{"id":28,"name":"Wiskunde",...},
+    "source":{"book_id":1462,"name":"Moderne wiskunde",...},
+    "added_on_category":"Deze week",
+    "last_touched":{"timestamp":1787590467,"display":"24 aug"}
+ }], "total_count":105}
+```
+
+`timestamp` is epoch **seconds**; all six sampled values decode to exactly
+the date their `display` claims. The first page alone spans **53 days**
+(2 Jul – 24 Aug) and `total_count` reports **105** items.
+
+**This resolves §4 in favour of the assumed branch**: each device syncs on
+open and reconstructs the picture. No background scheduling, no server, no
+device-to-device sync.
+
+### The limitation this does not remove
+
+`last_touched` is the *most recent* touch per topic, not a practice log. If
+a topic was practised five times, four of those events are invisible. So:
+
+| Metric | Available from history? |
+|---|---|
+| Did he practise today | **Yes** — `streak.is_active`, plus max `last_touched` |
+| Consecutive-day streak | **Yes** — `streak.count` (13 at time of writing) |
+| Which topics, which subjects, when | **Yes** — per-topic, to the second |
+| Upcoming work | **Yes** — `items_overview.to_practice` with a remaining-minutes estimate |
+| Repeat practice on one topic | **No** — collapsed to the latest touch |
+| Scores and accuracy | **Not yet established** — needs the results endpoint |
+| Actual minutes spent | **No** — `time_estimate_in_minutes` is an estimate of the task, not measured effort |
+
+Two consequences. First, snapshotting still earns its place: storing each
+sync's `recent_items` verbatim recovers repeat-practice events over time,
+because a topic whose `last_touched` advanced between two syncs was
+practised in between. History gives us the past; snapshots refine the
+future. Second, "minutes practised" as originally requested is not
+directly available and will have to be presented as an estimate, or
+dropped — see §12.
 
 **Evidence that history exists:**
 
