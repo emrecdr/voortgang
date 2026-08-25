@@ -156,18 +156,53 @@ a topic was practised five times, four of those events are invisible. So:
 | Did he practise today | **Yes** — `streak.is_active`, plus max `last_touched` |
 | Consecutive-day streak | **Yes** — `streak.count` (13 at time of writing) |
 | Which topics, which subjects, when | **Yes** — per-topic, to the second |
-| Upcoming work | **Yes** — `items_overview.to_practice` with a remaining-minutes estimate |
-| Repeat practice on one topic | **No** — collapsed to the latest touch |
-| Scores and accuracy | **Not yet established** — needs the results endpoint |
-| Actual minutes spent | **No** — `time_estimate_in_minutes` is an estimate of the task, not measured effort |
+| Upcoming work | **Yes** — `items_overview.to_practice`, plus real scheduled lessons |
+| Scores and accuracy | **Yes** — see the results endpoint below |
+| Questions attempted / correct | **Yes** — `questions_total_count`, `correct_answers_count` |
+| Minutes actually spent | **Yes** — `elapsed_time_in_seconds`, measured, not estimated |
+| Repeat practice on one topic | **No** — `recent_items` collapses to the latest touch |
 
-Two consequences. First, snapshotting still earns its place: storing each
-sync's `recent_items` verbatim recovers repeat-practice events over time,
-because a topic whose `last_touched` advanced between two syncs was
-practised in between. History gives us the past; snapshots refine the
-future. Second, "minutes practised" as originally requested is not
-directly available and will have to be presented as an estimate, or
-dropped — see §12.
+### The results endpoint
+
+`GET /api/v3/public/exercises/{exercise_id}/results` returns a completed
+attempt in full:
+
+```
+{"exercise":{
+   "elapsed_time_in_seconds":248,      // measured effort
+   "questions_total_count":3,
+   "correct_answers_count":2,
+   "incorrect_answers_count":1,
+   "correct_answers_percentage":66,
+   "localized_grade":"7",              // Dutch 1–10 grade
+   "finished_at":"2026-08-23T15:59:20.000Z",
+   "topic_id":1620, "topic_title":"De afstand van een punt tot een lijn (MW)",
+   "chapter_id":162, "chapter_title":"Geodriehoek en passer",
+   "subject":{"id":28,"name":"Wiskunde"},
+   "breadcrumbs":[subject, book, chapter]
+}}
+```
+
+This is per-attempt and dated, so it supersedes `recent_items` as the
+primary source: accuracy trends, weak spots by topic, questions solved and
+minutes spent all derive from it directly.
+
+### The one remaining gap: exercise IDs
+
+`recent_items` returns **topic** ids (1620), not **exercise** ids
+(409016402). Nothing discovered so far maps one to the other, so the app
+cannot yet enumerate a child's attempts — it can only fetch results for an
+exercise whose id is already known.
+
+Candidate sources, both already observed being called by StudyGo's own
+client and so needing no probing of their server: `/api/v3/public/topics/
+{id}?source=topic_detail`, and whatever the achievements page requests
+(`items_overview` advertises "25 keer geoefend" at `/{username}/
+achievements`, implying a per-attempt count exists server-side).
+
+**Until that gap closes, snapshotting still earns its place**: a topic
+whose `last_touched` advanced between two syncs was practised in between,
+which recovers repeat-practice events the API otherwise discards.
 
 **Evidence that history exists:**
 

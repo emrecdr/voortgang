@@ -293,6 +293,13 @@ class _HomePageState extends State<HomePage> {
                 // from the HAR. A 404 here means that item expired, not that
                 // the endpoint is wrong.
                 '/api/v3/public/exercises/409016402/results',
+                // The last open question: recent_items gives topic ids, the
+                // results endpoint needs exercise ids, and nothing found so
+                // far maps one to the other. Topic detail is the best
+                // candidate — and StudyGo's own client calls it.
+                '/api/v3/public/topics/1620?source=topic_detail',
+                '/api/v3/public/exercises/409016402/questions',
+                '/api/v3/public/topics/1620/qna_questions',
               ])
                 OutlinedButton(
                     onPressed: () {
