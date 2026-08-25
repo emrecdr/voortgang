@@ -1,0 +1,296 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:studygo_tracker/api/endpoints.dart';
+import 'package:studygo_tracker/api/studygo_client.dart';
+import 'package:studygo_tracker/main.dart';
+import 'package:studygo_tracker/session/session_cookies.dart';
+import 'package:studygo_tracker/store/database.dart';
+
+/// The debug shell's sync panel, driven end to end without a live session.
+///
+/// Task 7 forbids running a sync against StudyGo, and rightly — but "we
+/// cannot test it" would be the wrong conclusion. Everything the panel needs
+/// is injected: a fake `http.Client`, an in-memory database, and a session
+/// object that is just a map. What is left untested here is only what genuinely
+/// requires the platform (the keystore, the web view, `path_provider`), and
+/// none of that is what this task added.
+///
+/// The most important test in this file is the one asserting that no token
+/// value reaches the screen. It is written against the *rendered tree* rather
+/// than against the report object, because the property the constraint asks
+/// for is about what a person can see.
+void main() {
+  const token = 'a-secret-session-token-value-that-must-never-be-shown';
+  const session = SessionCookies({StudyGoClient.authCookieName: token});
+
+  late AppDatabase database;
+
+  setUp(() => database = AppDatabase.memory());
+  tearDown(() => database.close());
+
+  /// A stand-in for StudyGo: answers the paths it was given, 404s the rest.
+  /// Identical in spirit to `test/sync/sync_service_test.dart`'s fake, kept
+  /// separate because this file cares about what is rendered rather than
+  /// about which requests were issued.
+  MockClient serving(Map<String, http.Response> routes) =>
+      MockClient((request) async {
+        final url = request.url;
+        final path = url.hasQuery ? '${url.path}?${url.query}' : url.path;
+        return routes[path] ?? http.Response('{"error":"unregistered"}', 404);
+      });
+
+  Map<String, http.Response> oneTopicOneExercise({String extra = ''}) => {
+        Endpoints.userData: http.Response('{"streak":{"count":13}$extra}', 200),
+        Endpoints.itemsOverview: http.Response('{"to_practice":[]}', 200),
+        Endpoints.scheduledLessons:
+            http.Response('{"scheduled_lessons":[]}', 200),
+        Endpoints.recentItems: http.Response(
+          jsonEncode({
+            'recent_items': [
+              {
+                'link': {'type': 'topic', 'id': 1620},
+                'last_touched': {'timestamp': 1756000000},
+              },
+            ],
+            'total_count': 1,
+          }),
+          200,
+        ),
+        Endpoints.topic(1620): http.Response(
+          jsonEncode({
+            'topic': {
+              'id': 1620,
+              'exercises': [
+                {'id': 409016402},
+              ],
+            },
+          }),
+          200,
+        ),
+        Endpoints.exerciseResults(409016402):
+            http.Response('{"exercise":{"grade":8.2}}', 200),
+        Endpoints.exerciseQuestions(409016402):
+            http.Response('{"questions":[]}', 200),
+      };
+
+  Future<void> pumpPanel(
+    WidgetTester tester, {
+    required http.Client client,
+    SessionCookies? withSession = session,
+    AppDatabase? withDatabase,
+    bool useDatabase = true,
+  }) {
+    return tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: SyncPanel(
+            session: withSession,
+            database: useDatabase ? (withDatabase ?? database) : null,
+            httpClient: client,
+            // Zero, not the real 250 ms. The pacing is asserted on directly
+            // in test/sync/pacing_test.dart; here it would only make every
+            // test in this file sleep.
+            requestInterval: Duration.zero,
+          ),
+        ),
+      ),
+    ));
+  }
+
+  /// Every string currently on screen, joined.
+  ///
+  /// Deliberately reads the widget tree rather than the state object: the
+  /// question "can a token reach the screen" is only answerable about what is
+  /// actually rendered, and a helper that asked the panel what it *intended*
+  /// to show would pass even if the answer were painted anyway.
+  String screenText(WidgetTester tester) {
+    final found = <String>[];
+    for (final widget in tester.allWidgets) {
+      if (widget is Text) {
+        final data = widget.data;
+        if (data != null) found.add(data);
+        final span = widget.textSpan;
+        if (span != null) found.add(span.toPlainText());
+      } else if (widget is SelectableText) {
+        final data = widget.data;
+        if (data != null) found.add(data);
+      } else if (widget is EditableText) {
+        found.add(widget.controller.text);
+      }
+    }
+    return found.join('\n');
+  }
+
+  ElevatedButton syncButton(WidgetTester tester) =>
+      tester.widget<ElevatedButton>(find.byType(ElevatedButton));
+
+  OutlinedButton statsButton(WidgetTester tester) =>
+      tester.widget<OutlinedButton>(find.byType(OutlinedButton));
+
+  group('when sync cannot run', () {
+    testWidgets('no session disables the button and says why', (tester) async {
+      await pumpPanel(tester, client: serving({}), withSession: null);
+
+      expect(syncButton(tester).onPressed, isNull,
+          reason: 'a pressable button with nothing behind it is a bug report '
+              'waiting to be filed');
+      expect(screenText(tester), contains('Sign in first'));
+    });
+
+    testWidgets('the store stats button still works with no session',
+        (tester) async {
+      // Asking what survived is most useful precisely when the session is
+      // gone, so this button must not share the sync button's precondition.
+      await pumpPanel(tester, client: serving({}), withSession: null);
+
+      expect(statsButton(tester).onPressed, isNotNull);
+      await tester.tap(find.text('Store stats'));
+      await tester.pumpAndSettle();
+
+      expect(screenText(tester), contains('0 snapshots'));
+    });
+
+    testWidgets('an unopened store disables the button and says why',
+        (tester) async {
+      await pumpPanel(tester, client: serving({}), useDatabase: false);
+
+      expect(syncButton(tester).onPressed, isNull);
+      expect(statsButton(tester).onPressed, isNull);
+      expect(screenText(tester), contains('not open'));
+    });
+  });
+
+  group('a completed sync', () {
+    testWidgets('renders the counters the report carries', (tester) async {
+      await pumpPanel(tester, client: serving(oneTopicOneExercise()));
+
+      await tester.tap(find.text('Sync now'));
+      await tester.pumpAndSettle();
+
+      final text = screenText(tester);
+      // 3 fixed + recent_items + 1 topic + 2 exercise endpoints.
+      expect(text, contains('requested 7'));
+      expect(text, contains('fetched 7'));
+      expect(text, contains('failed 0'));
+      expect(text, contains('incomplete: no'));
+      expect(text, contains('session expired: no'));
+      expect(text, contains('Sync finished in'));
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+    });
+
+    testWidgets('a second run reports the cheap steady state', (tester) async {
+      await pumpPanel(tester, client: serving(oneTopicOneExercise()));
+
+      await tester.tap(find.text('Sync now'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sync now'));
+      await tester.pumpAndSettle();
+
+      // The whole point of the phase, visible on screen: nothing changed
+      // upstream, so the run costs the four fixed calls and nothing else.
+      expect(screenText(tester), contains('requested 4'));
+      expect(screenText(tester), contains('topics: 0 fetched, 1 skipped'));
+    });
+
+    testWidgets('failures are listed one per line', (tester) async {
+      final routes = oneTopicOneExercise()
+        ..[Endpoints.itemsOverview] = http.Response('nope', 500);
+      await pumpPanel(tester, client: serving(routes));
+
+      await tester.tap(find.text('Sync now'));
+      await tester.pumpAndSettle();
+
+      final text = screenText(tester);
+      expect(text, contains('Failures (1)'));
+      expect(text, contains(Endpoints.itemsOverview));
+      expect(text, contains('HTTP 500'));
+    });
+  });
+
+  testWidgets('a 401 tells the user to sign in again', (tester) async {
+    final routes = oneTopicOneExercise()
+      ..[Endpoints.userData] = http.Response('<html>Unauthorized</html>', 401);
+    await pumpPanel(tester, client: serving(routes));
+
+    await tester.tap(find.text('Sync now'));
+    await tester.pumpAndSettle();
+
+    final text = screenText(tester);
+    expect(text, contains('sign in again'));
+    expect(text, contains('session expired: YES'));
+  });
+
+  testWidgets('no token value can reach the screen', (tester) async {
+    // The token is planted in both places it could plausibly leak from: the
+    // session the client authenticates with, and a response body the store
+    // now holds. Neither is rendered by this panel.
+    await pumpPanel(
+      tester,
+      client: serving(oneTopicOneExercise(extra: ',"echo":"$token"')),
+    );
+
+    await tester.tap(find.text('Sync now'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Store stats'));
+    await tester.pumpAndSettle();
+
+    final text = screenText(tester);
+    expect(text, isNot(contains(token)));
+    expect(text, isNot(contains(StudyGoClient.authHeaderName)));
+    // Not a vacuous pass: the panel did render a completed run.
+    expect(text, contains('requested 7'));
+  });
+
+  testWidgets('sync cannot be started twice', (tester) async {
+    // A gate the fake server waits on, so the run is observably in flight
+    // rather than merely fast.
+    final gate = Completer<void>();
+    final routes = oneTopicOneExercise();
+    await pumpPanel(
+      tester,
+      client: MockClient((request) async {
+        await gate.future;
+        final url = request.url;
+        final path = url.hasQuery ? '${url.path}?${url.query}' : url.path;
+        return routes[path] ?? http.Response('{}', 404);
+      }),
+    );
+
+    await tester.tap(find.text('Sync now'));
+    await tester.pump();
+
+    expect(syncButton(tester).onPressed, isNull,
+        reason: 'two concurrent runs would read the same bookmarks and issue '
+            'every request twice');
+    expect(find.text('Syncing…'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    gate.complete();
+    await tester.pumpAndSettle();
+
+    expect(syncButton(tester).onPressed, isNotNull);
+    expect(find.text('Sync now'), findsOneWidget);
+  });
+
+  testWidgets('store stats count what sync stored', (tester) async {
+    await pumpPanel(tester, client: serving(oneTopicOneExercise()));
+
+    await tester.tap(find.text('Sync now'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Store stats'));
+    await tester.pumpAndSettle();
+
+    final text = screenText(tester);
+    expect(text, contains('7 snapshots'));
+    expect(text, contains('7 observations'));
+    expect(text, contains('7 distinct endpoints'));
+    expect(text, contains('1 topics bookmarked'));
+    // An in-memory database has no file, and saying so beats showing 0 B.
+    expect(text, contains('in memory'));
+  });
+}

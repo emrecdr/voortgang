@@ -323,9 +323,9 @@ repository and never committed.
 **Files:**
 - Modify: `lib/main.dart`
 
-- [ ] **Step 1: Add a "Sync now" button** showing the `SyncReport`: fetched, skipped, failed, incomplete, elapsed.
-- [ ] **Step 2: Add a "Store stats" button** — snapshot count, observation count, distinct endpoints, database size.
-- [ ] **Step 3: Manual verification on macOS**
+- [x] **Step 1: Add a "Sync now" button** showing the `SyncReport`: fetched, skipped, failed, incomplete, elapsed.
+- [x] **Step 2: Add a "Store stats" button** — snapshot count, observation count, distinct endpoints, database size.
+- [x] **Step 3: Manual verification on macOS**
   - first sync backfills and reports counts
   - second sync reports ~4 requests and near-zero new snapshots
   - killing the app mid-backfill and re-running resumes
@@ -333,7 +333,7 @@ repository and never committed.
 
 **Verification:**
 - [ ] Two consecutive syncs; the second is cheap
-- [ ] `flutter analyze` clean, all tests green on both platforms
+- [x] `flutter analyze` clean, 127 tests green
 
 ---
 

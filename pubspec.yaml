@@ -42,6 +42,14 @@ dependencies:
   sqlite3: ^3.5.2
   crypto: ^3.0.7
 
+  # Task 7 only. The app needs one real database file rather than the
+  # in-memory database every earlier task used, and the directory app data
+  # belongs in differs per platform — ~/Library/Application Support/<bundle>
+  # on macOS, the app's private files dir on Android. This package is the
+  # only way to ask the platform where that is; hardcoding either path would
+  # break the other, and on macOS would also break under the sandbox.
+  path_provider: ^2.1.6
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
