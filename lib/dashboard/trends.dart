@@ -395,12 +395,23 @@ class SubjectAccuracyTrends extends StatelessWidget {
             interval: 1,
             reservedSize: 28,
             getTitlesWidget: (value, meta) {
-              // Only the two real positions get a label; fl_chart may offer
-              // intermediate values from the slack added to the axis.
+              // fl_chart offers the axis *edges* as well as every interval
+              // step, and the edges here are the slack added either side of
+              // the plot. Labelling anything but the two real positions
+              // therefore prints each stretch's dates twice, a few pixels
+              // apart, which reads as four stretches rather than two.
               final label = switch (value) {
-                < 0.5 => _dayRange(window.previousStart, window.previousEnd),
-                _ => _dayRange(window.recentStart, window.recentEnd),
+                _ when (value - 0).abs() < 0.001 => _dayRange(
+                  window.previousStart,
+                  window.previousEnd,
+                ),
+                _ when (value - 1).abs() < 0.001 => _dayRange(
+                  window.recentStart,
+                  window.recentEnd,
+                ),
+                _ => null,
               };
+              if (label == null) return const SizedBox.shrink();
               return SideTitleWidget(
                 meta: meta,
                 child: Text(label, style: labelStyle),

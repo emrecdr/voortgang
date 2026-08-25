@@ -8,6 +8,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:http/http.dart' as http;
 
 import 'api/studygo_client.dart';
+import 'dashboard/dashboard_screen.dart';
 import 'dev/metrics_panel.dart';
 import 'dev/response_digest.dart';
 import 'parser/parser_service.dart';
@@ -85,6 +86,13 @@ class _HomePageState extends State<HomePage> {
   /// Held here rather than in either panel because it is shared between them.
   /// See [StoreJob].
   final ValueNotifier<StoreJob?> _busy = ValueNotifier(null);
+
+  /// Whether the Phase 1-4 debug shell is showing instead of the dashboard.
+  ///
+  /// Defaults to false: the app opens on what it is for. The shell stays
+  /// reachable because it is the only surface that shows raw responses,
+  /// parse failures and endpoint discovery.
+  bool _showDebugShell = false;
 
   /// StudyGo endpoints observed being requested by StudyGo's own site inside
   /// the login web view. This is how the real API surface is discovered —
@@ -325,8 +333,26 @@ class _HomePageState extends State<HomePage> {
 
   @override
   Widget build(BuildContext context) {
+    // The dashboard is what the app is for; the debug shell is how the next
+    // problem gets diagnosed. Keeping both, with the shell one tap away
+    // rather than deleted, is deliberate — a dashboard cannot show what it
+    // cannot parse, and every unknown so far was found in the shell.
+    if (!_showDebugShell) {
+      return DashboardScreen(
+        database: _database,
+        syncing: _busy.value == StoreJob.sync,
+        onOpenDebugShell: () => setState(() => _showDebugShell = true),
+      );
+    }
     return Scaffold(
-      appBar: AppBar(title: const Text('Walking Skeleton')),
+      appBar: AppBar(
+        title: const Text('Debug shell'),
+        leading: IconButton(
+          tooltip: 'Back to the dashboard',
+          icon: const Icon(Icons.arrow_back),
+          onPressed: () => setState(() => _showDebugShell = false),
+        ),
+      ),
       body: Padding(
         padding: const EdgeInsets.all(12),
         child: Column(

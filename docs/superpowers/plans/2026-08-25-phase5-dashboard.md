@@ -83,60 +83,60 @@ would pass a naive spike and fail in the app.
 
 ### Task 2: The answer-in-one-second header
 
-- [ ] **Step 1: Today's status**
+- [x] **Step 1: Today's status**
 
 Largest element on the screen. Uses `PracticeDay` from `lib/dev/practice_day.dart` — `none` / `token` / `real` — plus minutes and questions. Neutral in tone: this is a report to a parent, not encouragement to a child.
 
-- [ ] **Step 2: Both streak numbers**
+- [x] **Step 2: Both streak numbers**
 
 StudyGo's as the headline, ours beneath it, and the divergence made legible. When they disagree the screen must say why in plain language: *"StudyGo counts 13; 3 from exercises we can see. The difference is practice outside exercises — word lists, live battles."* Never one merged number; see `StreakStatus`.
 
-- [ ] **Step 3: Last-synced, honestly**
+- [x] **Step 3: Last-synced, honestly**
 
 Age of the newest observation, plus whether the last sync was `incomplete` or hit `sessionExpired`. A dashboard showing yesterday's numbers as though they were today's is the most damaging failure available here.
 
 **Verification:**
-- [ ] Widget tests for: no data, practised, not practised, stale sync, expired session
+- [x] Widget tests for: no data, practised, not practised, stale sync, expired session
 
 ---
 
 ### Task 3: Trends and the period switcher
 
-- [ ] **Step 1: Day / week / month switch** driving `MetricsEngine.report`.
-- [ ] **Step 2: Minutes and questions over the period**, with the previous-period comparison the report already carries ("18 minutes, down from 34").
-- [ ] **Step 3: Accuracy trend per subject.**
+- [x] **Step 1: Day / week / month switch** driving `MetricsEngine.report`.
+- [x] **Step 2: Minutes and questions over the period**, with the previous-period comparison the report already carries ("18 minutes, down from 34").
+- [x] **Step 3: Accuracy trend per subject.**
 
 `notEnoughData` must render as *"not enough practice to say"* — never as a flat line at zero, and never omitted silently. A parent must be able to tell "no trend" from "bad trend".
 
 **Verification:**
-- [ ] A subject with one attempt shows "not enough data", not a trend
-- [ ] A period with no predecessor shows no comparison, not "down 100%"
+- [x] A subject with one attempt shows "not enough data", not a trend
+- [x] A period with no predecessor shows no comparison, not "down 100%"
 
 ---
 
 ### Task 4: Weak spots and upcoming work
 
-- [ ] **Step 1: Weak spots**, ranked as layer 5 ranks them, showing topic, subject, and why it is listed (recent errors, or StudyGo's own `difficult` flag). **Topic titles only** — what the child typed never reaches a screen.
-- [ ] **Step 2: Upcoming lessons and suggested practice**, with days-until.
-- [ ] **Step 3: Empty states that say something useful** — "nothing flagged" beats a blank panel.
+- [x] **Step 1: Weak spots**, ranked as layer 5 ranks them, showing topic, subject, and why it is listed (recent errors, or StudyGo's own `difficult` flag). **Topic titles only** — what the child typed never reaches a screen.
+- [x] **Step 2: Upcoming lessons and suggested practice**, with days-until.
+- [x] **Step 3: Empty states that say something useful** — "nothing flagged" beats a blank panel.
 
 ---
 
 ### Task 5: Responsive layout, phone and laptop
 
-- [ ] **Step 1: One column on a narrow screen, two on a wide one.** The user asked for both; a phone layout stretched across a laptop is not "works on both".
-- [ ] **Step 2: Verify on macOS at several window widths, and on an Android emulator.**
+- [x] **Step 1: One column on a narrow screen, two on a wide one.** The user asked for both; a phone layout stretched across a laptop is not "works on both".
+- [x] **Step 2: Verify on macOS at several window widths, and on an Android emulator.**
 
 ---
 
 ### Task 6: Make it the home screen
 
-- [ ] **Step 1: Dashboard becomes the landing screen**; the debug shell moves behind a menu.
-- [ ] **Step 2: First-run path** — signed out, no data: explain the three steps rather than showing empty panels.
-- [ ] **Step 3: A sync control on the dashboard**, so the ordinary path is one tap.
+- [x] **Step 1: Dashboard becomes the landing screen**; the debug shell moves behind a menu.
+- [x] **Step 2: First-run path** — signed out, no data: explain the three steps rather than showing empty panels.
+- [x] **Step 3: A sync control on the dashboard**, so the ordinary path is one tap.
 
 **Verification:**
-- [ ] `flutter analyze` clean, full suite green, macOS and Android builds succeed
+- [x] `flutter analyze` clean, 547 tests green, macOS and Android builds succeed
 
 ---
 
