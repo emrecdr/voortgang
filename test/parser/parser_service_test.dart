@@ -1,0 +1,875 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart' as crypto;
+import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:studygo_tracker/api/endpoints.dart';
+import 'package:studygo_tracker/api/studygo_client.dart';
+import 'package:studygo_tracker/parser/events.dart';
+import 'package:studygo_tracker/parser/parser_service.dart';
+import 'package:studygo_tracker/parser/parsers.dart';
+import 'package:studygo_tracker/store/database.dart';
+
+/// Tests for the layer that turns stored snapshots into stored events, and can
+/// throw all of it away and rebuild it from `raw`.
+///
+/// The replay tests are the ones that matter. Everything else in this app is a
+/// convenience; replay is the promise spec §5.1 makes — *"a bug in an existing
+/// metric can be applied retroactively across all history"* — and a promise
+/// nothing tests is a hope. So the fixed-parser test below does the whole
+/// thing end to end: store a body, parse it with a parser that gets it wrong,
+/// fix the parser, replay, and assert the corrected events came out of a
+/// snapshot nobody touched.
+///
+/// The migration group lives here rather than in `test/store/database_test.dart`
+/// because Task 3 was told to add tables without editing existing tests, and a
+/// schema change with no migration test is how the first on-disk database gets
+/// destroyed. It builds a real v2 database with v2 DDL and opens v3 over it.
+///
+/// Nothing here touches the network.
+void main() {
+  // The migration group opens a second AppDatabase over its own executor, on
+  // purpose. Drift's warning is about two databases sharing one executor,
+  // which is not what happens here.
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+
+  late AppDatabase db;
+  late SnapshotStore store;
+  late ParsedEventStore events;
+
+  setUp(() {
+    db = AppDatabase.memory();
+    store = SnapshotStore(db);
+    events = ParsedEventStore(db);
+  });
+
+  tearDown(() => db.close());
+
+  // ---------------------------------------------------------------- helpers
+
+  /// Distinct from every timestamp inside the fixtures, so a test that
+  /// confused `observedAt` with a payload date could not pass.
+  final fetchedAt = DateTime.utc(2026, 8, 25, 12);
+
+  String fixture(String name) => File('test/fixtures/$name').readAsStringSync();
+
+  Future<int> record(
+    String endpoint,
+    String body, {
+    int status = 200,
+    DateTime? at,
+  }) =>
+      store.record(RawResponse(
+        endpoint: endpoint,
+        statusCode: status,
+        body: body,
+        fetchedAt: at ?? fetchedAt,
+      ));
+
+  const sampledExercise = 409016402;
+  final resultsEndpoint = Endpoints.exerciseResults(sampledExercise);
+  final questionsEndpoint = Endpoints.exerciseQuestions(sampledExercise);
+  final topicEndpoint = Endpoints.topic(1620);
+
+  /// A parser whose behaviour a test dictates, in the shape [SnapshotParser]
+  /// requires. This is how the "fix the parser and replay" test fixes a parser
+  /// without editing `parsers.dart` — which is the one file a replay test must
+  /// leave alone, because the whole claim is that the *stored bodies* are
+  /// enough.
+  SnapshotParser fake(ParseResult Function(String raw, DateTime at) body) =>
+      (raw, at, {required endpoint}) => body(raw, at);
+
+  ProfileSnapshot profile(int streak, DateTime at) => ProfileSnapshot(
+        userId: 1,
+        streakCount: streak,
+        streakActive: true,
+        formattedGrade: null,
+        observedAt: at,
+      );
+
+  // ------------------------------------------------------- schema migration
+
+  group('schema v2 -> v3', () {
+    /// Exactly the DDL drift emitted for schema 2, kept verbatim rather than
+    /// derived, so this test keeps describing v2 even after v3's definitions
+    /// move on. A migration test that built its "old" database from today's
+    /// table definitions would be asserting that today equals today.
+    const v2Ddl = [
+      'CREATE TABLE "snapshots" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, '
+          '"endpoint" TEXT NOT NULL, "sha256" TEXT NOT NULL, "raw" TEXT NOT NULL, '
+          '"first_fetched_at" INTEGER NOT NULL, '
+          '"topic_last_practiced_at" TEXT NULL GENERATED ALWAYS AS '
+          '(CASE WHEN json_valid("raw") THEN json_extract("raw", '
+          '\'\$.topic.last_practiced_at\') END) VIRTUAL, '
+          '"exercise_finished_at" TEXT NULL GENERATED ALWAYS AS '
+          '(CASE WHEN json_valid("raw") THEN json_extract("raw", '
+          '\'\$.exercise.finished_at\') END) VIRTUAL, '
+          'UNIQUE ("endpoint", "sha256"))',
+      'CREATE TABLE "observations" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, '
+          '"snapshot_id" INTEGER NOT NULL REFERENCES snapshots (id), '
+          '"status_code" INTEGER NOT NULL, "fetched_at" INTEGER NOT NULL)',
+      'CREATE TABLE "topic_states" ("topic_id" INTEGER NOT NULL, '
+          '"last_touched" INTEGER NOT NULL, "last_synced_at" INTEGER NOT NULL, '
+          'PRIMARY KEY ("topic_id"))',
+    ];
+
+    /// A database that really is at schema 2, with a row in it, opened as v3.
+    /// The v1 -> v2 migration was written against nothing (no v1 database had
+    /// ever reached a disk); this one is written against a database that
+    /// exists, because by Task 7 there will be one.
+    AppDatabase upgraded() => AppDatabase(NativeDatabase.memory(setup: (raw) {
+          for (final statement in v2Ddl) {
+            raw.execute(statement);
+          }
+          raw.execute(
+            "INSERT INTO snapshots (endpoint, sha256, raw, first_fetched_at) "
+            "VALUES ('/api/v3/get_user_data', 'abc', '{\"a\":1}', 1000)",
+          );
+          raw.execute(
+            'INSERT INTO observations (snapshot_id, status_code, fetched_at) '
+            'VALUES (1, 200, 1000)',
+          );
+          raw.userVersion = 2;
+        }));
+
+    test('creates the three new tables without touching the old data',
+        () async {
+      final migrated = upgraded();
+      addTearDown(migrated.close);
+
+      // Forces the migration: drift runs it lazily on first use.
+      expect(await migrated.select(migrated.parsedEvents).get(), isEmpty);
+      expect(await migrated.select(migrated.parseFailures).get(), isEmpty);
+      expect(await migrated.select(migrated.snapshotParses).get(), isEmpty);
+
+      final kept = await migrated.select(migrated.snapshots).getSingle();
+      expect(kept.raw, '{"a":1}',
+          reason: 'a migration that rewrote raw would break replay forever');
+      expect(await migrated.select(migrated.observations).get(), hasLength(1));
+    });
+
+    test('creates the indexes the new tables declare', () async {
+      final migrated = upgraded();
+      addTearDown(migrated.close);
+      await migrated.select(migrated.parsedEvents).get();
+
+      final rows = await migrated
+          .customSelect(
+              "SELECT name FROM sqlite_master WHERE type = 'index' "
+              "AND name LIKE 'parsed_events%'")
+          .get();
+      final names = rows.map((r) => r.read<String>('name')).toSet();
+
+      // Without these, every Phase 4 date-range query is a full scan of the
+      // largest table in the database. `createTable` does not create them —
+      // they are separate schema entities and a migration that forgot them
+      // would leave a fresh install faster than an upgraded one.
+      expect(names, contains('parsed_events_occurred_at'));
+      expect(names, contains('parsed_events_subject'));
+      expect(names, contains('parsed_events_snapshot'));
+    });
+
+    test('a fresh v3 database and a migrated one have the same schema',
+        () async {
+      final migrated = upgraded();
+      addTearDown(migrated.close);
+      await migrated.select(migrated.parsedEvents).get();
+
+      Future<List<String>> schemaOf(AppDatabase target) async {
+        final rows = await target
+            .customSelect(
+                "SELECT name, sql FROM sqlite_master WHERE sql IS NOT NULL "
+                'ORDER BY name')
+            .get();
+        return [
+          for (final row in rows)
+            '${row.read<String>('name')}: ${row.read<String>('sql')}'
+        ];
+      }
+
+      expect(await schemaOf(migrated), await schemaOf(db),
+          reason: 'an upgraded database that differs from a fresh one is a '
+              'bug that only ever reproduces on the machine you cannot debug');
+    });
+  });
+
+  // ------------------------------------------------------- version discipline
+
+  group('ParserVersion', () {
+    // Not a style check. `parseNew()` decides what to parse by asking which
+    // snapshots have no row at the *current* version, so a parser fix that
+    // does not come with a bump is a fix that never runs against the history
+    // it was written for: the events on disk stay wrong, silently and
+    // permanently.
+    //
+    // This test cannot tell a behavioural change from a reformat, and does not
+    // try to. It forces the question to be *asked*. If the change alters what
+    // a parser produces, bump `ParserVersion.current`; either way, paste the
+    // hash the failure prints into `expected` below to record that you looked.
+    test('is reconsidered whenever the parsing logic changes', () {
+      const expected =
+          '63e1bdf5d91f903984d13a16d7b8e14fdb02898553ce4ecc243212e2a4f0ff07';
+
+      const sources = ['lib/parser/parsers.dart', 'lib/parser/events.dart'];
+      final bytes = <int>[
+        for (final path in sources) ...File(path).readAsBytesSync(),
+      ];
+      final actual = crypto.sha256.convert(bytes).toString();
+
+      expect(actual, expected,
+          reason: '\n\n${sources.join(' and ')} changed.\n'
+              'If the change alters what a parser produces, bump '
+              'ParserVersion.current (currently ${ParserVersion.current}) so '
+              'the next parseNew() replays the history the fix was for.\n'
+              'Then set `expected` in this test to:\n  $actual\n');
+    });
+
+    test('is a positive integer, because zero reads as "unset"', () {
+      expect(ParserVersion.current, greaterThan(0));
+    });
+  });
+
+  // ------------------------------------------------------------------ codec
+
+  group('event storage', () {
+    /// One of every subtype. `StudyGoEvent` is sealed, so the codec's encode
+    /// side is exhaustive by compiler; this list is the decode side's
+    /// equivalent, and the count assertion below is what makes adding a
+    /// seventh event type fail here rather than silently skip it.
+    List<StudyGoEvent> oneOfEach(DateTime at) => [
+          ExerciseAttempt(
+            exerciseId: 1,
+            topicId: 2,
+            topicTitle: 'Breuken',
+            chapterId: null,
+            chapterTitle: null,
+            subjectId: 3,
+            subjectName: 'Wiskunde',
+            finishedAt: DateTime.utc(2026, 8, 23, 15, 59, 20),
+            elapsedSeconds: 248,
+            questionsTotal: 3,
+            correctCount: 2,
+            incorrectCount: 1,
+            percentage: 66,
+            localizedGrade: '7',
+            targetGrade: null,
+            observedAt: at,
+          ),
+          QuestionOutcome(
+            exerciseId: 1,
+            questionId: 9,
+            questionType: 'open',
+            title: 'Wat is 2/4 vereenvoudigd?',
+            wasCorrect: false,
+            wasSkipped: false,
+            givenAnswer: 'twee vierde',
+            expectedAnswer: '1/2',
+            observedAt: at,
+          ),
+          TopicSnapshot(
+            topicId: 1620,
+            title: 'Breuken',
+            subjectId: 3,
+            subjectName: 'Wiskunde',
+            bookName: null,
+            chapterId: 4,
+            chapterTitle: 'H1',
+            lastPracticedAt: DateTime.utc(2026, 8, 23, 15, 59, 20),
+            isDifficult: true,
+            timeEstimateSeconds: 600,
+            exerciseIds: const [1, 2, 3],
+            observedAt: at,
+          ),
+          profile(12, at),
+          PlannedLesson(
+            lessonId: 5,
+            scheduledLessonId: 6,
+            title: 'Bijles',
+            subjectId: 3,
+            subjectName: 'Wiskunde',
+            startTime: DateTime.utc(2026, 9, 1, 16),
+            isPlanned: true,
+            upcomingCount: 2,
+            observedAt: at,
+          ),
+          PracticeSuggestion(
+            topicId: 1620,
+            title: 'Breuken',
+            subjectId: 3,
+            subjectName: 'Wiskunde',
+            estimateMinutes: 10,
+            remainingMinutes: 4,
+            observedAt: at,
+          ),
+        ];
+
+    test('every event type survives a round trip through the database',
+        () async {
+      expect(oneOfEach(DateTime.utc(2026, 8, 25, 12)), hasLength(6),
+          reason: 'one per subtype of the sealed StudyGoEvent hierarchy');
+
+      final id = await record(Endpoints.userData, '{}');
+      // The expectation is built from the value the parser was handed, not
+      // from the UTC one this test stored. Those differ, and pinning the
+      // difference is the point: an event's `observedAt` is the snapshot's
+      // `firstFetchedAt`, which is a drift DateTimeColumn and therefore comes
+      // back in local time with the sub-second part gone. The codec is
+      // lossless; its *input* already was not, and every replay reproduces
+      // the same lossy value because the snapshot row never changes.
+      late DateTime handed;
+      final service = ParserService(
+        db,
+        parserFor: (_) => fake((_, at) {
+          handed = at;
+          return ParseResult(events: oneOfEach(at));
+        }),
+      );
+      await service.parseNew();
+
+      expect(await events.allEvents(), oneOfEach(handed),
+          reason: 'value equality, so this compares every field of every type');
+      expect(handed.toUtc(), fetchedAt);
+      expect(handed.isUtc, isFalse);
+      final rows = await db.select(db.parsedEvents).get();
+      expect(rows.map((r) => r.snapshotId), everyElement(id));
+    });
+
+    test('preserves a timestamp exactly, zone flag and microseconds included',
+        () async {
+      // The payload is JSON text, not a DateTimeColumn, and that is the
+      // point: drift stores a DateTimeColumn as unix *seconds* in local time,
+      // which would quietly turn StudyGo's `2026-08-23T15:59:20.123Z` into a
+      // local 15:59:20 and make a replay produce events unequal to the ones it
+      // replaced. `observedAt`'s own doc requires a replay to reproduce the
+      // original value; only the payload can.
+      final precise = DateTime.utc(2026, 8, 23, 15, 59, 20, 123, 456);
+      await record(Endpoints.userData, '{}');
+      final service = ParserService(
+        db,
+        parserFor: (_) =>
+            fake((_, _) => ParseResult(events: [profile(1, precise)])),
+      );
+      await service.parseNew();
+
+      final stored = (await events.allEvents()).single;
+      expect(stored.observedAt, precise);
+      expect(stored.observedAt.isUtc, isTrue);
+      expect(stored.observedAt.microsecond, 456);
+    });
+
+    test('promotes the time and subject a Phase 4 query filters on', () async {
+      await record(resultsEndpoint, fixture('exercise_results.json'));
+      await ParserService(db).parseNew();
+
+      final row = (await db.select(db.parsedEvents).get())
+          .firstWhere((r) => r.type == 'exerciseAttempt');
+      expect(row.occurredAt, isNotNull,
+          reason: "an attempt's own time is its finished_at");
+      expect(row.subjectId, isNotNull);
+    });
+
+    test('leaves occurredAt null for events that describe no moment', () async {
+      await record(Endpoints.userData, fixture('get_user_data.json'));
+      await ParserService(db).parseNew();
+
+      final row = (await db.select(db.parsedEvents).get()).single;
+      expect(row.type, 'profileSnapshot');
+      expect(row.occurredAt, isNull,
+          reason: 'a streak count happened at no particular time; a promoted '
+              'observedAt here would let a day bucket count it as practice');
+    });
+
+    test('eventsInRange returns a superset of the events in the range',
+        () async {
+      final at = DateTime.utc(2026, 8, 25, 12);
+      await record(Endpoints.userData, '{}');
+      await ParserService(
+        db,
+        parserFor: (_) => fake((_, _) => ParseResult(events: [
+              ExerciseAttempt(
+                exerciseId: 1,
+                topicId: 2,
+                topicTitle: 't',
+                chapterId: null,
+                chapterTitle: null,
+                subjectId: 3,
+                subjectName: 's',
+                finishedAt: DateTime.utc(2026, 8, 23, 15, 59, 20, 750),
+                elapsedSeconds: 1,
+                questionsTotal: 1,
+                correctCount: 1,
+                incorrectCount: 0,
+                percentage: 100,
+                localizedGrade: null,
+                targetGrade: null,
+                observedAt: at,
+              ),
+            ])),
+      ).parseNew();
+
+      // The promoted column truncates to whole seconds, so a range that ended
+      // exactly at the event's real time would miss it if the query were
+      // naive. The contract is "never drops a match", which is what makes it
+      // safe as a prefilter in front of Phase 4's exact bucketing.
+      final hit = await events.eventsInRange(
+        DateTime.utc(2026, 8, 23, 15, 59, 20, 750),
+        DateTime.utc(2026, 8, 23, 16),
+      );
+      expect(hit, hasLength(1));
+
+      final miss = await events.eventsInRange(
+        DateTime.utc(2026, 8, 24),
+        DateTime.utc(2026, 8, 25),
+      );
+      expect(miss, isEmpty);
+    });
+
+    test('never prints a child\'s answer, even as a whole row', () async {
+      await record(questionsEndpoint, fixture('exercise_questions.json'));
+      await ParserService(db).parseNew();
+
+      // Same rule `QuestionOutcome.toString()` follows and for the same
+      // reason: a toString ends up in a log line, a crash report or a pasted
+      // bug thread. The answers are *stored* — they are the difference
+      // between a units slip and a misunderstanding — but a row that printed
+      // them would smuggle them back out through the one path nobody reads.
+      final rows = await db.select(db.parsedEvents).get();
+      expect(rows, isNotEmpty);
+      for (final row in rows) {
+        expect(row.toString(), isNot(contains(row.payload)));
+        expect(row.toString(), contains('payload redacted'));
+      }
+    });
+  });
+
+  // --------------------------------------------------------------- parseNew
+
+  group('parseNew', () {
+    test('parses a stored snapshot into events tagged with their origin',
+        () async {
+      final id = await record(resultsEndpoint, fixture('exercise_results.json'));
+
+      final summary = await ParserService(db).parseNew();
+
+      expect(summary.snapshotsParsed, 1);
+      expect(summary.eventsWritten, 1);
+      expect(summary.failuresRecorded, 0);
+      expect(summary.wasReplay, isFalse);
+
+      final rows = await db.select(db.parsedEvents).get();
+      expect(rows.single.snapshotId, id);
+      expect(rows.single.parserVersion, ParserVersion.current);
+    });
+
+    test('takes observedAt from the snapshot, not from the clock', () async {
+      // The one property that makes a replay checkable: reparsing an old
+      // snapshot must reproduce its original observedAt. If the service
+      // stamped DateTime.now() instead, every replay would silently rewrite
+      // when the app learned things, and "what did we know, and when" would
+      // become unanswerable.
+      final fetched = DateTime.utc(2026, 7, 1, 8, 30);
+      await record(Endpoints.userData, fixture('get_user_data.json'),
+          at: fetched);
+      await ParserService(db).parseNew();
+
+      final event = (await events.allEvents()).single;
+      expect(event.observedAt.toUtc(), fetched,
+          reason: 'drift returns a stored DateTime in local time; the instant '
+              'is what must match');
+    });
+
+    test('is idempotent: a second run does nothing', () async {
+      await record(resultsEndpoint, fixture('exercise_results.json'));
+      await record(topicEndpoint, fixture('topic_detail.json'));
+      final service = ParserService(db);
+
+      final first = await service.parseNew();
+      final second = await service.parseNew();
+
+      expect(first.snapshotsParsed, 2);
+      expect(second.snapshotsParsed, 0);
+      expect(second.eventsWritten, 0);
+      expect(await db.select(db.parsedEvents).get(),
+          hasLength(first.eventsWritten));
+    });
+
+    test('parses only what is new on a later run', () async {
+      await record(resultsEndpoint, fixture('exercise_results.json'));
+      final service = ParserService(db);
+      await service.parseNew();
+
+      await record(topicEndpoint, fixture('topic_detail.json'));
+      final second = await service.parseNew();
+
+      expect(second.snapshotsParsed, 1);
+      expect(second.eventsWritten, greaterThan(0));
+    });
+
+    test('records a failure without losing the rest of the batch', () async {
+      await record(resultsEndpoint, '{"exercise": null}');
+      await record(topicEndpoint, fixture('topic_detail.json'));
+
+      final summary = await ParserService(db).parseNew();
+
+      expect(summary.snapshotsParsed, 2, reason: 'the batch did not abort');
+      expect(summary.failuresRecorded, greaterThan(0));
+      expect(summary.eventsWritten, greaterThan(0),
+          reason: 'the healthy snapshot still produced its events');
+    });
+
+    test('keeps the events beside a failure rather than discarding them',
+        () async {
+      // ParseResult's own doc: a failure does not invalidate the events next
+      // to it. A questions payload with one broken entry must still yield the
+      // outcomes it could read, or one bad record would erase an exercise.
+      await record(Endpoints.userData, '{}');
+      await ParserService(
+        db,
+        parserFor: (_) => fake((_, at) => ParseResult(
+              events: [profile(3, at)],
+              failures: const [
+                ParseFailure(
+                    endpoint: 'e', path: 'p', reason: 'expected int, got Null')
+              ],
+            )),
+      ).parseNew();
+
+      expect(await events.allEvents(), hasLength(1));
+      expect(await events.failures(), hasLength(1));
+    });
+
+    test('records the failure against the snapshot and version that produced it',
+        () async {
+      final id = await record(resultsEndpoint, '{"exercise": null}');
+      await ParserService(db).parseNew();
+
+      final failure = (await db.select(db.parseFailures).get()).first;
+      expect(failure.snapshotId, id);
+      expect(failure.parserVersion, ParserVersion.current);
+      expect(failure.path, isNotEmpty);
+      expect(failure.reason, isNotEmpty);
+    });
+
+    test('contains a parser that throws instead of letting it abort the batch',
+        () async {
+      await record(Endpoints.userData, '{}');
+      await record(topicEndpoint, fixture('topic_detail.json'));
+
+      final summary = await ParserService(
+        db,
+        parserFor: (endpoint) => endpoint == Endpoints.userData
+            ? fake((_, _) => throw StateError('boom'))
+            : Parsers.parserFor(endpoint),
+      ).parseNew();
+
+      expect(summary.snapshotsParsed, 2);
+      expect(summary.eventsWritten, greaterThan(0));
+      final failure =
+          (await events.failures()).firstWhere((f) => f.reason.contains('threw'));
+      expect(failure.reason, contains('StateError'));
+      expect(failure.reason, isNot(contains('boom')),
+          reason: "an exception's message can quote its input; jsonDecode's "
+              'FormatException does exactly that, and a truncated questions '
+              'body would carry the answers it was truncated inside');
+    });
+
+    test('records a body that is not JSON as a failure, never a crash',
+        () async {
+      // What a 401 actually returns. It reaches this layer only if it was
+      // stored under a 2xx, which is rare but not impossible; either way it
+      // must not throw.
+      await record(topicEndpoint, '<html><body>Unauthorized</body></html>');
+
+      final summary = await ParserService(db).parseNew();
+
+      expect(summary.failuresRecorded, greaterThan(0));
+      expect(summary.eventsWritten, 0);
+    });
+
+    test('never lets a payload value into a failure message', () async {
+      await record(questionsEndpoint,
+          jsonEncode({'questions': 'twee vierde, met een rest'}));
+
+      await ParserService(db).parseNew();
+
+      for (final failure in await events.failures()) {
+        expect(failure.reason, isNot(contains('twee vierde')));
+        expect(failure.reason, isNot(contains('rest')));
+        expect(failure.path, isNot(contains('twee vierde')));
+      }
+    });
+
+    test('records recent_items as parsed-with-nothing, not as a failure',
+        () async {
+      final id = await record(Endpoints.recentItems, fixture('recent_items.json'));
+
+      final summary = await ParserService(db).parseNew();
+
+      expect(summary.snapshotsParsed, 1);
+      expect(summary.eventsWritten, 0);
+      expect(summary.failuresRecorded, 0,
+          reason: 'a deliberate decision is not a defect, and recording it as '
+              'one would put a permanent entry on the debug screen every sync '
+              'and teach its reader that failures are noise');
+      final run = (await db.select(db.snapshotParses).get()).single;
+      expect(run.snapshotId, id);
+    });
+
+    test('records a failure for an endpoint nobody parses', () async {
+      // The other half of the same distinction: recent_items is a decision,
+      // an unrouted endpoint is a gap. A gap the app knows about is
+      // recoverable; one it does not is not.
+      await record('/api/v3/something_new', '{"a": 1}');
+
+      final summary = await ParserService(db).parseNew();
+
+      expect(summary.failuresRecorded, 1);
+      expect((await events.failures()).single.reason, contains('no parser'));
+    });
+
+    test('does not treat a body that never came back 2xx as a parse failure',
+        () async {
+      // The session expiring is not the parser being surprised. Observations
+      // already records the 401 with a status code and a time, which is a
+      // better answer to "why is there no data for that week" than a parse
+      // failure with a JSON path in it.
+      await record(topicEndpoint, '<html>Unauthorized</html>', status: 401);
+
+      final summary = await ParserService(db).parseNew();
+
+      expect(summary.snapshotsParsed, 1);
+      expect(summary.failuresRecorded, 0);
+      expect(summary.eventsWritten, 0);
+      expect(await db.select(db.snapshotParses).get(), hasLength(1),
+          reason: 'looked at and deliberately skipped, which is not the same '
+              'as never looked at');
+    });
+
+    test('re-parses everything after a version bump', () async {
+      await record(Endpoints.userData, '{}');
+      final parser = fake((_, at) => ParseResult(events: [profile(1, at)]));
+
+      await ParserService(db, version: 1, parserFor: (_) => parser).parseNew();
+      final bumped =
+          await ParserService(db, version: 2, parserFor: (_) => parser)
+              .parseNew();
+
+      expect(bumped.snapshotsParsed, 1);
+      expect(bumped.wasReplay, isTrue,
+          reason: 'a bump invalidates prior output, so the only correct '
+              'response is to rebuild it');
+      final rows = await db.select(db.parsedEvents).get();
+      expect(rows.map((r) => r.parserVersion).toSet(), {2},
+          reason: 'two versions of the same event in one table is how a '
+              'Phase 4 query that forgot a filter silently double-counts');
+    });
+
+    test('re-attempts a snapshot that failed, after a version bump', () async {
+      // The whole reason failures are versioned. The bump may be precisely the
+      // fix for them, and a service that remembered "this one is broken"
+      // would make the fix unreachable.
+      await record(Endpoints.userData, '{}');
+
+      final broken = fake((_, _) => ParseResult(
+            events: const [],
+            failures: const [
+              ParseFailure(endpoint: 'e', path: 'streak', reason: 'missing')
+            ],
+          ));
+      await ParserService(db, version: 1, parserFor: (_) => broken).parseNew();
+      expect(await events.failures(), hasLength(1));
+
+      final fixed = fake((_, at) => ParseResult(events: [profile(9, at)]));
+      await ParserService(db, version: 2, parserFor: (_) => fixed).parseNew();
+
+      expect(await events.failures(), isEmpty);
+      expect((await events.allEvents()).single,
+          isA<ProfileSnapshot>().having((p) => p.streakCount, 'streak', 9));
+    });
+
+    test('counts events by type for the debug screen', () async {
+      await record(resultsEndpoint, fixture('exercise_results.json'));
+      await record(questionsEndpoint, fixture('exercise_questions.json'));
+      await ParserService(db).parseNew();
+
+      final counts = await events.countsByType();
+      expect(counts['exerciseAttempt'], 1);
+      expect(counts['questionOutcome'], greaterThan(0));
+    });
+
+    test('parses a corpus larger than one chunk', () async {
+      // The chunking is the part that only breaks at scale, so the test has to
+      // cross a boundary rather than assert the constant.
+      for (var i = 0; i < ParserService.chunkSize * 2 + 3; i++) {
+        await record(Endpoints.topic(i), '{"n": $i}');
+      }
+      final service = ParserService(
+        db,
+        parserFor: (_) => fake((_, at) => ParseResult(events: [profile(1, at)])),
+      );
+
+      final summary = await service.parseNew();
+
+      expect(summary.snapshotsParsed, ParserService.chunkSize * 2 + 3);
+      expect(await service.parseNew(),
+          isA<ParseRunSummary>().having((s) => s.snapshotsParsed, 'parsed', 0));
+    });
+  });
+
+  // -------------------------------------------------------------- replayAll
+
+  group('replayAll', () {
+    test('rebuilds every event from raw, discarding what was there', () async {
+      await record(resultsEndpoint, fixture('exercise_results.json'));
+      final service = ParserService(db);
+      await service.parseNew();
+      final before = await events.allEvents();
+
+      final summary = await service.replayAll();
+
+      expect(summary.wasReplay, isTrue);
+      expect(summary.snapshotsParsed, 1);
+      expect(await events.allEvents(), before,
+          reason: 'the same raw and the same parser must give the same events');
+      expect(await db.select(db.parsedEvents).get(), hasLength(before.length),
+          reason: 'rebuilt, not appended to');
+    });
+
+    test('a parser fix reaches history, from unchanged snapshots', () async {
+      // The claim spec §5.1 makes, tested end to end. Nothing between the
+      // store and the assertion touches `raw`.
+      await record(Endpoints.userData, '{"user": {"streak": 12}}');
+
+      final buggy = fake((raw, at) => ParseResult(events: [profile(0, at)]));
+      await ParserService(db, version: 1, parserFor: (_) => buggy).parseNew();
+      expect(
+          (await events.allEvents()).single,
+          isA<ProfileSnapshot>()
+              .having((p) => p.streakCount, 'streak', 0)); // wrong, on disk
+
+      final fixed = fake((raw, at) {
+        final body = jsonDecode(raw) as Map<String, Object?>;
+        final user = body['user']! as Map<String, Object?>;
+        return ParseResult(events: [profile(user['streak']! as int, at)]);
+      });
+      final replay =
+          await ParserService(db, version: 2, parserFor: (_) => fixed)
+              .replayAll();
+
+      expect(replay.snapshotsParsed, 1);
+      expect(
+          (await events.allEvents()).single,
+          isA<ProfileSnapshot>().having((p) => p.streakCount, 'streak', 12),
+          reason: 'the corrected value was recoverable from raw alone');
+    });
+
+    test('never mutates a snapshot', () async {
+      // Not a formality. Replay is only possible because `raw` is what
+      // StudyGo sent; a service that normalised or restamped it while
+      // reparsing would destroy the evidence on the first run and nobody
+      // would find out until the second.
+      await record(resultsEndpoint, fixture('exercise_results.json'));
+      await record(questionsEndpoint, fixture('exercise_questions.json'));
+      final before = await db.select(db.snapshots).get();
+      final observations = await db.select(db.observations).get();
+
+      final service = ParserService(db);
+      await service.parseNew();
+      await service.replayAll();
+      await service.replayAll();
+
+      expect(await db.select(db.snapshots).get(), before);
+      expect(await db.select(db.observations).get(), observations);
+    });
+
+    test('is repeatable: two replays produce the same events', () async {
+      await record(topicEndpoint, fixture('topic_detail.json'));
+      final service = ParserService(db);
+
+      await service.replayAll();
+      final first = await events.allEvents();
+      await service.replayAll();
+
+      expect(await events.allEvents(), first);
+    });
+
+    test('leaves the previous derivation intact when it is interrupted',
+        () async {
+      // Replay starts by throwing away everything it is about to rebuild. If
+      // that were not atomic, a crash halfway would leave the app with a
+      // partial history and no way to know it — worse than the stale-but-
+      // complete state it started from. Hence one transaction.
+      await record(Endpoints.userData, '{}');
+      await record(topicEndpoint, fixture('topic_detail.json'));
+      await record(resultsEndpoint, fixture('exercise_results.json'));
+      await ParserService(db).parseNew();
+      final before = await events.allEvents();
+      expect(before, isNotEmpty);
+
+      var calls = 0;
+      final crashing = ParserService(db, parserFor: (endpoint) {
+        // Thrown by the *lookup*, not by a parser: a registry that cannot
+        // answer is a broken program, not a surprising payload, and the
+        // totality guarantee is about payloads.
+        if (++calls > 1) throw StateError('interrupted');
+        return Parsers.parserFor(endpoint);
+      });
+
+      await expectLater(crashing.replayAll(), throwsStateError);
+
+      expect(await events.allEvents(), before,
+          reason: 'rolled back to the complete previous derivation');
+    });
+
+    test('rebuilds from an empty database without complaint', () async {
+      final summary = await ParserService(db).replayAll();
+      expect(summary.snapshotsParsed, 0);
+      expect(summary.eventsWritten, 0);
+    });
+
+    test('crosses a chunk boundary inside one transaction', () async {
+      for (var i = 0; i < ParserService.chunkSize + 5; i++) {
+        await record(Endpoints.topic(i), '{"n": $i}');
+      }
+      final service = ParserService(
+        db,
+        parserFor: (_) => fake((_, at) => ParseResult(events: [profile(1, at)])),
+      );
+
+      final summary = await service.replayAll();
+
+      expect(summary.snapshotsParsed, ParserService.chunkSize + 5);
+      expect(await db.select(db.parsedEvents).get(),
+          hasLength(ParserService.chunkSize + 5));
+    });
+  });
+
+  // ------------------------------------------------------- the real fixtures
+
+  group('against the real captures', () {
+    test('every fixture endpoint parses without a failure', () async {
+      final pairs = {
+        Endpoints.userData: 'get_user_data.json',
+        Endpoints.itemsOverview: 'items_overview.json',
+        Endpoints.scheduledLessons: 'scheduled_lessons.json',
+        Endpoints.recentItems: 'recent_items.json',
+        topicEndpoint: 'topic_detail.json',
+        resultsEndpoint: 'exercise_results.json',
+        questionsEndpoint: 'exercise_questions.json',
+      };
+      for (final entry in pairs.entries) {
+        await record(entry.key, fixture(entry.value));
+      }
+
+      final summary = await ParserService(db).parseNew();
+
+      expect(summary.snapshotsParsed, pairs.length);
+      expect(await events.failures(), isEmpty,
+          reason: 'the fixtures are real responses; a failure here means the '
+              'parser and the capture disagree');
+      expect(summary.eventsWritten, greaterThan(pairs.length));
+    });
+  });
+}

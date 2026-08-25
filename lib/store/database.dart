@@ -99,6 +99,204 @@ class TopicStates extends Table {
   Set<Column> get primaryKey => {topicId};
 }
 
+/// Typed events derived from [Snapshots], one row per event.
+///
+/// **This table is derived data and is therefore disposable.** Everything in
+/// it can be rebuilt by reparsing [Snapshots.raw], which is exactly what
+/// `ParserService.replayAll()` does and exactly what spec §5.1 promises: a
+/// parser bug is fixable retroactively across all history rather than baked
+/// into the past forever. Nothing may ever be stored *only* here.
+///
+/// ## Why one table with a discriminator rather than one table per event type
+///
+/// Six typed tables would give typed columns and a foreign key per id, and
+/// they were rejected for three reasons that all come from what Phase 4
+/// actually does with this data.
+///
+/// - Phase 4's headline metrics do not respect type boundaries. "Practised
+///   today" and "streak" are defined over *any* activity event, so the query
+///   underneath them is a date-range scan across the whole event stream. Over
+///   six tables that is a six-way UNION that has to be rewritten every time a
+///   seventh event type appears; over one table it is one indexed range scan.
+/// - A seventh event type is a migration here and six-plus-one migrations
+///   there. `events.dart` is a sealed hierarchy precisely so that adding a
+///   type is a compile error everywhere it matters — the schema should not be
+///   the one place it is also a schema change.
+/// - Phase 4 is specified as *pure functions over events*, which means it
+///   reads events into memory and computes there. The database's job is to
+///   select the right rows, not to compute over their fields, so per-field
+///   columns would buy query power nobody is going to use.
+///
+/// ## What [payload] is, and what the other columns are not
+///
+/// [payload] is the event, JSON-encoded, and it is the only authority. The
+/// columns beside it are *projections* promoted out of it so that the two
+/// selections Phase 4 needs — a date range and a subject — are index seeks
+/// rather than a scan that decodes every row. They are lossy on purpose: a
+/// `DateTimeColumn` is unix **seconds** in local time, so a promoted
+/// timestamp has lost its sub-second part and its UTC flag, while the copy
+/// inside [payload] has not. Anything comparing instants must read the
+/// payload; the columns are for narrowing, and `ParsedEventStore.eventsInRange`
+/// widens its bounds by a second so that narrowing can never *drop* a match.
+///
+/// The projections are written from Dart rather than declared as generated
+/// columns like [Snapshots.topicLastPracticedAt], because a generated column
+/// would extract an ISO-8601 *string* out of the JSON while drift reads a
+/// `DateTimeColumn` as an integer — the column would be unreadable through
+/// its own accessor. The generated-column trick fits a foreign payload whose
+/// shape we do not control; here we write the payload, so we write the
+/// projection too.
+@UseRowClass(ParsedEventRow)
+@TableIndex(name: 'parsed_events_occurred_at', columns: {#occurredAt})
+@TableIndex(name: 'parsed_events_subject', columns: {#subjectId})
+@TableIndex(name: 'parsed_events_snapshot', columns: {#snapshotId})
+class ParsedEvents extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// The snapshot this event was read out of. **This is what makes replay
+  /// possible** — without it a reparse cannot find its input, and an event
+  /// that cannot be traced to a body is an assertion with no evidence behind
+  /// it.
+  IntColumn get snapshotId => integer().references(Snapshots, #id)();
+
+  /// The parser version that produced this row. Rows of another version are
+  /// stale by definition; see [SnapshotParses] for the invariant that keeps
+  /// this table single-versioned and why mixing two would be worse than
+  /// useless.
+  IntColumn get parserVersion => integer()();
+
+  /// Which subtype of `StudyGoEvent` [payload] holds, as the name of the
+  /// codec's enum case — `exerciseAttempt`, `questionOutcome`, and so on.
+  ///
+  /// These strings are an on-disk format. Renaming one without a replay
+  /// leaves rows nothing can decode, which is why the codec's test pins the
+  /// exact set rather than deriving it.
+  TextColumn get type => text()();
+
+  /// The event's *own* time, where the event has one: an attempt's
+  /// `finishedAt`, a topic's `lastPracticedAt`, a lesson's `startTime`.
+  ///
+  /// Null is not "unknown", it is "this kind of event describes no moment" —
+  /// a streak count and a practice suggestion happened at no particular time,
+  /// and a question outcome's time belongs to the attempt that contains it.
+  /// Flattening those into `observedAt` would let a Phase 4 day bucket count
+  /// the fetch as if it were the practice.
+  DateTimeColumn get occurredAt => dateTime().nullable()();
+
+  /// The subject this event belongs to, where it names one.
+  ///
+  /// **Null does not mean "no subject".** `QuestionOutcome` carries no subject
+  /// id at all — its subject is its exercise's — so a query that filtered on
+  /// this column alone would silently exclude every answered question from a
+  /// per-subject accuracy figure. The column narrows; it does not classify.
+  IntColumn get subjectId => integer().nullable()();
+
+  /// The whole event as JSON. The authority for every field, including the
+  /// ones promoted above.
+  TextColumn get payload => text()();
+}
+
+/// Everything a parse met and could not turn into an event.
+///
+/// Recorded and versioned for the same reason the events are. A snapshot that
+/// failed at version 1 must be retried at version 2, because the bump may be
+/// precisely the fix for it; a service that remembered "this one is broken"
+/// without remembering *which parser* thought so would make its own fix
+/// unreachable.
+///
+/// [endpoint] duplicates the snapshot's, deliberately. It is the value the
+/// parser recorded in its `ParseFailure`, and keeping it means the debug
+/// screen can list failures without a join. Neither form can carry a
+/// credential: StudyGo authenticates by header.
+///
+/// No column ever holds a value from the payload — see `ParseFailure`, whose
+/// three fields these mirror exactly.
+///
+/// Renamed away from drift's default `ParseFailure` because that is the name
+/// of the parser's own in-memory failure type, and `parser_service.dart` has
+/// to hold both at once: one is what a parser returned, the other is what was
+/// written down about it.
+@DataClassName('StoredParseFailure')
+class ParseFailures extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get snapshotId => integer().references(Snapshots, #id)();
+  IntColumn get parserVersion => integer()();
+  TextColumn get endpoint => text()();
+  TextColumn get path => text()();
+  TextColumn get reason => text()();
+}
+
+/// One row per (snapshot, parser version): proof that this snapshot was looked
+/// at by this parser.
+///
+/// The table exists because "has this been parsed" cannot be answered from
+/// [ParsedEvents]. A snapshot that legitimately yields nothing — an empty
+/// `to_practice` array, a `recent_items` body nobody parses, a body that never
+/// came back 2xx — produces no event and no failure, and without a row here
+/// `parseNew()` would reparse it on every single run. Idempotency is this
+/// table.
+///
+/// It is also the retry mechanism, for free. `parseNew()` looks for snapshots
+/// with no row *at the current version*, so bumping the version makes every
+/// row stale and every snapshot unparsed again, failures included. No separate
+/// invalidation step, and nothing to forget.
+///
+/// **Invariant: all three derived tables hold exactly one parser version at a
+/// time.** `ParserService` maintains it by rebuilding rather than accumulating
+/// when the version changes. Keeping several versions would mean every Phase 4
+/// query needed a version filter, and a query that forgot one would not fail —
+/// it would double-count, quietly, which is the failure mode this whole design
+/// exists to avoid.
+class SnapshotParses extends Table {
+  IntColumn get snapshotId => integer().references(Snapshots, #id)();
+  IntColumn get parserVersion => integer()();
+  DateTimeColumn get parsedAt => dateTime()();
+  IntColumn get eventCount => integer()();
+  IntColumn get failureCount => integer()();
+
+  @override
+  Set<Column> get primaryKey => {snapshotId, parserVersion};
+}
+
+/// A [ParsedEvents] row, with a `toString` that will not read a child's
+/// answers out loud.
+///
+/// The only reason this class is hand-written instead of generated. Drift's
+/// generated data classes print every column, and [ParsedEvents.payload]
+/// holds, among other things, the free text a child typed into an exercise.
+/// `QuestionOutcome.toString()` already redacts exactly that, for exactly this
+/// reason — a `toString` ends up in a log line, a crash report or a pasted bug
+/// thread — and a row class that printed the same text would reintroduce it
+/// one layer down, on the paths nobody reads.
+///
+/// The answers are still *stored*: they are the difference between a units
+/// slip and a misunderstanding, which is the whole point of collecting them.
+/// Storing and printing are different acts.
+class ParsedEventRow {
+  final int id;
+  final int snapshotId;
+  final int parserVersion;
+  final String type;
+  final DateTime? occurredAt;
+  final int? subjectId;
+  final String payload;
+
+  const ParsedEventRow({
+    required this.id,
+    required this.snapshotId,
+    required this.parserVersion,
+    required this.type,
+    required this.occurredAt,
+    required this.subjectId,
+    required this.payload,
+  });
+
+  @override
+  String toString() => 'ParsedEventRow(id: $id, snapshotId: $snapshotId, '
+      'parserVersion: $parserVersion, type: $type, occurredAt: $occurredAt, '
+      'subjectId: $subjectId, payload redacted)';
+}
+
 /// `json_extract(source, path)`, yielding null instead of raising when
 /// [source] does not hold JSON. See [Snapshots.topicLastPracticedAt] for why
 /// the guard is load-bearing.
@@ -114,7 +312,14 @@ Expression<String> _jsonOrNull(Expression<String> source, String path) =>
       ),
     ]);
 
-@DriftDatabase(tables: [Snapshots, Observations, TopicStates])
+@DriftDatabase(tables: [
+  Snapshots,
+  Observations,
+  TopicStates,
+  ParsedEvents,
+  ParseFailures,
+  SnapshotParses,
+])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
@@ -123,20 +328,34 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
-  /// v1 → v2 adds [TopicStates].
+  /// v1 → v2 adds [TopicStates]. v2 → v3 adds the three derived tables.
   ///
-  /// No v1 database has ever reached a disk — every opener so far is
-  /// `AppDatabase.memory()` — so this migration has nothing to run against
-  /// today. It is written anyway because the alternative is a bare version
-  /// bump that works only for as long as that stays true, and the first
-  /// on-disk database will be opened by Task 7, not by a test that would
-  /// catch the omission.
+  /// No v1 database ever reached a disk — every opener up to Task 7 was
+  /// `AppDatabase.memory()` — so that step still has nothing to run against.
+  /// It is kept anyway because the alternative is a bare version bump that
+  /// works only for as long as that stays true.
+  ///
+  /// The v3 step is different: Task 7 opens a real file, so by the time
+  /// anyone runs this there will be a v2 database on a disk with a history in
+  /// it that cannot be re-fetched. `test/parser/parser_service_test.dart`
+  /// therefore builds an actual v2 database from v2 DDL, upgrades it, and
+  /// asserts both that the old rows survived and that the upgraded schema is
+  /// identical to a fresh one — including the indexes, which `createTable`
+  /// does not create and which a migration is very easy to forget.
   @override
   MigrationStrategy get migration => MigrationStrategy(
         onUpgrade: (m, from, to) async {
           if (from < 2) await m.createTable(topicStates);
+          if (from < 3) {
+            await m.createTable(parsedEvents);
+            await m.createTable(parseFailures);
+            await m.createTable(snapshotParses);
+            await m.createIndex(parsedEventsOccurredAt);
+            await m.createIndex(parsedEventsSubject);
+            await m.createIndex(parsedEventsSnapshot);
+          }
         },
       );
 }

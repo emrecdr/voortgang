@@ -1024,12 +1024,1139 @@ class TopicStatesCompanion extends UpdateCompanion<TopicState> {
   }
 }
 
+class $ParsedEventsTable extends ParsedEvents
+    with TableInfo<$ParsedEventsTable, ParsedEventRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ParsedEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _snapshotIdMeta = const VerificationMeta(
+    'snapshotId',
+  );
+  @override
+  late final GeneratedColumn<int> snapshotId = GeneratedColumn<int>(
+    'snapshot_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES snapshots (id)',
+    ),
+  );
+  static const VerificationMeta _parserVersionMeta = const VerificationMeta(
+    'parserVersion',
+  );
+  @override
+  late final GeneratedColumn<int> parserVersion = GeneratedColumn<int>(
+    'parser_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _typeMeta = const VerificationMeta('type');
+  @override
+  late final GeneratedColumn<String> type = GeneratedColumn<String>(
+    'type',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _occurredAtMeta = const VerificationMeta(
+    'occurredAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> occurredAt = GeneratedColumn<DateTime>(
+    'occurred_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _subjectIdMeta = const VerificationMeta(
+    'subjectId',
+  );
+  @override
+  late final GeneratedColumn<int> subjectId = GeneratedColumn<int>(
+    'subject_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _payloadMeta = const VerificationMeta(
+    'payload',
+  );
+  @override
+  late final GeneratedColumn<String> payload = GeneratedColumn<String>(
+    'payload',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    snapshotId,
+    parserVersion,
+    type,
+    occurredAt,
+    subjectId,
+    payload,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'parsed_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ParsedEventRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('snapshot_id')) {
+      context.handle(
+        _snapshotIdMeta,
+        snapshotId.isAcceptableOrUnknown(data['snapshot_id']!, _snapshotIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_snapshotIdMeta);
+    }
+    if (data.containsKey('parser_version')) {
+      context.handle(
+        _parserVersionMeta,
+        parserVersion.isAcceptableOrUnknown(
+          data['parser_version']!,
+          _parserVersionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_parserVersionMeta);
+    }
+    if (data.containsKey('type')) {
+      context.handle(
+        _typeMeta,
+        type.isAcceptableOrUnknown(data['type']!, _typeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_typeMeta);
+    }
+    if (data.containsKey('occurred_at')) {
+      context.handle(
+        _occurredAtMeta,
+        occurredAt.isAcceptableOrUnknown(data['occurred_at']!, _occurredAtMeta),
+      );
+    }
+    if (data.containsKey('subject_id')) {
+      context.handle(
+        _subjectIdMeta,
+        subjectId.isAcceptableOrUnknown(data['subject_id']!, _subjectIdMeta),
+      );
+    }
+    if (data.containsKey('payload')) {
+      context.handle(
+        _payloadMeta,
+        payload.isAcceptableOrUnknown(data['payload']!, _payloadMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_payloadMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ParsedEventRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ParsedEventRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      snapshotId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}snapshot_id'],
+      )!,
+      parserVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}parser_version'],
+      )!,
+      type: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}type'],
+      )!,
+      occurredAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}occurred_at'],
+      ),
+      subjectId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}subject_id'],
+      ),
+      payload: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}payload'],
+      )!,
+    );
+  }
+
+  @override
+  $ParsedEventsTable createAlias(String alias) {
+    return $ParsedEventsTable(attachedDatabase, alias);
+  }
+}
+
+class ParsedEventsCompanion extends UpdateCompanion<ParsedEventRow> {
+  final Value<int> id;
+  final Value<int> snapshotId;
+  final Value<int> parserVersion;
+  final Value<String> type;
+  final Value<DateTime?> occurredAt;
+  final Value<int?> subjectId;
+  final Value<String> payload;
+  const ParsedEventsCompanion({
+    this.id = const Value.absent(),
+    this.snapshotId = const Value.absent(),
+    this.parserVersion = const Value.absent(),
+    this.type = const Value.absent(),
+    this.occurredAt = const Value.absent(),
+    this.subjectId = const Value.absent(),
+    this.payload = const Value.absent(),
+  });
+  ParsedEventsCompanion.insert({
+    this.id = const Value.absent(),
+    required int snapshotId,
+    required int parserVersion,
+    required String type,
+    this.occurredAt = const Value.absent(),
+    this.subjectId = const Value.absent(),
+    required String payload,
+  }) : snapshotId = Value(snapshotId),
+       parserVersion = Value(parserVersion),
+       type = Value(type),
+       payload = Value(payload);
+  static Insertable<ParsedEventRow> custom({
+    Expression<int>? id,
+    Expression<int>? snapshotId,
+    Expression<int>? parserVersion,
+    Expression<String>? type,
+    Expression<DateTime>? occurredAt,
+    Expression<int>? subjectId,
+    Expression<String>? payload,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (snapshotId != null) 'snapshot_id': snapshotId,
+      if (parserVersion != null) 'parser_version': parserVersion,
+      if (type != null) 'type': type,
+      if (occurredAt != null) 'occurred_at': occurredAt,
+      if (subjectId != null) 'subject_id': subjectId,
+      if (payload != null) 'payload': payload,
+    });
+  }
+
+  ParsedEventsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? snapshotId,
+    Value<int>? parserVersion,
+    Value<String>? type,
+    Value<DateTime?>? occurredAt,
+    Value<int?>? subjectId,
+    Value<String>? payload,
+  }) {
+    return ParsedEventsCompanion(
+      id: id ?? this.id,
+      snapshotId: snapshotId ?? this.snapshotId,
+      parserVersion: parserVersion ?? this.parserVersion,
+      type: type ?? this.type,
+      occurredAt: occurredAt ?? this.occurredAt,
+      subjectId: subjectId ?? this.subjectId,
+      payload: payload ?? this.payload,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (snapshotId.present) {
+      map['snapshot_id'] = Variable<int>(snapshotId.value);
+    }
+    if (parserVersion.present) {
+      map['parser_version'] = Variable<int>(parserVersion.value);
+    }
+    if (type.present) {
+      map['type'] = Variable<String>(type.value);
+    }
+    if (occurredAt.present) {
+      map['occurred_at'] = Variable<DateTime>(occurredAt.value);
+    }
+    if (subjectId.present) {
+      map['subject_id'] = Variable<int>(subjectId.value);
+    }
+    if (payload.present) {
+      map['payload'] = Variable<String>(payload.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ParsedEventsCompanion(')
+          ..write('id: $id, ')
+          ..write('snapshotId: $snapshotId, ')
+          ..write('parserVersion: $parserVersion, ')
+          ..write('type: $type, ')
+          ..write('occurredAt: $occurredAt, ')
+          ..write('subjectId: $subjectId, ')
+          ..write('payload: $payload')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ParseFailuresTable extends ParseFailures
+    with TableInfo<$ParseFailuresTable, StoredParseFailure> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ParseFailuresTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _snapshotIdMeta = const VerificationMeta(
+    'snapshotId',
+  );
+  @override
+  late final GeneratedColumn<int> snapshotId = GeneratedColumn<int>(
+    'snapshot_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES snapshots (id)',
+    ),
+  );
+  static const VerificationMeta _parserVersionMeta = const VerificationMeta(
+    'parserVersion',
+  );
+  @override
+  late final GeneratedColumn<int> parserVersion = GeneratedColumn<int>(
+    'parser_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endpointMeta = const VerificationMeta(
+    'endpoint',
+  );
+  @override
+  late final GeneratedColumn<String> endpoint = GeneratedColumn<String>(
+    'endpoint',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _pathMeta = const VerificationMeta('path');
+  @override
+  late final GeneratedColumn<String> path = GeneratedColumn<String>(
+    'path',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _reasonMeta = const VerificationMeta('reason');
+  @override
+  late final GeneratedColumn<String> reason = GeneratedColumn<String>(
+    'reason',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    snapshotId,
+    parserVersion,
+    endpoint,
+    path,
+    reason,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'parse_failures';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<StoredParseFailure> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('snapshot_id')) {
+      context.handle(
+        _snapshotIdMeta,
+        snapshotId.isAcceptableOrUnknown(data['snapshot_id']!, _snapshotIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_snapshotIdMeta);
+    }
+    if (data.containsKey('parser_version')) {
+      context.handle(
+        _parserVersionMeta,
+        parserVersion.isAcceptableOrUnknown(
+          data['parser_version']!,
+          _parserVersionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_parserVersionMeta);
+    }
+    if (data.containsKey('endpoint')) {
+      context.handle(
+        _endpointMeta,
+        endpoint.isAcceptableOrUnknown(data['endpoint']!, _endpointMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_endpointMeta);
+    }
+    if (data.containsKey('path')) {
+      context.handle(
+        _pathMeta,
+        path.isAcceptableOrUnknown(data['path']!, _pathMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_pathMeta);
+    }
+    if (data.containsKey('reason')) {
+      context.handle(
+        _reasonMeta,
+        reason.isAcceptableOrUnknown(data['reason']!, _reasonMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reasonMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  StoredParseFailure map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return StoredParseFailure(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      snapshotId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}snapshot_id'],
+      )!,
+      parserVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}parser_version'],
+      )!,
+      endpoint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}endpoint'],
+      )!,
+      path: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}path'],
+      )!,
+      reason: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}reason'],
+      )!,
+    );
+  }
+
+  @override
+  $ParseFailuresTable createAlias(String alias) {
+    return $ParseFailuresTable(attachedDatabase, alias);
+  }
+}
+
+class StoredParseFailure extends DataClass
+    implements Insertable<StoredParseFailure> {
+  final int id;
+  final int snapshotId;
+  final int parserVersion;
+  final String endpoint;
+  final String path;
+  final String reason;
+  const StoredParseFailure({
+    required this.id,
+    required this.snapshotId,
+    required this.parserVersion,
+    required this.endpoint,
+    required this.path,
+    required this.reason,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['snapshot_id'] = Variable<int>(snapshotId);
+    map['parser_version'] = Variable<int>(parserVersion);
+    map['endpoint'] = Variable<String>(endpoint);
+    map['path'] = Variable<String>(path);
+    map['reason'] = Variable<String>(reason);
+    return map;
+  }
+
+  ParseFailuresCompanion toCompanion(bool nullToAbsent) {
+    return ParseFailuresCompanion(
+      id: Value(id),
+      snapshotId: Value(snapshotId),
+      parserVersion: Value(parserVersion),
+      endpoint: Value(endpoint),
+      path: Value(path),
+      reason: Value(reason),
+    );
+  }
+
+  factory StoredParseFailure.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return StoredParseFailure(
+      id: serializer.fromJson<int>(json['id']),
+      snapshotId: serializer.fromJson<int>(json['snapshotId']),
+      parserVersion: serializer.fromJson<int>(json['parserVersion']),
+      endpoint: serializer.fromJson<String>(json['endpoint']),
+      path: serializer.fromJson<String>(json['path']),
+      reason: serializer.fromJson<String>(json['reason']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'snapshotId': serializer.toJson<int>(snapshotId),
+      'parserVersion': serializer.toJson<int>(parserVersion),
+      'endpoint': serializer.toJson<String>(endpoint),
+      'path': serializer.toJson<String>(path),
+      'reason': serializer.toJson<String>(reason),
+    };
+  }
+
+  StoredParseFailure copyWith({
+    int? id,
+    int? snapshotId,
+    int? parserVersion,
+    String? endpoint,
+    String? path,
+    String? reason,
+  }) => StoredParseFailure(
+    id: id ?? this.id,
+    snapshotId: snapshotId ?? this.snapshotId,
+    parserVersion: parserVersion ?? this.parserVersion,
+    endpoint: endpoint ?? this.endpoint,
+    path: path ?? this.path,
+    reason: reason ?? this.reason,
+  );
+  StoredParseFailure copyWithCompanion(ParseFailuresCompanion data) {
+    return StoredParseFailure(
+      id: data.id.present ? data.id.value : this.id,
+      snapshotId: data.snapshotId.present
+          ? data.snapshotId.value
+          : this.snapshotId,
+      parserVersion: data.parserVersion.present
+          ? data.parserVersion.value
+          : this.parserVersion,
+      endpoint: data.endpoint.present ? data.endpoint.value : this.endpoint,
+      path: data.path.present ? data.path.value : this.path,
+      reason: data.reason.present ? data.reason.value : this.reason,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('StoredParseFailure(')
+          ..write('id: $id, ')
+          ..write('snapshotId: $snapshotId, ')
+          ..write('parserVersion: $parserVersion, ')
+          ..write('endpoint: $endpoint, ')
+          ..write('path: $path, ')
+          ..write('reason: $reason')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, snapshotId, parserVersion, endpoint, path, reason);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is StoredParseFailure &&
+          other.id == this.id &&
+          other.snapshotId == this.snapshotId &&
+          other.parserVersion == this.parserVersion &&
+          other.endpoint == this.endpoint &&
+          other.path == this.path &&
+          other.reason == this.reason);
+}
+
+class ParseFailuresCompanion extends UpdateCompanion<StoredParseFailure> {
+  final Value<int> id;
+  final Value<int> snapshotId;
+  final Value<int> parserVersion;
+  final Value<String> endpoint;
+  final Value<String> path;
+  final Value<String> reason;
+  const ParseFailuresCompanion({
+    this.id = const Value.absent(),
+    this.snapshotId = const Value.absent(),
+    this.parserVersion = const Value.absent(),
+    this.endpoint = const Value.absent(),
+    this.path = const Value.absent(),
+    this.reason = const Value.absent(),
+  });
+  ParseFailuresCompanion.insert({
+    this.id = const Value.absent(),
+    required int snapshotId,
+    required int parserVersion,
+    required String endpoint,
+    required String path,
+    required String reason,
+  }) : snapshotId = Value(snapshotId),
+       parserVersion = Value(parserVersion),
+       endpoint = Value(endpoint),
+       path = Value(path),
+       reason = Value(reason);
+  static Insertable<StoredParseFailure> custom({
+    Expression<int>? id,
+    Expression<int>? snapshotId,
+    Expression<int>? parserVersion,
+    Expression<String>? endpoint,
+    Expression<String>? path,
+    Expression<String>? reason,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (snapshotId != null) 'snapshot_id': snapshotId,
+      if (parserVersion != null) 'parser_version': parserVersion,
+      if (endpoint != null) 'endpoint': endpoint,
+      if (path != null) 'path': path,
+      if (reason != null) 'reason': reason,
+    });
+  }
+
+  ParseFailuresCompanion copyWith({
+    Value<int>? id,
+    Value<int>? snapshotId,
+    Value<int>? parserVersion,
+    Value<String>? endpoint,
+    Value<String>? path,
+    Value<String>? reason,
+  }) {
+    return ParseFailuresCompanion(
+      id: id ?? this.id,
+      snapshotId: snapshotId ?? this.snapshotId,
+      parserVersion: parserVersion ?? this.parserVersion,
+      endpoint: endpoint ?? this.endpoint,
+      path: path ?? this.path,
+      reason: reason ?? this.reason,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (snapshotId.present) {
+      map['snapshot_id'] = Variable<int>(snapshotId.value);
+    }
+    if (parserVersion.present) {
+      map['parser_version'] = Variable<int>(parserVersion.value);
+    }
+    if (endpoint.present) {
+      map['endpoint'] = Variable<String>(endpoint.value);
+    }
+    if (path.present) {
+      map['path'] = Variable<String>(path.value);
+    }
+    if (reason.present) {
+      map['reason'] = Variable<String>(reason.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ParseFailuresCompanion(')
+          ..write('id: $id, ')
+          ..write('snapshotId: $snapshotId, ')
+          ..write('parserVersion: $parserVersion, ')
+          ..write('endpoint: $endpoint, ')
+          ..write('path: $path, ')
+          ..write('reason: $reason')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SnapshotParsesTable extends SnapshotParses
+    with TableInfo<$SnapshotParsesTable, SnapshotParse> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SnapshotParsesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _snapshotIdMeta = const VerificationMeta(
+    'snapshotId',
+  );
+  @override
+  late final GeneratedColumn<int> snapshotId = GeneratedColumn<int>(
+    'snapshot_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES snapshots (id)',
+    ),
+  );
+  static const VerificationMeta _parserVersionMeta = const VerificationMeta(
+    'parserVersion',
+  );
+  @override
+  late final GeneratedColumn<int> parserVersion = GeneratedColumn<int>(
+    'parser_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _parsedAtMeta = const VerificationMeta(
+    'parsedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> parsedAt = GeneratedColumn<DateTime>(
+    'parsed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _eventCountMeta = const VerificationMeta(
+    'eventCount',
+  );
+  @override
+  late final GeneratedColumn<int> eventCount = GeneratedColumn<int>(
+    'event_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _failureCountMeta = const VerificationMeta(
+    'failureCount',
+  );
+  @override
+  late final GeneratedColumn<int> failureCount = GeneratedColumn<int>(
+    'failure_count',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    snapshotId,
+    parserVersion,
+    parsedAt,
+    eventCount,
+    failureCount,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'snapshot_parses';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SnapshotParse> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('snapshot_id')) {
+      context.handle(
+        _snapshotIdMeta,
+        snapshotId.isAcceptableOrUnknown(data['snapshot_id']!, _snapshotIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_snapshotIdMeta);
+    }
+    if (data.containsKey('parser_version')) {
+      context.handle(
+        _parserVersionMeta,
+        parserVersion.isAcceptableOrUnknown(
+          data['parser_version']!,
+          _parserVersionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_parserVersionMeta);
+    }
+    if (data.containsKey('parsed_at')) {
+      context.handle(
+        _parsedAtMeta,
+        parsedAt.isAcceptableOrUnknown(data['parsed_at']!, _parsedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_parsedAtMeta);
+    }
+    if (data.containsKey('event_count')) {
+      context.handle(
+        _eventCountMeta,
+        eventCount.isAcceptableOrUnknown(data['event_count']!, _eventCountMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_eventCountMeta);
+    }
+    if (data.containsKey('failure_count')) {
+      context.handle(
+        _failureCountMeta,
+        failureCount.isAcceptableOrUnknown(
+          data['failure_count']!,
+          _failureCountMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_failureCountMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {snapshotId, parserVersion};
+  @override
+  SnapshotParse map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SnapshotParse(
+      snapshotId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}snapshot_id'],
+      )!,
+      parserVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}parser_version'],
+      )!,
+      parsedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}parsed_at'],
+      )!,
+      eventCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}event_count'],
+      )!,
+      failureCount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}failure_count'],
+      )!,
+    );
+  }
+
+  @override
+  $SnapshotParsesTable createAlias(String alias) {
+    return $SnapshotParsesTable(attachedDatabase, alias);
+  }
+}
+
+class SnapshotParse extends DataClass implements Insertable<SnapshotParse> {
+  final int snapshotId;
+  final int parserVersion;
+  final DateTime parsedAt;
+  final int eventCount;
+  final int failureCount;
+  const SnapshotParse({
+    required this.snapshotId,
+    required this.parserVersion,
+    required this.parsedAt,
+    required this.eventCount,
+    required this.failureCount,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['snapshot_id'] = Variable<int>(snapshotId);
+    map['parser_version'] = Variable<int>(parserVersion);
+    map['parsed_at'] = Variable<DateTime>(parsedAt);
+    map['event_count'] = Variable<int>(eventCount);
+    map['failure_count'] = Variable<int>(failureCount);
+    return map;
+  }
+
+  SnapshotParsesCompanion toCompanion(bool nullToAbsent) {
+    return SnapshotParsesCompanion(
+      snapshotId: Value(snapshotId),
+      parserVersion: Value(parserVersion),
+      parsedAt: Value(parsedAt),
+      eventCount: Value(eventCount),
+      failureCount: Value(failureCount),
+    );
+  }
+
+  factory SnapshotParse.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SnapshotParse(
+      snapshotId: serializer.fromJson<int>(json['snapshotId']),
+      parserVersion: serializer.fromJson<int>(json['parserVersion']),
+      parsedAt: serializer.fromJson<DateTime>(json['parsedAt']),
+      eventCount: serializer.fromJson<int>(json['eventCount']),
+      failureCount: serializer.fromJson<int>(json['failureCount']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'snapshotId': serializer.toJson<int>(snapshotId),
+      'parserVersion': serializer.toJson<int>(parserVersion),
+      'parsedAt': serializer.toJson<DateTime>(parsedAt),
+      'eventCount': serializer.toJson<int>(eventCount),
+      'failureCount': serializer.toJson<int>(failureCount),
+    };
+  }
+
+  SnapshotParse copyWith({
+    int? snapshotId,
+    int? parserVersion,
+    DateTime? parsedAt,
+    int? eventCount,
+    int? failureCount,
+  }) => SnapshotParse(
+    snapshotId: snapshotId ?? this.snapshotId,
+    parserVersion: parserVersion ?? this.parserVersion,
+    parsedAt: parsedAt ?? this.parsedAt,
+    eventCount: eventCount ?? this.eventCount,
+    failureCount: failureCount ?? this.failureCount,
+  );
+  SnapshotParse copyWithCompanion(SnapshotParsesCompanion data) {
+    return SnapshotParse(
+      snapshotId: data.snapshotId.present
+          ? data.snapshotId.value
+          : this.snapshotId,
+      parserVersion: data.parserVersion.present
+          ? data.parserVersion.value
+          : this.parserVersion,
+      parsedAt: data.parsedAt.present ? data.parsedAt.value : this.parsedAt,
+      eventCount: data.eventCount.present
+          ? data.eventCount.value
+          : this.eventCount,
+      failureCount: data.failureCount.present
+          ? data.failureCount.value
+          : this.failureCount,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SnapshotParse(')
+          ..write('snapshotId: $snapshotId, ')
+          ..write('parserVersion: $parserVersion, ')
+          ..write('parsedAt: $parsedAt, ')
+          ..write('eventCount: $eventCount, ')
+          ..write('failureCount: $failureCount')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    snapshotId,
+    parserVersion,
+    parsedAt,
+    eventCount,
+    failureCount,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SnapshotParse &&
+          other.snapshotId == this.snapshotId &&
+          other.parserVersion == this.parserVersion &&
+          other.parsedAt == this.parsedAt &&
+          other.eventCount == this.eventCount &&
+          other.failureCount == this.failureCount);
+}
+
+class SnapshotParsesCompanion extends UpdateCompanion<SnapshotParse> {
+  final Value<int> snapshotId;
+  final Value<int> parserVersion;
+  final Value<DateTime> parsedAt;
+  final Value<int> eventCount;
+  final Value<int> failureCount;
+  final Value<int> rowid;
+  const SnapshotParsesCompanion({
+    this.snapshotId = const Value.absent(),
+    this.parserVersion = const Value.absent(),
+    this.parsedAt = const Value.absent(),
+    this.eventCount = const Value.absent(),
+    this.failureCount = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SnapshotParsesCompanion.insert({
+    required int snapshotId,
+    required int parserVersion,
+    required DateTime parsedAt,
+    required int eventCount,
+    required int failureCount,
+    this.rowid = const Value.absent(),
+  }) : snapshotId = Value(snapshotId),
+       parserVersion = Value(parserVersion),
+       parsedAt = Value(parsedAt),
+       eventCount = Value(eventCount),
+       failureCount = Value(failureCount);
+  static Insertable<SnapshotParse> custom({
+    Expression<int>? snapshotId,
+    Expression<int>? parserVersion,
+    Expression<DateTime>? parsedAt,
+    Expression<int>? eventCount,
+    Expression<int>? failureCount,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (snapshotId != null) 'snapshot_id': snapshotId,
+      if (parserVersion != null) 'parser_version': parserVersion,
+      if (parsedAt != null) 'parsed_at': parsedAt,
+      if (eventCount != null) 'event_count': eventCount,
+      if (failureCount != null) 'failure_count': failureCount,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SnapshotParsesCompanion copyWith({
+    Value<int>? snapshotId,
+    Value<int>? parserVersion,
+    Value<DateTime>? parsedAt,
+    Value<int>? eventCount,
+    Value<int>? failureCount,
+    Value<int>? rowid,
+  }) {
+    return SnapshotParsesCompanion(
+      snapshotId: snapshotId ?? this.snapshotId,
+      parserVersion: parserVersion ?? this.parserVersion,
+      parsedAt: parsedAt ?? this.parsedAt,
+      eventCount: eventCount ?? this.eventCount,
+      failureCount: failureCount ?? this.failureCount,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (snapshotId.present) {
+      map['snapshot_id'] = Variable<int>(snapshotId.value);
+    }
+    if (parserVersion.present) {
+      map['parser_version'] = Variable<int>(parserVersion.value);
+    }
+    if (parsedAt.present) {
+      map['parsed_at'] = Variable<DateTime>(parsedAt.value);
+    }
+    if (eventCount.present) {
+      map['event_count'] = Variable<int>(eventCount.value);
+    }
+    if (failureCount.present) {
+      map['failure_count'] = Variable<int>(failureCount.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SnapshotParsesCompanion(')
+          ..write('snapshotId: $snapshotId, ')
+          ..write('parserVersion: $parserVersion, ')
+          ..write('parsedAt: $parsedAt, ')
+          ..write('eventCount: $eventCount, ')
+          ..write('failureCount: $failureCount, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $SnapshotsTable snapshots = $SnapshotsTable(this);
   late final $ObservationsTable observations = $ObservationsTable(this);
   late final $TopicStatesTable topicStates = $TopicStatesTable(this);
+  late final $ParsedEventsTable parsedEvents = $ParsedEventsTable(this);
+  late final $ParseFailuresTable parseFailures = $ParseFailuresTable(this);
+  late final $SnapshotParsesTable snapshotParses = $SnapshotParsesTable(this);
+  late final Index parsedEventsOccurredAt = Index(
+    'parsed_events_occurred_at',
+    'CREATE INDEX parsed_events_occurred_at ON parsed_events (occurred_at)',
+  );
+  late final Index parsedEventsSubject = Index(
+    'parsed_events_subject',
+    'CREATE INDEX parsed_events_subject ON parsed_events (subject_id)',
+  );
+  late final Index parsedEventsSnapshot = Index(
+    'parsed_events_snapshot',
+    'CREATE INDEX parsed_events_snapshot ON parsed_events (snapshot_id)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1038,6 +2165,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     snapshots,
     observations,
     topicStates,
+    parsedEvents,
+    parseFailures,
+    snapshotParses,
+    parsedEventsOccurredAt,
+    parsedEventsSubject,
+    parsedEventsSnapshot,
   ];
 }
 
@@ -1075,6 +2208,60 @@ final class $$SnapshotsTableReferences
     ).filter((f) => f.snapshotId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_observationsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$ParsedEventsTable, List<ParsedEventRow>>
+  _parsedEventsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.parsedEvents,
+    aliasName: 'snapshots__id__parsed_events__snapshot_id',
+  );
+
+  $$ParsedEventsTableProcessedTableManager get parsedEventsRefs {
+    final manager = $$ParsedEventsTableTableManager(
+      $_db,
+      $_db.parsedEvents,
+    ).filter((f) => f.snapshotId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_parsedEventsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$ParseFailuresTable, List<StoredParseFailure>>
+  _parseFailuresRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.parseFailures,
+    aliasName: 'snapshots__id__parse_failures__snapshot_id',
+  );
+
+  $$ParseFailuresTableProcessedTableManager get parseFailuresRefs {
+    final manager = $$ParseFailuresTableTableManager(
+      $_db,
+      $_db.parseFailures,
+    ).filter((f) => f.snapshotId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_parseFailuresRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$SnapshotParsesTable, List<SnapshotParse>>
+  _snapshotParsesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.snapshotParses,
+    aliasName: 'snapshots__id__snapshot_parses__snapshot_id',
+  );
+
+  $$SnapshotParsesTableProcessedTableManager get snapshotParsesRefs {
+    final manager = $$SnapshotParsesTableTableManager(
+      $_db,
+      $_db.snapshotParses,
+    ).filter((f) => f.snapshotId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_snapshotParsesRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -1141,6 +2328,81 @@ class $$SnapshotsTableFilterComposer
           }) => $$ObservationsTableFilterComposer(
             $db: $db,
             $table: $db.observations,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> parsedEventsRefs(
+    Expression<bool> Function($$ParsedEventsTableFilterComposer f) f,
+  ) {
+    final $$ParsedEventsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.parsedEvents,
+      getReferencedColumn: (t) => t.snapshotId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ParsedEventsTableFilterComposer(
+            $db: $db,
+            $table: $db.parsedEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> parseFailuresRefs(
+    Expression<bool> Function($$ParseFailuresTableFilterComposer f) f,
+  ) {
+    final $$ParseFailuresTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.parseFailures,
+      getReferencedColumn: (t) => t.snapshotId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ParseFailuresTableFilterComposer(
+            $db: $db,
+            $table: $db.parseFailures,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> snapshotParsesRefs(
+    Expression<bool> Function($$SnapshotParsesTableFilterComposer f) f,
+  ) {
+    final $$SnapshotParsesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.snapshotParses,
+      getReferencedColumn: (t) => t.snapshotId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SnapshotParsesTableFilterComposer(
+            $db: $db,
+            $table: $db.snapshotParses,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -1256,6 +2518,81 @@ class $$SnapshotsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> parsedEventsRefs<T extends Object>(
+    Expression<T> Function($$ParsedEventsTableAnnotationComposer a) f,
+  ) {
+    final $$ParsedEventsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.parsedEvents,
+      getReferencedColumn: (t) => t.snapshotId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ParsedEventsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.parsedEvents,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> parseFailuresRefs<T extends Object>(
+    Expression<T> Function($$ParseFailuresTableAnnotationComposer a) f,
+  ) {
+    final $$ParseFailuresTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.parseFailures,
+      getReferencedColumn: (t) => t.snapshotId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ParseFailuresTableAnnotationComposer(
+            $db: $db,
+            $table: $db.parseFailures,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> snapshotParsesRefs<T extends Object>(
+    Expression<T> Function($$SnapshotParsesTableAnnotationComposer a) f,
+  ) {
+    final $$SnapshotParsesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.snapshotParses,
+      getReferencedColumn: (t) => t.snapshotId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SnapshotParsesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.snapshotParses,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SnapshotsTableTableManager
@@ -1271,7 +2608,12 @@ class $$SnapshotsTableTableManager
           $$SnapshotsTableUpdateCompanionBuilder,
           (Snapshot, $$SnapshotsTableReferences),
           Snapshot,
-          PrefetchHooks Function({bool observationsRefs})
+          PrefetchHooks Function({
+            bool observationsRefs,
+            bool parsedEventsRefs,
+            bool parseFailuresRefs,
+            bool snapshotParsesRefs,
+          })
         > {
   $$SnapshotsTableTableManager(_$AppDatabase db, $SnapshotsTable table)
     : super(
@@ -1320,36 +2662,112 @@ class $$SnapshotsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({observationsRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (observationsRefs) db.observations],
-              addJoins: null,
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (observationsRefs)
-                    await $_getPrefetchedData<
-                      Snapshot,
-                      $SnapshotsTable,
-                      Observation
-                    >(
-                      currentTable: table,
-                      referencedTable: $$SnapshotsTableReferences
-                          ._observationsRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$SnapshotsTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).observationsRefs,
-                      referencedItemsForCurrentItem: (item, referencedItems) =>
-                          referencedItems.where((e) => e.snapshotId == item.id),
-                      typedResults: items,
-                    ),
-                ];
+          prefetchHooksCallback:
+              ({
+                observationsRefs = false,
+                parsedEventsRefs = false,
+                parseFailuresRefs = false,
+                snapshotParsesRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (observationsRefs) db.observations,
+                    if (parsedEventsRefs) db.parsedEvents,
+                    if (parseFailuresRefs) db.parseFailures,
+                    if (snapshotParsesRefs) db.snapshotParses,
+                  ],
+                  addJoins: null,
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (observationsRefs)
+                        await $_getPrefetchedData<
+                          Snapshot,
+                          $SnapshotsTable,
+                          Observation
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SnapshotsTableReferences
+                              ._observationsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SnapshotsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).observationsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.snapshotId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (parsedEventsRefs)
+                        await $_getPrefetchedData<
+                          Snapshot,
+                          $SnapshotsTable,
+                          ParsedEventRow
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SnapshotsTableReferences
+                              ._parsedEventsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SnapshotsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).parsedEventsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.snapshotId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (parseFailuresRefs)
+                        await $_getPrefetchedData<
+                          Snapshot,
+                          $SnapshotsTable,
+                          StoredParseFailure
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SnapshotsTableReferences
+                              ._parseFailuresRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SnapshotsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).parseFailuresRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.snapshotId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (snapshotParsesRefs)
+                        await $_getPrefetchedData<
+                          Snapshot,
+                          $SnapshotsTable,
+                          SnapshotParse
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SnapshotsTableReferences
+                              ._snapshotParsesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SnapshotsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).snapshotParsesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.snapshotId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -1366,7 +2784,12 @@ typedef $$SnapshotsTableProcessedTableManager =
       $$SnapshotsTableUpdateCompanionBuilder,
       (Snapshot, $$SnapshotsTableReferences),
       Snapshot,
-      PrefetchHooks Function({bool observationsRefs})
+      PrefetchHooks Function({
+        bool observationsRefs,
+        bool parsedEventsRefs,
+        bool parseFailuresRefs,
+        bool snapshotParsesRefs,
+      })
     >;
 typedef $$ObservationsTableCreateCompanionBuilder =
     ObservationsCompanion Function({
@@ -1822,6 +3245,1026 @@ typedef $$TopicStatesTableProcessedTableManager =
       TopicState,
       PrefetchHooks Function()
     >;
+typedef $$ParsedEventsTableCreateCompanionBuilder =
+    ParsedEventsCompanion Function({
+      Value<int> id,
+      required int snapshotId,
+      required int parserVersion,
+      required String type,
+      Value<DateTime?> occurredAt,
+      Value<int?> subjectId,
+      required String payload,
+    });
+typedef $$ParsedEventsTableUpdateCompanionBuilder =
+    ParsedEventsCompanion Function({
+      Value<int> id,
+      Value<int> snapshotId,
+      Value<int> parserVersion,
+      Value<String> type,
+      Value<DateTime?> occurredAt,
+      Value<int?> subjectId,
+      Value<String> payload,
+    });
+
+final class $$ParsedEventsTableReferences
+    extends BaseReferences<_$AppDatabase, $ParsedEventsTable, ParsedEventRow> {
+  $$ParsedEventsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $SnapshotsTable _snapshotIdTable(_$AppDatabase db) =>
+      db.snapshots.createAlias('parsed_events__snapshot_id__snapshots__id');
+
+  $$SnapshotsTableProcessedTableManager get snapshotId {
+    final $_column = $_itemColumn<int>('snapshot_id')!;
+
+    final manager = $$SnapshotsTableTableManager(
+      $_db,
+      $_db.snapshots,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_snapshotIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ParsedEventsTableFilterComposer
+    extends Composer<_$AppDatabase, $ParsedEventsTable> {
+  $$ParsedEventsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get parserVersion => $composableBuilder(
+    column: $table.parserVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get subjectId => $composableBuilder(
+    column: $table.subjectId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SnapshotsTableFilterComposer get snapshotId {
+    final $$SnapshotsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.snapshotId,
+      referencedTable: $db.snapshots,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SnapshotsTableFilterComposer(
+            $db: $db,
+            $table: $db.snapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ParsedEventsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ParsedEventsTable> {
+  $$ParsedEventsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get parserVersion => $composableBuilder(
+    column: $table.parserVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get type => $composableBuilder(
+    column: $table.type,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get subjectId => $composableBuilder(
+    column: $table.subjectId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get payload => $composableBuilder(
+    column: $table.payload,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SnapshotsTableOrderingComposer get snapshotId {
+    final $$SnapshotsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.snapshotId,
+      referencedTable: $db.snapshots,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SnapshotsTableOrderingComposer(
+            $db: $db,
+            $table: $db.snapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ParsedEventsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ParsedEventsTable> {
+  $$ParsedEventsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get parserVersion => $composableBuilder(
+    column: $table.parserVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get type =>
+      $composableBuilder(column: $table.type, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get occurredAt => $composableBuilder(
+    column: $table.occurredAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get subjectId =>
+      $composableBuilder(column: $table.subjectId, builder: (column) => column);
+
+  GeneratedColumn<String> get payload =>
+      $composableBuilder(column: $table.payload, builder: (column) => column);
+
+  $$SnapshotsTableAnnotationComposer get snapshotId {
+    final $$SnapshotsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.snapshotId,
+      referencedTable: $db.snapshots,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SnapshotsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.snapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ParsedEventsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ParsedEventsTable,
+          ParsedEventRow,
+          $$ParsedEventsTableFilterComposer,
+          $$ParsedEventsTableOrderingComposer,
+          $$ParsedEventsTableAnnotationComposer,
+          $$ParsedEventsTableCreateCompanionBuilder,
+          $$ParsedEventsTableUpdateCompanionBuilder,
+          (ParsedEventRow, $$ParsedEventsTableReferences),
+          ParsedEventRow,
+          PrefetchHooks Function({bool snapshotId})
+        > {
+  $$ParsedEventsTableTableManager(_$AppDatabase db, $ParsedEventsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ParsedEventsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ParsedEventsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ParsedEventsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> snapshotId = const Value.absent(),
+                Value<int> parserVersion = const Value.absent(),
+                Value<String> type = const Value.absent(),
+                Value<DateTime?> occurredAt = const Value.absent(),
+                Value<int?> subjectId = const Value.absent(),
+                Value<String> payload = const Value.absent(),
+              }) => ParsedEventsCompanion(
+                id: id,
+                snapshotId: snapshotId,
+                parserVersion: parserVersion,
+                type: type,
+                occurredAt: occurredAt,
+                subjectId: subjectId,
+                payload: payload,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int snapshotId,
+                required int parserVersion,
+                required String type,
+                Value<DateTime?> occurredAt = const Value.absent(),
+                Value<int?> subjectId = const Value.absent(),
+                required String payload,
+              }) => ParsedEventsCompanion.insert(
+                id: id,
+                snapshotId: snapshotId,
+                parserVersion: parserVersion,
+                type: type,
+                occurredAt: occurredAt,
+                subjectId: subjectId,
+                payload: payload,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$ParsedEventsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({snapshotId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (snapshotId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.snapshotId,
+                                referencedTable: $$ParsedEventsTableReferences
+                                    ._snapshotIdTable(db),
+                                referencedColumn: $$ParsedEventsTableReferences
+                                    ._snapshotIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ParsedEventsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ParsedEventsTable,
+      ParsedEventRow,
+      $$ParsedEventsTableFilterComposer,
+      $$ParsedEventsTableOrderingComposer,
+      $$ParsedEventsTableAnnotationComposer,
+      $$ParsedEventsTableCreateCompanionBuilder,
+      $$ParsedEventsTableUpdateCompanionBuilder,
+      (ParsedEventRow, $$ParsedEventsTableReferences),
+      ParsedEventRow,
+      PrefetchHooks Function({bool snapshotId})
+    >;
+typedef $$ParseFailuresTableCreateCompanionBuilder =
+    ParseFailuresCompanion Function({
+      Value<int> id,
+      required int snapshotId,
+      required int parserVersion,
+      required String endpoint,
+      required String path,
+      required String reason,
+    });
+typedef $$ParseFailuresTableUpdateCompanionBuilder =
+    ParseFailuresCompanion Function({
+      Value<int> id,
+      Value<int> snapshotId,
+      Value<int> parserVersion,
+      Value<String> endpoint,
+      Value<String> path,
+      Value<String> reason,
+    });
+
+final class $$ParseFailuresTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $ParseFailuresTable, StoredParseFailure> {
+  $$ParseFailuresTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SnapshotsTable _snapshotIdTable(_$AppDatabase db) =>
+      db.snapshots.createAlias('parse_failures__snapshot_id__snapshots__id');
+
+  $$SnapshotsTableProcessedTableManager get snapshotId {
+    final $_column = $_itemColumn<int>('snapshot_id')!;
+
+    final manager = $$SnapshotsTableTableManager(
+      $_db,
+      $_db.snapshots,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_snapshotIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ParseFailuresTableFilterComposer
+    extends Composer<_$AppDatabase, $ParseFailuresTable> {
+  $$ParseFailuresTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get parserVersion => $composableBuilder(
+    column: $table.parserVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get endpoint => $composableBuilder(
+    column: $table.endpoint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SnapshotsTableFilterComposer get snapshotId {
+    final $$SnapshotsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.snapshotId,
+      referencedTable: $db.snapshots,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SnapshotsTableFilterComposer(
+            $db: $db,
+            $table: $db.snapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ParseFailuresTableOrderingComposer
+    extends Composer<_$AppDatabase, $ParseFailuresTable> {
+  $$ParseFailuresTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get parserVersion => $composableBuilder(
+    column: $table.parserVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get endpoint => $composableBuilder(
+    column: $table.endpoint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get path => $composableBuilder(
+    column: $table.path,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get reason => $composableBuilder(
+    column: $table.reason,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SnapshotsTableOrderingComposer get snapshotId {
+    final $$SnapshotsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.snapshotId,
+      referencedTable: $db.snapshots,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SnapshotsTableOrderingComposer(
+            $db: $db,
+            $table: $db.snapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ParseFailuresTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ParseFailuresTable> {
+  $$ParseFailuresTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get parserVersion => $composableBuilder(
+    column: $table.parserVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get endpoint =>
+      $composableBuilder(column: $table.endpoint, builder: (column) => column);
+
+  GeneratedColumn<String> get path =>
+      $composableBuilder(column: $table.path, builder: (column) => column);
+
+  GeneratedColumn<String> get reason =>
+      $composableBuilder(column: $table.reason, builder: (column) => column);
+
+  $$SnapshotsTableAnnotationComposer get snapshotId {
+    final $$SnapshotsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.snapshotId,
+      referencedTable: $db.snapshots,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SnapshotsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.snapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ParseFailuresTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ParseFailuresTable,
+          StoredParseFailure,
+          $$ParseFailuresTableFilterComposer,
+          $$ParseFailuresTableOrderingComposer,
+          $$ParseFailuresTableAnnotationComposer,
+          $$ParseFailuresTableCreateCompanionBuilder,
+          $$ParseFailuresTableUpdateCompanionBuilder,
+          (StoredParseFailure, $$ParseFailuresTableReferences),
+          StoredParseFailure,
+          PrefetchHooks Function({bool snapshotId})
+        > {
+  $$ParseFailuresTableTableManager(_$AppDatabase db, $ParseFailuresTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ParseFailuresTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ParseFailuresTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ParseFailuresTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> snapshotId = const Value.absent(),
+                Value<int> parserVersion = const Value.absent(),
+                Value<String> endpoint = const Value.absent(),
+                Value<String> path = const Value.absent(),
+                Value<String> reason = const Value.absent(),
+              }) => ParseFailuresCompanion(
+                id: id,
+                snapshotId: snapshotId,
+                parserVersion: parserVersion,
+                endpoint: endpoint,
+                path: path,
+                reason: reason,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int snapshotId,
+                required int parserVersion,
+                required String endpoint,
+                required String path,
+                required String reason,
+              }) => ParseFailuresCompanion.insert(
+                id: id,
+                snapshotId: snapshotId,
+                parserVersion: parserVersion,
+                endpoint: endpoint,
+                path: path,
+                reason: reason,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$ParseFailuresTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({snapshotId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (snapshotId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.snapshotId,
+                                referencedTable: $$ParseFailuresTableReferences
+                                    ._snapshotIdTable(db),
+                                referencedColumn: $$ParseFailuresTableReferences
+                                    ._snapshotIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ParseFailuresTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ParseFailuresTable,
+      StoredParseFailure,
+      $$ParseFailuresTableFilterComposer,
+      $$ParseFailuresTableOrderingComposer,
+      $$ParseFailuresTableAnnotationComposer,
+      $$ParseFailuresTableCreateCompanionBuilder,
+      $$ParseFailuresTableUpdateCompanionBuilder,
+      (StoredParseFailure, $$ParseFailuresTableReferences),
+      StoredParseFailure,
+      PrefetchHooks Function({bool snapshotId})
+    >;
+typedef $$SnapshotParsesTableCreateCompanionBuilder =
+    SnapshotParsesCompanion Function({
+      required int snapshotId,
+      required int parserVersion,
+      required DateTime parsedAt,
+      required int eventCount,
+      required int failureCount,
+      Value<int> rowid,
+    });
+typedef $$SnapshotParsesTableUpdateCompanionBuilder =
+    SnapshotParsesCompanion Function({
+      Value<int> snapshotId,
+      Value<int> parserVersion,
+      Value<DateTime> parsedAt,
+      Value<int> eventCount,
+      Value<int> failureCount,
+      Value<int> rowid,
+    });
+
+final class $$SnapshotParsesTableReferences
+    extends BaseReferences<_$AppDatabase, $SnapshotParsesTable, SnapshotParse> {
+  $$SnapshotParsesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SnapshotsTable _snapshotIdTable(_$AppDatabase db) =>
+      db.snapshots.createAlias('snapshot_parses__snapshot_id__snapshots__id');
+
+  $$SnapshotsTableProcessedTableManager get snapshotId {
+    final $_column = $_itemColumn<int>('snapshot_id')!;
+
+    final manager = $$SnapshotsTableTableManager(
+      $_db,
+      $_db.snapshots,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_snapshotIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SnapshotParsesTableFilterComposer
+    extends Composer<_$AppDatabase, $SnapshotParsesTable> {
+  $$SnapshotParsesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get parserVersion => $composableBuilder(
+    column: $table.parserVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get parsedAt => $composableBuilder(
+    column: $table.parsedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get eventCount => $composableBuilder(
+    column: $table.eventCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get failureCount => $composableBuilder(
+    column: $table.failureCount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SnapshotsTableFilterComposer get snapshotId {
+    final $$SnapshotsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.snapshotId,
+      referencedTable: $db.snapshots,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SnapshotsTableFilterComposer(
+            $db: $db,
+            $table: $db.snapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SnapshotParsesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SnapshotParsesTable> {
+  $$SnapshotParsesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get parserVersion => $composableBuilder(
+    column: $table.parserVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get parsedAt => $composableBuilder(
+    column: $table.parsedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get eventCount => $composableBuilder(
+    column: $table.eventCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get failureCount => $composableBuilder(
+    column: $table.failureCount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SnapshotsTableOrderingComposer get snapshotId {
+    final $$SnapshotsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.snapshotId,
+      referencedTable: $db.snapshots,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SnapshotsTableOrderingComposer(
+            $db: $db,
+            $table: $db.snapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SnapshotParsesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SnapshotParsesTable> {
+  $$SnapshotParsesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get parserVersion => $composableBuilder(
+    column: $table.parserVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get parsedAt =>
+      $composableBuilder(column: $table.parsedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get eventCount => $composableBuilder(
+    column: $table.eventCount,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get failureCount => $composableBuilder(
+    column: $table.failureCount,
+    builder: (column) => column,
+  );
+
+  $$SnapshotsTableAnnotationComposer get snapshotId {
+    final $$SnapshotsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.snapshotId,
+      referencedTable: $db.snapshots,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SnapshotsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.snapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SnapshotParsesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SnapshotParsesTable,
+          SnapshotParse,
+          $$SnapshotParsesTableFilterComposer,
+          $$SnapshotParsesTableOrderingComposer,
+          $$SnapshotParsesTableAnnotationComposer,
+          $$SnapshotParsesTableCreateCompanionBuilder,
+          $$SnapshotParsesTableUpdateCompanionBuilder,
+          (SnapshotParse, $$SnapshotParsesTableReferences),
+          SnapshotParse,
+          PrefetchHooks Function({bool snapshotId})
+        > {
+  $$SnapshotParsesTableTableManager(
+    _$AppDatabase db,
+    $SnapshotParsesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SnapshotParsesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SnapshotParsesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SnapshotParsesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> snapshotId = const Value.absent(),
+                Value<int> parserVersion = const Value.absent(),
+                Value<DateTime> parsedAt = const Value.absent(),
+                Value<int> eventCount = const Value.absent(),
+                Value<int> failureCount = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SnapshotParsesCompanion(
+                snapshotId: snapshotId,
+                parserVersion: parserVersion,
+                parsedAt: parsedAt,
+                eventCount: eventCount,
+                failureCount: failureCount,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int snapshotId,
+                required int parserVersion,
+                required DateTime parsedAt,
+                required int eventCount,
+                required int failureCount,
+                Value<int> rowid = const Value.absent(),
+              }) => SnapshotParsesCompanion.insert(
+                snapshotId: snapshotId,
+                parserVersion: parserVersion,
+                parsedAt: parsedAt,
+                eventCount: eventCount,
+                failureCount: failureCount,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$SnapshotParsesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({snapshotId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (snapshotId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.snapshotId,
+                                referencedTable: $$SnapshotParsesTableReferences
+                                    ._snapshotIdTable(db),
+                                referencedColumn:
+                                    $$SnapshotParsesTableReferences
+                                        ._snapshotIdTable(db)
+                                        .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SnapshotParsesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SnapshotParsesTable,
+      SnapshotParse,
+      $$SnapshotParsesTableFilterComposer,
+      $$SnapshotParsesTableOrderingComposer,
+      $$SnapshotParsesTableAnnotationComposer,
+      $$SnapshotParsesTableCreateCompanionBuilder,
+      $$SnapshotParsesTableUpdateCompanionBuilder,
+      (SnapshotParse, $$SnapshotParsesTableReferences),
+      SnapshotParse,
+      PrefetchHooks Function({bool snapshotId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1832,4 +4275,10 @@ class $AppDatabaseManager {
       $$ObservationsTableTableManager(_db, _db.observations);
   $$TopicStatesTableTableManager get topicStates =>
       $$TopicStatesTableTableManager(_db, _db.topicStates);
+  $$ParsedEventsTableTableManager get parsedEvents =>
+      $$ParsedEventsTableTableManager(_db, _db.parsedEvents);
+  $$ParseFailuresTableTableManager get parseFailures =>
+      $$ParseFailuresTableTableManager(_db, _db.parseFailures);
+  $$SnapshotParsesTableTableManager get snapshotParses =>
+      $$SnapshotParsesTableTableManager(_db, _db.snapshotParses);
 }

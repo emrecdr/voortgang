@@ -120,19 +120,19 @@ What makes a parser bug fixable rather than permanent.
 - Create: `lib/parser/parser_service.dart`
 - Create: `test/parser/parser_service_test.dart`
 
-- [ ] **Step 1: Add the parsed-events table**
+- [x] **Step 1: Add the parsed-events table**
 
 Store events with the `parserVersion` that produced them and the `snapshotId` they came from. The snapshot reference is what makes replay possible; without it a reparse cannot find its input.
 
-- [ ] **Step 2: Implement `ParserService.parseNew()`**
+- [x] **Step 2: Implement `ParserService.parseNew()`**
 
 Parses snapshots not yet parsed *at the current version*. Idempotent: running twice does nothing the second time.
 
-- [ ] **Step 3: Implement `ParserService.replayAll()`**
+- [x] **Step 3: Implement `ParserService.replayAll()`**
 
 Bumping `parserVersion` invalidates prior output and reparses every snapshot. This is the mechanism spec §5.1 promises — "a bug in an existing metric can be applied retroactively across all history".
 
-- [ ] **Step 4: Tests**
+- [x] **Step 4: Tests**
 
 - parsing is idempotent at a fixed version
 - a version bump reparses everything
@@ -141,8 +141,16 @@ Bumping `parserVersion` invalidates prior output and reparses every snapshot. Th
 - failures are re-attempted after a version bump (the fix may be exactly for them)
 
 **Verification:**
-- [ ] `flutter test test/parser/` green
-- [ ] A replay test proves history is recoverable from `raw` alone
+- [x] `flutter test test/parser/` green
+- [x] A replay test proves history is recoverable from `raw` alone
+
+**How forgetting to bump the version is prevented:** a test fingerprints
+`parsers.dart` and `events.dart` and fails when either changes, printing the
+new hash and asking whether the change alters what a parser produces. Answer
+yes by bumping `ParserVersion.current`; answer no by pasting the hash. Either
+way the question was asked — which a comment cannot enforce. Verified by
+appending one line to `parsers.dart` and watching the suite fail with those
+instructions.
 
 ---
 
