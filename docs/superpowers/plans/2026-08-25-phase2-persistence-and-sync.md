@@ -98,7 +98,7 @@ Content-addressed, append-only. Two tables rather than one, because the same res
 - Consumes: `RawResponse` from `lib/api/studygo_client.dart`
 - Produces: `SnapshotStore` with `record()`, `latestFor()`, `observationsFor()`
 
-- [ ] **Step 1: Write the failing tests first**
+- [x] **Step 1: Write the failing tests first**
 
 Against `NativeDatabase.memory()`. Cover:
 - recording a response stores it and returns a snapshot id
@@ -107,7 +107,7 @@ Against `NativeDatabase.memory()`. Cover:
 - `latestFor(endpoint)` returns the most recently observed body
 - nothing in the store mutates a previously written `raw` value
 
-- [ ] **Step 2: Define the tables**
+- [x] **Step 2: Define the tables**
 
 ```dart
 /// Deduplicated response bodies. One row per distinct (endpoint, body).
@@ -121,10 +121,20 @@ class Snapshots extends Table {
   // Projections of the raw JSON, not copies of it. Null for endpoints that
   // do not carry the field, which is most of them. Changing what is
   // extracted re-projects all history — see spec section 5.2.
-  TextColumn get topicLastPracticedAt =>
-      text().nullable().generatedAs(raw.jsonExtract(r'$.topic.last_practiced_at'))();
-  TextColumn get exerciseFinishedAt =>
-      text().nullable().generatedAs(raw.jsonExtract(r'$.exercise.finished_at'))();
+  //
+  // CORRECTED 2026-08-25: these MUST be guarded by json_valid. An
+  // unguarded json_extract does not return null on a non-JSON body, it
+  // raises `malformed JSON` — and sqlite evaluates the generated column
+  // during INSERT even when VIRTUAL. So the unguarded form makes it
+  // impossible to store an HTML error page, which is exactly what a 401
+  // returns and exactly the response this store is most required to keep.
+  // Verified directly against sqlite 3.53.4.
+  TextColumn get topicLastPracticedAt => text()
+      .nullable()
+      .generatedAs(_jsonOrNull(raw, r'$.topic.last_practiced_at'))();
+  TextColumn get exerciseFinishedAt => text()
+      .nullable()
+      .generatedAs(_jsonOrNull(raw, r'$.exercise.finished_at'))();
 
   @override
   List<Set<Column>> get uniqueKeys => [{endpoint, sha256}];
@@ -141,13 +151,13 @@ class Observations extends Table {
 }
 ```
 
-- [ ] **Step 3: Implement `record()`**
+- [x] **Step 3: Implement `record()`**
 
 Hash the body, look up `(endpoint, sha256)`, insert the snapshot only if absent, always insert an observation. Non-2xx responses are recorded too — a 401 is data about session expiry, not an error to swallow.
 
 **Verification:**
-- [ ] `flutter test test/store/` green
-- [ ] `flutter analyze` clean
+- [x] `flutter test test/store/` green — 51 tests pass suite-wide
+- [x] `flutter analyze` clean
 
 ---
 
@@ -158,7 +168,7 @@ Names the confirmed endpoints in one place so no string literals leak into the s
 **Files:**
 - Create: `lib/api/endpoints.dart`, `test/api/endpoints_test.dart`
 
-- [ ] **Step 1: Define the endpoints**
+- [x] **Step 1: Define the endpoints**
 
 Each confirmed live on 2026-08-25 against the real account:
 
@@ -181,7 +191,7 @@ class Endpoints {
 ```
 
 **Verification:**
-- [ ] Tests assert the exact path strings, so an accidental edit fails loudly
+- [x] Tests assert the exact path strings, so an accidental edit fails loudly
 
 ---
 

@@ -3,11 +3,12 @@
 part of 'database.dart';
 
 // ignore_for_file: type=lint
-class $ProbesTable extends Probes with TableInfo<$ProbesTable, Probe> {
+class $SnapshotsTable extends Snapshots
+    with TableInfo<$SnapshotsTable, Snapshot> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  $ProbesTable(this.attachedDatabase, [this._alias]);
+  $SnapshotsTable(this.attachedDatabase, [this._alias]);
   static const VerificationMeta _idMeta = const VerificationMeta('id');
   @override
   late final GeneratedColumn<int> id = GeneratedColumn<int>(
@@ -21,25 +22,95 @@ class $ProbesTable extends Probes with TableInfo<$ProbesTable, Probe> {
       'PRIMARY KEY AUTOINCREMENT',
     ),
   );
-  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  static const VerificationMeta _endpointMeta = const VerificationMeta(
+    'endpoint',
+  );
   @override
-  late final GeneratedColumn<String> value = GeneratedColumn<String>(
-    'value',
+  late final GeneratedColumn<String> endpoint = GeneratedColumn<String>(
+    'endpoint',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _sha256Meta = const VerificationMeta('sha256');
   @override
-  List<GeneratedColumn> get $columns => [id, value];
+  late final GeneratedColumn<String> sha256 = GeneratedColumn<String>(
+    'sha256',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _rawMeta = const VerificationMeta('raw');
+  @override
+  late final GeneratedColumn<String> raw = GeneratedColumn<String>(
+    'raw',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _firstFetchedAtMeta = const VerificationMeta(
+    'firstFetchedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> firstFetchedAt =
+      GeneratedColumn<DateTime>(
+        'first_fetched_at',
+        aliasedName,
+        false,
+        type: DriftSqlType.dateTime,
+        requiredDuringInsert: true,
+      );
+  static const VerificationMeta _topicLastPracticedAtMeta =
+      const VerificationMeta('topicLastPracticedAt');
+  @override
+  late final GeneratedColumn<String> topicLastPracticedAt =
+      GeneratedColumn<String>(
+        'topic_last_practiced_at',
+        aliasedName,
+        true,
+        generatedAs: GeneratedAs(
+          _jsonOrNull(raw, r'$.topic.last_practiced_at'),
+          false,
+        ),
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _exerciseFinishedAtMeta =
+      const VerificationMeta('exerciseFinishedAt');
+  @override
+  late final GeneratedColumn<String> exerciseFinishedAt =
+      GeneratedColumn<String>(
+        'exercise_finished_at',
+        aliasedName,
+        true,
+        generatedAs: GeneratedAs(
+          _jsonOrNull(raw, r'$.exercise.finished_at'),
+          false,
+        ),
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    endpoint,
+    sha256,
+    raw,
+    firstFetchedAt,
+    topicLastPracticedAt,
+    exerciseFinishedAt,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'probes';
+  static const String $name = 'snapshots';
   @override
   VerificationContext validateIntegrity(
-    Insertable<Probe> instance, {
+    Insertable<Snapshot> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
@@ -47,13 +118,58 @@ class $ProbesTable extends Probes with TableInfo<$ProbesTable, Probe> {
     if (data.containsKey('id')) {
       context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
     }
-    if (data.containsKey('value')) {
+    if (data.containsKey('endpoint')) {
       context.handle(
-        _valueMeta,
-        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+        _endpointMeta,
+        endpoint.isAcceptableOrUnknown(data['endpoint']!, _endpointMeta),
       );
     } else if (isInserting) {
-      context.missing(_valueMeta);
+      context.missing(_endpointMeta);
+    }
+    if (data.containsKey('sha256')) {
+      context.handle(
+        _sha256Meta,
+        sha256.isAcceptableOrUnknown(data['sha256']!, _sha256Meta),
+      );
+    } else if (isInserting) {
+      context.missing(_sha256Meta);
+    }
+    if (data.containsKey('raw')) {
+      context.handle(
+        _rawMeta,
+        raw.isAcceptableOrUnknown(data['raw']!, _rawMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_rawMeta);
+    }
+    if (data.containsKey('first_fetched_at')) {
+      context.handle(
+        _firstFetchedAtMeta,
+        firstFetchedAt.isAcceptableOrUnknown(
+          data['first_fetched_at']!,
+          _firstFetchedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_firstFetchedAtMeta);
+    }
+    if (data.containsKey('topic_last_practiced_at')) {
+      context.handle(
+        _topicLastPracticedAtMeta,
+        topicLastPracticedAt.isAcceptableOrUnknown(
+          data['topic_last_practiced_at']!,
+          _topicLastPracticedAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('exercise_finished_at')) {
+      context.handle(
+        _exerciseFinishedAtMeta,
+        exerciseFinishedAt.isAcceptableOrUnknown(
+          data['exercise_finished_at']!,
+          _exerciseFinishedAtMeta,
+        ),
+      );
     }
     return context;
   }
@@ -61,50 +177,118 @@ class $ProbesTable extends Probes with TableInfo<$ProbesTable, Probe> {
   @override
   Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  Probe map(Map<String, dynamic> data, {String? tablePrefix}) {
+  List<Set<GeneratedColumn>> get uniqueKeys => [
+    {endpoint, sha256},
+  ];
+  @override
+  Snapshot map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Probe(
+    return Snapshot(
       id: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}id'],
       )!,
-      value: attachedDatabase.typeMapping.read(
+      endpoint: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}value'],
+        data['${effectivePrefix}endpoint'],
       )!,
+      sha256: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sha256'],
+      )!,
+      raw: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}raw'],
+      )!,
+      firstFetchedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}first_fetched_at'],
+      )!,
+      topicLastPracticedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}topic_last_practiced_at'],
+      ),
+      exerciseFinishedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}exercise_finished_at'],
+      ),
     );
   }
 
   @override
-  $ProbesTable createAlias(String alias) {
-    return $ProbesTable(attachedDatabase, alias);
+  $SnapshotsTable createAlias(String alias) {
+    return $SnapshotsTable(attachedDatabase, alias);
   }
 }
 
-class Probe extends DataClass implements Insertable<Probe> {
+class Snapshot extends DataClass implements Insertable<Snapshot> {
   final int id;
-  final String value;
-  const Probe({required this.id, required this.value});
+  final String endpoint;
+  final String sha256;
+  final String raw;
+  final DateTime firstFetchedAt;
+
+  /// Projections of the raw JSON, not copies of it. Null for endpoints that
+  /// do not carry the field, which is most of them. Changing what is
+  /// extracted re-projects all history — see spec section 5.2.
+  ///
+  /// The `json_valid` guard is not defensive decoration. `json_extract`
+  /// *raises* `malformed JSON` rather than returning null when handed a
+  /// non-JSON string, and sqlite evaluates a generated column during INSERT
+  /// even when the column is VIRTUAL. An unguarded projection therefore makes
+  /// it impossible to insert a body that is not JSON — which is precisely the
+  /// HTML error page a 401 returns, the one response this store is most
+  /// required to keep. Confirmed against sqlite 3.51 on 2026-08-25: both the
+  /// STORED and the VIRTUAL form fail the insert outright.
+  final String? topicLastPracticedAt;
+  final String? exerciseFinishedAt;
+  const Snapshot({
+    required this.id,
+    required this.endpoint,
+    required this.sha256,
+    required this.raw,
+    required this.firstFetchedAt,
+    this.topicLastPracticedAt,
+    this.exerciseFinishedAt,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
-    map['value'] = Variable<String>(value);
+    map['endpoint'] = Variable<String>(endpoint);
+    map['sha256'] = Variable<String>(sha256);
+    map['raw'] = Variable<String>(raw);
+    map['first_fetched_at'] = Variable<DateTime>(firstFetchedAt);
     return map;
   }
 
-  ProbesCompanion toCompanion(bool nullToAbsent) {
-    return ProbesCompanion(id: Value(id), value: Value(value));
+  SnapshotsCompanion toCompanion(bool nullToAbsent) {
+    return SnapshotsCompanion(
+      id: Value(id),
+      endpoint: Value(endpoint),
+      sha256: Value(sha256),
+      raw: Value(raw),
+      firstFetchedAt: Value(firstFetchedAt),
+    );
   }
 
-  factory Probe.fromJson(
+  factory Snapshot.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Probe(
+    return Snapshot(
       id: serializer.fromJson<int>(json['id']),
-      value: serializer.fromJson<String>(json['value']),
+      endpoint: serializer.fromJson<String>(json['endpoint']),
+      sha256: serializer.fromJson<String>(json['sha256']),
+      raw: serializer.fromJson<String>(json['raw']),
+      firstFetchedAt: serializer.fromJson<DateTime>(json['firstFetchedAt']),
+      topicLastPracticedAt: serializer.fromJson<String?>(
+        json['topicLastPracticedAt'],
+      ),
+      exerciseFinishedAt: serializer.fromJson<String?>(
+        json['exerciseFinishedAt'],
+      ),
     );
   }
   @override
@@ -112,59 +296,126 @@ class Probe extends DataClass implements Insertable<Probe> {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
-      'value': serializer.toJson<String>(value),
+      'endpoint': serializer.toJson<String>(endpoint),
+      'sha256': serializer.toJson<String>(sha256),
+      'raw': serializer.toJson<String>(raw),
+      'firstFetchedAt': serializer.toJson<DateTime>(firstFetchedAt),
+      'topicLastPracticedAt': serializer.toJson<String?>(topicLastPracticedAt),
+      'exerciseFinishedAt': serializer.toJson<String?>(exerciseFinishedAt),
     };
   }
 
-  Probe copyWith({int? id, String? value}) =>
-      Probe(id: id ?? this.id, value: value ?? this.value);
-  Probe copyWithCompanion(ProbesCompanion data) {
-    return Probe(
-      id: data.id.present ? data.id.value : this.id,
-      value: data.value.present ? data.value.value : this.value,
-    );
-  }
-
+  Snapshot copyWith({
+    int? id,
+    String? endpoint,
+    String? sha256,
+    String? raw,
+    DateTime? firstFetchedAt,
+    Value<String?> topicLastPracticedAt = const Value.absent(),
+    Value<String?> exerciseFinishedAt = const Value.absent(),
+  }) => Snapshot(
+    id: id ?? this.id,
+    endpoint: endpoint ?? this.endpoint,
+    sha256: sha256 ?? this.sha256,
+    raw: raw ?? this.raw,
+    firstFetchedAt: firstFetchedAt ?? this.firstFetchedAt,
+    topicLastPracticedAt: topicLastPracticedAt.present
+        ? topicLastPracticedAt.value
+        : this.topicLastPracticedAt,
+    exerciseFinishedAt: exerciseFinishedAt.present
+        ? exerciseFinishedAt.value
+        : this.exerciseFinishedAt,
+  );
   @override
   String toString() {
-    return (StringBuffer('Probe(')
+    return (StringBuffer('Snapshot(')
           ..write('id: $id, ')
-          ..write('value: $value')
+          ..write('endpoint: $endpoint, ')
+          ..write('sha256: $sha256, ')
+          ..write('raw: $raw, ')
+          ..write('firstFetchedAt: $firstFetchedAt, ')
+          ..write('topicLastPracticedAt: $topicLastPracticedAt, ')
+          ..write('exerciseFinishedAt: $exerciseFinishedAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, value);
+  int get hashCode => Object.hash(
+    id,
+    endpoint,
+    sha256,
+    raw,
+    firstFetchedAt,
+    topicLastPracticedAt,
+    exerciseFinishedAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is Probe && other.id == this.id && other.value == this.value);
+      (other is Snapshot &&
+          other.id == this.id &&
+          other.endpoint == this.endpoint &&
+          other.sha256 == this.sha256 &&
+          other.raw == this.raw &&
+          other.firstFetchedAt == this.firstFetchedAt &&
+          other.topicLastPracticedAt == this.topicLastPracticedAt &&
+          other.exerciseFinishedAt == this.exerciseFinishedAt);
 }
 
-class ProbesCompanion extends UpdateCompanion<Probe> {
+class SnapshotsCompanion extends UpdateCompanion<Snapshot> {
   final Value<int> id;
-  final Value<String> value;
-  const ProbesCompanion({
+  final Value<String> endpoint;
+  final Value<String> sha256;
+  final Value<String> raw;
+  final Value<DateTime> firstFetchedAt;
+  const SnapshotsCompanion({
     this.id = const Value.absent(),
-    this.value = const Value.absent(),
+    this.endpoint = const Value.absent(),
+    this.sha256 = const Value.absent(),
+    this.raw = const Value.absent(),
+    this.firstFetchedAt = const Value.absent(),
   });
-  ProbesCompanion.insert({
+  SnapshotsCompanion.insert({
     this.id = const Value.absent(),
-    required String value,
-  }) : value = Value(value);
-  static Insertable<Probe> custom({
+    required String endpoint,
+    required String sha256,
+    required String raw,
+    required DateTime firstFetchedAt,
+  }) : endpoint = Value(endpoint),
+       sha256 = Value(sha256),
+       raw = Value(raw),
+       firstFetchedAt = Value(firstFetchedAt);
+  static Insertable<Snapshot> custom({
     Expression<int>? id,
-    Expression<String>? value,
+    Expression<String>? endpoint,
+    Expression<String>? sha256,
+    Expression<String>? raw,
+    Expression<DateTime>? firstFetchedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
-      if (value != null) 'value': value,
+      if (endpoint != null) 'endpoint': endpoint,
+      if (sha256 != null) 'sha256': sha256,
+      if (raw != null) 'raw': raw,
+      if (firstFetchedAt != null) 'first_fetched_at': firstFetchedAt,
     });
   }
 
-  ProbesCompanion copyWith({Value<int>? id, Value<String>? value}) {
-    return ProbesCompanion(id: id ?? this.id, value: value ?? this.value);
+  SnapshotsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? endpoint,
+    Value<String>? sha256,
+    Value<String>? raw,
+    Value<DateTime>? firstFetchedAt,
+  }) {
+    return SnapshotsCompanion(
+      id: id ?? this.id,
+      endpoint: endpoint ?? this.endpoint,
+      sha256: sha256 ?? this.sha256,
+      raw: raw ?? this.raw,
+      firstFetchedAt: firstFetchedAt ?? this.firstFetchedAt,
+    );
   }
 
   @override
@@ -173,17 +424,336 @@ class ProbesCompanion extends UpdateCompanion<Probe> {
     if (id.present) {
       map['id'] = Variable<int>(id.value);
     }
-    if (value.present) {
-      map['value'] = Variable<String>(value.value);
+    if (endpoint.present) {
+      map['endpoint'] = Variable<String>(endpoint.value);
+    }
+    if (sha256.present) {
+      map['sha256'] = Variable<String>(sha256.value);
+    }
+    if (raw.present) {
+      map['raw'] = Variable<String>(raw.value);
+    }
+    if (firstFetchedAt.present) {
+      map['first_fetched_at'] = Variable<DateTime>(firstFetchedAt.value);
     }
     return map;
   }
 
   @override
   String toString() {
-    return (StringBuffer('ProbesCompanion(')
+    return (StringBuffer('SnapshotsCompanion(')
           ..write('id: $id, ')
-          ..write('value: $value')
+          ..write('endpoint: $endpoint, ')
+          ..write('sha256: $sha256, ')
+          ..write('raw: $raw, ')
+          ..write('firstFetchedAt: $firstFetchedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ObservationsTable extends Observations
+    with TableInfo<$ObservationsTable, Observation> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ObservationsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _snapshotIdMeta = const VerificationMeta(
+    'snapshotId',
+  );
+  @override
+  late final GeneratedColumn<int> snapshotId = GeneratedColumn<int>(
+    'snapshot_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES snapshots (id)',
+    ),
+  );
+  static const VerificationMeta _statusCodeMeta = const VerificationMeta(
+    'statusCode',
+  );
+  @override
+  late final GeneratedColumn<int> statusCode = GeneratedColumn<int>(
+    'status_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fetchedAtMeta = const VerificationMeta(
+    'fetchedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> fetchedAt = GeneratedColumn<DateTime>(
+    'fetched_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, snapshotId, statusCode, fetchedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'observations';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Observation> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('snapshot_id')) {
+      context.handle(
+        _snapshotIdMeta,
+        snapshotId.isAcceptableOrUnknown(data['snapshot_id']!, _snapshotIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_snapshotIdMeta);
+    }
+    if (data.containsKey('status_code')) {
+      context.handle(
+        _statusCodeMeta,
+        statusCode.isAcceptableOrUnknown(data['status_code']!, _statusCodeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusCodeMeta);
+    }
+    if (data.containsKey('fetched_at')) {
+      context.handle(
+        _fetchedAtMeta,
+        fetchedAt.isAcceptableOrUnknown(data['fetched_at']!, _fetchedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fetchedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Observation map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Observation(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      snapshotId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}snapshot_id'],
+      )!,
+      statusCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}status_code'],
+      )!,
+      fetchedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}fetched_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ObservationsTable createAlias(String alias) {
+    return $ObservationsTable(attachedDatabase, alias);
+  }
+}
+
+class Observation extends DataClass implements Insertable<Observation> {
+  final int id;
+  final int snapshotId;
+  final int statusCode;
+  final DateTime fetchedAt;
+  const Observation({
+    required this.id,
+    required this.snapshotId,
+    required this.statusCode,
+    required this.fetchedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['snapshot_id'] = Variable<int>(snapshotId);
+    map['status_code'] = Variable<int>(statusCode);
+    map['fetched_at'] = Variable<DateTime>(fetchedAt);
+    return map;
+  }
+
+  ObservationsCompanion toCompanion(bool nullToAbsent) {
+    return ObservationsCompanion(
+      id: Value(id),
+      snapshotId: Value(snapshotId),
+      statusCode: Value(statusCode),
+      fetchedAt: Value(fetchedAt),
+    );
+  }
+
+  factory Observation.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Observation(
+      id: serializer.fromJson<int>(json['id']),
+      snapshotId: serializer.fromJson<int>(json['snapshotId']),
+      statusCode: serializer.fromJson<int>(json['statusCode']),
+      fetchedAt: serializer.fromJson<DateTime>(json['fetchedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'snapshotId': serializer.toJson<int>(snapshotId),
+      'statusCode': serializer.toJson<int>(statusCode),
+      'fetchedAt': serializer.toJson<DateTime>(fetchedAt),
+    };
+  }
+
+  Observation copyWith({
+    int? id,
+    int? snapshotId,
+    int? statusCode,
+    DateTime? fetchedAt,
+  }) => Observation(
+    id: id ?? this.id,
+    snapshotId: snapshotId ?? this.snapshotId,
+    statusCode: statusCode ?? this.statusCode,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
+  );
+  Observation copyWithCompanion(ObservationsCompanion data) {
+    return Observation(
+      id: data.id.present ? data.id.value : this.id,
+      snapshotId: data.snapshotId.present
+          ? data.snapshotId.value
+          : this.snapshotId,
+      statusCode: data.statusCode.present
+          ? data.statusCode.value
+          : this.statusCode,
+      fetchedAt: data.fetchedAt.present ? data.fetchedAt.value : this.fetchedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Observation(')
+          ..write('id: $id, ')
+          ..write('snapshotId: $snapshotId, ')
+          ..write('statusCode: $statusCode, ')
+          ..write('fetchedAt: $fetchedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, snapshotId, statusCode, fetchedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Observation &&
+          other.id == this.id &&
+          other.snapshotId == this.snapshotId &&
+          other.statusCode == this.statusCode &&
+          other.fetchedAt == this.fetchedAt);
+}
+
+class ObservationsCompanion extends UpdateCompanion<Observation> {
+  final Value<int> id;
+  final Value<int> snapshotId;
+  final Value<int> statusCode;
+  final Value<DateTime> fetchedAt;
+  const ObservationsCompanion({
+    this.id = const Value.absent(),
+    this.snapshotId = const Value.absent(),
+    this.statusCode = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+  });
+  ObservationsCompanion.insert({
+    this.id = const Value.absent(),
+    required int snapshotId,
+    required int statusCode,
+    required DateTime fetchedAt,
+  }) : snapshotId = Value(snapshotId),
+       statusCode = Value(statusCode),
+       fetchedAt = Value(fetchedAt);
+  static Insertable<Observation> custom({
+    Expression<int>? id,
+    Expression<int>? snapshotId,
+    Expression<int>? statusCode,
+    Expression<DateTime>? fetchedAt,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (snapshotId != null) 'snapshot_id': snapshotId,
+      if (statusCode != null) 'status_code': statusCode,
+      if (fetchedAt != null) 'fetched_at': fetchedAt,
+    });
+  }
+
+  ObservationsCompanion copyWith({
+    Value<int>? id,
+    Value<int>? snapshotId,
+    Value<int>? statusCode,
+    Value<DateTime>? fetchedAt,
+  }) {
+    return ObservationsCompanion(
+      id: id ?? this.id,
+      snapshotId: snapshotId ?? this.snapshotId,
+      statusCode: statusCode ?? this.statusCode,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (snapshotId.present) {
+      map['snapshot_id'] = Variable<int>(snapshotId.value);
+    }
+    if (statusCode.present) {
+      map['status_code'] = Variable<int>(statusCode.value);
+    }
+    if (fetchedAt.present) {
+      map['fetched_at'] = Variable<DateTime>(fetchedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ObservationsCompanion(')
+          ..write('id: $id, ')
+          ..write('snapshotId: $snapshotId, ')
+          ..write('statusCode: $statusCode, ')
+          ..write('fetchedAt: $fetchedAt')
           ..write(')'))
         .toString();
   }
@@ -192,22 +762,58 @@ class ProbesCompanion extends UpdateCompanion<Probe> {
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
-  late final $ProbesTable probes = $ProbesTable(this);
+  late final $SnapshotsTable snapshots = $SnapshotsTable(this);
+  late final $ObservationsTable observations = $ObservationsTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [probes];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [snapshots, observations];
 }
 
-typedef $$ProbesTableCreateCompanionBuilder =
-    ProbesCompanion Function({Value<int> id, required String value});
-typedef $$ProbesTableUpdateCompanionBuilder =
-    ProbesCompanion Function({Value<int> id, Value<String> value});
+typedef $$SnapshotsTableCreateCompanionBuilder =
+    SnapshotsCompanion Function({
+      Value<int> id,
+      required String endpoint,
+      required String sha256,
+      required String raw,
+      required DateTime firstFetchedAt,
+    });
+typedef $$SnapshotsTableUpdateCompanionBuilder =
+    SnapshotsCompanion Function({
+      Value<int> id,
+      Value<String> endpoint,
+      Value<String> sha256,
+      Value<String> raw,
+      Value<DateTime> firstFetchedAt,
+    });
 
-class $$ProbesTableFilterComposer
-    extends Composer<_$AppDatabase, $ProbesTable> {
-  $$ProbesTableFilterComposer({
+final class $$SnapshotsTableReferences
+    extends BaseReferences<_$AppDatabase, $SnapshotsTable, Snapshot> {
+  $$SnapshotsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static MultiTypedResultKey<$ObservationsTable, List<Observation>>
+  _observationsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.observations,
+    aliasName: 'snapshots__id__observations__snapshot_id',
+  );
+
+  $$ObservationsTableProcessedTableManager get observationsRefs {
+    final manager = $$ObservationsTableTableManager(
+      $_db,
+      $_db.observations,
+    ).filter((f) => f.snapshotId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_observationsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+}
+
+class $$SnapshotsTableFilterComposer
+    extends Composer<_$AppDatabase, $SnapshotsTable> {
+  $$SnapshotsTableFilterComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -219,15 +825,65 @@ class $$ProbesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get value => $composableBuilder(
-    column: $table.value,
+  ColumnFilters<String> get endpoint => $composableBuilder(
+    column: $table.endpoint,
     builder: (column) => ColumnFilters(column),
   );
+
+  ColumnFilters<String> get sha256 => $composableBuilder(
+    column: $table.sha256,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get raw => $composableBuilder(
+    column: $table.raw,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get firstFetchedAt => $composableBuilder(
+    column: $table.firstFetchedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get topicLastPracticedAt => $composableBuilder(
+    column: $table.topicLastPracticedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get exerciseFinishedAt => $composableBuilder(
+    column: $table.exerciseFinishedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  Expression<bool> observationsRefs(
+    Expression<bool> Function($$ObservationsTableFilterComposer f) f,
+  ) {
+    final $$ObservationsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.observations,
+      getReferencedColumn: (t) => t.snapshotId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ObservationsTableFilterComposer(
+            $db: $db,
+            $table: $db.observations,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
-class $$ProbesTableOrderingComposer
-    extends Composer<_$AppDatabase, $ProbesTable> {
-  $$ProbesTableOrderingComposer({
+class $$SnapshotsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SnapshotsTable> {
+  $$SnapshotsTableOrderingComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -239,15 +895,40 @@ class $$ProbesTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get value => $composableBuilder(
-    column: $table.value,
+  ColumnOrderings<String> get endpoint => $composableBuilder(
+    column: $table.endpoint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sha256 => $composableBuilder(
+    column: $table.sha256,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get raw => $composableBuilder(
+    column: $table.raw,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get firstFetchedAt => $composableBuilder(
+    column: $table.firstFetchedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get topicLastPracticedAt => $composableBuilder(
+    column: $table.topicLastPracticedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get exerciseFinishedAt => $composableBuilder(
+    column: $table.exerciseFinishedAt,
     builder: (column) => ColumnOrderings(column),
   );
 }
 
-class $$ProbesTableAnnotationComposer
-    extends Composer<_$AppDatabase, $ProbesTable> {
-  $$ProbesTableAnnotationComposer({
+class $$SnapshotsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SnapshotsTable> {
+  $$SnapshotsTableAnnotationComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -257,70 +938,466 @@ class $$ProbesTableAnnotationComposer
   GeneratedColumn<int> get id =>
       $composableBuilder(column: $table.id, builder: (column) => column);
 
-  GeneratedColumn<String> get value =>
-      $composableBuilder(column: $table.value, builder: (column) => column);
+  GeneratedColumn<String> get endpoint =>
+      $composableBuilder(column: $table.endpoint, builder: (column) => column);
+
+  GeneratedColumn<String> get sha256 =>
+      $composableBuilder(column: $table.sha256, builder: (column) => column);
+
+  GeneratedColumn<String> get raw =>
+      $composableBuilder(column: $table.raw, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get firstFetchedAt => $composableBuilder(
+    column: $table.firstFetchedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get topicLastPracticedAt => $composableBuilder(
+    column: $table.topicLastPracticedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get exerciseFinishedAt => $composableBuilder(
+    column: $table.exerciseFinishedAt,
+    builder: (column) => column,
+  );
+
+  Expression<T> observationsRefs<T extends Object>(
+    Expression<T> Function($$ObservationsTableAnnotationComposer a) f,
+  ) {
+    final $$ObservationsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.observations,
+      getReferencedColumn: (t) => t.snapshotId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ObservationsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.observations,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
-class $$ProbesTableTableManager
+class $$SnapshotsTableTableManager
     extends
         RootTableManager<
           _$AppDatabase,
-          $ProbesTable,
-          Probe,
-          $$ProbesTableFilterComposer,
-          $$ProbesTableOrderingComposer,
-          $$ProbesTableAnnotationComposer,
-          $$ProbesTableCreateCompanionBuilder,
-          $$ProbesTableUpdateCompanionBuilder,
-          (Probe, BaseReferences<_$AppDatabase, $ProbesTable, Probe>),
-          Probe,
-          PrefetchHooks Function()
+          $SnapshotsTable,
+          Snapshot,
+          $$SnapshotsTableFilterComposer,
+          $$SnapshotsTableOrderingComposer,
+          $$SnapshotsTableAnnotationComposer,
+          $$SnapshotsTableCreateCompanionBuilder,
+          $$SnapshotsTableUpdateCompanionBuilder,
+          (Snapshot, $$SnapshotsTableReferences),
+          Snapshot,
+          PrefetchHooks Function({bool observationsRefs})
         > {
-  $$ProbesTableTableManager(_$AppDatabase db, $ProbesTable table)
+  $$SnapshotsTableTableManager(_$AppDatabase db, $SnapshotsTable table)
     : super(
         TableManagerState(
           db: db,
           table: table,
           createFilteringComposer: () =>
-              $$ProbesTableFilterComposer($db: db, $table: table),
+              $$SnapshotsTableFilterComposer($db: db, $table: table),
           createOrderingComposer: () =>
-              $$ProbesTableOrderingComposer($db: db, $table: table),
+              $$SnapshotsTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
-              $$ProbesTableAnnotationComposer($db: db, $table: table),
+              $$SnapshotsTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
-                Value<String> value = const Value.absent(),
-              }) => ProbesCompanion(id: id, value: value),
+                Value<String> endpoint = const Value.absent(),
+                Value<String> sha256 = const Value.absent(),
+                Value<String> raw = const Value.absent(),
+                Value<DateTime> firstFetchedAt = const Value.absent(),
+              }) => SnapshotsCompanion(
+                id: id,
+                endpoint: endpoint,
+                sha256: sha256,
+                raw: raw,
+                firstFetchedAt: firstFetchedAt,
+              ),
           createCompanionCallback:
-              ({Value<int> id = const Value.absent(), required String value}) =>
-                  ProbesCompanion.insert(id: id, value: value),
+              ({
+                Value<int> id = const Value.absent(),
+                required String endpoint,
+                required String sha256,
+                required String raw,
+                required DateTime firstFetchedAt,
+              }) => SnapshotsCompanion.insert(
+                id: id,
+                endpoint: endpoint,
+                sha256: sha256,
+                raw: raw,
+                firstFetchedAt: firstFetchedAt,
+              ),
           withReferenceMapper: (p0) => p0
-              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$SnapshotsTableReferences(db, table, e),
+                ),
+              )
               .toList(),
-          prefetchHooksCallback: null,
+          prefetchHooksCallback: ({observationsRefs = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [if (observationsRefs) db.observations],
+              addJoins: null,
+              getPrefetchedDataCallback: (items) async {
+                return [
+                  if (observationsRefs)
+                    await $_getPrefetchedData<
+                      Snapshot,
+                      $SnapshotsTable,
+                      Observation
+                    >(
+                      currentTable: table,
+                      referencedTable: $$SnapshotsTableReferences
+                          ._observationsRefsTable(db),
+                      managerFromTypedResult: (p0) =>
+                          $$SnapshotsTableReferences(
+                            db,
+                            table,
+                            p0,
+                          ).observationsRefs,
+                      referencedItemsForCurrentItem: (item, referencedItems) =>
+                          referencedItems.where((e) => e.snapshotId == item.id),
+                      typedResults: items,
+                    ),
+                ];
+              },
+            );
+          },
         ),
       );
 }
 
-typedef $$ProbesTableProcessedTableManager =
+typedef $$SnapshotsTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
-      $ProbesTable,
-      Probe,
-      $$ProbesTableFilterComposer,
-      $$ProbesTableOrderingComposer,
-      $$ProbesTableAnnotationComposer,
-      $$ProbesTableCreateCompanionBuilder,
-      $$ProbesTableUpdateCompanionBuilder,
-      (Probe, BaseReferences<_$AppDatabase, $ProbesTable, Probe>),
-      Probe,
-      PrefetchHooks Function()
+      $SnapshotsTable,
+      Snapshot,
+      $$SnapshotsTableFilterComposer,
+      $$SnapshotsTableOrderingComposer,
+      $$SnapshotsTableAnnotationComposer,
+      $$SnapshotsTableCreateCompanionBuilder,
+      $$SnapshotsTableUpdateCompanionBuilder,
+      (Snapshot, $$SnapshotsTableReferences),
+      Snapshot,
+      PrefetchHooks Function({bool observationsRefs})
+    >;
+typedef $$ObservationsTableCreateCompanionBuilder =
+    ObservationsCompanion Function({
+      Value<int> id,
+      required int snapshotId,
+      required int statusCode,
+      required DateTime fetchedAt,
+    });
+typedef $$ObservationsTableUpdateCompanionBuilder =
+    ObservationsCompanion Function({
+      Value<int> id,
+      Value<int> snapshotId,
+      Value<int> statusCode,
+      Value<DateTime> fetchedAt,
+    });
+
+final class $$ObservationsTableReferences
+    extends BaseReferences<_$AppDatabase, $ObservationsTable, Observation> {
+  $$ObservationsTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $SnapshotsTable _snapshotIdTable(_$AppDatabase db) =>
+      db.snapshots.createAlias('observations__snapshot_id__snapshots__id');
+
+  $$SnapshotsTableProcessedTableManager get snapshotId {
+    final $_column = $_itemColumn<int>('snapshot_id')!;
+
+    final manager = $$SnapshotsTableTableManager(
+      $_db,
+      $_db.snapshots,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_snapshotIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ObservationsTableFilterComposer
+    extends Composer<_$AppDatabase, $ObservationsTable> {
+  $$ObservationsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get statusCode => $composableBuilder(
+    column: $table.statusCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SnapshotsTableFilterComposer get snapshotId {
+    final $$SnapshotsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.snapshotId,
+      referencedTable: $db.snapshots,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SnapshotsTableFilterComposer(
+            $db: $db,
+            $table: $db.snapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ObservationsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ObservationsTable> {
+  $$ObservationsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get statusCode => $composableBuilder(
+    column: $table.statusCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SnapshotsTableOrderingComposer get snapshotId {
+    final $$SnapshotsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.snapshotId,
+      referencedTable: $db.snapshots,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SnapshotsTableOrderingComposer(
+            $db: $db,
+            $table: $db.snapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ObservationsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ObservationsTable> {
+  $$ObservationsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<int> get statusCode => $composableBuilder(
+    column: $table.statusCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get fetchedAt =>
+      $composableBuilder(column: $table.fetchedAt, builder: (column) => column);
+
+  $$SnapshotsTableAnnotationComposer get snapshotId {
+    final $$SnapshotsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.snapshotId,
+      referencedTable: $db.snapshots,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SnapshotsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.snapshots,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ObservationsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ObservationsTable,
+          Observation,
+          $$ObservationsTableFilterComposer,
+          $$ObservationsTableOrderingComposer,
+          $$ObservationsTableAnnotationComposer,
+          $$ObservationsTableCreateCompanionBuilder,
+          $$ObservationsTableUpdateCompanionBuilder,
+          (Observation, $$ObservationsTableReferences),
+          Observation,
+          PrefetchHooks Function({bool snapshotId})
+        > {
+  $$ObservationsTableTableManager(_$AppDatabase db, $ObservationsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ObservationsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ObservationsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ObservationsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<int> snapshotId = const Value.absent(),
+                Value<int> statusCode = const Value.absent(),
+                Value<DateTime> fetchedAt = const Value.absent(),
+              }) => ObservationsCompanion(
+                id: id,
+                snapshotId: snapshotId,
+                statusCode: statusCode,
+                fetchedAt: fetchedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required int snapshotId,
+                required int statusCode,
+                required DateTime fetchedAt,
+              }) => ObservationsCompanion.insert(
+                id: id,
+                snapshotId: snapshotId,
+                statusCode: statusCode,
+                fetchedAt: fetchedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable(table),
+                  $$ObservationsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({snapshotId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (snapshotId) {
+                      state =
+                          state.withJoin(
+                                currentTable: table,
+                                currentColumn: table.snapshotId,
+                                referencedTable: $$ObservationsTableReferences
+                                    ._snapshotIdTable(db),
+                                referencedColumn: $$ObservationsTableReferences
+                                    ._snapshotIdTable(db)
+                                    .id,
+                              )
+                              as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ObservationsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ObservationsTable,
+      Observation,
+      $$ObservationsTableFilterComposer,
+      $$ObservationsTableOrderingComposer,
+      $$ObservationsTableAnnotationComposer,
+      $$ObservationsTableCreateCompanionBuilder,
+      $$ObservationsTableUpdateCompanionBuilder,
+      (Observation, $$ObservationsTableReferences),
+      Observation,
+      PrefetchHooks Function({bool snapshotId})
     >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
-  $$ProbesTableTableManager get probes =>
-      $$ProbesTableTableManager(_db, _db.probes);
+  $$SnapshotsTableTableManager get snapshots =>
+      $$SnapshotsTableTableManager(_db, _db.snapshots);
+  $$ObservationsTableTableManager get observations =>
+      $$ObservationsTableTableManager(_db, _db.observations);
 }
