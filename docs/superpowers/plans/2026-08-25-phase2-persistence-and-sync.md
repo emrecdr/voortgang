@@ -1,0 +1,322 @@
+# StudyGo Tracker — Phase 2: Persistence and Incremental Sync
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Persist every StudyGo response verbatim in an append-only local database, and keep it current with a sync that fetches only what changed.
+
+**Architecture:** Builds layer 3 (SnapshotStore) of the six-layer architecture, plus the sync orchestration that drives layers 1–2. **Parser (layer 4) and MetricsEngine (layer 5) are explicitly out of scope** — they are Phases 3 and 4. Nothing in this phase interprets a response body beyond the two fields sync needs to decide what to fetch next.
+
+**Tech Stack:** Flutter 3.44.6 / Dart 3.12.2, `drift` 2.34.3, `sqlite3` 3.5.2, existing `http` and `flutter_secure_storage` pins.
+
+**Spec:** `docs/superpowers/specs/2026-08-24-studygo-progress-tracker-design.md` §4, §5.1, §5.2, §10.
+
+## Global Constraints
+
+Carried forward from Phase 1 — all remain in force:
+
+- `flutter_inappwebview` pinned to **`6.1.5`** exactly, `flutter_secure_storage` to **`10.3.1`**, AGP **8.11.1** / Gradle **8.13**. Every one is a deliberate workaround for a verified upstream incompatibility. Do not "upgrade" them.
+- Never log, persist, or transmit cookie or token **values**. Names, lengths and shapes only. This property holds across the whole branch today and must survive this phase.
+- No endpoint enumeration or spidering. Every endpoint used here was observed being called by StudyGo's own client. Do not probe for new paths.
+- Never attempt a StudyGo login as an agent; never fabricate credentials.
+
+New to this phase:
+
+- Use **`drift`**, **not `drift_flutter`**. Verified 2026-08-25: `drift_flutter` transitively pulls `sqlite3_flutter_libs 0.6.0+eol` and `sqlcipher_flutter_libs 0.7.0+eol`, both end-of-life. Plain `drift` resolves `sqlite3 3.5.2`, which depends on `hooks` and builds SQLite through Dart's native build hooks instead.
+- Auth is `x-auth-token: <raw JWT>`. **Not** `Authorization: Bearer`, which returns 401 `invalid_token`.
+- **Pace requests.** A full backfill is ~105 topic calls plus per-exercise fetches. See Task 5.
+
+---
+
+### Task 1: Prove Drift runs on both platforms before building on it
+
+Risk-first, exactly as Phase 1 was sequenced. The native-assets path is new enough that "it resolves in pub" is not evidence it links, and discovering that after building a schema, a sync engine and their tests would waste all of it.
+
+**Files:**
+- Modify: `pubspec.yaml`
+- Create: `lib/store/database.dart`, `tool/db_probe.dart`
+
+**Interfaces:**
+- Consumes: nothing
+- Produces: an `AppDatabase` that opens, writes and reads on macOS and Android
+
+- [ ] **Step 1: Add the dependencies**
+
+```bash
+flutter pub add drift sqlite3
+flutter pub add dev:drift_dev dev:build_runner
+```
+
+Confirm `sqlite3_flutter_libs` is **absent** from `pubspec.lock`:
+
+```bash
+grep -c "sqlite3_flutter_libs" pubspec.lock   # must print 0
+```
+
+- [ ] **Step 2: Minimal schema that opens a file**
+
+A single throwaway table. The real schema is Task 2; this step only answers *does SQLite link and run*.
+
+- [ ] **Step 3: Probe entry point, run on macOS**
+
+Follow the `lib/keystore_probe.dart` pattern from Phase 1 — a standalone `main()` that needs no credentials, prints `PROBE|` lines, and can be built directly:
+
+```bash
+flutter build macos --debug -t tool/db_probe.dart
+```
+
+- [ ] **Step 4: Run the same probe on Android**
+
+This is the step most likely to fail, and the one Phase 1 never completed. Android's system SQLite is not reliably `dlopen`-able, which is the entire reason `sqlite3_flutter_libs` existed.
+
+**If Android fails here, STOP and report.** Do not silently add the EOL package to make it pass — that is a spec-level decision, not an implementation detail. Record the exact linker error.
+
+**Verification:**
+- [ ] `PROBE|OK` on macOS
+- [ ] `PROBE|OK` on Android, or a recorded failure and a stop
+
+---
+
+### Task 2: The snapshot schema
+
+Content-addressed, append-only. Two tables rather than one, because the same response fetched twice should not store the body twice — but the *fact* that it was fetched twice is exactly what recovers repeat practice (spec §4).
+
+**Files:**
+- Modify: `lib/store/database.dart`
+- Create: `test/store/database_test.dart`
+
+**Interfaces:**
+- Consumes: `RawResponse` from `lib/api/studygo_client.dart`
+- Produces: `SnapshotStore` with `record()`, `latestFor()`, `observationsFor()`
+
+- [ ] **Step 1: Write the failing tests first**
+
+Against `NativeDatabase.memory()`. Cover:
+- recording a response stores it and returns a snapshot id
+- recording the *same* endpoint and body twice stores **one** snapshot row and **two** observation rows
+- recording the same endpoint with a *changed* body stores two snapshot rows
+- `latestFor(endpoint)` returns the most recently observed body
+- nothing in the store mutates a previously written `raw` value
+
+- [ ] **Step 2: Define the tables**
+
+```dart
+/// Deduplicated response bodies. One row per distinct (endpoint, body).
+class Snapshots extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get endpoint => text()();
+  TextColumn get sha256 => text()();
+  TextColumn get raw => text()();                    // never modified
+  DateTimeColumn get firstFetchedAt => dateTime()();
+
+  // Projections of the raw JSON, not copies of it. Null for endpoints that
+  // do not carry the field, which is most of them. Changing what is
+  // extracted re-projects all history — see spec section 5.2.
+  TextColumn get topicLastPracticedAt =>
+      text().nullable().generatedAs(raw.jsonExtract(r'$.topic.last_practiced_at'))();
+  TextColumn get exerciseFinishedAt =>
+      text().nullable().generatedAs(raw.jsonExtract(r'$.exercise.finished_at'))();
+
+  @override
+  List<Set<Column>> get uniqueKeys => [{endpoint, sha256}];
+}
+
+/// Append-only log of every fetch, including ones that changed nothing.
+/// A topic whose body changed between two observations was practised in
+/// between; this table is what makes that recoverable.
+class Observations extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  IntColumn get snapshotId => integer().references(Snapshots, #id)();
+  IntColumn get statusCode => integer()();
+  DateTimeColumn get fetchedAt => dateTime()();
+}
+```
+
+- [ ] **Step 3: Implement `record()`**
+
+Hash the body, look up `(endpoint, sha256)`, insert the snapshot only if absent, always insert an observation. Non-2xx responses are recorded too — a 401 is data about session expiry, not an error to swallow.
+
+**Verification:**
+- [ ] `flutter test test/store/` green
+- [ ] `flutter analyze` clean
+
+---
+
+### Task 3: The endpoint catalogue
+
+Names the confirmed endpoints in one place so no string literals leak into the sync logic, and so the "no enumeration" constraint is auditable — everything callable is listed here with its provenance.
+
+**Files:**
+- Create: `lib/api/endpoints.dart`, `test/api/endpoints_test.dart`
+
+- [ ] **Step 1: Define the endpoints**
+
+Each confirmed live on 2026-08-25 against the real account:
+
+```dart
+/// Every endpoint this app is permitted to call.
+///
+/// All were observed being requested by StudyGo's own web client. None was
+/// found by probing. Adding an entry here without that provenance breaks
+/// the constraint recorded in spec section 3.2.
+class Endpoints {
+  static const userData = '/api/v3/get_user_data';
+  static const recentItems = '/api/v3/recent_items';
+  static const itemsOverview = '/api/v3/items_overview';
+  static const scheduledLessons = '/api/v3/tutoring/scheduled_lessons';
+
+  static String topic(int id) => '/api/v3/public/topics/$id?source=topic_detail';
+  static String exerciseResults(int id) => '/api/v3/public/exercises/$id/results';
+  static String exerciseQuestions(int id) => '/api/v3/public/exercises/$id/questions';
+}
+```
+
+**Verification:**
+- [ ] Tests assert the exact path strings, so an accidental edit fails loudly
+
+---
+
+### Task 4: Sync state and the traversal
+
+The incremental algorithm. This is the heart of the phase.
+
+**Files:**
+- Create: `lib/sync/sync_service.dart`, `lib/sync/sync_report.dart`
+- Modify: `lib/store/database.dart` (add `TopicStates`)
+- Create: `test/sync/sync_service_test.dart`
+
+**Interfaces:**
+- Consumes: `StudyGoClient`, `SnapshotStore`
+- Produces: `SyncReport` — counts of fetched, skipped, failed
+
+- [ ] **Step 1: Add the state table**
+
+```dart
+/// Drives incremental sync: what we already know about each topic.
+class TopicStates extends Table {
+  IntColumn get topicId => integer()();
+  IntColumn get lastTouched => integer()();      // epoch seconds, from recent_items
+  DateTimeColumn get lastSyncedAt => dateTime()();
+  @override
+  Set<Column> get primaryKey => {topicId};
+}
+```
+
+- [ ] **Step 2: Write the failing tests**
+
+Using a fake `http.Client` returning committed fixtures. Cover:
+- a first sync fetches every topic in `recent_items`
+- a second sync with unchanged `last_touched` fetches **no** topic detail
+- a topic whose `last_touched` advanced is re-fetched, and only that one
+- an exercise id already stored is not re-fetched
+- a 401 mid-sync aborts and reports `sessionExpired` rather than continuing to hammer
+- a single topic's failure does not abort the whole sync
+- `total_count` exceeding returned items is recorded as `incomplete` in the report
+
+- [ ] **Step 3: Implement the traversal**
+
+```
+1. userData, itemsOverview, scheduledLessons   (3 calls, always)
+2. recentItems                                  (1 call)
+3. for each item where last_touched > stored:
+     topic(id)                                  (0..N calls)
+4. for each exercises[].id not already stored:
+     exerciseResults(id), exerciseQuestions(id) (0..2M calls)
+```
+
+Steps 3 and 4 are the only unbounded parts, and both are gated on *change*. Steady state after backfill is 4 calls.
+
+- [ ] **Step 4: Handle the pagination unknown honestly**
+
+`recent_items` returned 20 of `total_count: 105` and **the pagination parameter is not known** — it was never observed. Do not guess query parameters against their server.
+
+Sync must therefore: use what page one returns, record `total_count` versus received in the `SyncReport`, and surface `incomplete: true`. When the parameter is later observed, this is the one place that changes.
+
+**Verification:**
+- [ ] `flutter test test/sync/` green
+- [ ] A second consecutive sync issues exactly 4 requests
+
+---
+
+### Task 5: Pacing and backfill
+
+A first sync is ~105 topic calls plus exercise fetches. Firing those as fast as the network allows is both rude and conspicuous, and spec §3.2 commits us to neither.
+
+**Files:**
+- Modify: `lib/sync/sync_service.dart`
+- Create: `test/sync/pacing_test.dart`
+
+- [ ] **Step 1: Inject a delay between requests**
+
+Default 250 ms, injectable so tests run instantly. Not a `sleep` in tests — take a `Future<void> Function(Duration)` and pass a no-op.
+
+- [ ] **Step 2: Make backfill resumable**
+
+`TopicStates` already records what completed. An interrupted backfill resumes where it stopped rather than restarting, so a dropped connection costs seconds rather than a hundred requests.
+
+- [ ] **Step 3: Cap a single run**
+
+A configurable ceiling (default 150 requests). On reaching it, stop cleanly and report `incomplete` — the next run continues. This bounds the blast radius of any bug in the traversal.
+
+**Verification:**
+- [ ] Test proves the delay is awaited between calls
+- [ ] Test proves an interrupted backfill resumes rather than restarts
+
+---
+
+### Task 6: Golden fixtures from real responses
+
+Spec §10 requires golden-file tests built from real API responses with identifiers scrubbed.
+
+**Files:**
+- Create: `test/fixtures/*.json`, `tool/scrub_fixture.py`
+- Create: `test/store/golden_test.dart`
+
+- [ ] **Step 1: Write the scrubber**
+
+Must replace, everywhere they appear: `full_name`, `first_name`, `last_name`, `username`, `public_profile_name`, `email`, user `id`, `profile_image.image_url`, and the `feedback_url` query string (which embeds name, email and user id together).
+
+- [ ] **Step 2: Capture and scrub one response per endpoint**
+
+Seven fixtures. Verify by grepping the scrubbed files for the real name and email — both must be absent.
+
+- [ ] **Step 3: Golden tests**
+
+Assert the store round-trips each fixture byte-for-byte. This is what makes an upstream format change fail loudly and specifically, rather than charts silently emptying.
+
+**Verification:**
+- [ ] A grep of `test/fixtures/` for the real surname or email address returns nothing
+- [ ] All fixtures round-trip unchanged
+
+---
+
+### Task 7: Wire into the debug shell and verify manually
+
+**Files:**
+- Modify: `lib/main.dart`
+
+- [ ] **Step 1: Add a "Sync now" button** showing the `SyncReport`: fetched, skipped, failed, incomplete, elapsed.
+- [ ] **Step 2: Add a "Store stats" button** — snapshot count, observation count, distinct endpoints, database size.
+- [ ] **Step 3: Manual verification on macOS**
+  - first sync backfills and reports counts
+  - second sync reports ~4 requests and near-zero new snapshots
+  - killing the app mid-backfill and re-running resumes
+- [ ] **Step 4: Manual verification on Android** — the Phase 1 gap. Do not mark the phase complete without it.
+
+**Verification:**
+- [ ] Two consecutive syncs; the second is cheap
+- [ ] `flutter analyze` clean, all tests green on both platforms
+
+---
+
+## Out of scope
+
+Deferred deliberately, per spec §9:
+
+| Deferred | Phase |
+|---|---|
+| Parsing raw JSON into typed events | 3 |
+| Any metric — streaks, accuracy, rollups | 4 |
+| Charts, dashboard, reports | 5 |
+| PDF/CSV export, notifications | 6 |
+| `recent_items` pagination | blocked on observation, see Task 4 Step 4 |
+| Token refresh via the JWT's `refresh_token` claim | 3 — sessions last ~10 days, so this is not yet urgent |
