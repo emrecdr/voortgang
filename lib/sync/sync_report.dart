@@ -69,6 +69,15 @@ class SyncReport {
   /// see `SyncService`.
   final bool sessionExpired;
 
+  /// True when the run stopped because it had spent its request budget.
+  ///
+  /// Distinct from [sessionExpired], and worth separating from a plain
+  /// [incomplete]: nothing failed and nothing was dropped here, the run simply
+  /// reached its ceiling. The honest reading is "there is more to do", not
+  /// "something went wrong" — the next run resumes from the bookmarks this one
+  /// wrote. Always accompanied by [incomplete].
+  final bool budgetExhausted;
+
   /// Entries on the one page of `recent_items` this run received.
   final int recentItemsReceived;
 
@@ -113,6 +122,7 @@ class SyncReport {
     required this.failed,
     required this.incomplete,
     required this.sessionExpired,
+    required this.budgetExhausted,
     required this.recentItemsReceived,
     required this.recentItemsTotal,
     required this.topicsFetched,
@@ -141,5 +151,6 @@ class SyncReport {
       'exercises: $exercisesFetched/+$exercisesSkipped, '
       'recentItems: $recentItemsReceived of $recentItemsTotal, '
       'incomplete: $incomplete, sessionExpired: $sessionExpired, '
+      'budgetExhausted: $budgetExhausted, '
       'elapsed: ${elapsed.inMilliseconds}ms)';
 }

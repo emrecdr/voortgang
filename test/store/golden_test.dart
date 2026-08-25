@@ -63,13 +63,13 @@ void main() {
       _forEachKey(json, (key, value) {
         if (value is! String) return;
         if (key == 'email') {
-          expect(value, endsWith('@example.invalid'), reason: '${file.path}');
+          expect(value, endsWith('@example.invalid'), reason: file.path);
         }
         if (key == 'last_name') {
-          expect(value, 'Example', reason: '${file.path}');
+          expect(value, 'Example', reason: file.path);
         }
         if (key == 'first_name' || key == 'user_first_name') {
-          expect(value, 'Student', reason: '${file.path}');
+          expect(value, 'Student', reason: file.path);
         }
       });
     }

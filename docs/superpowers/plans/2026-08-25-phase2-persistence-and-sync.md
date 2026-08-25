@@ -265,21 +265,22 @@ A first sync is ~105 topic calls plus exercise fetches. Firing those as fast as 
 - Modify: `lib/sync/sync_service.dart`
 - Create: `test/sync/pacing_test.dart`
 
-- [ ] **Step 1: Inject a delay between requests**
+- [x] **Step 1: Inject a delay between requests**
 
 Default 250 ms, injectable so tests run instantly. Not a `sleep` in tests — take a `Future<void> Function(Duration)` and pass a no-op.
 
-- [ ] **Step 2: Make backfill resumable**
+- [x] **Step 2: Make backfill resumable**
 
 `TopicStates` already records what completed. An interrupted backfill resumes where it stopped rather than restarting, so a dropped connection costs seconds rather than a hundred requests.
 
-- [ ] **Step 3: Cap a single run**
+- [x] **Step 3: Cap a single run**
 
 A configurable ceiling (default 150 requests). On reaching it, stop cleanly and report `incomplete` — the next run continues. This bounds the blast radius of any bug in the traversal.
 
 **Verification:**
-- [ ] Test proves the delay is awaited between calls
-- [ ] Test proves an interrupted backfill resumes rather than restarts
+- [x] Test proves the delay is awaited between calls
+- [x] Test proves an interrupted backfill resumes rather than restarts
+- [x] Ceiling strands no exercise: the next run fetches exactly the missing half
 
 ---
 

@@ -25,6 +25,9 @@ export 'sync_report.dart';
 /// ```
 ///
 /// Steps 3 and 4 are the only unbounded parts and both are gated on change.
+/// They are also paced and capped rather than issued as fast as the network
+/// allows — see [defaultRequestInterval] and [defaultMaxRequests] — because a
+/// first backfill is the one run where "gated on change" gates nothing.
 ///
 /// Nothing here interprets a response for meaning. It reads exactly four
 /// fields — `recent_items[].link.{type,id}`, `last_touched.timestamp`,
@@ -33,10 +36,50 @@ export 'sync_report.dart';
 /// parser in Phase 3, which is what keeps an upstream format change from
 /// corrupting stored history.
 class SyncService {
+  /// Gap left between one request and the next.
+  ///
+  /// A first backfill is ~105 topic calls plus two per exercise. Issued back
+  /// to back that is a burst no human browsing StudyGo could produce, which
+  /// makes it both rude and the most conspicuous thing this app does all
+  /// week. 250 ms holds it to four requests a second — under what opening a
+  /// single StudyGo page fans out to — while still finishing a full page of
+  /// `recent_items` in well under a minute.
+  static const Duration defaultRequestInterval = Duration(milliseconds: 250);
+
+  /// Requests one run may issue before it stops and reports incomplete.
+  ///
+  /// A ceiling on the *run*, not on the work: the next run resumes from the
+  /// bookmarks this one wrote, so the cap costs a delay, never data. It is
+  /// here so that a bug in the traversal — a topic list that cycles, a
+  /// bookmark that never advances, a fan-out nobody predicted — costs 150
+  /// requests and a visible [SyncReport.budgetExhausted] instead of running
+  /// unbounded against someone else's server.
+  ///
+  /// 150 clears a first backfill of the one page `recent_items` returns (4
+  /// fixed + 20 topics + two per exercise) at the fan-out observed on
+  /// 2026-08-25. A heavier page does not fail, it takes two runs.
+  ///
+  /// A ceiling of roughly six or below can livelock: the four fixed calls
+  /// plus one topic body consume it, leaving nothing for that topic's
+  /// exercises, so no bookmark is ever written and every run repeats the same
+  /// requests. The exact floor depends on how many exercises hang off the
+  /// widest topic, which is why nothing enforces it — only that the ceiling
+  /// is positive at all.
+  static const int defaultMaxRequests = 150;
+
   final StudyGoClient _client;
   final SnapshotStore _snapshots;
   final TopicStateStore _topicStates;
+  final Duration _requestInterval;
+  final int _maxRequests;
+  final Future<void> Function(Duration) _delay;
 
+  /// [delay] exists to be replaced. A paced backfill spends tens of seconds
+  /// asleep, and a test suite that spent them is a suite nobody runs — so
+  /// tests pass a recorder that returns immediately and assert on *what was
+  /// awaited*, which is both faster and a stronger claim than a stopwatch
+  /// could make. It is the pause that is injected, not the clock, because the
+  /// thing worth asserting on is where the traversal chose to wait.
   // Named parameters that differ from the private field names, and therefore
   // plain assignment rather than initializing formals — the same trade
   // `StudyGoClient` makes for the same reason. An initializing formal has to
@@ -46,13 +89,22 @@ class SyncService {
     required StudyGoClient client,
     required SnapshotStore snapshots,
     required TopicStateStore topicStates,
-  })  :
+    Duration requestInterval = defaultRequestInterval,
+    int maxRequests = defaultMaxRequests,
+    Future<void> Function(Duration) delay = _sleep,
+  })  : assert(maxRequests > 0, 'a run that may issue no requests is not a run'),
         // ignore: prefer_initializing_formals
         _client = client,
         // ignore: prefer_initializing_formals
         _snapshots = snapshots,
         // ignore: prefer_initializing_formals
-        _topicStates = topicStates;
+        _topicStates = topicStates,
+        // ignore: prefer_initializing_formals
+        _requestInterval = requestInterval,
+        // ignore: prefer_initializing_formals
+        _maxRequests = maxRequests,
+        // ignore: prefer_initializing_formals
+        _delay = delay;
 
   /// Runs one sync and reports what it did.
   ///
@@ -71,6 +123,13 @@ class SyncService {
       // ten-day token to do, and the caller needs the counters from before it
       // happened as much as it needs the flag.
       draft.sessionExpired = true;
+      draft.incomplete = true;
+    } on _BudgetExhausted {
+      // Not a failure and not an error: the run did exactly as much as it was
+      // allowed to and stopped on a boundary it chose. Everything fetched
+      // before this point is stored and bookmarked, so the flag means "call
+      // sync again", not "something went wrong".
+      draft.budgetExhausted = true;
       draft.incomplete = true;
     }
     return draft.build();
@@ -191,6 +250,25 @@ class SyncService {
   /// about when StudyGo was down; both answer "why is there no data for that
   /// week", and dropping them turns a knowable gap into a mystery.
   Future<RawResponse?> _fetchAndRecord(String path, _ReportDraft draft) async {
+    // Tested before the request is issued rather than after, and that ordering
+    // is load-bearing: the throw always lands on the call that would have been
+    // *next*, so a topic whose final exercise just succeeded still reaches its
+    // `markSynced` in [_traverse]. Checking afterwards would let the budget
+    // expire in the gap between the last exercise and the bookmark, and the
+    // next run would re-fetch a topic it had in fact finished.
+    if (draft.requested >= _maxRequests) throw const _BudgetExhausted();
+
+    // Paced here, on the single line in this file that touches the network,
+    // rather than in the traversal loops. A skipped topic and an exercise
+    // already on disk never reach this method at all, so the steady-state
+    // sync — four requests against tens of skips — waits three intervals and
+    // not one more, however much the store grows.
+    //
+    // Before the request, not after: a trailing wait would add a quarter
+    // second to the end of every run for nobody's benefit. So the first
+    // request of a run goes immediately and N requests cost N-1 intervals.
+    if (draft.requested > 0) await _delay(_requestInterval);
+
     draft.requested++;
 
     final RawResponse response;
@@ -346,6 +424,28 @@ class _SessionExpired implements Exception {
   const _SessionExpired();
 }
 
+/// Thrown when a run has issued as many requests as it was allowed.
+///
+/// An exception for the same reason [_SessionExpired] is one: the ceiling can
+/// only be enforced where requests are issued, and a sentinel return would
+/// make that enforcement depend on every loop above remembering to check it.
+///
+/// Unwinding rather than breaking out of the loops is also what keeps the stop
+/// safe. It skips the `markSynced` of the topic in progress, so a run that
+/// stopped halfway through a topic's exercises leaves that topic unbookmarked
+/// and the next run finishes it. Breaking cleanly out to the end of
+/// [SyncService._traverse] would have to decide what to do about a
+/// half-traversed topic; not arriving there at all cannot get that wrong.
+class _BudgetExhausted implements Exception {
+  const _BudgetExhausted();
+}
+
+/// The real pause between requests, and the default for `SyncService.delay`.
+///
+/// A top-level function rather than a closure because a default value has to
+/// be a constant expression, and a tear-off is one.
+Future<void> _sleep(Duration duration) => Future<void>.delayed(duration);
+
 /// Mutable accumulator behind the immutable [SyncReport].
 ///
 /// Private, and never returned: the report a caller receives cannot be edited
@@ -367,6 +467,7 @@ class _ReportDraft {
   int recentItemsTotal = 0;
   bool incomplete = false;
   bool sessionExpired = false;
+  bool budgetExhausted = false;
   final List<SyncFailure> failures = [];
 
   /// Per-run memo of exercises already handled, so an exercise reachable from
@@ -390,6 +491,7 @@ class _ReportDraft {
         failed: failures.length,
         incomplete: incomplete,
         sessionExpired: sessionExpired,
+        budgetExhausted: budgetExhausted,
         recentItemsReceived: recentItemsReceived,
         recentItemsTotal: recentItemsTotal,
         topicsFetched: topicsFetched,

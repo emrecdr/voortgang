@@ -115,6 +115,12 @@ void main() {
         ),
         snapshots: snapshots,
         topicStates: topicStates,
+        // Pacing is exercised in pacing_test.dart, where the wait is recorded
+        // and asserted on. Here the real 250 ms interval would only buy 37
+        // seconds of sleeping — every assertion in this file is about which
+        // requests were issued and in what order, and not one of them is
+        // about time.
+        delay: (_) async {},
       );
 
   /// The three fixed calls plus `recent_items`, in traversal order. Steady
