@@ -51,6 +51,7 @@ import 'dart:math' as math;
 
 import '../parser/events.dart';
 import 'metric_types.dart';
+import 'reports.dart';
 import 'time_buckets.dart';
 import 'trend_types.dart';
 
@@ -61,9 +62,9 @@ import 'trend_types.dart';
 /// than pre-filtered attempts: the caller has a list out of the store and
 /// should not have to know which of the six types matter to which metric.
 ///
-/// Task 5 adds `report()` here, assembling the pieces below into a
-/// `DailyReport`, `WeeklyReport` and `MonthlyReport` with period-on-period
-/// comparisons. It is not here yet.
+/// [report] and its three typed siblings assemble everything below into a
+/// `DailyReport`, `WeeklyReport` or `MonthlyReport` — one call, so Phase 5
+/// never has to know which metric answers which part of the question.
 ///
 /// The Task 4 metrics — [accuracyTrendBySubject], [weakSpots],
 /// [notStartedTopics] and [upcomingLessons] — all take the reference instant
@@ -701,6 +702,205 @@ final class MetricsEngine {
       return left.compareTo(right);
     });
     return rows;
+  }
+
+  /// Everything about one period, in one call.
+  ///
+  /// The single entry point the plan asks for, so that Phase 5 renders a
+  /// report rather than assembling one: it picks the day, week or month
+  /// [reference] falls in, totals it, compares it with the period before, and
+  /// attaches where things stand right now. Which of the three you asked for
+  /// is recorded on the result as [PeriodReport.period], because the return
+  /// type has to be one type and `PeriodReport<Object>` cannot say.
+  ///
+  /// Use [dailyReport], [weeklyReport] or [monthlyReport] directly when the
+  /// bucket type matters to the caller, or when the period wanted is not the
+  /// one the reference falls in.
+  PeriodReport<Object> report(
+    Iterable<StudyGoEvent> events,
+    ReportPeriod period,
+    DateTime reference,
+  ) => switch (period) {
+    ReportPeriod.day => dailyReport(events, reference),
+    ReportPeriod.week => weeklyReport(events, reference),
+    ReportPeriod.month => monthlyReport(events, reference),
+  };
+
+  /// One local day, against the day before it.
+  ///
+  /// [day] defaults to the one [reference] falls in, which is the ordinary
+  /// case — "how did today go". Naming a different day is what makes a report
+  /// about the past, or about a day that has not happened; both are honest
+  /// answers here rather than special cases, because the coverage rule on
+  /// [PeriodReport.coversDays] already knows the record cannot reach past
+  /// [reference] in either direction.
+  DailyReport dailyReport(
+    Iterable<StudyGoEvent> events,
+    DateTime reference, {
+    CalendarDay? day,
+  }) {
+    final bucket = day ?? buckets.dayOf(reference);
+    final previous = bucket.addDays(-1);
+    return _assemble(
+      events: events,
+      reference: reference,
+      period: ReportPeriod.day,
+      bucket: bucket,
+      previousBucket: previous,
+      days: (bucket, bucket),
+      previousDays: (previous, previous),
+      attemptsIn: (b) => attemptsOnDay(events, b),
+    );
+  }
+
+  /// One ISO week, Monday through Sunday, against the week before it.
+  WeeklyReport weeklyReport(
+    Iterable<StudyGoEvent> events,
+    DateTime reference, {
+    IsoWeek? week,
+  }) {
+    final bucket = week ?? buckets.weekOf(reference);
+    final previous = bucket.addWeeks(-1);
+    return _assemble(
+      events: events,
+      reference: reference,
+      period: ReportPeriod.week,
+      bucket: bucket,
+      previousBucket: previous,
+      days: (bucket.start, bucket.end),
+      previousDays: (previous.start, previous.end),
+      attemptsIn: (b) => attemptsInWeek(events, b),
+    );
+  }
+
+  /// One calendar month, against the month before it.
+  MonthlyReport monthlyReport(
+    Iterable<StudyGoEvent> events,
+    DateTime reference, {
+    CalendarMonth? month,
+  }) {
+    final bucket = month ?? buckets.monthOf(reference);
+    final previous = bucket.addMonths(-1);
+    return _assemble(
+      events: events,
+      reference: reference,
+      period: ReportPeriod.month,
+      bucket: bucket,
+      previousBucket: previous,
+      days: (bucket.firstDay, bucket.lastDay),
+      previousDays: (previous.firstDay, previous.lastDay),
+      attemptsIn: (b) => attemptsInMonth(events, b),
+    );
+  }
+
+  /// The four metrics that describe *now* rather than a period.
+  ///
+  /// Public as well as being attached to every report, so that a screen
+  /// showing today, this week and this month can compute it once. Three
+  /// reports taken at one instant carry three equal copies of this, and equal
+  /// is the point — a weak spot list that differed between the day tab and the
+  /// week tab would be a bug in the reader's understanding, not in the data.
+  StandingMetrics standingAt(
+    Iterable<StudyGoEvent> events,
+    DateTime reference,
+  ) => StandingMetrics(
+    reference: reference,
+    referenceDay: buckets.dayOf(reference),
+    streak: streakAt(events, reference),
+    accuracyTrends: accuracyTrendBySubject(events, reference),
+    weakSpots: weakSpots(events, reference),
+    notStarted: notStartedTopics(events, reference),
+    upcoming: upcomingLessons(events, reference),
+  );
+
+  /// One period's report, whichever kind of bucket it is.
+  ///
+  /// Generic for the reason [_summarise] is: the three periods differ in how
+  /// their bucket is named and their attempts selected, and in nothing else.
+  /// Those two differences arrive as [days] and [attemptsIn]; everything below
+  /// them — the coverage rule, the comparison, the breakdowns, the standing
+  /// metrics — is written once, so a fix to any of it cannot land on two of
+  /// the three periods and be forgotten on the third.
+  PeriodReport<B> _assemble<B>({
+    required Iterable<StudyGoEvent> events,
+    required DateTime reference,
+    required ReportPeriod period,
+    required B bucket,
+    required B previousBucket,
+    required (CalendarDay, CalendarDay) days,
+    required (CalendarDay, CalendarDay) previousDays,
+    required List<ExerciseAttempt> Function(B) attemptsIn,
+  }) {
+    final referenceDay = buckets.dayOf(reference);
+    final recordStartsOn = _recordStartsOn(events, referenceDay);
+    final attempts = attemptsIn(bucket);
+    final summary = _summarise(bucket, attempts);
+
+    // The whole coverage rule, and the only place it is decided. The record
+    // spans a stretch when it began at or before the stretch's first day and
+    // the stretch ended at or before the reference: earlier than its start
+    // nobody was watching, later than the reference nothing has happened.
+    final start = recordStartsOn;
+    final previousCovered =
+        start != null &&
+        start.compareTo(previousDays.$1) <= 0 &&
+        previousDays.$2.compareTo(referenceDay) <= 0;
+
+    return PeriodReport<B>(
+      period: period,
+      bucket: bucket,
+      firstDay: days.$1,
+      lastDay: days.$2,
+      reference: reference,
+      referenceDay: referenceDay,
+      summary: summary,
+      comparison: previousCovered
+          ? PeriodChange(
+              previousBucket: previousBucket,
+              previousFirstDay: previousDays.$1,
+              previousLastDay: previousDays.$2,
+              current: summary,
+              // Computed only in this branch. Summarising the previous period
+              // unconditionally and then discarding it would put a real,
+              // printable zero one field access away from every caller that
+              // was told there was nothing to compare with.
+              previous: _summarise(previousBucket, attemptsIn(previousBucket)),
+            )
+          : NoBaseline(
+              previousBucket: previousBucket,
+              previousFirstDay: previousDays.$1,
+              previousLastDay: previousDays.$2,
+              gap: start == null
+                  ? BaselineGap.noRecord
+                  : previousDays.$2.compareTo(referenceDay) > 0
+                  ? BaselineGap.stillRunning
+                  : BaselineGap.recordBeginsLater,
+            ),
+      subjects: accuracyBySubject(attempts),
+      topics: accuracyByTopic(attempts),
+      standing: standingAt(events, reference),
+      recordStartsOn: recordStartsOn,
+    );
+  }
+
+  /// The earliest local day carrying an attempt, at or before [referenceDay].
+  ///
+  /// The near edge of what this app can say anything about. Capped at the
+  /// reference for the same reason every Task 4 metric is: a report about last
+  /// Tuesday must not have its answer changed by practice that happened after
+  /// it. See [PeriodReport.recordStartsOn] for why the oldest attempt is a
+  /// conservative stand-in for "when the record begins".
+  CalendarDay? _recordStartsOn(
+    Iterable<StudyGoEvent> events,
+    CalendarDay referenceDay,
+  ) {
+    CalendarDay? earliest;
+    for (final attempt in events.whereType<ExerciseAttempt>()) {
+      final day = buckets.dayOf(attempt.finishedAt);
+      if (day.compareTo(referenceDay) > 0) continue;
+      if (earliest == null || day.compareTo(earliest) < 0) earliest = day;
+    }
+    return earliest;
   }
 
   /// The newest [TopicSnapshot] seen for each topic, by `observedAt`.

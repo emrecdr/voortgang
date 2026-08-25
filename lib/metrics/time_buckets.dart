@@ -199,6 +199,17 @@ final class IsoWeek implements Comparable<IsoWeek> {
   /// The Sunday this week ends on.
   CalendarDay get end => start.addDays(6);
 
+  /// The week [weeks] later, or earlier when negative.
+  ///
+  /// Exists because a report needs the week *before* the one it is about and
+  /// has no instant to ask [TimeBuckets.weekOf] for. Going back through an
+  /// instant would mean inventing one — noon on the Monday, say — and then
+  /// converting it in a zone that may be fourteen hours from UTC, which lands
+  /// on the wrong date for exactly the households furthest from Greenwich.
+  /// Stepping seven days on the transition-free calendar [CalendarDay] keeps
+  /// has no such failure mode.
+  IsoWeek addWeeks(int weeks) => IsoWeek._(start.addDays(weeks * 7));
+
   /// The Thursday, which is what decides [weekYear] and [weekNumber].
   ///
   /// ISO 8601 defines week 1 as the one containing the year's first Thursday,
@@ -243,6 +254,27 @@ final class CalendarMonth implements Comparable<CalendarMonth> {
   final int month;
 
   const CalendarMonth(this.year, this.month);
+
+  /// The first of the month.
+  CalendarDay get firstDay => CalendarDay(year, month, 1);
+
+  /// The last day of the month, whichever length this one is.
+  ///
+  /// Day zero of the following month, which is how [CalendarDay] normalises
+  /// an out-of-range date — so February in a leap year falls out of the
+  /// calendar rather than out of a table of month lengths kept here.
+  CalendarDay get lastDay => CalendarDay(year, month + 1, 0);
+
+  /// The month [months] later, or earlier when negative.
+  ///
+  /// Handed to `DateTime.utc`, which normalises an out-of-range month the way
+  /// [CalendarDay] relies on for out-of-range days — so December + 1 and
+  /// January - 1 cross the year without a special case, and in the direction
+  /// arithmetic on a raw month number gets wrong.
+  CalendarMonth addMonths(int months) {
+    final shifted = DateTime.utc(year, month + months);
+    return CalendarMonth(shifted.year, shifted.month);
+  }
 
   @override
   int compareTo(CalendarMonth other) =>
