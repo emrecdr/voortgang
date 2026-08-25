@@ -39,7 +39,7 @@ Risk-first, exactly as Phase 1 was sequenced. The native-assets path is new enou
 - Consumes: nothing
 - Produces: an `AppDatabase` that opens, writes and reads on macOS and Android
 
-- [ ] **Step 1: Add the dependencies**
+- [x] **Step 1: Add the dependencies**
 
 ```bash
 flutter pub add drift sqlite3
@@ -52,11 +52,11 @@ Confirm `sqlite3_flutter_libs` is **absent** from `pubspec.lock`:
 grep -c "sqlite3_flutter_libs" pubspec.lock   # must print 0
 ```
 
-- [ ] **Step 2: Minimal schema that opens a file**
+- [x] **Step 2: Minimal schema that opens a file**
 
 A single throwaway table. The real schema is Task 2; this step only answers *does SQLite link and run*.
 
-- [ ] **Step 3: Probe entry point, run on macOS**
+- [x] **Step 3: Probe entry point, run on macOS**
 
 Follow the `lib/keystore_probe.dart` pattern from Phase 1 — a standalone `main()` that needs no credentials, prints `PROBE|` lines, and can be built directly:
 
@@ -64,15 +64,25 @@ Follow the `lib/keystore_probe.dart` pattern from Phase 1 — a standalone `main
 flutter build macos --debug -t tool/db_probe.dart
 ```
 
-- [ ] **Step 4: Run the same probe on Android**
+- [x] **Step 4: Run the same probe on Android**
 
 This is the step most likely to fail, and the one Phase 1 never completed. Android's system SQLite is not reliably `dlopen`-able, which is the entire reason `sqlite3_flutter_libs` existed.
 
 **If Android fails here, STOP and report.** Do not silently add the EOL package to make it pass — that is a spec-level decision, not an implementation detail. Record the exact linker error.
 
 **Verification:**
-- [ ] `PROBE|OK` on macOS
-- [ ] `PROBE|OK` on Android, or a recorded failure and a stop
+- [x] `PROBE|OK` on macOS — sqlite 3.53.4, JSON1 available
+- [x] `PROBE|OK` on Android (emulator-5554, API 35) — sqlite 3.53.4, JSON1 available
+
+**Result 2026-08-25:** both platforms pass with `drift` alone. The bundled
+build is 3.53.4 on both, newer than macOS's system library, which confirms
+the native build hooks are compiling SQLite rather than linking whatever
+the OS ships. No EOL package was needed.
+
+`flutter run -d emulator-5554` could not attach to the VM service
+(`Connection closed before full header was received`). That is a tooling
+issue, not a probe failure: installing the APK and reading `adb logcat`
+shows the probe running correctly. Use logcat for Android verification.
 
 ---
 
