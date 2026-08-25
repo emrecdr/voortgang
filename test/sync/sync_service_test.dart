@@ -1,0 +1,597 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:studygo_tracker/api/endpoints.dart';
+import 'package:studygo_tracker/api/studygo_client.dart';
+import 'package:studygo_tracker/session/session_cookies.dart';
+import 'package:studygo_tracker/store/database.dart';
+import 'package:studygo_tracker/sync/sync_service.dart';
+
+/// A stand-in for StudyGo that answers only paths it was explicitly told
+/// about, and remembers every request in order.
+///
+/// Everything else 404s on purpose. The traversal is meant to call seven
+/// known paths and nothing else, so a request for an unregistered path is a
+/// bug this fake should surface rather than absorb — and `requests` is what
+/// the "exactly four calls" assertion reads.
+class FakeStudyGo {
+  final List<String> requests = [];
+  final Map<String, http.Response> _routes = {};
+
+  /// Paths that raise instead of answering, i.e. a dropped connection rather
+  /// than an HTTP error. The two travel different code paths and both have to
+  /// leave the sync running.
+  final Set<String> throwFor = {};
+
+  void serve(String path, String body, {int status = 200}) {
+    _routes[path] = http.Response(body, status);
+  }
+
+  http.Client get client => MockClient((request) async {
+        final url = request.url;
+        final path =
+            url.hasQuery ? '${url.path}?${url.query}' : url.path;
+        requests.add(path);
+        if (throwFor.contains(path)) {
+          throw http.ClientException('connection closed', url);
+        }
+        return _routes[path] ?? http.Response('{"error":"unregistered"}', 404);
+      });
+}
+
+/// The shape confirmed live on 2026-08-25 (spec §4), reduced to the fields
+/// the traversal actually reads. The extra keys are kept because the real
+/// payload has them and nothing here may depend on their absence.
+String recentItemsBody(
+  Map<int, int> lastTouchedByTopic, {
+  int? totalCount,
+  List<Object?> alsoInclude = const [],
+}) {
+  final items = <Object?>[
+    for (final entry in lastTouchedByTopic.entries)
+      {
+        'link': {'type': 'topic', 'id': entry.key},
+        'title': 'Topic ${entry.key}',
+        'item_count_display': '3 vragen',
+        'subject': {'id': 28, 'name': 'Wiskunde'},
+        'added_on_category': 'Deze week',
+        'last_touched': {'timestamp': entry.value, 'display': '24 aug'},
+      },
+    ...alsoInclude,
+  ];
+  return jsonEncode({
+    'recent_items': items,
+    'total_count': totalCount ?? items.length,
+  });
+}
+
+String topicBody(int id, List<int> exerciseIds) => jsonEncode({
+      'topic': {
+        'id': id,
+        'title': 'Topic $id',
+        'exercises': [
+          for (final exerciseId in exerciseIds)
+            {'id': exerciseId, 'finished_at': '2026-08-23T15:59:20.000Z'},
+        ],
+        'last_practiced_at': '2026-08-23T15:59:20.000Z',
+        // Present in the real payload and deliberately *not* followed: it is
+        // the next, unfinished attempt, so it has no results to fetch.
+        'exercise_id': 409016547,
+        'difficult': false,
+      },
+    });
+
+void main() {
+  late AppDatabase db;
+  late SnapshotStore snapshots;
+  late TopicStateStore topicStates;
+  late FakeStudyGo api;
+
+  const baseUrl = 'https://api.studygo.test';
+
+  setUp(() {
+    db = AppDatabase.memory();
+    snapshots = SnapshotStore(db);
+    topicStates = TopicStateStore(db);
+    api = FakeStudyGo();
+    // The three unconditional calls succeed unless a test says otherwise, so
+    // that every assertion below is about the *conditional* part.
+    api.serve(Endpoints.userData, '{"streak":{"count":13}}');
+    api.serve(Endpoints.itemsOverview, '{"to_practice":[]}');
+    api.serve(Endpoints.scheduledLessons, '{"scheduled_lessons":[]}');
+  });
+
+  tearDown(() => db.close());
+
+  SyncService buildService() => SyncService(
+        client: StudyGoClient(
+          httpClient: api.client,
+          session: const SessionCookies({
+            StudyGoClient.authCookieName: 'tok-fake',
+          }),
+          baseUrl: baseUrl,
+        ),
+        snapshots: snapshots,
+        topicStates: topicStates,
+      );
+
+  /// The three fixed calls plus `recent_items`, in traversal order. Steady
+  /// state is exactly this list and nothing more.
+  const fixedCalls = [
+    Endpoints.userData,
+    Endpoints.itemsOverview,
+    Endpoints.scheduledLessons,
+    Endpoints.recentItems,
+  ];
+
+  group('the unconditional head of the traversal', () {
+    test('always fetches the four fixed endpoints, in order', () async {
+      api.serve(Endpoints.recentItems, recentItemsBody({}));
+
+      final report = await buildService().sync();
+
+      expect(api.requests, fixedCalls);
+      expect(report.requested, 4);
+      expect(report.fetched, 4);
+      expect(report.failed, 0);
+      expect(report.incomplete, isFalse);
+    });
+
+    test('records every response in the snapshot store', () async {
+      api.serve(Endpoints.recentItems, recentItemsBody({}));
+
+      await buildService().sync();
+
+      for (final path in fixedCalls) {
+        expect(await snapshots.latestFor('$baseUrl$path'), isNotNull,
+            reason: '$path was fetched but not stored');
+      }
+    });
+
+    test('carries on when one of the three fixed calls fails', () async {
+      // None of the three gates anything downstream, so a 500 on one must not
+      // cost the traversal the topic it was about to discover.
+      api.serve(Endpoints.itemsOverview, 'upstream exploded', status: 500);
+      api.serve(Endpoints.recentItems, recentItemsBody({1780: 1787590467}));
+      api.serve(Endpoints.topic(1780), topicBody(1780, []));
+
+      final report = await buildService().sync();
+
+      expect(api.requests, [...fixedCalls, Endpoints.topic(1780)]);
+      expect(report.failed, 1);
+      expect(report.topicsFetched, 1);
+      expect(report.failures.single.endpoint, Endpoints.itemsOverview);
+      expect(report.failures.single.statusCode, 500);
+    });
+
+    test('stops after recent_items fails, having nothing left to traverse',
+        () async {
+      api.serve(Endpoints.recentItems, 'gateway timeout', status: 504);
+
+      final report = await buildService().sync();
+
+      expect(api.requests, fixedCalls);
+      expect(report.failed, 1);
+      expect(report.incomplete, isTrue,
+          reason: 'the topic list is unknown, so the sync is not complete');
+    });
+  });
+
+  group('topic traversal', () {
+    test('a first sync fetches every topic in recent_items', () async {
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1780: 1787590467, 1620: 1787500000}),
+      );
+      api.serve(Endpoints.topic(1780), topicBody(1780, []));
+      api.serve(Endpoints.topic(1620), topicBody(1620, []));
+
+      final report = await buildService().sync();
+
+      expect(api.requests, [
+        ...fixedCalls,
+        Endpoints.topic(1780),
+        Endpoints.topic(1620),
+      ]);
+      expect(report.topicsFetched, 2);
+      expect(report.topicsSkipped, 0);
+    });
+
+    test('a second sync with unchanged last_touched issues exactly 4 requests',
+        () async {
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1780: 1787590467, 1620: 1787500000}),
+      );
+      api.serve(Endpoints.topic(1780), topicBody(1780, [409016402]));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [409016403]));
+      for (final id in [409016402, 409016403]) {
+        api.serve(Endpoints.exerciseResults(id), '{"exercise":{"id":$id}}');
+        api.serve(Endpoints.exerciseQuestions(id), '{"questions":[]}');
+      }
+
+      await buildService().sync();
+      api.requests.clear();
+      final second = await buildService().sync();
+
+      expect(api.requests, fixedCalls,
+          reason: 'steady state is the four fixed calls and nothing else');
+      expect(second.requested, 4);
+      expect(second.topicsFetched, 0);
+      expect(second.topicsSkipped, 2);
+      expect(second.failed, 0);
+    });
+
+    test('re-fetches only the topic whose last_touched advanced', () async {
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1780: 1787590467, 1620: 1787500000}),
+      );
+      api.serve(Endpoints.topic(1780), topicBody(1780, []));
+      api.serve(Endpoints.topic(1620), topicBody(1620, []));
+
+      await buildService().sync();
+
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1780: 1787590467, 1620: 1787600000}),
+      );
+      api.requests.clear();
+      final second = await buildService().sync();
+
+      expect(api.requests, [...fixedCalls, Endpoints.topic(1620)]);
+      expect(second.topicsFetched, 1);
+      expect(second.topicsSkipped, 1);
+    });
+
+    test('a single topic failing does not abort the rest of the sync',
+        () async {
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1780: 1787590467, 1620: 1787500000, 1618: 1787400000}),
+      );
+      api.serve(Endpoints.topic(1780), topicBody(1780, []));
+      api.serve(Endpoints.topic(1620), 'internal error', status: 500);
+      api.serve(Endpoints.topic(1618), topicBody(1618, []));
+
+      final report = await buildService().sync();
+
+      expect(api.requests, [
+        ...fixedCalls,
+        Endpoints.topic(1780),
+        Endpoints.topic(1620),
+        Endpoints.topic(1618),
+      ]);
+      expect(report.topicsFetched, 2);
+      expect(report.failed, 1);
+      expect(report.failures.single.endpoint, Endpoints.topic(1620));
+    });
+
+    test('a dropped connection on one topic is a failure, not a crash',
+        () async {
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1780: 1787590467, 1620: 1787500000}),
+      );
+      api.throwFor.add(Endpoints.topic(1780));
+      api.serve(Endpoints.topic(1620), topicBody(1620, []));
+
+      final report = await buildService().sync();
+
+      expect(report.topicsFetched, 1);
+      expect(report.failed, 1);
+      expect(report.failures.single.statusCode, isNull,
+          reason: 'the request never produced a response');
+    });
+
+    test('a topic that failed is retried on the next sync', () async {
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
+      api.serve(Endpoints.topic(1620), 'internal error', status: 500);
+
+      await buildService().sync();
+
+      api.serve(Endpoints.topic(1620), topicBody(1620, []));
+      api.requests.clear();
+      final second = await buildService().sync();
+
+      expect(api.requests, [...fixedCalls, Endpoints.topic(1620)]);
+      expect(second.topicsFetched, 1);
+    });
+  });
+
+  group('exercise traversal', () {
+    test('fetches results and questions for each exercise of a new topic',
+        () async {
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [409016402]));
+      api.serve(
+          Endpoints.exerciseResults(409016402), '{"exercise":{"id":409016402}}');
+      api.serve(Endpoints.exerciseQuestions(409016402), '{"questions":[]}');
+
+      final report = await buildService().sync();
+
+      expect(api.requests, [
+        ...fixedCalls,
+        Endpoints.topic(1620),
+        Endpoints.exerciseResults(409016402),
+        Endpoints.exerciseQuestions(409016402),
+      ]);
+      expect(report.exercisesFetched, 1);
+      expect(report.requested, 7);
+    });
+
+    test('does not re-fetch an exercise id already stored', () async {
+      // The topic's last_touched advances — so the topic *is* re-fetched — but
+      // the exercise underneath it was already captured and must not be.
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [409016402]));
+      api.serve(
+          Endpoints.exerciseResults(409016402), '{"exercise":{"id":409016402}}');
+      api.serve(Endpoints.exerciseQuestions(409016402), '{"questions":[]}');
+
+      await buildService().sync();
+
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787600000}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [409016402, 409016999]));
+      api.serve(
+          Endpoints.exerciseResults(409016999), '{"exercise":{"id":409016999}}');
+      api.serve(Endpoints.exerciseQuestions(409016999), '{"questions":[]}');
+      api.requests.clear();
+      final second = await buildService().sync();
+
+      expect(api.requests, [
+        ...fixedCalls,
+        Endpoints.topic(1620),
+        Endpoints.exerciseResults(409016999),
+        Endpoints.exerciseQuestions(409016999),
+      ]);
+      expect(second.exercisesFetched, 1);
+      expect(second.exercisesSkipped, 1);
+    });
+
+    test('retries only the half of an exercise that failed', () async {
+      // results stored, questions 500. Re-fetching both would be waste;
+      // re-fetching neither would lose the questions permanently.
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [409016402]));
+      api.serve(
+          Endpoints.exerciseResults(409016402), '{"exercise":{"id":409016402}}');
+      api.serve(Endpoints.exerciseQuestions(409016402), 'boom', status: 500);
+
+      await buildService().sync();
+
+      api.serve(Endpoints.exerciseQuestions(409016402), '{"questions":[]}');
+      api.requests.clear();
+      final second = await buildService().sync();
+
+      expect(api.requests, [
+        ...fixedCalls,
+        Endpoints.topic(1620),
+        Endpoints.exerciseQuestions(409016402),
+      ]);
+      expect(second.failed, 0);
+    });
+
+    test('a failed exercise leaves the topic due for re-sync', () async {
+      // The topic itself succeeded, so its state *could* be advanced — but
+      // doing so would strand the failed exercise until last_touched moved
+      // again, which for a finished topic may be never.
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [409016402]));
+      api.serve(Endpoints.exerciseResults(409016402), 'boom', status: 500);
+      api.serve(Endpoints.exerciseQuestions(409016402), '{"questions":[]}');
+
+      await buildService().sync();
+
+      api.requests.clear();
+      final second = await buildService().sync();
+
+      expect(api.requests, contains(Endpoints.topic(1620)));
+      expect(second.topicsSkipped, 0);
+    });
+
+    test('fetches an exercise shared by two topics once per run', () async {
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1620: 1787500000, 1618: 1787400000}),
+      );
+      api.serve(Endpoints.topic(1620), topicBody(1620, [409016402]));
+      api.serve(Endpoints.topic(1618), topicBody(1618, [409016402]));
+      api.serve(
+          Endpoints.exerciseResults(409016402), '{"exercise":{"id":409016402}}');
+      api.serve(Endpoints.exerciseQuestions(409016402), '{"questions":[]}');
+
+      await buildService().sync();
+
+      expect(
+        api.requests.where((p) => p == Endpoints.exerciseResults(409016402)),
+        hasLength(1),
+      );
+    });
+  });
+
+  group('session expiry', () {
+    test('a 401 mid-sync aborts rather than continuing to hammer', () async {
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1780: 1787590467, 1620: 1787500000, 1618: 1787400000}),
+      );
+      api.serve(Endpoints.topic(1780),
+          '<html><body>Unauthorized</body></html>', status: 401);
+      api.serve(Endpoints.topic(1620), topicBody(1620, []));
+      api.serve(Endpoints.topic(1618), topicBody(1618, []));
+
+      final report = await buildService().sync();
+
+      expect(api.requests, [...fixedCalls, Endpoints.topic(1780)],
+          reason: 'nothing may be requested after a 401');
+      expect(report.sessionExpired, isTrue);
+      expect(report.incomplete, isTrue);
+      expect(report.failed, 1);
+    });
+
+    test('a 401 on the very first call issues nothing else', () async {
+      api.serve(Endpoints.userData, 'Unauthorized', status: 401);
+
+      final report = await buildService().sync();
+
+      expect(api.requests, [Endpoints.userData]);
+      expect(report.sessionExpired, isTrue);
+      expect(report.requested, 1);
+    });
+
+    test('the 401 body is still stored, because expiry is evidence', () async {
+      api.serve(Endpoints.userData, 'Unauthorized', status: 401);
+
+      await buildService().sync();
+
+      final stored = await snapshots.latestFor('$baseUrl${Endpoints.userData}');
+      expect(stored?.raw, 'Unauthorized');
+      final observed =
+          await snapshots.observationsFor('$baseUrl${Endpoints.userData}');
+      expect(observed.single.statusCode, 401);
+    });
+  });
+
+  group('the recent_items pagination gap', () {
+    test('reports incomplete when total_count exceeds the items received',
+        () async {
+      // The live account returns 20 of 105 and the page parameter has never
+      // been observed, so the remaining 85 are unreachable by design.
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1780: 1787590467}, totalCount: 105),
+      );
+      api.serve(Endpoints.topic(1780), topicBody(1780, []));
+
+      final report = await buildService().sync();
+
+      expect(report.incomplete, isTrue);
+      expect(report.recentItemsReceived, 1);
+      expect(report.recentItemsTotal, 105);
+    });
+
+    test('is complete when the page holds everything total_count claims',
+        () async {
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1780: 1787590467}, totalCount: 1),
+      );
+      api.serve(Endpoints.topic(1780), topicBody(1780, []));
+
+      final report = await buildService().sync();
+
+      expect(report.incomplete, isFalse);
+    });
+
+    test('never guesses a pagination parameter', () async {
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1780: 1787590467}, totalCount: 105),
+      );
+      api.serve(Endpoints.topic(1780), topicBody(1780, []));
+
+      await buildService().sync();
+
+      expect(api.requests.where((p) => p.startsWith(Endpoints.recentItems)),
+          [Endpoints.recentItems],
+          reason: 'one unparameterised call; probing their server is barred');
+    });
+  });
+
+  group('entries the traversal cannot use', () {
+    test('skips a recent_items entry that is not a topic', () async {
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1780: 1787590467}, alsoInclude: [
+          {
+            'link': {'type': 'list', 'id': 55},
+            'last_touched': {'timestamp': 1787590000, 'display': '24 aug'},
+          },
+        ]),
+      );
+      api.serve(Endpoints.topic(1780), topicBody(1780, []));
+
+      final report = await buildService().sync();
+
+      expect(api.requests, [...fixedCalls, Endpoints.topic(1780)],
+          reason: 'a list id must never be requested as a topic id');
+      expect(report.nonTopicItems, 1);
+      expect(report.topicsFetched, 1);
+    });
+
+    test('skips a malformed entry without aborting the sync', () async {
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1780: 1787590467}, alsoInclude: [
+          {'link': {'type': 'topic'}}, // no id
+          {'link': {'type': 'topic', 'id': 9}}, // no last_touched
+          'not even an object',
+        ]),
+      );
+      api.serve(Endpoints.topic(1780), topicBody(1780, []));
+
+      final report = await buildService().sync();
+
+      expect(api.requests, [...fixedCalls, Endpoints.topic(1780)]);
+      expect(report.unreadableItems, 3);
+      expect(report.incomplete, isTrue,
+          reason: 'entries were dropped, so the picture is not complete');
+    });
+
+    test('survives a recent_items body that is not JSON at all', () async {
+      api.serve(Endpoints.recentItems, '<html>maintenance</html>');
+
+      final report = await buildService().sync();
+
+      expect(api.requests, fixedCalls);
+      expect(report.incomplete, isTrue);
+    });
+
+    test('survives a topic body with no readable exercises', () async {
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
+      api.serve(Endpoints.topic(1620), '{"topic":{"id":1620}}');
+
+      final report = await buildService().sync();
+
+      expect(api.requests, [...fixedCalls, Endpoints.topic(1620)]);
+      expect(report.topicsFetched, 1);
+      expect(report.failed, 0);
+    });
+  });
+
+  group('SyncReport', () {
+    test('a clean run says so', () async {
+      api.serve(Endpoints.recentItems, recentItemsBody({}));
+
+      final report = await buildService().sync();
+
+      expect(report.isClean, isTrue);
+      expect(report.finishedAt.isBefore(report.startedAt), isFalse);
+      expect(report.elapsed, isNotNull);
+    });
+
+    test('exposes an unmodifiable failure list', () async {
+      api.serve(Endpoints.recentItems, recentItemsBody({}));
+
+      final report = await buildService().sync();
+
+      expect(
+        () => report.failures.add(
+            const SyncFailure(endpoint: '/x', statusCode: 1, reason: 'no')),
+        throwsUnsupportedError,
+      );
+    });
+
+    test('summarises itself without leaking anything secret', () async {
+      api.serve(Endpoints.recentItems, recentItemsBody({}));
+
+      final report = await buildService().sync();
+
+      expect(report.toString(), contains('requested: 4'));
+      expect(report.toString(), isNot(contains('tok-fake')));
+    });
+  });
+}

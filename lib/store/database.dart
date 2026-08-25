@@ -72,6 +72,33 @@ class Observations extends Table {
   DateTimeColumn get fetchedAt => dateTime()();
 }
 
+/// Drives incremental sync: what we already know about each topic.
+///
+/// The one mutable table in this database, and deliberately so. Everything in
+/// [Snapshots] and [Observations] is evidence and is never rewritten; this is
+/// a *bookmark*, holding no facts of its own that the snapshots do not already
+/// contain. Losing the whole table costs one expensive backfill, not one byte
+/// of history — which is exactly why it is safe for it to be the mutable one.
+///
+/// [lastTouched] is epoch **seconds**, copied verbatim from
+/// `recent_items[].last_touched.timestamp` rather than converted to a
+/// [DateTime]. The comparison sync makes is "is the number StudyGo is showing
+/// me now larger than the one it showed me last time", and doing that on the
+/// integers they sent removes every timezone and precision question from the
+/// most important decision in the traversal.
+///
+/// A row appears only after a topic *and* everything reachable from it were
+/// fetched successfully. A half-finished topic simply has no bookmark, so the
+/// next sync redoes it — see `SyncService`.
+class TopicStates extends Table {
+  IntColumn get topicId => integer()();
+  IntColumn get lastTouched => integer()(); // epoch seconds, from recent_items
+  DateTimeColumn get lastSyncedAt => dateTime()();
+
+  @override
+  Set<Column> get primaryKey => {topicId};
+}
+
 /// `json_extract(source, path)`, yielding null instead of raising when
 /// [source] does not hold JSON. See [Snapshots.topicLastPracticedAt] for why
 /// the guard is load-bearing.
@@ -87,7 +114,7 @@ Expression<String> _jsonOrNull(Expression<String> source, String path) =>
       ),
     ]);
 
-@DriftDatabase(tables: [Snapshots, Observations])
+@DriftDatabase(tables: [Snapshots, Observations, TopicStates])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
@@ -96,7 +123,22 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  /// v1 → v2 adds [TopicStates].
+  ///
+  /// No v1 database has ever reached a disk — every opener so far is
+  /// `AppDatabase.memory()` — so this migration has nothing to run against
+  /// today. It is written anyway because the alternative is a bare version
+  /// bump that works only for as long as that stays true, and the first
+  /// on-disk database will be opened by Task 7, not by a test that would
+  /// catch the omission.
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+        onUpgrade: (m, from, to) async {
+          if (from < 2) await m.createTable(topicStates);
+        },
+      );
 }
 
 /// Writes responses into [Snapshots] and [Observations], and reads them back.
@@ -169,6 +211,23 @@ class SnapshotStore {
         .getSingleOrNull();
   }
 
+  /// Whether [endpoint] has ever returned a 2xx that was stored.
+  ///
+  /// Distinct from `latestFor(endpoint) != null`, and the distinction is the
+  /// point. [record] stores failures too, so "we have a row for this URL" is
+  /// true the moment a 500 comes back — and a caller using that as its
+  /// "already have it" test would never retry anything that failed once.
+  /// Sync asks this question about exercise endpoints, which are immutable
+  /// once written and therefore fetched exactly once *successfully*, however
+  /// many times they were attempted.
+  Future<bool> hasSuccessfulObservationOf(String endpoint) async {
+    final row = await (_selectObservationsOf(endpoint)
+          ..where(_db.observations.statusCode.isBetweenValues(200, 299))
+          ..limit(1))
+        .getSingleOrNull();
+    return row != null;
+  }
+
   /// Every fetch of [endpoint], oldest first — including the ones that
   /// changed nothing, which is what makes repeat practice recoverable.
   Future<List<Observation>> observationsFor(String endpoint) {
@@ -195,5 +254,43 @@ class SnapshotStore {
       ),
     ])
       ..where(_db.snapshots.endpoint.equals(endpoint));
+  }
+}
+
+/// Reads and writes the [TopicStates] bookmarks that make sync incremental.
+///
+/// Deliberately not a method on [SnapshotStore]. That class documents itself
+/// as append-or-read with no update and no delete, and this one exists to
+/// overwrite a row every time a topic is re-synced. Bolting a mutating writer
+/// onto the store whose entire value proposition is immutability would make
+/// that promise unverifiable by reading the class.
+class TopicStateStore {
+  final AppDatabase _db;
+
+  TopicStateStore(this._db);
+
+  /// Every bookmark, as topic id → the `last_touched` we last completed.
+  ///
+  /// Returned whole rather than queried per topic: a `recent_items` page is
+  /// tens of entries and the table is bounded by the account's topic count,
+  /// so one read beats N round-trips through the same connection.
+  Future<Map<int, int>> lastTouchedByTopic() async {
+    final rows = await _db.select(_db.topicStates).get();
+    return {for (final row in rows) row.topicId: row.lastTouched};
+  }
+
+  /// Records that [topicId] is fully synced as of [lastTouched].
+  ///
+  /// Called only once everything reachable from the topic has been stored, so
+  /// the presence of a row means "nothing left to fetch here", not merely
+  /// "the topic body arrived".
+  Future<void> markSynced(int topicId, int lastTouched, DateTime at) {
+    return _db.into(_db.topicStates).insertOnConflictUpdate(
+          TopicStatesCompanion.insert(
+            topicId: Value(topicId),
+            lastTouched: lastTouched,
+            lastSyncedAt: at,
+          ),
+        );
   }
 }

@@ -759,16 +759,286 @@ class ObservationsCompanion extends UpdateCompanion<Observation> {
   }
 }
 
+class $TopicStatesTable extends TopicStates
+    with TableInfo<$TopicStatesTable, TopicState> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TopicStatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _topicIdMeta = const VerificationMeta(
+    'topicId',
+  );
+  @override
+  late final GeneratedColumn<int> topicId = GeneratedColumn<int>(
+    'topic_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _lastTouchedMeta = const VerificationMeta(
+    'lastTouched',
+  );
+  @override
+  late final GeneratedColumn<int> lastTouched = GeneratedColumn<int>(
+    'last_touched',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _lastSyncedAtMeta = const VerificationMeta(
+    'lastSyncedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> lastSyncedAt = GeneratedColumn<DateTime>(
+    'last_synced_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [topicId, lastTouched, lastSyncedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'topic_states';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TopicState> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('topic_id')) {
+      context.handle(
+        _topicIdMeta,
+        topicId.isAcceptableOrUnknown(data['topic_id']!, _topicIdMeta),
+      );
+    }
+    if (data.containsKey('last_touched')) {
+      context.handle(
+        _lastTouchedMeta,
+        lastTouched.isAcceptableOrUnknown(
+          data['last_touched']!,
+          _lastTouchedMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_lastTouchedMeta);
+    }
+    if (data.containsKey('last_synced_at')) {
+      context.handle(
+        _lastSyncedAtMeta,
+        lastSyncedAt.isAcceptableOrUnknown(
+          data['last_synced_at']!,
+          _lastSyncedAtMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_lastSyncedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {topicId};
+  @override
+  TopicState map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TopicState(
+      topicId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}topic_id'],
+      )!,
+      lastTouched: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}last_touched'],
+      )!,
+      lastSyncedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}last_synced_at'],
+      )!,
+    );
+  }
+
+  @override
+  $TopicStatesTable createAlias(String alias) {
+    return $TopicStatesTable(attachedDatabase, alias);
+  }
+}
+
+class TopicState extends DataClass implements Insertable<TopicState> {
+  final int topicId;
+  final int lastTouched;
+  final DateTime lastSyncedAt;
+  const TopicState({
+    required this.topicId,
+    required this.lastTouched,
+    required this.lastSyncedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['topic_id'] = Variable<int>(topicId);
+    map['last_touched'] = Variable<int>(lastTouched);
+    map['last_synced_at'] = Variable<DateTime>(lastSyncedAt);
+    return map;
+  }
+
+  TopicStatesCompanion toCompanion(bool nullToAbsent) {
+    return TopicStatesCompanion(
+      topicId: Value(topicId),
+      lastTouched: Value(lastTouched),
+      lastSyncedAt: Value(lastSyncedAt),
+    );
+  }
+
+  factory TopicState.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TopicState(
+      topicId: serializer.fromJson<int>(json['topicId']),
+      lastTouched: serializer.fromJson<int>(json['lastTouched']),
+      lastSyncedAt: serializer.fromJson<DateTime>(json['lastSyncedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'topicId': serializer.toJson<int>(topicId),
+      'lastTouched': serializer.toJson<int>(lastTouched),
+      'lastSyncedAt': serializer.toJson<DateTime>(lastSyncedAt),
+    };
+  }
+
+  TopicState copyWith({
+    int? topicId,
+    int? lastTouched,
+    DateTime? lastSyncedAt,
+  }) => TopicState(
+    topicId: topicId ?? this.topicId,
+    lastTouched: lastTouched ?? this.lastTouched,
+    lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+  );
+  TopicState copyWithCompanion(TopicStatesCompanion data) {
+    return TopicState(
+      topicId: data.topicId.present ? data.topicId.value : this.topicId,
+      lastTouched: data.lastTouched.present
+          ? data.lastTouched.value
+          : this.lastTouched,
+      lastSyncedAt: data.lastSyncedAt.present
+          ? data.lastSyncedAt.value
+          : this.lastSyncedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TopicState(')
+          ..write('topicId: $topicId, ')
+          ..write('lastTouched: $lastTouched, ')
+          ..write('lastSyncedAt: $lastSyncedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(topicId, lastTouched, lastSyncedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TopicState &&
+          other.topicId == this.topicId &&
+          other.lastTouched == this.lastTouched &&
+          other.lastSyncedAt == this.lastSyncedAt);
+}
+
+class TopicStatesCompanion extends UpdateCompanion<TopicState> {
+  final Value<int> topicId;
+  final Value<int> lastTouched;
+  final Value<DateTime> lastSyncedAt;
+  const TopicStatesCompanion({
+    this.topicId = const Value.absent(),
+    this.lastTouched = const Value.absent(),
+    this.lastSyncedAt = const Value.absent(),
+  });
+  TopicStatesCompanion.insert({
+    this.topicId = const Value.absent(),
+    required int lastTouched,
+    required DateTime lastSyncedAt,
+  }) : lastTouched = Value(lastTouched),
+       lastSyncedAt = Value(lastSyncedAt);
+  static Insertable<TopicState> custom({
+    Expression<int>? topicId,
+    Expression<int>? lastTouched,
+    Expression<DateTime>? lastSyncedAt,
+  }) {
+    return RawValuesInsertable({
+      if (topicId != null) 'topic_id': topicId,
+      if (lastTouched != null) 'last_touched': lastTouched,
+      if (lastSyncedAt != null) 'last_synced_at': lastSyncedAt,
+    });
+  }
+
+  TopicStatesCompanion copyWith({
+    Value<int>? topicId,
+    Value<int>? lastTouched,
+    Value<DateTime>? lastSyncedAt,
+  }) {
+    return TopicStatesCompanion(
+      topicId: topicId ?? this.topicId,
+      lastTouched: lastTouched ?? this.lastTouched,
+      lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (topicId.present) {
+      map['topic_id'] = Variable<int>(topicId.value);
+    }
+    if (lastTouched.present) {
+      map['last_touched'] = Variable<int>(lastTouched.value);
+    }
+    if (lastSyncedAt.present) {
+      map['last_synced_at'] = Variable<DateTime>(lastSyncedAt.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TopicStatesCompanion(')
+          ..write('topicId: $topicId, ')
+          ..write('lastTouched: $lastTouched, ')
+          ..write('lastSyncedAt: $lastSyncedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
   late final $SnapshotsTable snapshots = $SnapshotsTable(this);
   late final $ObservationsTable observations = $ObservationsTable(this);
+  late final $TopicStatesTable topicStates = $TopicStatesTable(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
-  List<DatabaseSchemaEntity> get allSchemaEntities => [snapshots, observations];
+  List<DatabaseSchemaEntity> get allSchemaEntities => [
+    snapshots,
+    observations,
+    topicStates,
+  ];
 }
 
 typedef $$SnapshotsTableCreateCompanionBuilder =
@@ -1392,6 +1662,166 @@ typedef $$ObservationsTableProcessedTableManager =
       Observation,
       PrefetchHooks Function({bool snapshotId})
     >;
+typedef $$TopicStatesTableCreateCompanionBuilder =
+    TopicStatesCompanion Function({
+      Value<int> topicId,
+      required int lastTouched,
+      required DateTime lastSyncedAt,
+    });
+typedef $$TopicStatesTableUpdateCompanionBuilder =
+    TopicStatesCompanion Function({
+      Value<int> topicId,
+      Value<int> lastTouched,
+      Value<DateTime> lastSyncedAt,
+    });
+
+class $$TopicStatesTableFilterComposer
+    extends Composer<_$AppDatabase, $TopicStatesTable> {
+  $$TopicStatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get topicId => $composableBuilder(
+    column: $table.topicId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get lastTouched => $composableBuilder(
+    column: $table.lastTouched,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get lastSyncedAt => $composableBuilder(
+    column: $table.lastSyncedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TopicStatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $TopicStatesTable> {
+  $$TopicStatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get topicId => $composableBuilder(
+    column: $table.topicId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get lastTouched => $composableBuilder(
+    column: $table.lastTouched,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get lastSyncedAt => $composableBuilder(
+    column: $table.lastSyncedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TopicStatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TopicStatesTable> {
+  $$TopicStatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get topicId =>
+      $composableBuilder(column: $table.topicId, builder: (column) => column);
+
+  GeneratedColumn<int> get lastTouched => $composableBuilder(
+    column: $table.lastTouched,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get lastSyncedAt => $composableBuilder(
+    column: $table.lastSyncedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$TopicStatesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TopicStatesTable,
+          TopicState,
+          $$TopicStatesTableFilterComposer,
+          $$TopicStatesTableOrderingComposer,
+          $$TopicStatesTableAnnotationComposer,
+          $$TopicStatesTableCreateCompanionBuilder,
+          $$TopicStatesTableUpdateCompanionBuilder,
+          (
+            TopicState,
+            BaseReferences<_$AppDatabase, $TopicStatesTable, TopicState>,
+          ),
+          TopicState,
+          PrefetchHooks Function()
+        > {
+  $$TopicStatesTableTableManager(_$AppDatabase db, $TopicStatesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TopicStatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TopicStatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TopicStatesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> topicId = const Value.absent(),
+                Value<int> lastTouched = const Value.absent(),
+                Value<DateTime> lastSyncedAt = const Value.absent(),
+              }) => TopicStatesCompanion(
+                topicId: topicId,
+                lastTouched: lastTouched,
+                lastSyncedAt: lastSyncedAt,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> topicId = const Value.absent(),
+                required int lastTouched,
+                required DateTime lastSyncedAt,
+              }) => TopicStatesCompanion.insert(
+                topicId: topicId,
+                lastTouched: lastTouched,
+                lastSyncedAt: lastSyncedAt,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TopicStatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TopicStatesTable,
+      TopicState,
+      $$TopicStatesTableFilterComposer,
+      $$TopicStatesTableOrderingComposer,
+      $$TopicStatesTableAnnotationComposer,
+      $$TopicStatesTableCreateCompanionBuilder,
+      $$TopicStatesTableUpdateCompanionBuilder,
+      (
+        TopicState,
+        BaseReferences<_$AppDatabase, $TopicStatesTable, TopicState>,
+      ),
+      TopicState,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -1400,4 +1830,6 @@ class $AppDatabaseManager {
       $$SnapshotsTableTableManager(_db, _db.snapshots);
   $$ObservationsTableTableManager get observations =>
       $$ObservationsTableTableManager(_db, _db.observations);
+  $$TopicStatesTableTableManager get topicStates =>
+      $$TopicStatesTableTableManager(_db, _db.topicStates);
 }

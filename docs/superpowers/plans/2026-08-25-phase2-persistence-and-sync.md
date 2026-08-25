@@ -208,7 +208,7 @@ The incremental algorithm. This is the heart of the phase.
 - Consumes: `StudyGoClient`, `SnapshotStore`
 - Produces: `SyncReport` — counts of fetched, skipped, failed
 
-- [ ] **Step 1: Add the state table**
+- [x] **Step 1: Add the state table**
 
 ```dart
 /// Drives incremental sync: what we already know about each topic.
@@ -221,7 +221,7 @@ class TopicStates extends Table {
 }
 ```
 
-- [ ] **Step 2: Write the failing tests**
+- [x] **Step 2: Write the failing tests**
 
 Using a fake `http.Client` returning committed fixtures. Cover:
 - a first sync fetches every topic in `recent_items`
@@ -232,7 +232,7 @@ Using a fake `http.Client` returning committed fixtures. Cover:
 - a single topic's failure does not abort the whole sync
 - `total_count` exceeding returned items is recorded as `incomplete` in the report
 
-- [ ] **Step 3: Implement the traversal**
+- [x] **Step 3: Implement the traversal**
 
 ```
 1. userData, itemsOverview, scheduledLessons   (3 calls, always)
@@ -245,15 +245,15 @@ Using a fake `http.Client` returning committed fixtures. Cover:
 
 Steps 3 and 4 are the only unbounded parts, and both are gated on *change*. Steady state after backfill is 4 calls.
 
-- [ ] **Step 4: Handle the pagination unknown honestly**
+- [x] **Step 4: Handle the pagination unknown honestly**
 
 `recent_items` returned 20 of `total_count: 105` and **the pagination parameter is not known** — it was never observed. Do not guess query parameters against their server.
 
 Sync must therefore: use what page one returns, record `total_count` versus received in the `SyncReport`, and surface `incomplete: true`. When the parameter is later observed, this is the one place that changes.
 
 **Verification:**
-- [ ] `flutter test test/sync/` green
-- [ ] A second consecutive sync issues exactly 4 requests
+- [x] `flutter test test/sync/` green — 28 tests
+- [x] A second consecutive sync issues exactly 4 requests — asserted directly
 
 ---
 

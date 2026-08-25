@@ -83,11 +83,21 @@ class StudyGoClient {
         // ignore: prefer_initializing_formals
         _baseUrl = baseUrl;
 
+  /// The absolute URL [fetch] would request for [path].
+  ///
+  /// Exposed because [RawResponse.endpoint] is the full URL, so that — not the
+  /// path — is the key every stored snapshot is filed under. Sync has to ask
+  /// "have we already got this exercise?" *before* spending a request on it,
+  /// which means building the same string [fetch] would have built. Deriving
+  /// it here rather than re-concatenating at the call site is what stops the
+  /// two from drifting apart and quietly turning every lookup into a miss.
+  Uri urlFor(String path) => Uri.parse('$_baseUrl$path');
+
   /// Fetches [path] with the session attached. Non-2xx responses are
   /// returned rather than thrown, because a 401 is information the
   /// caller needs (re-login) rather than an exceptional condition.
   Future<RawResponse> fetch(String path) async {
-    final uri = Uri.parse('$_baseUrl$path');
+    final uri = urlFor(path);
     final headers = <String, String>{'Accept': 'application/json'};
     if (!_session.isEmpty) {
       headers['Cookie'] = _session.toHeaderValue();
