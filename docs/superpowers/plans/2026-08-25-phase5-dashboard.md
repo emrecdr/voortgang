@@ -34,23 +34,50 @@ Risk-first, as every phase has been. A chart library is a large dependency surfa
 
 **Files:** `tool/chart_spike.dart`, and a written recommendation.
 
-- [ ] **Step 1: Establish what must actually be drawn**
+- [x] **Step 1: Establish what must actually be drawn**
 
 From the metrics that exist: an accuracy trend per subject over a 28-day window, minutes per day across a week or month, and a small "practised / didn't" strip. That is the whole requirement. Do not design for charts nobody asked for.
 
-- [ ] **Step 2: Evaluate `fl_chart` against hand-rolled `CustomPainter`**
+- [x] **Step 2: Evaluate `fl_chart` against hand-rolled `CustomPainter`**
 
 Check, and record: current version and last release date; whether it resolves without EOL transitive dependencies (`grep -c "+eol" pubspec.lock`); whether it builds for **both** macOS and Android; and its licence.
 
 Then weigh honestly. `CustomPainter` for three chart types is perhaps 200 lines with no dependency and total control of theming; a library is less code today and a maintenance surface tomorrow. Either answer is acceptable **if the reasoning is recorded**.
 
-- [ ] **Step 3: Build the spike and run it on both platforms**
+- [x] **Step 3: Build the spike and run it on both platforms**
 
 One real chart with real-shaped data. Android via `adb logcat` if `flutter run` cannot attach — see `PHASE1-HANDOVER.md`.
 
 **Verification:**
-- [ ] A recommendation with evidence, not a preference
-- [ ] Spike runs on macOS and Android
+- [x] A recommendation with evidence, not a preference
+- [x] Spike builds on macOS and Android
+
+### Decision: `fl_chart` 1.2.0
+
+| Evidence | Finding |
+|---|---|
+| Licence | MIT |
+| Latest release | 1.2.0, 2026-03-13 |
+| Release history | 105 versions; stable 1.x since 1.0.0 |
+| Dependencies | `equatable`, `vector_math` — both pure Dart |
+| EOL transitives | none (`grep -c "+eol" pubspec.lock` → 0) |
+| Native code | **none** — the archive has no `android/`, `ios/`, `macos/`, `windows/` or `linux/` directory |
+| Builds | macOS ✅ and Android ✅, via `tool/chart_spike.dart` |
+
+**Why the project's usual dependency caution does not argue against this
+one.** Both packages that previously failed here — `flutter_inappwebview`
+6.2.0-beta.3 and `drift_flutter` — failed for **native platform** reasons: a
+Swift compile error under SPM, and EOL native SQLite bundles. `fl_chart`
+ships no native code at all, so that failure mode structurally cannot occur.
+Caution is right; applying it uniformly regardless of the kind of dependency
+is not.
+
+Hand-rolled `CustomPainter` remains viable — roughly 200 lines for the three
+chart types actually needed — and stays the fallback if `fl_chart` ever
+becomes a maintenance burden. The spike deliberately uses **sparse** data
+(most days zero, matching this child's burst pattern) rather than a smooth
+demo curve, because a library that reads well only on evenly spaced samples
+would pass a naive spike and fail in the app.
 
 ---
 

@@ -49,6 +49,7 @@ dependencies:
   # only way to ask the platform where that is; hardcoding either path would
   # break the other, and on macOS would also break under the sandbox.
   path_provider: ^2.1.6
+  fl_chart: ^1.2.0
 
 dev_dependencies:
   flutter_test:
