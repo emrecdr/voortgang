@@ -11,4 +11,9 @@ APP=build/macos/Build/Products/Debug/studygo_tracker.app
 pkill -f "$APP" 2>/dev/null || true
 sleep 1
 open "$APP"
-echo "relaunched: $(stat -f '%Sm' "$APP/Contents/MacOS/studygo_tracker")"
+# Stat the Dart snapshot, not the Runner executable: in a debug build the
+# executable is a launcher that never changes, so its mtime would report a
+# fresh build as stale and vice versa.
+KERNEL="$APP/Contents/Frameworks/App.framework/Versions/A/Resources/flutter_assets/kernel_blob.bin"
+echo "dart code built: $(stat -f '%Sm' "$KERNEL")"
+echo "process started: $(ps -eo lstart,comm | grep '[s]tudygo_tracker' | head -1)"

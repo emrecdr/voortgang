@@ -5,6 +5,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:http/http.dart' as http;
 
 import 'api/studygo_client.dart';
+import 'dev/response_digest.dart';
 import 'session/login_page.dart';
 import 'session/session_cookies.dart';
 import 'session/session_store.dart';
@@ -134,7 +135,11 @@ class _HomePageState extends State<HomePage> {
       final result = await client.fetch(target);
       if (!mounted) return;
       setState(
-          () => _dump = '$path -> ${result.statusCode}\n\n${result.body}');
+          () => _dump = '$path -> ${result.statusCode}\n\n'
+              // Digest first: it answers "is there dated history here?" at a
+              // glance, where the raw body can run to tens of thousands of
+              // characters of vocabulary.
+              '${ResponseDigest.of(result.body)}\n\n${result.body}');
     } catch (e) {
       // SocketException (no network/DNS), HandshakeException (TLS/cert),
       // ClientException, etc. all throw before reaching the line above.
@@ -169,22 +174,14 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Describes the auth token's *shape* without ever revealing it.
-  ///
-  /// Bearer auth returned 401 invalid_token even with the cookie captured, so
-  /// the question is what the value actually is: a JWT, an opaque string, an
-  /// empty value, or something percent-encoded. Length and a JWT-segment count
-  /// answer that without exposing the credential. The 4-character prefix is
-  /// safe for the same reason `eyJ` is famously recognisable — it is the
-  /// base64 of a JSON brace, not a secret.
   /// Describes the captured token without ever revealing it.
   ///
   /// A HAR of six live calls showed StudyGo's own client sending a 244-char
   /// HS256 JWT whose claims are user, exp, refresh_token and
-  /// can_access_admin_frontend. Sending our captured cookie under the same
-  /// header still returns 401, so the question is whether the cookie holds
-  /// that same JWT. Claim *names* and `exp` are printed because they identify
-  /// the token's kind and liveness; no claim value ever is.
+  /// can_access_admin_frontend, and the captured cookie holds that same token
+  /// (confirmed: 244 chars, `eyJh`, three segments). Claim *names* and `exp`
+  /// are printed because they identify the token's kind and liveness — most
+  /// usefully whether a 401 is really just an expiry. No claim value ever is.
   String _describeToken() {
     final captured = _session?.values[StudyGoClient.authCookieName];
     if (captured == null) return 'auth token: ABSENT';
