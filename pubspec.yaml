@@ -51,6 +51,20 @@ dependencies:
   path_provider: ^2.1.6
   fl_chart: ^1.2.0
 
+  # Phase 6 Task 2, and deliberately without its usual companion. `pdf`
+  # composes and serialises a document in pure Dart; `printing` exists to
+  # *display or print* one and pulls platform plugins to do it. Generating
+  # bytes and writing a file needs neither, so `printing` is not here.
+  #
+  # Verified on adding: no new entry in .flutter-plugins-dependencies, nothing
+  # compiled natively, and `ffi` — which arrives transitively via
+  # pdf -> archive -> posix — was already in the tree through jni and
+  # objective_c, so this adds no native surface at all. That check is the
+  # point: this project has twice been bitten by native dependencies (a Swift
+  # compile failure under SPM, two EOL SQLite bundles), so a package that
+  # buys nothing native is worth choosing over one that does.
+  pdf: ^3.13.0
+
 dev_dependencies:
   flutter_test:
     sdk: flutter

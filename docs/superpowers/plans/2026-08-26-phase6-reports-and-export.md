@@ -39,23 +39,33 @@ Lowest risk and highest immediate value: pure Dart, no dependency, and a spreads
 
 **Files:** `lib/export/csv_export.dart`, `test/export/csv_export_test.dart`
 
-- [ ] **Step 1: Decide the shape, and write it down**
+- [x] **Step 1: Decide the shape, and write it down**
 
 One row per **exercise attempt** rather than one per period. A row per period is a summary the app already shows; a row per attempt is the raw material a parent can pivot themselves. Columns: date (local), subject, book, chapter, topic, questions attempted, questions correct, accuracy, seconds spent, grade.
 
 Also export a period-summary CSV, because "one row per day for the last month" is the other thing people want.
 
-- [ ] **Step 2: Write failing tests, then implement**
+- [x] **Step 2: Write failing tests, then implement**
 
 RFC 4180 quoting is the part that bites. Cover: a field containing a comma (Dutch topic titles do — *"Product, quotiënt, som en verschil"* is in the real data); a field containing a quote; a field containing a newline; a non-ASCII field (Dutch and French vocabulary); an empty export; and a null accuracy rendering as empty rather than as `0`.
 
-- [ ] **Step 3: BOM and separator, decided explicitly**
+- [x] **Step 3: BOM and separator, decided explicitly**
 
 Excel on a Dutch locale opens comma-separated UTF-8 badly without a BOM. Decide, justify in the code, and test the bytes — not the string.
 
 **Verification:**
-- [ ] A topic title containing a comma round-trips through a CSV parser
-- [ ] No answer text can appear in any column
+- [x] A topic title containing a comma round-trips through a CSV parser
+- [x] No answer text can appear in any column
+
+**Locale finding.** A Dutch half grade is written `7,5`, so
+`ExerciseAttempt.localizedGrade` is text rather than a double. Two dialects
+result: RFC 4180 (comma, no BOM, `"7,5"` quoted) and Dutch (semicolon,
+UTF-8 BOM, `7,5` bare — which Dutch Excel reads as the number it is). The
+BOM is asserted on the **bytes**; a `String` assertion would prove nothing
+about what reaches the disk.
+
+**`pdf` alone sufficed** — `printing` was never needed. `grep -c "+eol"`
+stays 0 and both platforms build.
 
 ---
 
@@ -63,19 +73,19 @@ Excel on a Dutch locale opens comma-separated UTF-8 badly without a BOM. Decide,
 
 **Files:** `lib/export/pdf_export.dart`, `test/export/pdf_export_test.dart`
 
-- [ ] **Step 1: Add `pdf` only — not `printing`**
+- [x] **Step 1: Add `pdf` only — not `printing`**
 
 Verified 2026-08-26: `pdf` 3.13.0 is pure Dart (archive, barcode, bidi, crypto, image, meta, path_parsing, vector_math, xml). `printing` 5.15.0 pulls `ffi` and platform plugins and is only needed to *display or print*. Generating bytes and writing a file needs neither.
 
 Confirm before building: `grep -c "+eol" pubspec.lock` stays 0, and both platforms still build.
 
-- [ ] **Step 2: One page per period report**
+- [x] **Step 2: One page per period report**
 
 Header: child's name, period, generated-on date. Then the same figures the dashboard shows — practised, minutes, questions, accuracy, both streak numbers with the divergence, top weak spots, upcoming lessons.
 
 Tone as on screen: a report, not a school report. No grades of the parent's making, no traffic lights, no commentary. **Topic titles only, never answer text** — this file may be sent to a teacher.
 
-- [ ] **Step 3: Tests**
+- [x] **Step 3: Tests**
 
 A PDF is hard to assert on. Test what is checkable: that generation succeeds for a populated report, an empty report, and a report with `notEnoughData` trends; that the byte stream starts `%PDF`; and — extractable as text — that no answer text appears anywhere in the document.
 
