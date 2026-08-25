@@ -1,0 +1,632 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:studygo_tracker/dashboard/header.dart';
+import 'package:studygo_tracker/metrics/metric_types.dart';
+import 'package:studygo_tracker/metrics/reports.dart';
+import 'package:studygo_tracker/metrics/time_buckets.dart';
+
+/// The dashboard header, pumped against hand-built reports.
+///
+/// Everything asserted here is a *sentence*, not a number, because the header
+/// computes no numbers — layer 5 does, and `test/metrics/` already proves them
+/// against events. What is left to get wrong is the wording, and the wording is
+/// where this screen can do real damage: a zero presented as a fact about a
+/// child, two streaks merged into one, or yesterday's totals shown as today's.
+///
+/// Three tests carry more weight than the rest. One asserts that an empty
+/// record reads as "nothing on record" rather than "no practice today". One
+/// asserts that the two streak numbers stay two numbers whatever they are. One
+/// asserts that a stale store says so on screen.
+void main() {
+  // A Tuesday morning, half past nine. Fixed, because a header that renders
+  // differently after midnight cannot be asserted about.
+  final reference = DateTime.utc(2026, 8, 25, 9, 30);
+  final today = CalendarDay(2026, 8, 25);
+
+  DailySummary summaryFor(
+    CalendarDay day, {
+    int attempts = 0,
+    Duration time = Duration.zero,
+    int questions = 0,
+    int correct = 0,
+  }) => DailySummary(
+    bucket: day,
+    attemptCount: attempts,
+    timeSpent: time,
+    questionsAttempted: questions,
+    questionsCorrect: correct,
+    questionsIncorrect: questions - correct,
+    topicsPractised: attempts == 0 ? 0 : 1,
+    chaptersTouched: attempts == 0 ? 0 : 1,
+  );
+
+  StreakStatus streakStatus({
+    int ours = 0,
+    CalendarDay? lastPractised,
+    int? theirs,
+    bool active = true,
+    DateTime? observedAt,
+  }) => StreakStatus(
+    computed: ComputedStreak(
+      days: ours,
+      referenceDay: today,
+      lastPractisedDay: lastPractised,
+    ),
+    reported: theirs == null
+        ? null
+        : ReportedStreak(
+            days: theirs,
+            isActive: active,
+            observedAt: observedAt ?? reference,
+          ),
+  );
+
+  /// A daily report with everything Task 2 does not read left empty.
+  DailyReport reportOf({
+    CalendarDay? bucket,
+    DailySummary? summary,
+    StreakStatus? streak,
+    bool noRecord = false,
+  }) {
+    final day = bucket ?? today;
+    return DailyReport(
+      period: ReportPeriod.day,
+      bucket: day,
+      firstDay: day,
+      lastDay: day,
+      reference: reference,
+      referenceDay: today,
+      summary: summary ?? summaryFor(day),
+      comparison: NoBaseline<CalendarDay>(
+        previousBucket: day.addDays(-1),
+        previousFirstDay: day.addDays(-1),
+        previousLastDay: day.addDays(-1),
+        gap: BaselineGap.noRecord,
+      ),
+      subjects: const [],
+      topics: const [],
+      standing: StandingMetrics(
+        reference: reference,
+        referenceDay: today,
+        streak: streak ?? streakStatus(),
+        accuracyTrends: const [],
+        weakSpots: const [],
+        notStarted: const [],
+        upcoming: const [],
+      ),
+      // A report about a day the app was already watching, unless the case
+      // under test is the one where it was not.
+      recordStartsOn: noRecord ? null : day.addDays(-30),
+    );
+  }
+
+  Future<void> pump(
+    WidgetTester tester,
+    DailyReport report, {
+    SyncFreshness? freshness,
+  }) => tester.pumpWidget(
+    MaterialApp(
+      theme: ThemeData(useMaterial3: true),
+      home: Scaffold(
+        // Scrolled so a tall header on a small test surface is a layout
+        // detail rather than an overflow failure. Task 5 owns the real
+        // layout; this test is about words.
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: DashboardHeader(
+            report: report,
+            freshness:
+                freshness ??
+                SyncFreshness.observed(
+                  newest: reference.subtract(const Duration(minutes: 5)),
+                  reference: reference,
+                ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  group('today', () {
+    testWidgets('an empty record reads as nothing on record, not as no '
+        'practice', (tester) async {
+      await pump(
+        tester,
+        reportOf(noRecord: true),
+        freshness: const SyncFreshness.never(),
+      );
+
+      expect(find.text('Nothing on record yet'), findsOneWidget);
+      expect(
+        find.text('Nothing has been synced from StudyGo yet.'),
+        findsOneWidget,
+      );
+      // The whole point: the app's silence must not be reported as the
+      // child's inactivity.
+      expect(find.text('No practice today'), findsNothing);
+    });
+
+    testWidgets('an empty record after a sync says the sync found nothing', (
+      tester,
+    ) async {
+      await pump(tester, reportOf(noRecord: true));
+
+      expect(find.text('Nothing on record yet'), findsOneWidget);
+      expect(
+        find.text('No completed exercises in what has been synced so far.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a real session reads as practised today, with minutes and '
+        'questions', (tester) async {
+      await pump(
+        tester,
+        reportOf(
+          summary: summaryFor(
+            today,
+            attempts: 3,
+            time: const Duration(minutes: 18),
+            questions: 24,
+            correct: 19,
+          ),
+        ),
+      );
+
+      expect(find.text('Practised today'), findsOneWidget);
+      expect(find.text('18 minutes · 24 questions'), findsOneWidget);
+    });
+
+    testWidgets('a long session reads in hours and minutes', (tester) async {
+      await pump(
+        tester,
+        reportOf(
+          summary: summaryFor(
+            today,
+            attempts: 9,
+            time: const Duration(hours: 1, minutes: 5),
+            questions: 60,
+          ),
+        ),
+      );
+
+      expect(find.text('1 hour 5 minutes · 60 questions'), findsOneWidget);
+    });
+
+    testWidgets('a token day reads as a short session and never as zero '
+        'minutes', (tester) async {
+      await pump(
+        tester,
+        reportOf(
+          summary: summaryFor(
+            today,
+            attempts: 1,
+            time: const Duration(seconds: 40),
+            questions: 1,
+            correct: 1,
+          ),
+        ),
+      );
+
+      expect(find.text('A short session today'), findsOneWidget);
+      // PeriodSummary.timeSpent is exact to the second precisely so this is
+      // not rendered as "0 minutes".
+      expect(find.text('under a minute · 1 question'), findsOneWidget);
+      expect(find.textContaining('0 minutes'), findsNothing);
+    });
+
+    testWidgets('a day with nothing in it says when the last one was', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        reportOf(streak: streakStatus(lastPractised: today.addDays(-1))),
+      );
+
+      expect(find.text('No practice today'), findsOneWidget);
+      expect(find.text('Last practised yesterday.'), findsOneWidget);
+    });
+
+    testWidgets('names the last practice day by weekday inside the last week', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        // 2026-08-22 is a Saturday, three days before the reference Tuesday.
+        reportOf(streak: streakStatus(lastPractised: CalendarDay(2026, 8, 22))),
+      );
+
+      expect(find.text('Last practised Saturday.'), findsOneWidget);
+    });
+
+    testWidgets('falls back to a date once a weekday is no longer unique', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        reportOf(streak: streakStatus(lastPractised: CalendarDay(2026, 8, 12))),
+      );
+
+      expect(find.text('Last practised 12 Aug.'), findsOneWidget);
+    });
+
+    testWidgets('carries the year on a date from another year', (tester) async {
+      await pump(
+        tester,
+        reportOf(streak: streakStatus(lastPractised: CalendarDay(2025, 6, 30))),
+      );
+
+      expect(find.text('Last practised 30 Jun 2025.'), findsOneWidget);
+    });
+
+    testWidgets('says nothing about a last practice day it does not have', (
+      tester,
+    ) async {
+      await pump(tester, reportOf());
+
+      expect(find.text('No practice today'), findsOneWidget);
+      expect(find.textContaining('Last practised'), findsNothing);
+    });
+
+    testWidgets('a report about an earlier day says which day', (tester) async {
+      await pump(
+        tester,
+        // A Sunday report opened on the Tuesday. "No practice today" here
+        // would be a claim about the wrong day.
+        reportOf(bucket: CalendarDay(2026, 8, 22)),
+      );
+
+      expect(find.text('No practice on Saturday'), findsOneWidget);
+      expect(find.text('No practice today'), findsNothing);
+    });
+  });
+
+  group('streaks', () {
+    testWidgets('agreeing counts are still shown as two numbers', (
+      tester,
+    ) async {
+      await pump(tester, reportOf(streak: streakStatus(ours: 3, theirs: 3)));
+
+      expect(find.text('3 days'), findsOneWidget);
+      expect(find.text('3 days from exercises we can see'), findsOneWidget);
+      expect(find.text("StudyGo's count agrees with ours."), findsOneWidget);
+    });
+
+    testWidgets('agreement at zero says there is no run rather than showing a '
+        'zero', (tester) async {
+      await pump(tester, reportOf(streak: streakStatus(ours: 0, theirs: 0)));
+
+      expect(find.text('No streak'), findsOneWidget);
+      expect(find.text('No run in the exercises we can see'), findsOneWidget);
+      expect(
+        find.text('StudyGo agrees there is no run going.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('unseen activity is explained rather than reconciled', (
+      tester,
+    ) async {
+      await pump(tester, reportOf(streak: streakStatus(ours: 3, theirs: 13)));
+
+      expect(find.text('13 days'), findsOneWidget);
+      expect(find.text('3 days from exercises we can see'), findsOneWidget);
+      expect(
+        find.text(
+          'The 10 days of difference is practice outside exercises — word '
+          'lists, live battles — which this app cannot see.',
+        ),
+        findsOneWidget,
+      );
+      // Never merged, and never split: no arithmetic result stands in for the
+      // pair. StreakStatus has no .days and this screen must not invent one.
+      expect(find.text('16 days'), findsNothing);
+      expect(find.text('8 days'), findsNothing);
+    });
+
+    testWidgets('a one-day gap is named in the singular', (tester) async {
+      await pump(tester, reportOf(streak: streakStatus(ours: 3, theirs: 4)));
+
+      expect(find.textContaining('The 1 day of difference'), findsOneWidget);
+    });
+
+    testWidgets('an unexplained divergence says so instead of averaging it '
+        'away', (tester) async {
+      await pump(tester, reportOf(streak: streakStatus(ours: 3, theirs: 1)));
+
+      expect(find.text('1 day'), findsOneWidget);
+      expect(find.text('3 days from exercises we can see'), findsOneWidget);
+      expect(
+        find.text(
+          'We count more days than StudyGo does, which practice we cannot see '
+          "does not explain. StudyGo's count may be out of date, or their day "
+          'may end at a different hour than ours.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an unsynced StudyGo count leaves the headline empty rather '
+        'than promoting ours', (tester) async {
+      await pump(tester, reportOf(streak: streakStatus(ours: 3)));
+
+      expect(find.text('Not synced'), findsOneWidget);
+      expect(find.text('3 days from exercises we can see'), findsOneWidget);
+      expect(
+        find.text(
+          "StudyGo's own count has not been synced yet, so there is nothing "
+          'to compare this with.',
+        ),
+        findsOneWidget,
+      );
+      // Ours must not slide into the slot the parent reads as StudyGo's.
+      expect(find.text('3 days'), findsNothing);
+    });
+
+    testWidgets("dates StudyGo's count so a stale 13 is not read as today's", (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        reportOf(
+          streak: streakStatus(
+            ours: 3,
+            theirs: 13,
+            observedAt: reference.subtract(const Duration(days: 2)),
+          ),
+        ),
+      );
+
+      expect(find.text("StudyGo's count, as of 2 days ago."), findsOneWidget);
+    });
+
+    testWidgets(
+      'a lapsed StudyGo streak is marked as a number about the past',
+      (tester) async {
+        await pump(
+          tester,
+          reportOf(streak: streakStatus(ours: 0, theirs: 13, active: false)),
+        );
+
+        expect(find.text('13 days'), findsOneWidget);
+        expect(
+          find.text(
+            'StudyGo reports this streak as lapsed, so it is a number about '
+            'the past.',
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+  });
+
+  group('last synced', () {
+    testWidgets('shows the age of the newest observation', (tester) async {
+      await pump(
+        tester,
+        reportOf(),
+        freshness: SyncFreshness.observed(
+          newest: reference.subtract(const Duration(minutes: 12)),
+          reference: reference,
+        ),
+      );
+
+      expect(find.text('Synced 12 minutes ago.'), findsOneWidget);
+    });
+
+    testWidgets('a fresh store carries no warning', (tester) async {
+      await pump(
+        tester,
+        reportOf(),
+        freshness: SyncFreshness.observed(
+          newest: reference.subtract(const Duration(hours: 2)),
+          reference: reference,
+        ),
+      );
+
+      expect(find.text('Synced 2 hours ago.'), findsOneWidget);
+      expect(find.textContaining('is not on this screen'), findsNothing);
+    });
+
+    testWidgets('a stale store says its numbers may be behind', (tester) async {
+      await pump(
+        tester,
+        reportOf(
+          summary: summaryFor(
+            today,
+            attempts: 2,
+            time: const Duration(minutes: 12),
+            questions: 15,
+          ),
+        ),
+        freshness: SyncFreshness.observed(
+          newest: reference.subtract(const Duration(hours: 19)),
+          reference: reference,
+        ),
+      );
+
+      expect(find.text('Synced 19 hours ago.'), findsOneWidget);
+      expect(
+        find.text('Anything practised since then is not on this screen.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('never synced says so rather than showing an age', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        reportOf(noRecord: true),
+        freshness: const SyncFreshness.never(),
+      );
+
+      expect(find.text('Never synced.'), findsOneWidget);
+      expect(find.textContaining('Synced '), findsNothing);
+    });
+
+    testWidgets('an expired session names the fix', (tester) async {
+      await pump(
+        tester,
+        reportOf(),
+        freshness: SyncFreshness.observed(
+          newest: reference.subtract(const Duration(minutes: 30)),
+          reference: reference,
+          incomplete: true,
+          sessionExpired: true,
+        ),
+      );
+
+      expect(
+        find.text('The StudyGo session has expired. Sign in again to sync.'),
+        findsOneWidget,
+      );
+      // SyncReport sets both flags on a 401; saying the run was incomplete
+      // underneath the reason it was incomplete adds no information.
+      expect(find.textContaining('did not get everything'), findsNothing);
+    });
+
+    testWidgets('an expired session on a first run still explains the empty '
+        'store', (tester) async {
+      await pump(
+        tester,
+        reportOf(noRecord: true),
+        freshness: const SyncFreshness.never(
+          incomplete: true,
+          sessionExpired: true,
+        ),
+      );
+
+      expect(find.text('Nothing on record yet'), findsOneWidget);
+      expect(find.text('Never synced.'), findsOneWidget);
+      expect(
+        find.text('The StudyGo session has expired. Sign in again to sync.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an incomplete run says the numbers may be low', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        reportOf(),
+        freshness: SyncFreshness.observed(
+          newest: reference.subtract(const Duration(minutes: 30)),
+          reference: reference,
+          incomplete: true,
+        ),
+      );
+
+      expect(
+        find.text(
+          'The last sync did not get everything, so these numbers may be low.',
+        ),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('tone', () {
+    /// Every string the header put on screen.
+    List<String> renderedText(WidgetTester tester) => tester
+        .widgetList<Text>(find.byType(Text))
+        .map((text) => text.data)
+        .whereType<String>()
+        .toList();
+
+    testWidgets('a good day is reported, not celebrated', (tester) async {
+      await pump(
+        tester,
+        reportOf(
+          summary: summaryFor(
+            today,
+            attempts: 5,
+            time: const Duration(minutes: 42),
+            questions: 60,
+            correct: 57,
+          ),
+          streak: streakStatus(ours: 12, theirs: 12, lastPractised: today),
+        ),
+      );
+
+      // This is the parent's view. It has no opinion about the news it is
+      // carrying, and the absence of an exclamation mark is the cheapest
+      // check that stays true as the copy changes. The emptiness guard keeps
+      // the loop from passing by finding nothing to look at.
+      expect(renderedText(tester), isNotEmpty);
+      for (final line in renderedText(tester)) {
+        expect(line, isNot(contains('!')), reason: 'header must not exclaim');
+      }
+      expect(find.text('Practised today'), findsOneWidget);
+    });
+
+    testWidgets('a bad day is reported in the same shape as a good one', (
+      tester,
+    ) async {
+      await pump(tester, reportOf());
+
+      expect(renderedText(tester), isNotEmpty);
+      for (final line in renderedText(tester)) {
+        expect(line, isNot(contains('!')));
+      }
+      expect(find.text('No practice today'), findsOneWidget);
+    });
+  });
+
+  group('SyncFreshness', () {
+    test('ages an observation against the report reference, not the clock', () {
+      final freshness = SyncFreshness.observed(
+        newest: reference.subtract(const Duration(hours: 3)),
+        reference: reference,
+      );
+
+      expect(freshness.age, const Duration(hours: 3));
+      expect(freshness.neverSynced, isFalse);
+      expect(freshness.isStale, isFalse);
+    });
+
+    test('compares instants rather than fields, so the utc flag cannot flip '
+        'the answer', () {
+      // observedAt arrives UTC from the parser and local from drift. The two
+      // instants below are the same moment written two ways.
+      final local = reference.toLocal().subtract(const Duration(hours: 1));
+      final freshness = SyncFreshness.observed(
+        newest: local,
+        reference: reference,
+      );
+
+      expect(freshness.age, const Duration(hours: 1));
+    });
+
+    test('is stale at exactly the threshold', () {
+      expect(
+        SyncFreshness.observed(
+          newest: reference.subtract(syncStaleAfter),
+          reference: reference,
+        ).isStale,
+        isTrue,
+      );
+      expect(
+        SyncFreshness.observed(
+          newest: reference.subtract(
+            syncStaleAfter - const Duration(seconds: 1),
+          ),
+          reference: reference,
+        ).isStale,
+        isFalse,
+      );
+    });
+
+    test('has no age when nothing has been observed', () {
+      const freshness = SyncFreshness.never();
+
+      expect(freshness.age, isNull);
+      expect(freshness.newestObservation, isNull);
+      expect(freshness.neverSynced, isTrue);
+      // An unknown age is not a stale one: "never synced" gets its own
+      // sentence rather than borrowing the staleness warning.
+      expect(freshness.isStale, isFalse);
+    });
+  });
+}

@@ -1,0 +1,969 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:studygo_tracker/dashboard/focus.dart';
+import 'package:studygo_tracker/metrics/metric_types.dart';
+import 'package:studygo_tracker/metrics/metrics.dart';
+import 'package:studygo_tracker/metrics/reports.dart';
+import 'package:studygo_tracker/metrics/time_buckets.dart';
+import 'package:studygo_tracker/metrics/trend_types.dart';
+import 'package:studygo_tracker/parser/events.dart';
+
+/// The focus panel: weak spots, upcoming lessons and suggested practice.
+///
+/// Most of these tests hand the widget a list built by hand, because the point
+/// under test is a sentence rather than a number — layer 5 already has four
+/// suites proving the arithmetic, and repeating them through a widget would
+/// only make them slower to run and harder to read.
+///
+/// Three carry more weight than the rest. One drives the whole pipeline —
+/// real events through the real `MetricsEngine` into the widget — and asserts
+/// that a child's typed answer cannot reach the tree even though the events
+/// feeding it hold one. One asserts that the weak-spot order rendered is the
+/// order layer 5 handed over, deliberately using a list whose alphabetical and
+/// numerical orders both differ from it, so a stray `sort` in a `build()`
+/// cannot pass. One asserts that every empty state says what was looked at,
+/// because a blank panel and a broken sync look identical to a parent.
+///
+/// Nothing here touches the network, the clock or the database.
+void main() {
+  /// A fixed instant, as everywhere in this project. The captured history has
+  /// its most recent burst on 23–24 August 2026.
+  final reference = DateTime.utc(2026, 8, 25, 12);
+  final referenceDay = CalendarDay(2026, 8, 25);
+
+  StandingMetrics standing({
+    List<TopicWeakSpot> weakSpots = const [],
+    List<NotStartedTopic> notStarted = const [],
+    List<UpcomingLesson> upcoming = const [],
+  }) => StandingMetrics(
+    reference: reference,
+    referenceDay: referenceDay,
+    streak: StreakStatus(
+      computed: ComputedStreak(
+        days: 2,
+        referenceDay: referenceDay,
+        lastPractisedDay: CalendarDay(2026, 8, 24),
+      ),
+    ),
+    accuracyTrends: const [],
+    weakSpots: weakSpots,
+    notStarted: notStarted,
+    upcoming: upcoming,
+  );
+
+  /// A weak spot with the fields a row actually renders, and defaults for the
+  /// rest.
+  ///
+  /// [score] is passed explicitly wherever order matters, because the widget
+  /// must not consult it and a test that let it default would not be able to
+  /// tell a preserved order from a coincidence.
+  TopicWeakSpot weakSpot({
+    required int topicId,
+    required String title,
+    String subject = 'Wiskunde',
+    int seen = 7,
+    int wrong = 3,
+    int skipped = 0,
+    CalendarDay? struggledOn,
+    CalendarDay? practisedOn,
+    bool difficult = false,
+    double score = 0.3,
+  }) {
+    final struggled = struggledOn ?? CalendarDay(2026, 8, 24);
+    return TopicWeakSpot(
+      topicId: topicId,
+      topicTitle: title,
+      subjectId: 3,
+      subjectName: subject,
+      questionsSeen: seen,
+      questionsWrong: wrong,
+      questionsSkipped: skipped,
+      lastStruggledOn: struggled,
+      lastPractisedOn: practisedOn ?? struggled,
+      flaggedDifficult: difficult,
+      weightedWrong: wrong.toDouble(),
+      weightedSeen: seen.toDouble(),
+      score: score,
+    );
+  }
+
+  UpcomingLesson lesson({
+    required int lessonId,
+    required String title,
+    String subject = 'Biologie',
+    required DateTime startsAt,
+    required int daysUntil,
+    bool isPlanned = true,
+    int upcomingCount = 1,
+    int? scheduledLessonId,
+  }) => UpcomingLesson(
+    lessonId: lessonId,
+    scheduledLessonId: scheduledLessonId,
+    title: title,
+    subjectId: 7,
+    subjectName: subject,
+    startsAt: startsAt,
+    startsOn: CalendarDay(startsAt.year, startsAt.month, startsAt.day),
+    daysUntil: daysUntil,
+    isPlanned: isPlanned,
+    upcomingCount: upcomingCount,
+  );
+
+  NotStartedTopic suggestion({
+    required int topicId,
+    required String title,
+    String subject = 'Nederlands',
+    int? estimate = 12,
+    int? remaining = 12,
+    bool difficult = false,
+  }) => NotStartedTopic(
+    topicId: topicId,
+    title: title,
+    subjectId: 9,
+    subjectName: subject,
+    estimateMinutes: estimate,
+    remainingMinutes: remaining,
+    flaggedDifficult: difficult,
+    suggestedAt: reference,
+  );
+
+  Future<void> pump(WidgetTester tester, Widget child) => tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        // Scrolled, because the panel is deliberately taller than a phone and
+        // an overflow banner would be a test failure about layout dressed up
+        // as one about copy. Task 5 owns the real layout.
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(8),
+          child: child,
+        ),
+      ),
+    ),
+  );
+
+  /// Every string currently on screen, joined.
+  ///
+  /// Reads the painted tree rather than any state object, for the reason
+  /// `parse_panel_test.dart` gives: "can an answer reach the screen" is only
+  /// answerable about what is actually rendered.
+  String screenText(WidgetTester tester) {
+    final found = <String>[];
+    for (final widget in tester.allWidgets) {
+      if (widget is Text) {
+        final data = widget.data;
+        if (data != null) found.add(data);
+        final span = widget.textSpan;
+        if (span != null) found.add(span.toPlainText());
+      } else if (widget is SelectableText) {
+        final data = widget.data;
+        if (data != null) found.add(data);
+      } else if (widget is EditableText) {
+        found.add(widget.controller.text);
+      } else if (widget is Tooltip) {
+        final message = widget.message;
+        if (message != null) found.add(message);
+      } else if (widget is Semantics) {
+        final properties = widget.properties;
+        for (final value in [
+          properties.label,
+          properties.value,
+          properties.hint,
+          properties.tooltip,
+        ]) {
+          if (value != null) found.add(value);
+        }
+      }
+    }
+    return found.join('\n');
+  }
+
+  /// The topic ids of the weak-spot rows, top to bottom.
+  List<int> renderedWeakSpotIds(WidgetTester tester) => tester
+      .widgetList<WeakSpotTile>(find.byType(WeakSpotTile))
+      .map((tile) => tile.spot.topicId)
+      .toList();
+
+  group('weak spots', () {
+    testWidgets('with none, says nothing is flagged and what was looked at', (
+      tester,
+    ) async {
+      await pump(tester, FocusPanel(standing: standing()));
+
+      expect(find.text('Nothing flagged.'), findsOneWidget);
+      // The second line is the whole point of the empty state: a parent has
+      // to be able to tell "the app has nothing to report" from "the app is
+      // broken", and a headline alone cannot make that distinction.
+      expect(
+        screenText(tester),
+        contains('No topic has a wrong or skipped answer on record'),
+      );
+      expect(find.byType(WeakSpotTile), findsNothing);
+    });
+
+    testWidgets(
+      'renders topic, subject, counts and the date of the last miss',
+      (tester) async {
+        await pump(
+          tester,
+          FocusPanel(
+            standing: standing(
+              weakSpots: [
+                weakSpot(
+                  topicId: 1620,
+                  title: 'Aanzichten',
+                  seen: 7,
+                  wrong: 3,
+                  struggledOn: CalendarDay(2026, 8, 24),
+                ),
+              ],
+            ),
+          ),
+        );
+
+        expect(find.text('Aanzichten'), findsOneWidget);
+        expect(find.text('Wiskunde · 3 of 7 questions wrong'), findsOneWidget);
+        expect(
+          find.text('Last missed a question on 24 August.'),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('counts skips separately from wrong answers', (tester) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            weakSpots: [
+              weakSpot(
+                topicId: 1620,
+                title: 'Aanzichten',
+                seen: 7,
+                wrong: 3,
+                skipped: 2,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // Kept apart because they are different facts about a child — see
+      // TopicWeakSpot.skippedWeight. Adding them would lose that at the last
+      // possible moment.
+      expect(
+        find.text('Wiskunde · 3 of 7 questions wrong, 2 skipped'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a topic with only skips reads as skipped, not as wrong', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            weakSpots: [
+              weakSpot(
+                topicId: 1620,
+                title: 'Aanzichten',
+                seen: 4,
+                wrong: 0,
+                skipped: 2,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('Wiskunde · 2 of 4 questions skipped'), findsOneWidget);
+      // Scoped to the row rather than the screen: the section's own subtitle
+      // names both outcomes, and an assertion over the whole tree would be
+      // testing the heading instead of the evidence line.
+      expect(
+        find.descendant(
+          of: find.byType(WeakSpotTile),
+          matching: find.textContaining('wrong'),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets('a single question is not pluralised', (tester) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            weakSpots: [
+              weakSpot(topicId: 1620, title: 'Aanzichten', seen: 1, wrong: 1),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('Wiskunde · 1 of 1 question wrong'), findsOneWidget);
+    });
+
+    testWidgets('says when he has practised since without clearing it', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            weakSpots: [
+              weakSpot(
+                topicId: 1620,
+                title: 'Aanzichten',
+                struggledOn: CalendarDay(2026, 8, 23),
+                practisedOn: CalendarDay(2026, 8, 24),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // lastPractisedOn later than lastStruggledOn means he was asked again
+      // and the topic still did not clear. Showing only the first date would
+      // let a parent think he had not looked at it since.
+      expect(
+        find.text(
+          'Last missed a question on 23 August, practised again on '
+          '24 August.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a date outside the report year keeps its year', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            weakSpots: [
+              weakSpot(
+                topicId: 1620,
+                title: 'Aanzichten',
+                struggledOn: CalendarDay(2025, 7, 6),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(
+        find.text('Last missed a question on 6 July 2025.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a topic StudyGo also marks difficult says so, and says it is '
+        'StudyGo saying it', (tester) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            weakSpots: [
+              weakSpot(topicId: 1620, title: 'Aanzichten', difficult: true),
+            ],
+          ),
+        ),
+      );
+
+      // "also", not "because": MetricsEngine.weakSpots will not list a topic
+      // on this flag alone — the flag only adjusts the order of topics this
+      // app already has errors for. Wording it as the reason would describe a
+      // ranking that does not exist.
+      expect(
+        find.text('StudyGo also marks this topic as difficult.'),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.flag_outlined), findsOneWidget);
+    });
+
+    testWidgets('an unflagged topic says nothing about difficulty', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            weakSpots: [weakSpot(topicId: 1620, title: 'Aanzichten')],
+          ),
+        ),
+      );
+
+      expect(
+        find.descendant(
+          of: find.byType(WeakSpotTile),
+          matching: find.textContaining('difficult'),
+        ),
+        findsNothing,
+      );
+      expect(find.byIcon(Icons.flag_outlined), findsNothing);
+    });
+
+    testWidgets('renders several in layer 5 order, not re-sorted', (
+      tester,
+    ) async {
+      // Built so that every order a widget might reach for by accident is
+      // wrong: the ranked order is neither alphabetical by title, nor by
+      // topic id, nor by raw wrong-answer count, nor by date.
+      final ranked = [
+        weakSpot(
+          topicId: 900,
+          title: 'Zinsontleding',
+          seen: 3,
+          wrong: 2,
+          score: 0.250,
+          struggledOn: CalendarDay(2026, 8, 20),
+        ),
+        weakSpot(
+          topicId: 100,
+          title: 'Aanzichten',
+          seen: 13,
+          wrong: 3,
+          score: 0.167,
+          struggledOn: CalendarDay(2026, 8, 24),
+        ),
+        weakSpot(
+          topicId: 500,
+          title: 'Machten',
+          seen: 1,
+          wrong: 1,
+          score: 0.100,
+          struggledOn: CalendarDay(2026, 8, 22),
+        ),
+      ];
+
+      await pump(tester, FocusPanel(standing: standing(weakSpots: ranked)));
+
+      expect(renderedWeakSpotIds(tester), [900, 100, 500]);
+    });
+
+    testWidgets('order survives a list already sorted the other way', (
+      tester,
+    ) async {
+      // The same three, handed over ascending. A `sort` in a `build()` would
+      // produce the same output for both lists; nothing else would.
+      final ascending = [
+        weakSpot(topicId: 500, title: 'Machten', score: 0.100),
+        weakSpot(topicId: 100, title: 'Aanzichten', score: 0.167),
+        weakSpot(topicId: 900, title: 'Zinsontleding', score: 0.250),
+      ];
+
+      await pump(tester, FocusPanel(standing: standing(weakSpots: ascending)));
+
+      expect(renderedWeakSpotIds(tester), [500, 100, 900]);
+    });
+
+    testWidgets('truncates to the limit and says how many it is hiding', (
+      tester,
+    ) async {
+      final many = [
+        for (var i = 1; i <= 7; i++)
+          weakSpot(topicId: i, title: 'Topic $i', score: 1 / i),
+      ];
+
+      await pump(
+        tester,
+        FocusPanel(standing: standing(weakSpots: many), weakSpotLimit: 3),
+      );
+
+      expect(renderedWeakSpotIds(tester), [1, 2, 3]);
+      // Truncation is the only thing display may do to a list, and it has to
+      // be visible: a parent who cannot see that four rows were dropped will
+      // read the panel as the whole answer.
+      expect(find.text('Showing the 3 highest-ranked of 7.'), findsOneWidget);
+    });
+
+    testWidgets('says nothing about hiding when nothing is hidden', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            weakSpots: [weakSpot(topicId: 1620, title: 'Aanzichten')],
+          ),
+        ),
+      );
+
+      expect(screenText(tester), isNot(contains('Showing')));
+    });
+  });
+
+  group('upcoming lessons', () {
+    testWidgets('with none, says nothing is scheduled and how far that claim '
+        'reaches', (tester) async {
+      await pump(tester, FocusPanel(standing: standing()));
+
+      expect(find.text('No lessons scheduled.'), findsOneWidget);
+      expect(
+        find.text(
+          'The last sync found nothing booked or recommended after '
+          'now.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(UpcomingLessonTile), findsNothing);
+    });
+
+    testWidgets('renders several, soonest first, each with its days-until', (
+      tester,
+    ) async {
+      // Shaped like the real capture: a Biology lesson and a "Leren leren"
+      // lesson, both scheduled, plus one further out.
+      final lessons = [
+        lesson(
+          lessonId: 11,
+          title: 'Cellen en weefsels',
+          subject: 'Biologie',
+          startsAt: DateTime.utc(2026, 8, 26, 15),
+          daysUntil: 1,
+        ),
+        lesson(
+          lessonId: 12,
+          title: 'Samenvatten',
+          subject: 'Leren leren',
+          startsAt: DateTime.utc(2026, 8, 28, 9),
+          daysUntil: 3,
+        ),
+        lesson(
+          lessonId: 13,
+          title: 'Fotosynthese',
+          subject: 'Biologie',
+          startsAt: DateTime.utc(2026, 9, 2, 9),
+          daysUntil: 8,
+        ),
+      ];
+
+      await pump(tester, FocusPanel(standing: standing(upcoming: lessons)));
+
+      final rendered = tester
+          .widgetList<UpcomingLessonTile>(find.byType(UpcomingLessonTile))
+          .map((tile) => tile.lesson.lessonId)
+          .toList();
+      expect(rendered, [11, 12, 13]);
+
+      // Both the relative phrase and the date. "In 8 days" alone is a number
+      // nobody can act on without counting; a bare date buries "tomorrow".
+      expect(find.text('Biologie · Tomorrow, 26 August'), findsOneWidget);
+      expect(find.text('Leren leren · In 3 days, 28 August'), findsOneWidget);
+      expect(find.text('Biologie · In 8 days, 2 September'), findsOneWidget);
+    });
+
+    testWidgets('a lesson later today says so rather than "in 0 days"', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            upcoming: [
+              lesson(
+                lessonId: 11,
+                title: 'Cellen en weefsels',
+                startsAt: DateTime.utc(2026, 8, 25, 16),
+                daysUntil: 0,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('Biologie · Later today, 25 August'), findsOneWidget);
+    });
+
+    testWidgets('a recommendation is marked as not booked', (tester) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            upcoming: [
+              lesson(
+                lessonId: 11,
+                title: 'Cellen en weefsels',
+                startsAt: DateTime.utc(2026, 8, 26, 15),
+                daysUntil: 1,
+                isPlanned: false,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // A recommendation with a time on it is not a commitment the child has
+      // made, and a parent planning around it should know which it is.
+      expect(find.text('Recommended by StudyGo, not booked.'), findsOneWidget);
+    });
+
+    testWidgets('a series with unlisted occurrences names the gap', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            upcoming: [
+              lesson(
+                lessonId: 11,
+                title: 'Cellen en weefsels',
+                startsAt: DateTime.utc(2026, 8, 26, 15),
+                daysUntil: 1,
+                upcomingCount: 3,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // StudyGo says the series has more and does not say when. A report
+      // showing one lesson where StudyGo said three would be quietly wrong.
+      expect(
+        find.text(
+          'StudyGo counts 3 upcoming in this series; only this one '
+          'has a time.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a single-occurrence lesson says nothing about a series', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            upcoming: [
+              lesson(
+                lessonId: 11,
+                title: 'Cellen en weefsels',
+                startsAt: DateTime.utc(2026, 8, 26, 15),
+                daysUntil: 1,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(screenText(tester), isNot(contains('upcoming in this series')));
+      expect(screenText(tester), isNot(contains('not booked')));
+    });
+
+    testWidgets('truncates to the limit and says so', (tester) async {
+      final many = [
+        for (var i = 1; i <= 6; i++)
+          lesson(
+            lessonId: i,
+            title: 'Lesson $i',
+            startsAt: DateTime.utc(2026, 8, 25 + i, 9),
+            daysUntil: i,
+          ),
+      ];
+
+      await pump(
+        tester,
+        FocusPanel(standing: standing(upcoming: many), lessonLimit: 2),
+      );
+
+      expect(find.byType(UpcomingLessonTile), findsNWidgets(2));
+      expect(find.text('Showing the 2 soonest of 6.'), findsOneWidget);
+    });
+  });
+
+  group('suggested practice', () {
+    testWidgets(
+      'with none, says nothing is waiting and why that is the answer',
+      (tester) async {
+        await pump(tester, FocusPanel(standing: standing()));
+
+        expect(find.text('Nothing waiting.'), findsOneWidget);
+        expect(
+          find.text(
+            'Every topic StudyGo suggests has an attempt on record, or '
+            'it has suggested none.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.byType(NotStartedTile), findsNothing);
+      },
+    );
+
+    testWidgets('renders title, subject and StudyGo\'s estimate', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            notStarted: [
+              suggestion(
+                topicId: 4001,
+                title: 'Samenvatten',
+                subject: 'Leren leren',
+                estimate: 12,
+                remaining: 12,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('Samenvatten'), findsOneWidget);
+      expect(find.text('Leren leren · about 12 min'), findsOneWidget);
+    });
+
+    testWidgets('a part-done topic shows what is left of it', (tester) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            notStarted: [
+              suggestion(
+                topicId: 4001,
+                title: 'Samenvatten',
+                subject: 'Leren leren',
+                estimate: 12,
+                remaining: 5,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      // "Half done" and "never opened" are different asks. The app has no
+      // attempt for either; only StudyGo's shrinking estimate tells them
+      // apart.
+      expect(find.text('Leren leren · 5 of 12 min left'), findsOneWidget);
+    });
+
+    testWidgets('a topic with no estimate says so rather than showing a zero', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            notStarted: [
+              suggestion(
+                topicId: 4001,
+                title: 'Samenvatten',
+                subject: 'Leren leren',
+                estimate: null,
+                remaining: null,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('Leren leren · no time estimate'), findsOneWidget);
+      expect(screenText(tester), isNot(contains('0 min')));
+    });
+
+    testWidgets('a flagged suggestion says so without an "also"', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            notStarted: [
+              suggestion(topicId: 4001, title: 'Samenvatten', difficult: true),
+            ],
+          ),
+        ),
+      );
+
+      // Unlike a weak spot, here the flag is the whole of what is known: no
+      // attempt is on record, so there is nothing of this app's own for the
+      // flag to be "also" beside.
+      expect(
+        find.text('StudyGo marks this topic as difficult.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('renders in layer 5 order, not re-sorted', (tester) async {
+      // notStartedTopics sorts flagged-difficult first, then by remaining
+      // minutes ascending. Handed over in that order, with titles and ids
+      // that would produce a different order under any other rule.
+      final ranked = [
+        suggestion(
+          topicId: 900,
+          title: 'Zinsontleding',
+          remaining: 30,
+          estimate: 30,
+          difficult: true,
+        ),
+        suggestion(
+          topicId: 100,
+          title: 'Aanzichten',
+          remaining: 4,
+          estimate: 4,
+        ),
+        suggestion(topicId: 500, title: 'Machten', remaining: 20, estimate: 20),
+      ];
+
+      await pump(tester, FocusPanel(standing: standing(notStarted: ranked)));
+
+      final rendered = tester
+          .widgetList<NotStartedTile>(find.byType(NotStartedTile))
+          .map((tile) => tile.topic.topicId)
+          .toList();
+      expect(rendered, [900, 100, 500]);
+    });
+
+    testWidgets('truncates a long backfill and says so', (tester) async {
+      // The real reason there is a limit: the backfill is ~105 topics.
+      final many = [
+        for (var i = 1; i <= 40; i++) suggestion(topicId: i, title: 'Topic $i'),
+      ];
+
+      await pump(
+        tester,
+        FocusPanel(standing: standing(notStarted: many), suggestionLimit: 4),
+      );
+
+      expect(find.byType(NotStartedTile), findsNWidgets(4));
+      expect(find.text('Showing 4 of 40.'), findsOneWidget);
+    });
+  });
+
+  group('a child\'s answer text', () {
+    /// Events for one attempt on one topic, with two questions the child got
+    /// wrong, and a snapshot flagging the topic difficult.
+    ///
+    /// Built rather than taken from the fixture because the assertion needs
+    /// strings it can prove are absent, and the real capture's answer — "4mm"
+    /// — is short enough to appear on a screen by coincidence.
+    List<StudyGoEvent> eventsAnswering(String given, String expected) {
+      final observedAt = DateTime.utc(2026, 8, 25, 12);
+      return [
+        ExerciseAttempt(
+          exerciseId: 409016402,
+          topicId: 1620,
+          topicTitle: 'Aanzichten',
+          chapterId: 162,
+          chapterTitle: 'Geodriehoek en passer',
+          subjectId: 3,
+          subjectName: 'Wiskunde',
+          finishedAt: DateTime.utc(2026, 8, 23, 15, 59, 20),
+          elapsedSeconds: 248,
+          questionsTotal: 3,
+          correctCount: 1,
+          incorrectCount: 2,
+          percentage: 33,
+          localizedGrade: '3',
+          targetGrade: null,
+          observedAt: observedAt,
+        ),
+        for (var i = 0; i < 2; i++)
+          QuestionOutcome(
+            exerciseId: 409016402,
+            questionId: 446784 + i,
+            questionType: 'Question::OpenQuestionMultipleAnswers',
+            title: 'Bereken de afstand',
+            wasCorrect: false,
+            wasSkipped: false,
+            givenAnswer: given,
+            expectedAnswer: expected,
+            observedAt: observedAt,
+          ),
+        QuestionOutcome(
+          exerciseId: 409016402,
+          questionId: 446786,
+          questionType: 'Question::InYourMind',
+          title: 'Teken het vooraanzicht',
+          wasCorrect: true,
+          wasSkipped: false,
+          givenAnswer: null,
+          expectedAnswer: null,
+          observedAt: observedAt,
+        ),
+        TopicSnapshot(
+          topicId: 1620,
+          title: 'Aanzichten',
+          subjectId: 3,
+          subjectName: 'Wiskunde',
+          bookName: 'Moderne wiskunde',
+          chapterId: 17881,
+          chapterTitle: 'Lijnen en cirkels',
+          lastPracticedAt: DateTime.utc(2026, 8, 23, 15, 59, 20),
+          isDifficult: true,
+          timeEstimateSeconds: 159,
+          exerciseIds: const [409016402],
+          observedAt: observedAt,
+        ),
+      ];
+    }
+
+    testWidgets('cannot reach the widget tree, through the real engine', (
+      tester,
+    ) async {
+      const given = 'twelve-point-five centimetres exactly';
+      const expected = 'forty-one millimetres precisely';
+
+      // A fixed +02:00 rather than the device zone, so this asserts the same
+      // thing on a laptop in Amsterdam and in UTC CI. time_buckets_test.dart
+      // owns the DST cases.
+      const engine = MetricsEngine(
+        TimeBuckets(FixedOffsetZone(Duration(hours: 2))),
+      );
+      final metrics = engine.standingAt(
+        eventsAnswering(given, expected),
+        reference,
+      );
+
+      await pump(tester, FocusPanel(standing: metrics));
+      final text = screenText(tester);
+
+      expect(
+        text,
+        isNot(contains(given)),
+        reason:
+            'the panel renders the output of a pipeline that stores a '
+            'child\'s handwriting, and must never render the handwriting',
+      );
+      expect(
+        text,
+        isNot(contains(expected)),
+        reason:
+            'the answer key is redacted alongside the answer — a line '
+            'showing one is an invitation to show the other',
+      );
+      // Not a vacuous pass: those outcomes are exactly what put the topic on
+      // the list, so the widget under test really did render a row derived
+      // from the events carrying them.
+      expect(metrics.weakSpots, hasLength(1));
+      expect(text, contains('Aanzichten'));
+      expect(text, contains('2 of 3 questions wrong'));
+    });
+
+    testWidgets('is absent even when it would match a rendered topic title', (
+      tester,
+    ) async {
+      // The adversarial case: a child who typed the topic's own name. The
+      // title has to survive and the answer still has to be unreachable, which
+      // is only true because no type in scope carries the answer at all.
+      const engine = MetricsEngine(
+        TimeBuckets(FixedOffsetZone(Duration(hours: 2))),
+      );
+      final metrics = engine.standingAt(
+        eventsAnswering('Aanzichten', 'Aanzichten'),
+        reference,
+      );
+
+      await pump(tester, FocusPanel(standing: metrics));
+
+      expect(find.text('Aanzichten'), findsOneWidget);
+      // One occurrence: the topic title. If an answer had leaked there would
+      // be more than one, which is the only way this case can be checked.
+      expect(find.byType(WeakSpotTile), findsOneWidget);
+    });
+  });
+}
