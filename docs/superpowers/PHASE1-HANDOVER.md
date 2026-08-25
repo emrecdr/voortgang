@@ -39,7 +39,7 @@ flutter run -d <device-id>    # Android
 | Real API prefix | **`/api/v3/`** |
 | How does the API authenticate? | **`x-auth-token: <raw JWT>`** — see below |
 | Does an authenticated call succeed? | **Yes.** `/api/v3/get_user_data` returns 200 with the full profile |
-| Does the API return dated history? | **Still unknown** — next thing to establish |
+| Does the API return dated history? | **Yes.** `/api/v3/recent_items` returns per-topic epoch timestamps — 105 items, 53 days on the first page. **The app needs no server.** See spec §4 |
 
 None of the five pre-capture guesses matched. Auto-detection never fired and the
 manual "Capture cookies now" button is what recovered the session — the exact

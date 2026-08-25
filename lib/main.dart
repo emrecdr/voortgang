@@ -288,6 +288,11 @@ class _HomePageState extends State<HomePage> {
                 '/api/v3/get_user_data',
                 '/api/v3/items_overview',
                 '/api/v3/recent_items',
+                '/api/v3/tutoring/scheduled_lessons',
+                // One specific exercise the account actually opened, taken
+                // from the HAR. A 404 here means that item expired, not that
+                // the endpoint is wrong.
+                '/api/v3/public/exercises/409016402/results',
               ])
                 OutlinedButton(
                     onPressed: () {
