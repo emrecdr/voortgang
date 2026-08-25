@@ -73,11 +73,11 @@ periods rather than calendar days breaks a streak once a year, invisibly.
 - Create: `lib/metrics/metrics.dart`, `lib/metrics/metric_types.dart`
 - Create: `test/metrics/metrics_test.dart`
 
-- [ ] **Step 1: Define the result types**
+- [x] **Step 1: Define the result types**
 
 `DailySummary`, `SubjectAccuracy`, `TopicAccuracy` — immutable, value equality.
 
-- [ ] **Step 2: Write failing tests, then implement**
+- [x] **Step 2: Write failing tests, then implement**
 
 | Metric | Definition | Source |
 |---|---|---|
@@ -92,18 +92,18 @@ periods rather than calendar days breaks a streak once a year, invisibly.
 Edge cases the tests must cover: an empty event list (zero, never a crash or a NaN), a bucket with attempts but zero questions (no division by zero), and attempts that arrive out of chronological order.
 
 **Verification:**
-- [ ] Every metric has a test with a hand-checkable expected value
-- [ ] No metric can divide by zero
+- [x] Every metric has a test with a hand-checkable expected value
+- [x] No metric can divide by zero
 
 ---
 
 ### Task 3: Streak, and the reconciliation question
 
-- [ ] **Step 1: Compute a streak from attempts**
+- [x] **Step 1: Compute a streak from attempts**
 
 Consecutive local days with at least one `ExerciseAttempt`, counted back from a caller-supplied reference day. Tests: a single day; a broken run; today missing but yesterday present (the streak is alive but not yet extended); a gap over a DST boundary.
 
-- [ ] **Step 2: Reconcile with StudyGo's own streak**
+- [x] **Step 2: Reconcile with StudyGo's own streak**
 
 `ProfileSnapshot.streakCount` is StudyGo's number — 13 at capture. Our computed streak **may legitimately differ**, because StudyGo counts activity we cannot see: word lists, live battles, item types outside the exercise endpoints.
 
@@ -112,7 +112,23 @@ Do **not** silently prefer one. Return both, and let Phase 5 show StudyGo's as t
 This is a genuine judgement call and the implementer should say plainly if they think a different resolution is better.
 
 **Verification:**
-- [ ] A test asserts the two are reported independently and never silently merged
+- [x] A test asserts the two are reported independently and never silently merged
+
+**Resolved better than specified.** The plan asked for both numbers returned
+side by side. The implementation returns both *and classifies why they
+differ*, because the difference is **not symmetric**:
+
+| Divergence | Meaning |
+|---|---|
+| `agree` | the two match |
+| `unseenActivity` | StudyGo counts more — the **expected** direction, since word lists and live battles never reach the exercise endpoints |
+| `unexplained` | we count more, which unseen activity cannot explain: a stale snapshot, a different day boundary, or their streak lapsed and reset |
+| `unknown` | no `ProfileSnapshot` in the stream — distinct from agreeing at zero |
+
+`StreakStatus` deliberately has **no** `.days` field. A single number would be
+a merge, and whichever rule it implemented — prefer theirs, prefer ours, take
+the max — would be a figure a parent could not get an explanation for.
+Provenance is structural rather than documented.
 
 ---
 
