@@ -159,13 +159,67 @@ instructions.
 **Files:**
 - Modify: `lib/main.dart`
 
-- [ ] **Step 1: "Parse now" button** — runs `parseNew()`, shows events produced, failures, and elapsed.
-- [ ] **Step 2: Show event counts by type** in Store stats.
-- [ ] **Step 3: Show parse failures** readably — this is the loud-failure surface spec §10 asks for.
+- [x] **Step 1: "Parse now" button** — runs `parseNew()`, shows events produced, failures, and elapsed.
+- [x] **Step 2: Show event counts by type** in Store stats.
+- [x] **Step 3: Show parse failures** readably — this is the loud-failure surface spec §10 asks for.
 - [ ] **Step 4: Manual verification on macOS** against real synced data.
 
 **Verification:**
-- [ ] `flutter analyze` clean, full suite green, `flutter build macos --debug` succeeds
+- [x] `flutter analyze` clean, full suite green (287), `flutter build macos --debug` succeeds
+
+**Built as `ParsePanel`, a sibling of `SyncPanel`, not an addition to it.**
+Two reasons, and only the first was planned. It is independently testable with
+nothing but an in-memory database — no keystore, no web view, no network —
+which is the same argument that made `SyncPanel` its own widget. And
+`test/sync_panel_test.dart` locates its buttons with `find.byType(
+ElevatedButton)` and `find.byType(OutlinedButton)`, both of which require
+exactly one match: any button added to `SyncPanel` would have broken three
+existing tests, and "do not weaken an existing test" forbids the obvious fix.
+
+**The two panels share one lock (`StoreJob`) rather than each guarding
+itself.** `replayAll` deletes and rebuilds every derived row inside a single
+write transaction; a sync appending snapshots underneath it would either stall
+behind that lock for minutes or race the set the replay had already chosen.
+Held in `_HomePageState` and passed down, nullable so a widget test pumping one
+panel need not construct a lock for a job that cannot occur in it. It also
+gates *Store stats*, which has no other precondition: a `select` issued during
+a replay queues rather than fails, and a button that does nothing for two
+minutes is indistinguishable from one that is broken.
+
+**Replay is confirmed by a dialog, and the reason is not data safety.**
+`Snapshots.raw` is append-only and is the replay's *input*, so the worst a
+replay can do is rebuild what it deleted. The dialog protects time — minutes on
+a full backfill, one tap away from a "Parse now" that finishes instantly — and
+it is the only surface with room to say what replay means, including the
+reassurance that nothing captured is at risk. It states the snapshot count,
+because "reparse 1,431" and "reparse 4" are different decisions and nothing
+else on screen distinguishes them.
+
+**Failures are grouped by shape, worst first, capped at 12 shapes.** A field
+StudyGo renames breaks one parser on every snapshot from that endpoint —
+hundreds of rows differing only in an id. Listed raw, the block's length tracks
+how much history you have rather than how much is wrong, and the second
+distinct problem is invisible below the first. The group key normalises ids out
+of the endpoint (`/exercises/{id}/results`, leaving `v3` alone) and indices out
+of the JSON path (`questions[].given_answers`); each line then prints one
+member's *exact* path and snapshot id, since only an exact one can be looked up
+in a stored body. Above 12 shapes the remainder is counted, not listed.
+
+**Parsing genuinely works signed out — verified, not assumed.** `ParserService`
+is constructed from an `AppDatabase` and nothing else: no client, no cookies,
+no request. `ParsePanel` therefore takes no `session` parameter at all, which
+is a stronger statement than taking one and ignoring it, and
+`test/parse_panel_test.dart` parses four fixtures to four events with no
+session in the test at all.
+
+**On not blocking the UI thread.** Both entry points page the database in
+chunks of `ParserService.chunkSize` and `await` between pages, so the event
+loop is pumped and the elapsed ticker genuinely advances during a replay. What
+that does not fix is that a page of ~200 `jsonDecode` calls is synchronous work
+on the UI isolate — the counter stutters rather than stopping. The real fix is
+a background isolate, which belongs to the layer that owns the drift
+connection; this task may not edit it. Recorded here rather than left to be
+rediscovered.
 
 ---
 
