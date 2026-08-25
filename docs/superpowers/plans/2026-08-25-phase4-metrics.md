@@ -138,25 +138,73 @@ The metrics with real judgement in them.
 
 **Files:**
 - Modify: `lib/metrics/metrics.dart`
-- Create: `test/metrics/trends_test.dart`
+- Create: `lib/metrics/trend_types.dart`, `test/metrics/trends_test.dart`
 
-- [ ] **Step 1: Accuracy trend**
+- [x] **Step 1: Accuracy trend**
 
 Accuracy over a rolling window per subject. Choose the window and justify it — a 12-year-old practises in bursts, so a window that is too short is noise and one that is too long hides a real slide. State the minimum sample below which a trend is reported as "not enough data" rather than as a number, because a single 0%-of-1-question attempt is not a downward trend.
 
-- [ ] **Step 2: Weak spots, recency-weighted**
+- [x] **Step 2: Weak spots, recency-weighted**
 
 Rank topics by incorrect-answer frequency, weighted so a recent struggle outranks an old one. Inputs available: `QuestionOutcome.wasCorrect` per question, `ExerciseAttempt.percentage` per attempt, and `TopicSnapshot.isDifficult` — StudyGo's own flag, which is free signal and should be used rather than ignored.
 
 Justify the weighting. Test that a topic failed once last week outranks one failed twice in July, and that a topic since mastered drops off.
 
-- [ ] **Step 3: Not started / gaps**
+- [x] **Step 3: Not started / gaps**
 
 `PracticeSuggestion` topics with no matching attempt, and `PlannedLesson`s in the future. This is the "upcoming work and gaps" the user asked for.
 
 **Verification:**
-- [ ] Weighting is documented with its reasoning, not just implemented
-- [ ] "Not enough data" is a distinct outcome from a computed trend
+- [x] Weighting is documented with its reasoning, not just implemented
+- [x] "Not enough data" is a distinct outcome from a computed trend
+
+**The four judgement calls, and where each is written down.**
+
+| Call | Value | Lives in |
+|---|---|---|
+| Trend window | 28 days, against the 28 before | `SubjectTrend.defaultWindowDays` |
+| Minimum sample | 2 attempts and 6 questions per stretch | `SubjectTrend.defaultMinimumQuestions` |
+| Recency decay | exponential, 21-day half-life | `TopicWeakSpot.defaultHalfLifeDays` |
+| Count or rate | neither: a rate damped by 5 questions of clean prior | `TopicWeakSpot.score` |
+
+Each is grounded in the captured history — bursts on 2 Jul, 6 Jul, 3 Aug,
+23 Aug, 24 Aug, and topics of 3, 3, 4 and 13 questions — rather than in a
+round number. Four weeks is the shortest window that puts practice on *both*
+sides of that calendar; three weeks is the interval at which the next burst
+actually arrives.
+
+**Resolved differently than specified, in three places.**
+
+*The trend has three outcomes, not two.* The plan asked for a number or "not
+enough data". The real data spends most of its time in a third state — a
+solid recent accuracy with no comparable earlier period — and folding that
+into "not enough data" throws away a good number while folding it into a
+comparison means inventing one. `SubjectTrend` is sealed over
+`TrendNotEnoughData`, `TrendBaseline` and `TrendComparison`, and only the
+last two have an accuracy to read at all.
+
+*The direction threshold is derived, not chosen.* A fixed "declining below
+-10 points" cannot tell a ten-point move over twenty questions from the same
+move over a thousand. `TrendComparison.noiseThreshold` is the standard error
+of the difference of two proportions, scaled by an 80% band and floored at
+five points, so the same change is reported differently according to how much
+evidence stands behind it. The band is deliberately weaker than a paper's:
+a false "declining" costs one unnecessary conversation and a missed slide
+costs a term.
+
+*Weak spots drop off by evidence, not by decay alone.* A topic re-tested
+clean — most recent attempt error-free over at least three questions — leaves
+the list however badly July went. Being asked again and getting it right is
+stronger and more specific than any decay curve, which only knows that time
+has passed.
+
+**One thing the plan gets wrong.** Step 2 lists `ExerciseAttempt.percentage`
+among the inputs. It should not be used and is not: it is StudyGo's truncated
+rounding (2 of 3 reported as 66), and `metric_types.dart` already establishes
+that accuracy is derived from the counts so that totals agree with their
+parts. Weighting by a per-attempt percentage would also weight a 1-question
+attempt as heavily as a 13-question one, which is the exact failure the
+count-versus-rate decision exists to avoid. The counts are used instead.
 
 ---
 

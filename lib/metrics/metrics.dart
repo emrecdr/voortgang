@@ -38,16 +38,21 @@
 /// half in another; the symptom of that mistake is a week total that does not
 /// equal the sum of its days, discovered a month later.
 ///
-/// **`QuestionOutcome` is never touched.** It carries `givenAnswer` and
-/// `expectedAnswer` — a child's own words — and this layer is one step from a
-/// chart and two from an export. Task 4's weak spots will need it and can
-/// take the care then; Tasks 2 and 3 have no use for it, so the safest
-/// version of that care is not importing it at all.
+/// **`QuestionOutcome` is read for one bit and never carried.** It holds
+/// `givenAnswer` and `expectedAnswer` — a child's own words — and this layer
+/// is one step from a chart and two from an export. Only [weakSpots] touches
+/// it, only to ask `wasCorrect` and `wasSkipped`, and nothing it produces has
+/// a field those strings could travel in: a weak spot names a topic and
+/// counts questions. The rule the earlier tasks kept by not importing the
+/// type at all, this one keeps by never widening the two booleans it reads.
 library;
+
+import 'dart:math' as math;
 
 import '../parser/events.dart';
 import 'metric_types.dart';
 import 'time_buckets.dart';
+import 'trend_types.dart';
 
 /// Every §6 metric, as pure functions over a stream of events.
 ///
@@ -58,7 +63,17 @@ import 'time_buckets.dart';
 ///
 /// Task 5 adds `report()` here, assembling the pieces below into a
 /// `DailyReport`, `WeeklyReport` and `MonthlyReport` with period-on-period
-/// comparisons. Task 4 adds trends and weak spots. Neither is here yet.
+/// comparisons. It is not here yet.
+///
+/// The Task 4 metrics — [accuracyTrendBySubject], [weakSpots],
+/// [notStartedTopics] and [upcomingLessons] — all take the reference instant
+/// as an argument where the Task 2 metrics took a bucket, because each of
+/// them measures a distance *from* something rather than the contents of a
+/// named period. They also share a rule the earlier ones did not need: an
+/// attempt finished after the reference day is ignored entirely, exactly as
+/// [streakAt] ignores it, so a report about last Tuesday reads the same today
+/// as it will next year. The one deliberate exception is [upcomingLessons],
+/// which compares instants rather than days — see there for why.
 final class MetricsEngine {
   /// The day, week and month bucketing this engine reports in.
   ///
@@ -120,10 +135,9 @@ final class MetricsEngine {
   /// attempt was *finished* on that local day — an exercise started at 23:50
   /// and finished at 00:10 counts for the day it was finished, which is the
   /// day the child would name.
-  bool practisedOn(Iterable<StudyGoEvent> events, CalendarDay day) =>
-      events.whereType<ExerciseAttempt>().any(
-        (a) => buckets.dayOf(a.finishedAt) == day,
-      );
+  bool practisedOn(Iterable<StudyGoEvent> events, CalendarDay day) => events
+      .whereType<ExerciseAttempt>()
+      .any((a) => buckets.dayOf(a.finishedAt) == day);
 
   /// Everything that happened on one local day.
   ///
@@ -312,6 +326,411 @@ final class MetricsEngine {
     );
   }
 
+  /// Accuracy per subject over a rolling window, against the window before it.
+  ///
+  /// The user asked for "scores and accuracy trends", and a trend is a
+  /// comparison: this returns two equal, back-to-back stretches of calendar
+  /// ending on the local day [reference] falls in, and one row per subject
+  /// that appears in either. See [SubjectTrend.defaultWindowDays] for why the
+  /// stretch is four weeks and [SubjectTrend.defaultMinimumQuestions] for why
+  /// the bar for having an answer at all is as low as it is.
+  ///
+  /// Three outcomes, and the type says which: [TrendComparison] when both
+  /// stretches hold enough practice, [TrendBaseline] when only the recent one
+  /// does, and [TrendNotEnoughData] when the recent one does not. A caller
+  /// cannot read an accuracy off the third or a direction off the second,
+  /// which is the point — a single one-question attempt scored 0% is
+  /// arithmetically a hundred-point slide, and there is no field here that
+  /// would let anyone print it as one.
+  ///
+  /// A subject that was practised last month and not this one comes back as
+  /// [TrendNotEnoughData] rather than being dropped. Silence about a subject
+  /// he has stopped doing is the wrong answer to "upcoming work and gaps".
+  ///
+  /// Ordered by questions in the recent stretch, descending, then by subject
+  /// id — the same rule as [accuracyBySubject], so a report can put the two
+  /// lists side by side and have the rows line up.
+  List<SubjectTrend> accuracyTrendBySubject(
+    Iterable<StudyGoEvent> events,
+    DateTime reference, {
+    int windowDays = SubjectTrend.defaultWindowDays,
+    int minimumAttempts = SubjectTrend.defaultMinimumAttempts,
+    int minimumQuestions = SubjectTrend.defaultMinimumQuestions,
+  }) {
+    final window = TrendWindow.endingOn(buckets.dayOf(reference), windowDays);
+    final recent = <int, _Tally>{};
+    final previous = <int, _Tally>{};
+    final names = <int, String>{};
+
+    // Chronological, so the last name written for a subject is the newest
+    // one — the same newest-wins rule accuracyBySubject uses, and the reason
+    // attempts outside both stretches are skipped before the name is
+    // recorded: an attempt from after the reference day must not get a vote
+    // on what the subject is called in a report about the past.
+    for (final attempt in attemptsOf(events)) {
+      final day = buckets.dayOf(attempt.finishedAt);
+      if (window.containsRecent(day)) {
+        (recent[attempt.subjectId] ??= _Tally()).add(
+          attempt,
+          attempt.subjectName,
+        );
+      } else if (window.containsPrevious(day)) {
+        (previous[attempt.subjectId] ??= _Tally()).add(
+          attempt,
+          attempt.subjectName,
+        );
+      } else {
+        continue;
+      }
+      names[attempt.subjectId] = attempt.subjectName;
+    }
+
+    final rows = <SubjectTrend>[];
+    for (final subjectId in {...recent.keys, ...previous.keys}) {
+      final recentSample = _sampleOf(recent[subjectId]);
+      final previousSample = _sampleOf(previous[subjectId]);
+      final name = names[subjectId]!;
+      bool enough(TrendSample sample) => sample.meets(
+        minimumAttempts: minimumAttempts,
+        minimumQuestions: minimumQuestions,
+      );
+
+      if (!enough(recentSample)) {
+        rows.add(
+          TrendNotEnoughData(
+            subjectId: subjectId,
+            subjectName: name,
+            window: window,
+            recent: recentSample,
+            previous: previousSample,
+          ),
+        );
+      } else if (!enough(previousSample)) {
+        rows.add(
+          TrendBaseline(
+            subjectId: subjectId,
+            subjectName: name,
+            window: window,
+            recent: recentSample,
+            previous: previousSample,
+          ),
+        );
+      } else {
+        rows.add(
+          TrendComparison(
+            subjectId: subjectId,
+            subjectName: name,
+            window: window,
+            recent: recentSample,
+            previous: previousSample,
+          ),
+        );
+      }
+    }
+
+    rows.sort(
+      (a, b) => a.recent.questionsAttempted != b.recent.questionsAttempted
+          ? b.recent.questionsAttempted.compareTo(a.recent.questionsAttempted)
+          : a.subjectId.compareTo(b.subjectId),
+    );
+    return rows;
+  }
+
+  /// Topics the child is getting wrong, worst first, weighted toward recent
+  /// struggles.
+  ///
+  /// "Weak spots to act on", and the two words doing the work are *weak* and
+  /// *act*. [TopicWeakSpot.score] carries the full argument for why the
+  /// ranking is a damped error rate rather than a count of wrong answers or a
+  /// raw rate; [TopicWeakSpot.defaultHalfLifeDays] carries the argument for
+  /// three weeks. What is decided here rather than there is what counts as
+  /// evidence in the first place, and there are four rules.
+  ///
+  /// **Per-question outcomes win; the attempt's own counters are the
+  /// fallback.** A [QuestionOutcome] separates a wrong answer from a skipped
+  /// one and an [ExerciseAttempt] does not, so where the questions were
+  /// synced they are used and where they were not the attempt's
+  /// `correctCount`/`incorrectCount` stand in, with the gap between them and
+  /// `questionsTotal` treated as skips. Using both would double-count every
+  /// question StudyGo served. The cost is that an exercise whose questions
+  /// were only *partly* synced is counted at its partial length, which
+  /// understates it slightly; the alternative — trusting the larger of the
+  /// two — would overstate every fully synced exercise instead, and
+  /// understating a weak spot is the safer direction to be wrong in.
+  ///
+  /// **A topic with no wrong or skipped answers is not listed.** Not at score
+  /// zero, not at the bottom: absent. The list is read as "things to do
+  /// something about" and a row on it is a claim.
+  ///
+  /// **A topic re-tested clean drops off.** If the most recent attempt on a
+  /// topic was error-free over at least [TopicWeakSpot.recoveryQuestions]
+  /// questions, the topic is gone from the list however badly it went in
+  /// July. He was asked again and got it right, which is stronger and more
+  /// specific evidence than any decay curve — the curve only knows that time
+  /// has passed, and this knows what happened in it. The length floor is what
+  /// stops one lucky answer from clearing a topic.
+  ///
+  /// **StudyGo's `difficult` flag adjusts, never nominates.** See
+  /// [TopicWeakSpot.difficultBoost]. A flagged topic with no observed errors
+  /// stays off the list, because a topic nobody has got wrong is a
+  /// suggestion, not a weak spot, and [notStartedTopics] is where suggestions
+  /// go.
+  ///
+  /// Attempts finished after the reference day are ignored, as in [streakAt].
+  /// Question outcomes whose exercise has no attempt in [events] are ignored
+  /// too, silently: without the attempt there is no topic to file them under
+  /// and no date to age them by, so there is nothing to be done with them
+  /// here beyond noticing, and Phase 3's sync report is where an incomplete
+  /// fetch is already visible.
+  ///
+  /// The list is not truncated. A caller wanting the top three takes three.
+  List<TopicWeakSpot> weakSpots(
+    Iterable<StudyGoEvent> events,
+    DateTime reference, {
+    double halfLifeDays = TopicWeakSpot.defaultHalfLifeDays,
+    double priorQuestions = TopicWeakSpot.defaultPriorQuestions,
+  }) {
+    final referenceDay = buckets.dayOf(reference);
+    final answers = <int, List<QuestionOutcome>>{};
+    for (final outcome in events.whereType<QuestionOutcome>()) {
+      (answers[outcome.exerciseId] ??= []).add(outcome);
+    }
+    final snapshots = _newestTopicSnapshots(events);
+
+    final byTopic = <int, _WeakSpotTally>{};
+    for (final attempt in attemptsOf(events)) {
+      final day = buckets.dayOf(attempt.finishedAt);
+      if (day.compareTo(referenceDay) > 0) continue;
+      // Age in whole *calendar* days, not elapsed hours, so the two days a
+      // year that are 23 and 25 hours long do not shift a topic's weight.
+      final decay = math.pow(0.5, day.daysUntil(referenceDay) / halfLifeDays);
+      (byTopic[attempt.topicId] ??= _WeakSpotTally()).add(
+        attempt,
+        answers[attempt.exerciseId],
+        day,
+        decay.toDouble(),
+      );
+    }
+
+    final rows = <TopicWeakSpot>[];
+    for (final entry in byTopic.entries) {
+      final tally = entry.value;
+      final struggledOn = tally.lastStruggledOn;
+      // Nothing wrong ever, cleared since, or evidence so old the decay has
+      // underflowed to nothing. None of the three is a thing to act on.
+      if (struggledOn == null || tally.recovered || tally.weightedWrong <= 0) {
+        continue;
+      }
+      final flagged = snapshots[entry.key]?.isDifficult ?? false;
+      final rate = tally.weightedWrong / (tally.weightedSeen + priorQuestions);
+      rows.add(
+        TopicWeakSpot(
+          topicId: entry.key,
+          topicTitle: tally.title,
+          subjectId: tally.subjectId,
+          subjectName: tally.subjectName,
+          questionsSeen: tally.seen,
+          questionsWrong: tally.wrong,
+          questionsSkipped: tally.skipped,
+          lastStruggledOn: struggledOn,
+          lastPractisedOn: tally.lastPractisedOn!,
+          flaggedDifficult: flagged,
+          weightedWrong: tally.weightedWrong,
+          weightedSeen: tally.weightedSeen,
+          score: flagged ? rate * TopicWeakSpot.difficultBoost : rate,
+        ),
+      );
+    }
+
+    // Score first. The tiebreak is the weight of evidence, so that when a
+    // one-question miss and a thirteen-question topic land on the same
+    // damped rate — which the arithmetic makes them do exactly — the one
+    // with three wrong answers behind it comes first. Topic id last, so the
+    // order is total and a test can name the whole list.
+    rows.sort((a, b) {
+      if (a.score != b.score) return b.score.compareTo(a.score);
+      if (a.weightedWrong != b.weightedWrong) {
+        return b.weightedWrong.compareTo(a.weightedWrong);
+      }
+      return a.topicId.compareTo(b.topicId);
+    });
+    return rows;
+  }
+
+  /// Topics StudyGo suggests that this app has never seen an attempt for.
+  ///
+  /// Half of "upcoming work and gaps". A suggestion describes no moment of
+  /// its own, so the same topic recurs in every sync; the newest observation
+  /// of each wins, on `observedAt` compared as an instant rather than with
+  /// `==`, for the reason [_reportedStreak] gives.
+  ///
+  /// "Never seen an attempt" means never before the reference day, so a
+  /// report about the past does not quietly count practice that had not
+  /// happened yet. It is also a claim about what sync can see rather than
+  /// about the child — the same blind spot that lets StudyGo's streak
+  /// legitimately exceed ours.
+  ///
+  /// Ordered so that the top of the list is the thing to do next: topics
+  /// StudyGo already flags as difficult first, then the shortest remaining
+  /// estimate, then topic id. The two facts that make a suggestion actionable
+  /// are that it is known to be hard and that it is short enough to actually
+  /// get done this evening. Topics with no estimate sort after those that
+  /// have one — an unknown length is not a short one.
+  List<NotStartedTopic> notStartedTopics(
+    Iterable<StudyGoEvent> events,
+    DateTime reference,
+  ) {
+    final referenceDay = buckets.dayOf(reference);
+    final practised = <int>{
+      for (final attempt in events.whereType<ExerciseAttempt>())
+        if (buckets.dayOf(attempt.finishedAt).compareTo(referenceDay) <= 0)
+          attempt.topicId,
+    };
+
+    final newest = <int, PracticeSuggestion>{};
+    for (final suggestion in events.whereType<PracticeSuggestion>()) {
+      if (practised.contains(suggestion.topicId)) continue;
+      final seen = newest[suggestion.topicId];
+      if (seen == null || suggestion.observedAt.isAfter(seen.observedAt)) {
+        newest[suggestion.topicId] = suggestion;
+      }
+    }
+
+    final snapshots = _newestTopicSnapshots(events);
+    final rows = [
+      for (final suggestion in newest.values)
+        NotStartedTopic(
+          topicId: suggestion.topicId,
+          title: suggestion.title,
+          subjectId: suggestion.subjectId,
+          subjectName: suggestion.subjectName,
+          estimateMinutes: suggestion.estimateMinutes,
+          remainingMinutes: suggestion.remainingMinutes,
+          flaggedDifficult: snapshots[suggestion.topicId]?.isDifficult ?? false,
+          suggestedAt: suggestion.observedAt,
+        ),
+    ];
+
+    rows.sort((a, b) {
+      if (a.flaggedDifficult != b.flaggedDifficult) {
+        return a.flaggedDifficult ? -1 : 1;
+      }
+      final left = a.remainingMinutes;
+      final right = b.remainingMinutes;
+      if (left != right) {
+        if (left == null) return 1;
+        if (right == null) return -1;
+        return left.compareTo(right);
+      }
+      return a.topicId.compareTo(b.topicId);
+    });
+    return rows;
+  }
+
+  /// Lessons that have not happened yet, soonest first.
+  ///
+  /// The other half of "upcoming work and gaps". This is the one metric in
+  /// the file that compares *instants* rather than local days, and the
+  /// asymmetry is deliberate: a lesson at four o'clock is upcoming at two and
+  /// over by six, so a day-granular comparison would show this afternoon's
+  /// lesson as upcoming all evening. Past practice is bucketed by day because
+  /// a day is the unit a parent asks about; a future appointment is compared
+  /// by the clock because that is the unit it happens in.
+  ///
+  /// Entries with no start time are dropped. A recommendation nobody has
+  /// booked has no place in a list ordered by when things happen, and
+  /// [UpcomingLesson.startsAt] is non-nullable so that no caller has to
+  /// wonder. A series with both a booking and a standing recommendation is
+  /// listed once, as the booking: StudyGo shares `lessonId` between the two,
+  /// and a recommendation the child has already acted on is not a second
+  /// piece of upcoming work.
+  ///
+  /// [UpcomingLesson.upcomingCount] above one means StudyGo knows about
+  /// further occurrences whose times are simply not in the payload — a gap
+  /// the app can name rather than one it does not know it has.
+  List<UpcomingLesson> upcomingLessons(
+    Iterable<StudyGoEvent> events,
+    DateTime reference,
+  ) {
+    final referenceDay = buckets.dayOf(reference);
+    final booked = <int>{
+      for (final lesson in events.whereType<PlannedLesson>())
+        if (lesson.isPlanned) lesson.lessonId,
+    };
+
+    // Keyed by series *and* booking, because two bookings in one series are
+    // two lessons; keeping only the series id would merge them.
+    final newest = <(int, int?), PlannedLesson>{};
+    for (final lesson in events.whereType<PlannedLesson>()) {
+      final start = lesson.startTime;
+      if (start == null || !start.isAfter(reference)) continue;
+      if (!lesson.isPlanned && booked.contains(lesson.lessonId)) continue;
+      final key = (lesson.lessonId, lesson.scheduledLessonId);
+      final seen = newest[key];
+      if (seen == null || lesson.observedAt.isAfter(seen.observedAt)) {
+        newest[key] = lesson;
+      }
+    }
+
+    final rows = [
+      for (final lesson in newest.values)
+        UpcomingLesson(
+          lessonId: lesson.lessonId,
+          scheduledLessonId: lesson.scheduledLessonId,
+          title: lesson.title,
+          subjectId: lesson.subjectId,
+          subjectName: lesson.subjectName,
+          startsAt: lesson.startTime!,
+          startsOn: buckets.dayOf(lesson.startTime!),
+          daysUntil: referenceDay.daysUntil(buckets.dayOf(lesson.startTime!)),
+          isPlanned: lesson.isPlanned,
+          upcomingCount: lesson.upcomingCount,
+        ),
+    ];
+
+    rows.sort((a, b) {
+      if (!a.startsAt.isAtSameMomentAs(b.startsAt)) {
+        return a.startsAt.compareTo(b.startsAt);
+      }
+      if (a.lessonId != b.lessonId) return a.lessonId.compareTo(b.lessonId);
+      final left = a.scheduledLessonId;
+      final right = b.scheduledLessonId;
+      if (left == right) return 0;
+      if (left == null) return -1;
+      if (right == null) return 1;
+      return left.compareTo(right);
+    });
+    return rows;
+  }
+
+  /// The newest [TopicSnapshot] seen for each topic, by `observedAt`.
+  ///
+  /// Newest wins, compared as an instant for the reason [_reportedStreak]
+  /// gives: `observedAt` arrives UTC from the parser and local from drift,
+  /// and `DateTime.==` compares the timezone flag as well as the moment.
+  /// Snapshots are not filtered against the reference instant — `isDifficult`
+  /// is StudyGo's standing opinion rather than a dated event, and a stale one
+  /// is still the only opinion they have given us.
+  Map<int, TopicSnapshot> _newestTopicSnapshots(Iterable<StudyGoEvent> events) {
+    final newest = <int, TopicSnapshot>{};
+    for (final snapshot in events.whereType<TopicSnapshot>()) {
+      final seen = newest[snapshot.topicId];
+      if (seen == null || snapshot.observedAt.isAfter(seen.observedAt)) {
+        newest[snapshot.topicId] = snapshot;
+      }
+    }
+    return newest;
+  }
+
+  /// A [_Tally] as the value type a trend row carries, or an empty stretch.
+  TrendSample _sampleOf(_Tally? tally) => tally == null
+      ? const TrendSample.empty()
+      : TrendSample(
+          attemptCount: tally.attempts,
+          questionsAttempted: tally.questions,
+          questionsCorrect: tally.correct,
+        );
+
   /// One bucket's worth of attempts, added up.
   ///
   /// Generic over the bucket because day, week and month differ only in their
@@ -387,5 +806,92 @@ final class _Tally {
     questions += attempt.questionsTotal;
     correct += attempt.correctCount;
     label = name;
+  }
+}
+
+/// A running total for one topic while ranking weak spots.
+///
+/// The mutable counterpart to [TopicWeakSpot], on the same terms as [_Tally]:
+/// the type that leaves [MetricsEngine] is an immutable value and the
+/// accumulation that builds it stays in this file. Fed attempts in
+/// chronological order, which is what makes [title], [lastPractisedOn] and —
+/// most importantly — [recovered] mean "as of the newest attempt" without any
+/// of them comparing dates.
+///
+/// Nothing here holds a question's text. [add] reads `wasCorrect` and
+/// `wasSkipped` off each [QuestionOutcome] and keeps neither the answer the
+/// child gave nor the one expected; see the library doc.
+final class _WeakSpotTally {
+  int seen = 0;
+  int wrong = 0;
+  int skipped = 0;
+  double weightedSeen = 0;
+  double weightedWrong = 0;
+
+  String title = '';
+  int subjectId = 0;
+  String subjectName = '';
+
+  /// The newest day carrying a wrong or skipped answer, or null for a topic
+  /// that has only ever gone well.
+  CalendarDay? lastStruggledOn;
+
+  /// The newest day with any attempt. Non-null once [add] has run.
+  CalendarDay? lastPractisedOn;
+
+  /// Whether the *most recent* attempt was error-free and long enough to
+  /// count. Overwritten by every attempt, so chronological order makes the
+  /// last one win — which is the whole rule: what happened last is what is
+  /// true now.
+  bool recovered = false;
+
+  /// Fold one attempt in, using [answers] when the questions were synced and
+  /// the attempt's own counters when they were not.
+  void add(
+    ExerciseAttempt attempt,
+    List<QuestionOutcome>? answers,
+    CalendarDay day,
+    double decay,
+  ) {
+    final int questions;
+    final int incorrect;
+    final int passed;
+    if (answers != null && answers.isNotEmpty) {
+      questions = answers.length;
+      passed = answers.where((a) => a.wasSkipped).length;
+      // Skipped takes precedence over wrong: a skipped question still
+      // reports an `is_correct`, and counting it in both places would charge
+      // the child twice for one thing they did not do.
+      incorrect = answers.where((a) => !a.wasSkipped && !a.wasCorrect).length;
+    } else {
+      questions = attempt.questionsTotal;
+      incorrect = attempt.incorrectCount;
+      // The gap between the total and the two counters is StudyGo's skipped
+      // questions; see PeriodSummary.questionsUnresolved. Clamped at zero
+      // here, unlike there, because a negative would be a *reduction* in a
+      // ranking weight and would silently move a topic down the list, where
+      // there it stays visible as the finding it is.
+      passed = math.max(
+        0,
+        attempt.questionsTotal - attempt.correctCount - attempt.incorrectCount,
+      );
+    }
+
+    final missed = incorrect + passed * TopicWeakSpot.skippedWeight;
+    seen += questions;
+    wrong += incorrect;
+    skipped += passed;
+    weightedSeen += questions * decay;
+    weightedWrong += missed * decay;
+
+    title = attempt.topicTitle;
+    subjectId = attempt.subjectId;
+    subjectName = attempt.subjectName;
+    lastPractisedOn = day;
+    if (incorrect > 0 || passed > 0) lastStruggledOn = day;
+    recovered =
+        incorrect == 0 &&
+        passed == 0 &&
+        questions >= TopicWeakSpot.recoveryQuestions;
   }
 }
