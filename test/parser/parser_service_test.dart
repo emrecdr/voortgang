@@ -210,7 +210,7 @@ void main() {
     // hash the failure prints into `expected` below to record that you looked.
     test('is reconsidered whenever the parsing logic changes', () {
       const expected =
-          '63e1bdf5d91f903984d13a16d7b8e14fdb02898553ce4ecc243212e2a4f0ff07';
+          'b0d0995c8b03ecb940c31fb0e1fa6b86589b59a4d9cfa9134c57756b7ca98a4a';
 
       const sources = ['lib/parser/parsers.dart', 'lib/parser/events.dart'];
       final bytes = <int>[

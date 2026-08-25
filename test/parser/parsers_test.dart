@@ -225,11 +225,13 @@ void main() {
       );
     });
 
-    test('more than one given answer is made visible rather than quietly '
-        'collapsed', () {
-      // events.dart hands Task 2 this rule explicitly: every observed
-      // question returned exactly one entry, so a longer array is a shape
-      // nobody has seen and must not pass silently.
+    test('several given answers are read, not collapsed to the first', () {
+      // Corrected at parser v2 against a live corpus. v1 treated a longer
+      // array as an unseen shape, read the first entry and recorded a
+      // failure — because the seven captured fixtures happened to contain
+      // only single-answer questions. In 118 live questions,
+      // `Question::MultipleChoiceMultipleAnswers` returns one entry per box
+      // ticked, and it is the commonest type he meets.
       final raw = edited(fixture('exercise_questions.json'), (body) {
         final given = arr(obj(arr(body['questions'])[1])['given_answers']);
         given.add({'is_correct': true, 'answer_text': 'second'});
@@ -241,12 +243,53 @@ void main() {
         endpoint: questionsEndpoint,
       );
 
-      // The outcome is still produced — losing the question would be worse —
-      // but the result no longer claims to be clean.
       expect(result.events, hasLength(3));
-      expect(result.failures, hasLength(1));
-      expect(result.failures.single.path, 'questions[1].given_answers');
-      expect(result.failures.single.reason, contains('2'));
+      expect(result.failures, isEmpty, reason: 'this shape is now understood');
+    });
+
+    test('one wrong box among right ones makes the question wrong', () {
+      // The case that made v1 wrong rather than merely noisy. Snapshot 36 of
+      // the live store holds [true, false]: he ticked a correct box and an
+      // incorrect one, and reading only the first scored it right. Partial
+      // credit would be a kinder rule and a less true one — this layer does
+      // not invent scoring StudyGo did not apply.
+      final raw = edited(fixture('exercise_questions.json'), (body) {
+        final question = obj(arr(body['questions'])[2]);
+        question['given_answers'] = [
+          {'is_correct': true, 'answer_text': 'right'},
+          {'is_correct': false, 'answer_text': 'wrong'},
+        ];
+      });
+
+      final result = Parsers.exerciseQuestions(
+        raw,
+        observedAt,
+        endpoint: questionsEndpoint,
+      );
+
+      expect(result.failures, isEmpty);
+      final outcome = result.events.whereType<QuestionOutcome>().last;
+      expect(outcome.wasCorrect, isFalse);
+    });
+
+    test('all boxes right makes the question right', () {
+      final raw = edited(fixture('exercise_questions.json'), (body) {
+        final question = obj(arr(body['questions'])[2]);
+        question['given_answers'] = [
+          {'is_correct': true, 'answer_text': 'a'},
+          {'is_correct': true, 'answer_text': 'b'},
+        ];
+      });
+
+      final result = Parsers.exerciseQuestions(
+        raw,
+        observedAt,
+        endpoint: questionsEndpoint,
+      );
+
+      expect(result.failures, isEmpty);
+      expect(
+          result.events.whereType<QuestionOutcome>().last.wasCorrect, isTrue);
     });
   });
 

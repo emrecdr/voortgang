@@ -210,7 +210,7 @@ void main() {
       expect(text, contains('snapshots parsed 4'));
       expect(text, contains('events written 4'));
       expect(text, contains('failures recorded 0'));
-      expect(text, contains('parser v1'));
+      expect(text, contains('parser v${ParserVersion.current}'));
       expect(text, contains('incremental'));
       expect(text, contains('Parse finished in'));
       expect(find.byType(LinearProgressIndicator), findsNothing);
@@ -393,7 +393,7 @@ void main() {
       final text = screenText(tester);
       expect(text, contains('rebuilt rather than added to'));
       expect(text, contains('full replay'));
-      expect(text, contains('parser v1'));
+      expect(text, contains('parser v${ParserVersion.current}'));
       expect(text, contains('events written 4'));
     });
 

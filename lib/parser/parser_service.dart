@@ -35,7 +35,14 @@ import 'parsers.dart';
 /// modified and never will be.
 abstract final class ParserVersion {
   /// Version 1: the six parsers introduced in Phase 3, Task 2.
-  static const int current = 1;
+  ///
+  /// Version 2 (2026-08-26): `given_answers` may hold more than one entry.
+  /// A live corpus showed `Question::MultipleChoiceMultipleAnswers` returning
+  /// one entry per box ticked, which v1 treated as an unknown shape — reading
+  /// only the first and recording a failure. That scored a question right
+  /// where he had ticked one correct box and one incorrect one. v2 requires
+  /// every entry to be correct, and a replay corrects the history v1 wrote.
+  static const int current = 2;
 }
 
 /// What one run of [ParserService.parseNew] or [ParserService.replayAll] did.

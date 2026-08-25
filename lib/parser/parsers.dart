@@ -630,27 +630,42 @@ class Parsers {
           draft.fail('$path.given_answers',
               'no given answer recorded, so there is no outcome to report');
         } else {
-          if (given.length > 1) {
-            // events.dart hands this rule to Task 2 explicitly. All three
-            // sampled questions hold exactly one entry — including the type
-            // whose name promises several — so a longer array is a shape
-            // nobody has seen. The first is read so the outcome is not lost,
-            // and the failure is recorded so it is not lost *quietly*: Phase 4
-            // should treat such an outcome as provisional.
-            draft.fail(
-                '$path.given_answers',
-                'StudyGo returned ${given.length} given answers where every '
-                    'observed question returned one; only the first was read');
+          // Several entries is normal, not a shape nobody has seen. The
+          // seven captured fixtures happened to contain only single-answer
+          // questions, so v1 recorded a failure here; a live corpus of 118
+          // questions showed `Question::MultipleChoiceMultipleAnswers` —
+          // tick-all-that-apply — returning one entry per box ticked.
+          //
+          // **Correct means every entry is correct.** Reading only the first
+          // scored a real question of his as right when he had ticked one
+          // right box and one wrong one: `[true, false]`. Partial credit
+          // would be a kinder rule and a less true one, and this layer does
+          // not get to invent scoring StudyGo did not apply.
+          final flags = <bool>[];
+          for (var g = 0; g < given.length; g++) {
+            final flag = _read<bool>(given[g], 'is_correct',
+                '$path.given_answers[$g].is_correct', draft,
+                required: true);
+            if (flag != null) flags.add(flag);
           }
-          final first = given.first;
-          wasCorrect = _read<bool>(
-              first, 'is_correct', '$path.given_answers[0].is_correct', draft,
-              required: true);
-          // Null for a drawing question, which asks the child to draw rather
-          // than type and still reports an `is_correct`.
-          givenAnswer = _read<String>(
-              first, 'answer_text', '$path.given_answers[0].answer_text', draft,
-              required: false);
+          if (flags.length == given.length) {
+            wasCorrect = flags.every((correct) => correct);
+          }
+
+          // Every entry's text, joined. Null for a drawing question, which
+          // asks the child to draw rather than type and still reports an
+          // `is_correct`. Joined rather than truncated to the first because
+          // the whole point of keeping it is telling a units slip from a
+          // misunderstanding, and half of a tick-all-that-apply answer tells
+          // neither. It never reaches a screen or a file regardless.
+          final texts = <String>[];
+          for (var g = 0; g < given.length; g++) {
+            final text = _read<String>(given[g], 'answer_text',
+                '$path.given_answers[$g].answer_text', draft,
+                required: false);
+            if (text != null) texts.add(text);
+          }
+          givenAnswer = texts.isEmpty ? null : texts.join(', ');
         }
       }
 
