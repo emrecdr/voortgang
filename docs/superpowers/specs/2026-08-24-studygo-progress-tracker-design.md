@@ -187,22 +187,65 @@ This is per-attempt and dated, so it supersedes `recent_items` as the
 primary source: accuracy trends, weak spots by topic, questions solved and
 minutes spent all derive from it directly.
 
-### The one remaining gap: exercise IDs
+### The full data chain — CLOSED 2026-08-25
 
-`recent_items` returns **topic** ids (1620), not **exercise** ids
-(409016402). Nothing discovered so far maps one to the other, so the app
-cannot yet enumerate a child's attempts — it can only fetch results for an
-exercise whose id is already known.
+`/api/v3/public/topics/{id}?source=topic_detail` supplies the missing link:
 
-Candidate sources, both already observed being called by StudyGo's own
-client and so needing no probing of their server: `/api/v3/public/topics/
-{id}?source=topic_detail`, and whatever the achievements page requests
-(`items_overview` advertises "25 keer geoefend" at `/{username}/
-achievements`, implying a per-attempt count exists server-side).
+```
+{"topic":{
+   "id":1620, "title":"De afstand van een punt tot een lijn (MW)",
+   "exercises":[{"id":409016402,"finished_at":"2026-08-23T15:59:20.000Z"}],
+   "last_practiced_at":"2026-08-23T15:59:20.000Z",
+   "exercise_id":409016547,            // the next/in-progress attempt
+   "exercise_progress_percentage":0,
+   "difficult":false,                  // StudyGo's own weak-spot flag
+   "chapter":{"id":17881,"title":"Lijnen en cirkels"},
+   "parent_topics":[{"id":1618,"title":"Lijnen loodrecht tekenen",
+                     "last_practiced_at":"2026-08-23T15:57:00.000Z",
+                     "correctness_percentage":100,
+                     "exercise_progress_percentage":100}]
+}}
+```
 
-**Until that gap closes, snapshotting still earns its place**: a topic
-whose `last_touched` advanced between two syncs was practised in between,
-which recovers repeat-practice events the API otherwise discards.
+So the complete traversal is:
+
+```
+get_user_data          -> identity, streak
+recent_items           -> topic ids + last_touched   (105 items, paginated)
+  topics/{id}          -> exercise ids + finished_at + correctness_percentage
+    exercises/{id}/results   -> grade, accuracy, elapsed seconds, counts
+    exercises/{id}/questions -> per-question given_answers, is_correct
+items_overview         -> what to practise next
+tutoring/scheduled_lessons -> real diary dates
+```
+
+`questions` is the deepest level and the most useful for "weak spots to act
+on": it returns what he actually typed. In the sampled attempt the wrong
+answer was `"4mm"` where the expected answer was `"40"` — a units error,
+not a conceptual one. That distinction is visible only at this level.
+
+`qna_questions` returns an empty array for this account and can be ignored.
+
+### Request volume — a real design constraint
+
+Naively, a full sync is 1 + 1 + 105 + (attempts × 2) requests. That is far
+too aggressive to run on every app open, and gratuitous load on someone
+else's servers is exactly the kind of behaviour §3.2 commits us to avoid.
+
+**Incremental sync is therefore mandatory, not an optimisation.** The
+design:
+
+1. Fetch `recent_items` (cheap, one call, gives `last_touched` per topic).
+2. Fetch `topics/{id}` **only** where `last_touched` is newer than the
+   stored snapshot — normally nothing, or one or two topics.
+3. Fetch `results`/`questions` only for exercise ids not already stored.
+
+First run is a one-time backfill of ~105 topic calls, which should be
+paced. Steady state is a handful of requests per day.
+
+**Snapshotting still earns its place**: a topic whose `last_touched`
+advanced between two syncs was practised in between, which recovers
+repeat-practice events the API otherwise discards.
 
 **Evidence that history exists:**
 
