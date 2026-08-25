@@ -291,21 +291,29 @@ Spec §10 requires golden-file tests built from real API responses with identifi
 - Create: `test/fixtures/*.json`, `tool/scrub_fixture.py`
 - Create: `test/store/golden_test.dart`
 
-- [ ] **Step 1: Write the scrubber**
+- [x] **Step 1: Write the scrubber**
 
 Must replace, everywhere they appear: `full_name`, `first_name`, `last_name`, `username`, `public_profile_name`, `email`, user `id`, `profile_image.image_url`, and the `feedback_url` query string (which embeds name, email and user id together).
 
-- [ ] **Step 2: Capture and scrub one response per endpoint**
+- [x] **Step 2: Capture and scrub one response per endpoint**
 
 Seven fixtures. Verify by grepping the scrubbed files for the real name and email — both must be absent.
 
-- [ ] **Step 3: Golden tests**
+- [x] **Step 3: Golden tests**
 
 Assert the store round-trips each fixture byte-for-byte. This is what makes an upstream format change fail loudly and specifically, rather than charts silently emptying.
 
 **Verification:**
-- [ ] A grep of `test/fixtures/` for the real surname or email address returns nothing
-- [ ] All fixtures round-trip unchanged
+- [x] A grep of `test/fixtures/` for the real surname or email address returns nothing
+- [x] All fixtures round-trip unchanged
+
+**Note 2026-08-25:** key-based scrubbing was not sufficient on its own. The
+username survived the first pass inside a *relative* URL path
+(`items_overview.feature_url` = `/<username>/achievements`), which no
+key-based rule can see. The scrubber now takes literal redactions as CLI
+arguments — deliberately not as defaults in the file, since a default would
+commit the identifier to git. Raw captures are written outside the
+repository and never committed.
 
 ---
 
