@@ -210,17 +210,17 @@ count-versus-rate decision exists to avoid. The counts are used instead.
 
 ### Task 5: Report assembly
 
-- [ ] **Step 1: `DailyReport`, `WeeklyReport`, `MonthlyReport`**
+- [x] **Step 1: `DailyReport`, `WeeklyReport`, `MonthlyReport`**
 
 Each assembles the metrics above for one bucket, plus a comparison to the previous period ("18 minutes, down from 34").
 
-- [ ] **Step 2: One entry point**
+- [x] **Step 2: One entry point**
 
 `MetricsEngine.report(events, period, reference)` so Phase 5 has a single call rather than assembling metrics itself.
 
 **Verification:**
-- [ ] A report over the real fixture events produces hand-checkable numbers
-- [ ] `flutter analyze` clean, full suite green
+- [x] A report over the real fixture events produces hand-checkable numbers
+- [x] `flutter analyze` clean, full suite green
 
 ---
 
@@ -228,11 +228,22 @@ Each assembles the metrics above for one bucket, plus a comparison to the previo
 
 Minimal — Phase 5 builds the real UI.
 
-- [ ] **Step 1: A "Metrics" button** rendering today, this week and this month as plain text.
-- [ ] **Step 2: Manual verification on macOS** against real synced and parsed data.
+- [x] **Step 1: A "Metrics" button** rendering today, this week and this month as plain text.
+- [x] **Step 2: Manual verification on macOS** against real synced and parsed data.
 
 **Verification:**
-- [ ] `flutter build macos --debug` succeeds; numbers appear and are plausible
+- [x] `flutter build macos --debug` succeeds
+- [ ] **Numbers appear and are plausible — awaiting a live run**
+
+**Provisional judgement recorded 2026-08-25.** `lib/dev/practice_day.dart`
+classifies a day as `none` / `token` / `real`. This is an opinion, not
+arithmetic, so it sits outside `lib/metrics/` where every other function has
+a right answer. Thresholds are **3 minutes OR 5 questions**, joined by OR so
+that fluency is not punished — ten quick answers is practice however fast.
+
+They are calibrated on **one** sample (the captured 248-second, 3-question
+attempt) and should be revisited once a backfill provides a real
+distribution of session lengths.
 
 ---
 

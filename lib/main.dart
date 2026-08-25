@@ -8,6 +8,7 @@ import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:http/http.dart' as http;
 
 import 'api/studygo_client.dart';
+import 'dev/metrics_panel.dart';
 import 'dev/response_digest.dart';
 import 'parser/parser_service.dart';
 import 'session/login_page.dart';
@@ -440,6 +441,7 @@ class _HomePageState extends State<HomePage> {
         // then derive — and because a parse with an empty store is a run that
         // reports nothing and explains nothing.
         ParsePanel(database: _database, busy: _busy),
+        MetricsPanel(database: _database, busy: _busy),
         if (_endpoints.isNotEmpty) ...[
           const Divider(),
           Text('Endpoints observed (${_endpoints.length}) — tap to probe:',
