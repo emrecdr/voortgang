@@ -30,13 +30,16 @@ flutter devices               # find your phone's id
 flutter run -d <device-id>    # Android
 ```
 
-## Confirmed by manual verification (2026-08-24, Android)
+## Confirmed by manual verification (2026-08-24 Android, 2026-08-25 macOS)
 
 | Question | Answer |
 |---|---|
 | Session cookie name | **`__Host-token-master`** |
 | Do the 2016 WRTS paths work? | **No.** `/results` and `/lists` both return 404 `page not found` on `api.studygo.com` |
-| Does the API return dated history? | **Still unknown** — blocked on finding the real endpoints |
+| Real API prefix | **`/api/v3/`** |
+| How does the API authenticate? | **`x-auth-token: <raw JWT>`** — see below |
+| Does an authenticated call succeed? | **Yes.** `/api/v3/get_user_data` returns 200 with the full profile |
+| Does the API return dated history? | **Still unknown** — next thing to establish |
 
 None of the five pre-capture guesses matched. Auto-detection never fired and the
 manual "Capture cookies now" button is what recovered the session — the exact
@@ -48,9 +51,41 @@ infrastructure with Squla, Futurewhiz's primary-school product.
 
 `__Host-` is a browser-enforced security prefix (Secure, `path=/`, no `Domain`),
 so its presence is a trustworthy "signed in" signal — no subdomain could have
-planted it. The name `token-master` also suggests a bearer token rather than a
-server-side session: if the real endpoints return 401 with cookie auth, switching
-`StudyGoClient` to send `Authorization: Bearer <value>` is the first thing to try.
+planted it. It also means a browser never sends it to `api.studygo.com`: the SPA
+reads it in JavaScript and forwards it as a header.
+
+### Authentication (resolved 2026-08-25)
+
+`Authorization: Bearer` was the first guess and it is **wrong** — it returns 401
+`invalid_token` on every endpoint. A HAR capture of six live authenticated calls
+showed the real scheme:
+
+| Header | Value |
+|---|---|
+| `x-auth-token` | the raw cookie value, **no scheme prefix** |
+| `x-client-type` | `web` |
+| `x-client-version` | `0` |
+| `x-language-code` | `nl` |
+| `x-locale-code` | `nl-NL` |
+
+Not one of the six calls sent a cookie. `x-device-id` and `x-session-id` (both
+UUIDs) are also sent by the web client but are **not required** — omitting them
+still returns 200.
+
+The cookie value is a 244-char HS256 JWT whose claims are `user`, `exp`,
+`refresh_token` and `can_access_admin_frontend`. The embedded `refresh_token`
+means renewal should be possible without a fresh login — worth exploiting before
+Phase 2 ships, since sessions otherwise expire in ~10 days.
+
+**Capturing a HAR yourself:** DevTools → Network → tick *Disable cache* and
+*Preserve log* → **Export HAR (with sensitive data)** (the default button is
+sanitized and strips the auth header). Then run `python3 tool/har_report.py
+<file>`, which prints structure, header names and token *shape* while never
+emitting a value. Raw captures are gitignored — they hold a live credential.
+
+**Beware `open(1)`:** it only focuses an already-running app. Use
+`tool/run_macos.sh`, which kills first. A rebuild that silently goes untested
+cost several rounds here.
 
 ## What to do, and what to look for
 
