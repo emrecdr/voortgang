@@ -34,7 +34,7 @@ Foundational and pure. Everything else depends on it, so it is built and tested 
 **Files:**
 - Create: `lib/metrics/time_buckets.dart`, `test/metrics/time_buckets_test.dart`
 
-- [ ] **Step 1: Write the failing tests first**
+- [x] **Step 1: Write the failing tests first**
 
 The cases that matter are the awkward ones:
 - an event at 23:59 local belongs to that day, not the next
@@ -45,12 +45,25 @@ The cases that matter are the awkward ones:
 - an ISO week runs Monday–Sunday and a week spanning a month boundary stays one week
 - a month bucket respects local month boundaries
 
-- [ ] **Step 2: Implement**
+- [x] **Step 2: Implement**
 
 `dayOf`, `weekOf`, `monthOf`, plus `daysBetween` for streaks. Use Dart's built-in local-time conversion rather than adding a timezone package; document that this follows the device's zone, which is the correct behaviour for a family app used in one country.
 
 **Verification:**
-- [ ] Both DST transition days handled; tests name them explicitly
+- [x] Both DST transition days handled; tests name them explicitly
+
+**Timezone determinism, resolved 2026-08-25.** `DateTime.toLocal()` follows
+the *host* zone, so a test asserting Amsterdam behaviour would pass here and
+fail in UTC CI. Rather than add a `timezone` package, Task 1 introduces a
+small `TimeZone` abstraction with an explicit `EuropeAmsterdam`
+implementation, and the tests validate that fake zone against real calendar
+facts (the transition really is the last Sunday of March) before trusting it.
+Verified green under `TZ=CEST`, `TZ=UTC` and `TZ=Pacific/Auckland`.
+
+The two tests that matter most for streaks:
+`23 hours across the short day is one day, not zero` and
+`24 hours inside the long day is zero days, not one`. Counting in 24-hour
+periods rather than calendar days breaks a streak once a year, invisibly.
 
 ---
 
