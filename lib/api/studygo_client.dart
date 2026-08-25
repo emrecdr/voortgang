@@ -32,7 +32,7 @@ class RawResponse {
 class StudyGoClient {
   static const String defaultBaseUrl = 'https://api.studygo.com';
 
-  /// The cookie holding the bearer token, confirmed by manual capture.
+  /// The cookie holding the API token, confirmed by manual capture.
   ///
   /// The API is token-authenticated, not cookie-session authenticated: an
   /// unauthenticated call to `/api/v3/get_user_data` returns 401 with
@@ -41,9 +41,28 @@ class StudyGoClient {
   /// The `__Host-` prefix means the cookie carries no `Domain` attribute, so a
   /// browser only returns it to the exact host that set it — `studygo.com`. It
   /// would never be sent to `api.studygo.com` on its own. StudyGo's own
-  /// frontend must therefore read it in JavaScript and forward it as an
-  /// `Authorization` header, which is what this client mirrors.
+  /// frontend therefore reads it in JavaScript and forwards it as a header —
+  /// confirmed by a HAR capture of six live authenticated calls, every one of
+  /// which sent no cookies at all.
   static const String authCookieName = '__Host-token-master';
+
+  /// The header StudyGo's own web client uses to carry the token.
+  ///
+  /// Not `Authorization: Bearer`. That was the first guess and it returned 401
+  /// `invalid_token` on every endpoint; the HAR shows the real client sends
+  /// the raw token — no scheme prefix — under this name instead.
+  static const String authHeaderName = 'x-auth-token';
+
+  /// Companion headers present on all six captured calls.
+  ///
+  /// `x-client-version: 0` is verbatim what the web client sends. The language
+  /// pair drives the language of API-returned text.
+  static const Map<String, String> clientHeaders = {
+    'x-client-type': 'web',
+    'x-client-version': '0',
+    'x-language-code': 'nl',
+    'x-locale-code': 'nl-NL',
+  };
 
   final http.Client _http;
   final SessionCookies _session;
@@ -74,12 +93,15 @@ class StudyGoClient {
       headers['Cookie'] = _session.toHeaderValue();
     }
 
-    // Sent in addition to the cookie, not instead of it: the cookie costs
-    // nothing if the server ignores it, and which of the two the API actually
-    // honours is not yet confirmed against a live authenticated call.
+    headers.addAll(clientHeaders);
+
+    // Sent in addition to the cookie, not instead of it. The capture shows the
+    // real client sends no cookie here, so this header is what authenticates;
+    // the cookie is left in place only because removing it is a second change
+    // and this one needs to be provable on its own.
     final token = _session.values[authCookieName];
     if (token != null && token.isNotEmpty) {
-      headers['Authorization'] = 'Bearer $token';
+      headers[authHeaderName] = token;
     }
 
     final response = await _http.get(uri, headers: headers);

@@ -24,10 +24,10 @@ void main() {
       expect(sentCookie, '_session=abc; x=y');
     });
 
-    test('forwards the session token as a Bearer header', () async {
+    test('forwards the session token in the x-auth-token header', () async {
       String? auth;
       final mock = MockClient((req) async {
-        auth = req.headers['authorization'];
+        auth = req.headers[StudyGoClient.authHeaderName];
         return http.Response('{}', 200);
       });
 
@@ -40,14 +40,32 @@ void main() {
       );
       await client.fetch('/api/v3/get_user_data');
 
-      expect(auth, 'Bearer tok-abc');
+      // Raw token, no scheme prefix — see StudyGoClient.authHeaderName.
+      expect(auth, 'tok-abc');
     });
 
-    test('sends no Authorization header when the token cookie is absent',
-        () async {
+    test('sends the client headers the live web app sends', () async {
+      Map<String, String>? sent;
+      final mock = MockClient((req) async {
+        sent = req.headers;
+        return http.Response('{}', 200);
+      });
+
+      final client = StudyGoClient(
+        httpClient: mock,
+        session: SessionCookies.empty(),
+      );
+      await client.fetch('/api/v3/get_user_data');
+
+      StudyGoClient.clientHeaders.forEach((name, value) {
+        expect(sent?[name], value, reason: 'missing $name');
+      });
+    });
+
+    test('sends no auth header when the token cookie is absent', () async {
       var sawAuth = true;
       final mock = MockClient((req) async {
-        sawAuth = req.headers.containsKey('authorization');
+        sawAuth = req.headers.containsKey(StudyGoClient.authHeaderName);
         return http.Response('{}', 200);
       });
 

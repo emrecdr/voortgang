@@ -45,3 +45,7 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Raw HAR captures: contain live auth tokens. Never commit.
+docs/req-*.md
+*.har
