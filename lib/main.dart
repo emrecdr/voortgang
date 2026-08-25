@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:http/http.dart' as http;
@@ -175,20 +177,72 @@ class _HomePageState extends State<HomePage> {
   /// answer that without exposing the credential. The 4-character prefix is
   /// safe for the same reason `eyJ` is famously recognisable — it is the
   /// base64 of a JSON brace, not a secret.
+  /// Describes the captured token without ever revealing it.
+  ///
+  /// A HAR of six live calls showed StudyGo's own client sending a 244-char
+  /// HS256 JWT whose claims are user, exp, refresh_token and
+  /// can_access_admin_frontend. Sending our captured cookie under the same
+  /// header still returns 401, so the question is whether the cookie holds
+  /// that same JWT. Claim *names* and `exp` are printed because they identify
+  /// the token's kind and liveness; no claim value ever is.
   String _describeToken() {
-    final token = _session?.values[StudyGoClient.authCookieName];
-    if (token == null) return 'auth token: ABSENT';
-    if (token.isEmpty) return 'auth token: present but EMPTY';
+    final captured = _session?.values[StudyGoClient.authCookieName];
+    if (captured == null) return 'auth token: ABSENT';
+    if (captured.isEmpty) return 'auth token: present but EMPTY';
+    // Non-nullable local: the reassignments below would defeat promotion.
+    var token = captured;
 
-    final segments = token.split('.').length;
-    final looksJwt = segments == 3 && token.startsWith('eyJ');
-    final encoded = token.contains('%') ? ', percent-encoded' : '';
-    final quoted = token.startsWith('"') ? ', quoted' : '';
-    return 'auth token: ${token.length} chars, '
-        'starts "${token.substring(0, token.length < 4 ? token.length : 4)}", '
-        '$segments dot-segment(s)'
-        '${looksJwt ? ', looks like a JWT' : ', not JWT-shaped'}'
-        '$encoded$quoted';
+    final notes = <String>['${token.length} chars'];
+    if (token.contains('%')) {
+      notes.add('percent-encoded');
+      try {
+        token = Uri.decodeComponent(token);
+        notes.add('decoded to ${token.length}');
+      } on ArgumentError {
+        notes.add('(decode failed)');
+      }
+    }
+    if (token.startsWith('"') && token.endsWith('"') && token.length > 1) {
+      notes.add('quoted');
+      token = token.substring(1, token.length - 1);
+    }
+
+    final parts = token.split('.');
+    if (parts.length != 3) {
+      notes.add('${parts.length} dot-segment(s), not a JWT');
+      if (token.startsWith('{')) notes.add('looks like JSON');
+      return 'auth token: ${notes.join(', ')}';
+    }
+
+    Map<String, dynamic>? decode(String segment) {
+      try {
+        final norm = base64Url.normalize(segment);
+        final json = utf8.decode(base64Url.decode(norm));
+        return jsonDecode(json) as Map<String, dynamic>;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final header = decode(parts[0]);
+    final payload = decode(parts[1]);
+    if (header == null || payload == null) {
+      return 'auth token: ${notes.join(', ')}, 3 segments but not decodable';
+    }
+
+    notes.add('JWT alg=${header['alg']}');
+    final claims = payload.keys.toList()..sort();
+    notes.add('claims=[${claims.join(', ')}]');
+
+    final exp = payload['exp'];
+    if (exp is int) {
+      final when = DateTime.fromMillisecondsSinceEpoch(exp * 1000, isUtc: true);
+      final expired = when.isBefore(DateTime.now().toUtc());
+      notes.add('exp=${when.toIso8601String()} ${expired ? 'EXPIRED' : 'valid'}');
+    } else {
+      notes.add('no exp claim');
+    }
+    return 'auth token: ${notes.join(', ')}';
   }
 
   @override
