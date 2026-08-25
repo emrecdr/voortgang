@@ -64,6 +64,7 @@ dependencies:
   # compile failure under SPM, two EOL SQLite bundles), so a package that
   # buys nothing native is worth choosing over one that does.
   pdf: ^3.13.0
+  share_plus: ^13.3.0
 
 dev_dependencies:
   flutter_test:

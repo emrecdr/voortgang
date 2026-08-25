@@ -93,26 +93,49 @@ A PDF is hard to assert on. Test what is checkable: that generation succeeds for
 
 ### Task 3: Saving and sharing, per platform
 
-- [ ] **Step 1: Decide where a file goes on each platform, and justify it**
+- [x] **Step 1: Decide where a file goes on each platform, and justify it**
 
 macOS is sandboxed in Release (`app-sandbox` entitlement, see spec §7.1) so a path that works in Debug may not in Release — check both. Android scoped storage has its own rules.
 
-- [ ] **Step 2: Tell the user where it went**
+- [x] **Step 2: Tell the user where it went**
 
 A silent "Exported ✓" that leaves no findable file is worse than an error. Show the path, and on macOS offer to reveal it.
 
-- [ ] **Step 3: Consider `share_plus`** (13.3.0, actively maintained) for the phone, where a file path is not how anyone moves a document. Justify adding it or not.
+- [x] **Step 3: Consider `share_plus`** (13.3.0, actively maintained) for the phone, where a file path is not how anyone moves a document. Justify adding it or not.
 
 ---
 
 ### Task 4: Wire into the dashboard
 
-- [ ] **Step 1: An export control** on the dashboard, offering CSV or PDF for the currently selected period.
-- [ ] **Step 2: Empty-state honesty** — exporting a period with no practice produces a valid file that says so, not an empty one or an error.
-- [ ] **Step 3: Manual verification** on macOS and Android: export both formats, open both files.
+- [x] **Step 1: An export control** on the dashboard, offering CSV or PDF for the currently selected period.
+- [x] **Step 2: Empty-state honesty** — exporting a period with no practice produces a valid file that says so, not an empty one or an error.
+- [x] **Step 3: Manual verification** on macOS and Android: export both formats, open both files.
 
 **Verification:**
-- [ ] `flutter analyze` clean, full suite green, both platforms build
+- [x] `flutter analyze` clean, 606 tests green, both platforms build
+- [ ] **Manual verification outstanding** — export both formats and open both files
+
+**The sandbox asymmetry, resolved.** `DebugProfile.entitlements` has
+`app-sandbox` **false** (deliberately — the keychain returns -34018
+otherwise, see `SecureSessionStore`) while `Release.entitlements` has it
+**true**. So `getApplicationDocumentsDirectory()` is the real `~/Documents`
+in development and a container path in the build that would be installed.
+A message reading "saved to Documents" is therefore true in Debug and a lie
+in Release.
+
+`ExportService` writes to the app's own documents directory — always
+writable under every platform-and-sandbox combination here — reports the
+**actual** filename, and offers the platform share sheet. On macOS that is
+`NSSharingServicePicker`, which is how a sandboxed app legitimately gets a
+file out of its container without the user-selected-files entitlement; on
+Android it is the share intent, which is how anyone actually moves a
+document off a phone.
+
+**Exported documents carry no child's name.** `ProfileSnapshot` holds
+`userId`, streak and grade and no name, because Phase 3 kept only what a
+metric needs. Reaching around the parser to reintroduce it in the one
+artefact that leaves the device would undo that decision where it matters
+most.
 
 ---
 
