@@ -812,11 +812,33 @@ final class UpcomingLesson {
   final int subjectId;
   final String subjectName;
 
-  /// When it starts. Strictly after the reference instant.
+  /// When it starts.
+  ///
+  /// May be slightly in the past: a lesson already under way is kept for
+  /// `MetricsEngine.inProgressGrace`, because "he is in a Biology lesson
+  /// right now" is the most useful thing this list can say and dropping it
+  /// the moment the clock passed the start time made it the one entry
+  /// guaranteed to be missing.
   final DateTime startsAt;
 
   /// The local day it starts on.
   final CalendarDay startsOn;
+
+  /// Minutes from the reference instant to [startsAt]. Negative once it has
+  /// begun.
+  ///
+  /// Computed here rather than read from StudyGo's own `minutes_until_start`,
+  /// which is relative to their clock at fetch time and is already stale by
+  /// the time anything renders it. This one is relative to the instant the
+  /// report was built.
+  final int minutesUntilStart;
+
+  /// Whether it has started and is probably still running.
+  ///
+  /// Lessons run 30–45 minutes, so a start time in the last
+  /// `MetricsEngine.inProgressGrace` means "he is in it now" — the single
+  /// most useful thing this list can say, and the one it used to drop.
+  bool get isInProgress => minutesUntilStart <= 0;
 
   /// Whole local days from the reference day to [startsOn].
   ///
@@ -846,6 +868,7 @@ final class UpcomingLesson {
     required this.startsAt,
     required this.startsOn,
     required this.daysUntil,
+    required this.minutesUntilStart,
     required this.isPlanned,
     required this.upcomingCount,
   });

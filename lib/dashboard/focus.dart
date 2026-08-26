@@ -368,18 +368,64 @@ class UpcomingLessonTile extends StatelessWidget {
   /// least misleading thing to say.
   String get when {
     final date = _formatDay(lesson.startsOn, referenceDay);
+
+    // Layer 5 keeps a lesson for `MetricsEngine.inProgressGrace` — 45
+    // minutes, the length of a StudyGo lesson — after it begins, so a row can
+    // arrive already under way. That is the case a parent most wants a
+    // straight answer about, and the one this list used to drop.
+    if (lesson.isInProgress) {
+      final ago = -lesson.minutesUntilStart;
+      if (ago < 1) return 'Starting now, $date';
+      return 'Started $ago ${ago == 1 ? 'minute' : 'minutes'} ago, $date';
+    }
+
     final days = lesson.daysUntil;
-    if (days <= 0) return 'Later today, $date';
+    if (days <= 0) {
+      // Minutes while it is close enough to matter: "Later today" is no use
+      // to someone deciding whether to interrupt.
+      final until = lesson.minutesUntilStart;
+      if (until <= 60) {
+        return 'In $until ${until == 1 ? 'minute' : 'minutes'}, $date';
+      }
+      return 'Later today, $date';
+    }
     if (days == 1) return 'Tomorrow, $date';
     return 'In $days days, $date';
   }
 
   @override
   Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
     return _Row(
       children: [
-        Text(lesson.title, style: text.titleSmall),
+        Row(
+          children: [
+            // The one place on this screen where colour marks state rather
+            // than identity, and it earns it: a lesson happening right now is
+            // the most actionable line the dashboard can show, and it looked
+            // identical to one three days away. Paired with the word
+            // "Now" — never colour alone.
+            if (lesson.isInProgress) ...[
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  'Now',
+                  style: text.labelSmall?.copyWith(
+                    color: theme.colorScheme.onPrimaryContainer,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+            ],
+            Expanded(child: Text(lesson.title, style: text.titleSmall)),
+          ],
+        ),
         const SizedBox(height: 2),
         Text('${lesson.subjectName} · $when', style: text.bodyMedium),
         // A recommendation with a time on it but no booking behind it. Worth

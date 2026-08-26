@@ -649,6 +649,22 @@ final class MetricsEngine {
   /// [UpcomingLesson.upcomingCount] above one means StudyGo knows about
   /// further occurrences whose times are simply not in the payload — a gap
   /// the app can name rather than one it does not know it has.
+  /// How long after its start time a lesson is still worth showing.
+  ///
+  /// Forty-five minutes, which is how long StudyGo's lessons actually run.
+  ///
+  /// The payload carries no duration, so this came from the account holder
+  /// rather than from the API: lessons are 30–45 minutes. An earlier guess of
+  /// ninety was cautious in the wrong direction — it would have shown a
+  /// lesson as ongoing for the better part of an hour after it finished,
+  /// which is a confident statement about a child that happens to be false.
+  ///
+  /// Forty-five rather than thirty because the longer figure is the one that
+  /// keeps a genuinely-running lesson listed; a lesson still on screen five
+  /// minutes after it ended costs a stale line, where one dropped ten minutes
+  /// before it ended costs the answer to "where is he right now".
+  static const Duration inProgressGrace = Duration(minutes: 45);
+
   List<UpcomingLesson> upcomingLessons(
     Iterable<StudyGoEvent> events,
     DateTime reference,
@@ -664,7 +680,23 @@ final class MetricsEngine {
     final newest = <(int, int?), PlannedLesson>{};
     for (final lesson in events.whereType<PlannedLesson>()) {
       final start = lesson.startTime;
-      if (start == null || !start.isAfter(reference)) continue;
+      // A lesson that has just started is kept, not dropped.
+      //
+      // `!start.isAfter(reference)` discarded a lesson one second after it
+      // began, which is exactly backwards: a live capture caught StudyGo
+      // reporting `minutes_until_start: -9` for a lesson in progress, and a
+      // parent opening the app at that moment got told nothing about the
+      // thing their child was doing right then. The most relevant entry in
+      // the list was the one guaranteed to be missing from it.
+      //
+      // [inProgressGrace] rather than a duration, because the payload does
+      // not carry one. StudyGo signals the end differently — it drops
+      // `upcoming_scheduled_lessons_count` to zero and rewrites its own
+      // status text from "is nog niet begonnen" to "Welkom bij de les" — but
+      // that text is untranslated free prose and a poor thing to depend on.
+      if (start == null || start.isBefore(reference.subtract(inProgressGrace))) {
+        continue;
+      }
       if (!lesson.isPlanned && booked.contains(lesson.lessonId)) continue;
       final key = (lesson.lessonId, lesson.scheduledLessonId);
       final seen = newest[key];
@@ -684,6 +716,8 @@ final class MetricsEngine {
           startsAt: lesson.startTime!,
           startsOn: buckets.dayOf(lesson.startTime!),
           daysUntil: referenceDay.daysUntil(buckets.dayOf(lesson.startTime!)),
+      minutesUntilStart:
+          lesson.startTime!.difference(reference).inMinutes,
           isPlanned: lesson.isPlanned,
           upcomingCount: lesson.upcomingCount,
         ),

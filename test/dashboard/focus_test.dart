@@ -93,6 +93,9 @@ void main() {
     String subject = 'Biologie',
     required DateTime startsAt,
     required int daysUntil,
+    /// Negative means under way. Defaults to a comfortably future lesson so
+    /// the tests that are not about timing do not have to say so.
+    int minutesUntilStart = 600,
     bool isPlanned = true,
     int upcomingCount = 1,
     int? scheduledLessonId,
@@ -105,6 +108,7 @@ void main() {
     startsAt: startsAt,
     startsOn: CalendarDay(startsAt.year, startsAt.month, startsAt.day),
     daysUntil: daysUntil,
+    minutesUntilStart: minutesUntilStart,
     isPlanned: isPlanned,
     upcomingCount: upcomingCount,
   );
@@ -510,6 +514,127 @@ void main() {
       // No empty recommendations panel. "Nothing recommended" answers no
       // question a parent has, where "nothing booked" answers a real one.
       expect(find.text('Recommended, not booked'), findsNothing);
+    });
+
+    testWidgets('a lesson under way says so, and is marked Now', (
+      tester,
+    ) async {
+      // The case a live capture caught: StudyGo reported
+      // `minutes_until_start: -9` for a lesson in progress, and the old
+      // filter dropped anything past its start — so the most useful line the
+      // dashboard could show was the one guaranteed to be missing.
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            upcoming: [
+              lesson(
+                lessonId: 7,
+                title: 'Planten en dieren',
+                startsAt: DateTime.utc(2026, 8, 25, 11, 51),
+                daysUntil: 0,
+                minutesUntilStart: -9,
+                scheduledLessonId: 6362,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(screenText(tester), contains('Started 9 minutes ago'));
+      // Never colour alone: the word carries it for anyone who cannot see the
+      // chip, and for anyone reading it aloud.
+      expect(find.text('Now'), findsOneWidget);
+    });
+
+    testWidgets('one minute in reads in the singular', (tester) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            upcoming: [
+              lesson(
+                lessonId: 7,
+                title: 'Planten en dieren',
+                startsAt: DateTime.utc(2026, 8, 25, 11, 59),
+                daysUntil: 0,
+                minutesUntilStart: -1,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(screenText(tester), contains('Started 1 minute ago'));
+    });
+
+    testWidgets('a lesson starting this instant says so rather than counting',
+        (tester) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            upcoming: [
+              lesson(
+                lessonId: 7,
+                title: 'Planten en dieren',
+                startsAt: DateTime.utc(2026, 8, 25, 12),
+                daysUntil: 0,
+                minutesUntilStart: 0,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(screenText(tester), contains('Starting now'));
+    });
+
+    testWidgets('a lesson soon counts minutes, not "later today"', (
+      tester,
+    ) async {
+      // "Later today" is no use to someone deciding whether to interrupt.
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            upcoming: [
+              lesson(
+                lessonId: 7,
+                title: 'Planten en dieren',
+                startsAt: DateTime.utc(2026, 8, 25, 12, 25),
+                daysUntil: 0,
+                minutesUntilStart: 25,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(screenText(tester), contains('In 25 minutes'));
+      expect(find.text('Now'), findsNothing);
+    });
+
+    testWidgets('a lesson later today, but not soon, is not counted in minutes',
+        (tester) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            upcoming: [
+              lesson(
+                lessonId: 7,
+                title: 'Planten en dieren',
+                startsAt: DateTime.utc(2026, 8, 25, 20),
+                daysUntil: 0,
+                minutesUntilStart: 480,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(screenText(tester), contains('Later today'));
     });
 
     testWidgets('booked and recommended are separate panels, booked first', (

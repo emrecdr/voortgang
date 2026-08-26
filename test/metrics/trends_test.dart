@@ -1108,6 +1108,55 @@ void main() {
       );
     });
 
+    test('a lesson under way is kept, and reports how long ago it began', () {
+      // A live capture caught StudyGo reporting minutes_until_start: -9 for a
+      // lesson in progress. The filter used to require a start strictly after
+      // the reference, so the parent opening the app at that moment was told
+      // nothing about what their child was doing right then.
+      final events = [lesson(startTime: lessonStart)];
+      final rows = amsterdam.upcomingLessons(
+        events,
+        lessonStart.add(const Duration(minutes: 9)),
+      );
+
+      expect(rows, hasLength(1));
+      expect(rows.single.minutesUntilStart, -9);
+      expect(rows.single.isInProgress, isTrue);
+    });
+
+    test('it drops once a 45-minute lesson must have finished', () {
+      // Lessons run 30–45 minutes; MetricsEngine.inProgressGrace is 45.
+      // Keeping it longer would state confidently that a child is in a lesson
+      // that ended.
+      final events = [lesson(startTime: lessonStart)];
+
+      expect(
+        amsterdam.upcomingLessons(
+          events,
+          lessonStart.add(const Duration(minutes: 44)),
+        ),
+        hasLength(1),
+      );
+      expect(
+        amsterdam.upcomingLessons(
+          events,
+          lessonStart.add(const Duration(minutes: 46)),
+        ),
+        isEmpty,
+      );
+    });
+
+    test('a lesson still ahead reports positive minutes', () {
+      final events = [lesson(startTime: lessonStart)];
+      final rows = amsterdam.upcomingLessons(
+        events,
+        lessonStart.subtract(const Duration(minutes: 25)),
+      );
+
+      expect(rows.single.minutesUntilStart, 25);
+      expect(rows.single.isInProgress, isFalse);
+    });
+
     test('later today is zero days away, and tomorrow is one', () {
       final events = [
         lesson(startTime: lessonStart),
