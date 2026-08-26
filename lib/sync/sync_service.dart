@@ -259,9 +259,19 @@ class SyncService {
       draft.topicsFetched++;
       draft.topicsDiscovered++;
 
+      // The same completeness roll-up the main loop does. Dropping it here
+      // was worse than untidy: this pass gates on
+      // `hasSuccessfulObservationOf` the *topic body*, so once that lands the
+      // topic is skipped on every later run. An exercise whose questions
+      // endpoint failed was therefore stranded permanently, and the run
+      // reported clean. A discovered topic has no `last_touched` to bookmark
+      // against, so `incomplete` is the only signal available — and saying
+      // so is what makes the next run's retry visible rather than silent.
+      var complete = true;
       for (final exerciseId in _readExerciseIds(topic.body, draft)) {
-        await _syncExercise(exerciseId, draft);
+        if (!await _syncExercise(exerciseId, draft)) complete = false;
       }
+      if (!complete) draft.incomplete = true;
     }
   }
 
@@ -270,20 +280,23 @@ class SyncService {
   /// Reads nothing else and fails silently on a shape it does not recognise.
   /// A discovery pass that aborted a sync because one topic listed its
   /// parents oddly would trade data it has for data it might have got.
+  /// Uses [_at] like the file's other two readers. It was written with a
+  /// bare cast wrapped in `catch (_)`, which absorbed the very failure the
+  /// cast admitted was possible — the thing [_at] exists to make impossible.
   Set<int> _readParentTopicIds(String body) {
+    final Object? decoded;
     try {
-      final topic = (jsonDecode(body) as Map<String, dynamic>)['topic'];
-      if (topic is! Map<String, dynamic>) return const {};
-      final parents = topic['parent_topics'];
-      if (parents is! List) return const {};
-      return {
-        for (final parent in parents)
-          if (parent is Map<String, dynamic> && parent['id'] is int)
-            parent['id'] as int,
-      };
-    } catch (_) {
+      decoded = jsonDecode(body);
+    } on FormatException {
       return const {};
     }
+
+    final parents = _at(_at(decoded, 'topic'), 'parent_topics');
+    if (parents is! List) return const {};
+    return {
+      for (final parent in parents)
+        if (_at(parent, 'id') case final int id) id,
+    };
   }
 
   /// Fetches results and questions for [exerciseId] unless already stored.
@@ -414,7 +427,15 @@ class SyncService {
     final seenTopicIds = <int>{};
 
     for (var page = 0; page < _maxRecentItemsPages; page++) {
-      final offset = all.isEmpty ? 0 : draft.recentItemsReceived;
+      // Not `all.isEmpty ? 0 : …`. That looked like a guard for the first
+      // page and was wrong in the only case it fired: `all` holds *topic*
+      // entries while `recentItemsReceived` counts *every* entry, so a first
+      // page of twenty non-topic items left `all` empty and asked for
+      // offset 0 again. `returned` stayed twenty, the empty-page break never
+      // fired, and the walk burned all ten pages re-reading page one —
+      // against someone else's server. `recentItemsReceived` is zero before
+      // the first page anyway, so the branch bought nothing.
+      final offset = draft.recentItemsReceived;
       final response =
           await _fetchAndRecord(Endpoints.recentItemsFrom(offset), draft);
 

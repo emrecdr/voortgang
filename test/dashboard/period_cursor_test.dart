@@ -69,14 +69,14 @@ void main() {
       // The reason the cursor keeps an anchor day rather than three buckets.
       final past = at(2026, 8, 12, ReportPeriod.day)
           .withPeriod(ReportPeriod.week);
-      expect(past.weekOf(buckets), IsoWeek.containing(CalendarDay(2026, 8, 12)));
-      expect(past.weekOf(buckets).start, CalendarDay(2026, 8, 10));
+      expect(past.week, IsoWeek.containing(CalendarDay(2026, 8, 12)));
+      expect(past.week.start, CalendarDay(2026, 8, 10));
     });
 
     test('shows the month the anchor is in', () {
       final past = at(2026, 7, 4, ReportPeriod.day)
           .withPeriod(ReportPeriod.month);
-      expect(past.monthOf(buckets), const CalendarMonth(2026, 7));
+      expect(past.month, const CalendarMonth(2026, 7));
     });
   });
 

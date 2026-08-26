@@ -772,10 +772,12 @@ final class MetricsEngine {
     Iterable<StudyGoEvent> events,
     DateTime reference, {
     CalendarDay? day,
+    StandingMetrics? standing,
   }) {
     final bucket = day ?? buckets.dayOf(reference);
     final previous = bucket.addDays(-1);
     return _assemble(
+      standing: standing,
       events: events,
       reference: reference,
       period: ReportPeriod.day,
@@ -792,10 +794,12 @@ final class MetricsEngine {
     Iterable<StudyGoEvent> events,
     DateTime reference, {
     IsoWeek? week,
+    StandingMetrics? standing,
   }) {
     final bucket = week ?? buckets.weekOf(reference);
     final previous = bucket.addWeeks(-1);
     return _assemble(
+      standing: standing,
       events: events,
       reference: reference,
       period: ReportPeriod.week,
@@ -812,10 +816,12 @@ final class MetricsEngine {
     Iterable<StudyGoEvent> events,
     DateTime reference, {
     CalendarMonth? month,
+    StandingMetrics? standing,
   }) {
     final bucket = month ?? buckets.monthOf(reference);
     final previous = bucket.addMonths(-1);
     return _assemble(
+      standing: standing,
       events: events,
       reference: reference,
       period: ReportPeriod.month,
@@ -864,6 +870,21 @@ final class MetricsEngine {
     required (CalendarDay, CalendarDay) days,
     required (CalendarDay, CalendarDay) previousDays,
     required List<ExerciseAttempt> Function(B) attemptsIn,
+
+    /// Supplied when a caller is building several reports against the same
+    /// reference and would otherwise recompute an identical value.
+    ///
+    /// [standingAt]'s own doc offers this — "so that a screen showing today,
+    /// this week and this month can compute it once" — but there was no
+    /// parameter to pass one in, so no caller could take it. It is the
+    /// expensive half of a report: five passes over the whole stream, twice
+    /// per dashboard frame, for two values equal by construction.
+    ///
+    /// Still pure. The caller supplies the value; nothing is cached and no
+    /// clock is read. It also buys a correctness property `StandingMetrics`
+    /// argues for — one weak-spot list across the tabs, rather than three
+    /// that merely happen to agree.
+    StandingMetrics? standing,
   }) {
     final referenceDay = buckets.dayOf(reference);
     final recordStartsOn = _recordStartsOn(events, referenceDay);
@@ -912,7 +933,7 @@ final class MetricsEngine {
             ),
       subjects: accuracyBySubject(attempts),
       topics: accuracyByTopic(attempts),
-      standing: standingAt(events, reference),
+      standing: standing ?? standingAt(events, reference),
       recordStartsOn: recordStartsOn,
     );
   }

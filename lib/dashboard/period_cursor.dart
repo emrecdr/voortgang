@@ -25,9 +25,16 @@ class PeriodCursor {
   factory PeriodCursor.now(TimeBuckets buckets, DateTime now) =>
       PeriodCursor(anchor: buckets.dayOf(now), period: ReportPeriod.day);
 
-  IsoWeek weekOf(TimeBuckets buckets) => IsoWeek.containing(anchor);
-  CalendarMonth monthOf(TimeBuckets buckets) =>
-      CalendarMonth(anchor.year, anchor.month);
+  /// The week the anchor falls in.
+  ///
+  /// Took a `TimeBuckets` it never read. The zone genuinely does not matter
+  /// here — [anchor] is already a local calendar day — and a parameter
+  /// claiming a dependency the code does not have invites a caller to believe
+  /// the zone is being honoured somewhere it is not.
+  IsoWeek get week => IsoWeek.containing(anchor);
+
+  /// The month the anchor falls in.
+  CalendarMonth get month => CalendarMonth(anchor.year, anchor.month);
 
   /// One period earlier or later, in whatever unit is selected.
   ///
@@ -58,10 +65,9 @@ class PeriodCursor {
     return switch (period) {
       ReportPeriod.day => anchor.compareTo(today) >= 0,
       ReportPeriod.week =>
-        weekOf(buckets).compareTo(IsoWeek.containing(today)) >= 0,
-      ReportPeriod.month => monthOf(buckets)
-              .compareTo(CalendarMonth(today.year, today.month)) >=
-          0,
+        week.compareTo(IsoWeek.containing(today)) >= 0,
+      ReportPeriod.month =>
+        month.compareTo(CalendarMonth(today.year, today.month)) >= 0,
     };
   }
 

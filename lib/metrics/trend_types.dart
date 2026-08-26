@@ -888,6 +888,7 @@ final class UpcomingLesson {
           other.startsAt == startsAt &&
           other.startsOn == startsOn &&
           other.daysUntil == daysUntil &&
+          other.minutesUntilStart == minutesUntilStart &&
           other.isPlanned == isPlanned &&
           other.upcomingCount == upcomingCount;
 
@@ -901,6 +902,7 @@ final class UpcomingLesson {
     startsAt,
     startsOn,
     daysUntil,
+    minutesUntilStart,
     isPlanned,
     upcomingCount,
   );
@@ -910,5 +912,6 @@ final class UpcomingLesson {
       'UpcomingLesson(series $lessonId'
       '${scheduledLessonId == null ? '' : '/booking $scheduledLessonId'}, '
       '"$title", $subjectName, starts $startsAt '
-      '($daysUntil days), planned: $isPlanned, upcoming: $upcomingCount)';
+      '($daysUntil days, $minutesUntilStart min), '
+      'planned: $isPlanned, upcoming: $upcomingCount)';
 }

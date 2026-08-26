@@ -1146,6 +1146,24 @@ void main() {
       );
     });
 
+    test('two views of one lesson minutes apart are not equal', () {
+      // minutesUntilStart was added late and left out of ==/hashCode, so a
+      // lesson under way compared equal to the same lesson still ahead —
+      // invisible to any set, map or equality-based test.
+      final events = [lesson(startTime: lessonStart)];
+      final ahead = amsterdam
+          .upcomingLessons(events, lessonStart.subtract(const Duration(minutes: 10)))
+          .single;
+      final running = amsterdam
+          .upcomingLessons(events, lessonStart.add(const Duration(minutes: 10)))
+          .single;
+
+      expect(ahead.isInProgress, isFalse);
+      expect(running.isInProgress, isTrue);
+      expect(ahead, isNot(running));
+      expect({ahead, running}, hasLength(2));
+    });
+
     test('a lesson still ahead reports positive minutes', () {
       final events = [lesson(startTime: lessonStart)];
       final rows = amsterdam.upcomingLessons(

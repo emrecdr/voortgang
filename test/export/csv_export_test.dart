@@ -244,7 +244,7 @@ void main() {
       expect(_cell(rows, 'questions_attempted'), '0');
       expect(_cell(rows, 'studygo_percentage'), '');
       // Seconds are still real: he opened it and sat there for four minutes.
-      expect(_cell(rows, 'seconds_spent'), '248');
+      expect(_cell(rows, 'seconds_open_raw'), '248');
     });
 
     test('no baseline leaves all four delta cells empty and names the '
@@ -394,7 +394,7 @@ void main() {
       expect(_cell(rows, 'questions_correct'), '2');
       expect(_cell(rows, 'questions_incorrect'), '1');
       expect(_cell(rows, 'studygo_percentage'), '66');
-      expect(_cell(rows, 'seconds_spent'), '248');
+      expect(_cell(rows, 'seconds_open_raw'), '248');
       expect(_cell(rows, 'grade'), '7');
       expect(_cell(rows, 'target_grade'), '');
       expect(_cell(rows, 'exercise_id'), '409016402');
@@ -600,7 +600,7 @@ void main() {
       expect(_cell(rows, 'book'), 'Moderne wiskunde');
       expect(_cell(rows, 'questions_attempted'), '3');
       expect(_cell(rows, 'questions_correct'), '2');
-      expect(_cell(rows, 'seconds_spent'), '248');
+      expect(_cell(rows, 'seconds_open_raw'), '248');
       expect(_cell(rows, 'grade'), '7');
     });
 
@@ -683,6 +683,9 @@ void main() {
       expect(_cell(rows, 'period'), '2026-08');
       expect(_cell(rows, 'attempts'), '1');
       expect(_cell(rows, 'seconds_spent'), '248');
+      // The capped-time disclaimer the dashboard prints, carried into the
+      // file so a spreadsheet cannot present the total without it.
+      expect(_cell(rows, 'attempts_with_capped_time'), '0');
       expect(_cell(rows, 'accuracy'), '0.6667');
       expect(_cell(rows, 'topics_practised'), '1');
       expect(_cell(rows, 'chapters_touched'), '1');

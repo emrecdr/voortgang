@@ -54,9 +54,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// the composition root is the only place allowed to.
   PeriodCursor? _cursor;
 
-  /// Rebuilt each time the body renders, so the app bar always exports the
-  /// period currently shown rather than the one selected when it was built.
-  Widget? _exportable;
   List<StudyGoEvent>? _events;
   Object? _error;
   bool _loading = false;
@@ -97,11 +94,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Built once here and handed to both the app bar and the body.
+    //
+    // It used to be assigned inside `_body` and read from a field in the app
+    // bar. Named arguments evaluate in source order and `appBar:` precedes
+    // `body:`, so the bar rendered the button built during the *previous*
+    // frame: absent on first load, and after a period change offering an
+    // export of the period you had just left. `ExportButton`'s own doc calls
+    // that "a small betrayal", which it was — of the user and of the reader,
+    // since the comment claimed the opposite.
+    final view = _buildView();
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Progress'),
         actions: [
-          ?_exportable,
+          ?view?.exportButton,
           if (widget.onSync != null)
             IconButton(
               tooltip: widget.syncing ? 'Syncing…' : 'Sync now',
@@ -125,21 +133,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
       body: RefreshIndicator(
         onRefresh: _load,
-        child: _body(context),
+        child: view?.body ?? _placeholder(context),
       ),
     );
   }
 
-  Widget _body(BuildContext context) {
+  /// The states with nothing to report, which have no export and no body of
+  /// their own to build from a report.
+  Widget _placeholder(BuildContext context) {
     if (widget.database == null) {
       return _message('Opening the local database…');
     }
     if (_error != null) {
       return _message('Could not read stored events.\n\n$_error');
     }
+    if (_events == null) return _message('Loading…');
+    return _firstRun(context);
+  }
+
+  /// Everything one frame needs, computed once.
+  ///
+  /// Null when there is nothing to report on — see [_placeholder].
+  _DashboardView? _buildView() {
     final events = _events;
-    if (events == null) return _message('Loading…');
-    if (events.isEmpty) return _firstRun(context);
+    if (widget.database == null ||
+        _error != null ||
+        events == null ||
+        events.isEmpty) {
+      return null;
+    }
 
     // One reference instant for the whole screen. Two calls to DateTime.now()
     // in one build can straddle midnight and render a day against the wrong
@@ -148,30 +170,54 @@ class _DashboardScreenState extends State<DashboardScreen> {
     const engine = MetricsEngine.device();
     final cursor = _cursor ??= PeriodCursor.now(engine.buckets, now);
 
+    // Computed once and shared by both reports below. `standingAt` is the
+    // expensive half — five passes over the stream — and `_assemble` would
+    // otherwise run it per report, twice a frame, for two values equal by
+    // construction. Its own doc asks for exactly this.
+    final standing = engine.standingAt(events, now);
+
+    final report = switch (cursor.period) {
+      ReportPeriod.day => engine.dailyReport(events, now,
+          day: cursor.anchor, standing: standing) as PeriodReport<Object>,
+      ReportPeriod.week => engine.weeklyReport(events, now,
+          week: cursor.week, standing: standing) as PeriodReport<Object>,
+      ReportPeriod.month => engine.monthlyReport(events, now,
+          month: cursor.month, standing: standing) as PeriodReport<Object>,
+    };
+
     // Today's report regardless of where the cursor is: the header answers
     // "did he practise today", which is a different question from "what does
     // the period I am browsing contain" and must not change as you navigate.
-    final daily = engine.dailyReport(events, now);
+    //
+    // Reuses `report` when the cursor is already on today, which is the state
+    // the screen opens in and returns to — the two calls are identical.
+    final today = engine.buckets.dayOf(now);
+    final daily = cursor.period == ReportPeriod.day && cursor.anchor == today
+        ? report as DailyReport
+        : engine.dailyReport(events, now, standing: standing);
 
-    final report = switch (cursor.period) {
-      ReportPeriod.day =>
-        engine.dailyReport(events, now, day: cursor.anchor)
-            as PeriodReport<Object>,
-      ReportPeriod.week => engine.weeklyReport(events, now,
-          week: cursor.weekOf(engine.buckets)) as PeriodReport<Object>,
-      ReportPeriod.month => engine.monthlyReport(events, now,
-          month: cursor.monthOf(engine.buckets)) as PeriodReport<Object>,
-    };
-    final freshness = _freshness(events, now);
-
-    // Held so the app bar can offer an export of exactly what is on screen.
-    _exportable = ExportButton(
+    return _DashboardView(
       report: report,
-      events: events,
-      childName: _exportSubject,
-      now: now,
-      buckets: engine.buckets,
+      exportButton: ExportButton(
+        report: report,
+        events: events,
+        childName: _exportSubject,
+        now: now,
+        buckets: engine.buckets,
+      ),
+      body: _content(events, now, engine, cursor, report, daily),
     );
+  }
+
+  Widget _content(
+    List<StudyGoEvent> events,
+    DateTime now,
+    MetricsEngine engine,
+    PeriodCursor cursor,
+    PeriodReport<Object> report,
+    DailyReport daily,
+  ) {
+    final freshness = _freshness(events, now);
 
     return LayoutBuilder(builder: (context, constraints) {
       // Two columns above roughly a tablet's width. The user asked for phone
@@ -311,4 +357,21 @@ class _Step extends StatelessWidget {
           ],
         ),
       );
+}
+
+/// One frame's worth of computed dashboard.
+///
+/// A small carrier so `build` can compute the report once and give the app
+/// bar and the body the *same* one. The field it replaced was written during
+/// the body's build and read by the app bar before that happened.
+class _DashboardView {
+  const _DashboardView({
+    required this.report,
+    required this.exportButton,
+    required this.body,
+  });
+
+  final PeriodReport<Object> report;
+  final Widget exportButton;
+  final Widget body;
 }

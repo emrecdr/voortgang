@@ -804,6 +804,25 @@ void main() {
       expect(api.requests, contains(Endpoints.exerciseQuestions(777)));
     });
 
+    test('a discovered topic with a failed exercise leaves the run incomplete',
+        () async {
+      // This pass gates on having the topic *body*, so once that lands the
+      // topic is never revisited. Without the completeness roll-up, an
+      // exercise whose questions endpoint failed was stranded for good and
+      // the run reported clean.
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [], parentTopicIds: [1618]));
+      api.serve(Endpoints.topic(1618), topicBody(1618, [777]));
+      api.serve(Endpoints.exerciseResults(777), '{"exercise":{}}');
+      api.serveStatus(Endpoints.exerciseQuestions(777), 500);
+
+      final report = await buildService().sync();
+
+      expect(report.topicsDiscovered, 1);
+      expect(report.incomplete, isTrue,
+          reason: 'a stranded exercise must not read as a clean run');
+    });
+
     test('a topic body with odd parents does not abort the sync', () async {
       api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
       api.serve(Endpoints.topic(1620), jsonEncode({

@@ -215,7 +215,13 @@ final class CsvExport {
     'questions_correct',
     'questions_incorrect',
     'studygo_percentage',
-    'seconds_spent',
+    // Named apart from the period table's `seconds_spent` on purpose. This
+    // is StudyGo's raw `elapsed_time_in_seconds` — wall-clock with the
+    // exercise open, which for an exercise abandoned overnight is 23 hours.
+    // The period table reports the *capped* figure the dashboard shows.
+    // Sharing one name meant a spreadsheet could sum one sheet to 30 hours
+    // and read 6 on the other, with nothing on the page explaining it.
+    'seconds_open_raw',
     'grade',
     'target_grade',
     'exercise_id',
@@ -246,6 +252,10 @@ final class CsvExport {
     'fully_observed',
     'attempts',
     'seconds_spent',
+    // The disclaimer the dashboard prints beside this number. The header doc
+    // above argues that a spreadsheet strips every disclaimer; leaving this
+    // out made that true of the one that matters most.
+    'attempts_with_capped_time',
     'questions_attempted',
     'questions_correct',
     'questions_incorrect',
@@ -381,6 +391,7 @@ final class CsvExport {
       _text('${report.fullyObserved}'),
       _int(summary.attemptCount),
       _int(summary.timeSpent.inSeconds),
+      _int(summary.attemptsWithCappedTime),
       _int(summary.questionsAttempted),
       _int(summary.questionsCorrect),
       _int(summary.questionsIncorrect),
