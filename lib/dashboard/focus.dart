@@ -143,6 +143,9 @@ class WeakSpotsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _SectionCard(
+      // Questions, which is what the ranking is built from. Not a warning
+      // triangle: these are topics to look at, not faults to be alarmed by.
+      icon: Icons.quiz_outlined,
       title: 'Weak spots',
       subtitle:
           'Topics with wrong or skipped answers, most recent and most '
@@ -271,6 +274,8 @@ class UpcomingLessonsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _SectionCard(
+      // A diary entry, because that is literally what these are.
+      icon: Icons.event_outlined,
       title: 'Upcoming lessons',
       subtitle: 'What StudyGo has on the calendar from now on.',
       emptyHeadline: lessons.isEmpty ? 'No lessons scheduled.' : null,
@@ -371,6 +376,9 @@ class SuggestedPracticeSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _SectionCard(
+      // Material to work through. Not a lightbulb, which would make StudyGo's
+      // suggestion sound like an insight of the app's own.
+      icon: Icons.menu_book_outlined,
       title: 'Suggested practice',
       subtitle:
           'Topics StudyGo suggests with no attempt on record. The ones '
@@ -448,6 +456,7 @@ class NotStartedTile extends StatelessWidget {
 /// at.
 class _SectionCard extends StatelessWidget {
   const _SectionCard({
+    required this.icon,
     required this.title,
     required this.subtitle,
     required this.emptyHeadline,
@@ -455,6 +464,15 @@ class _SectionCard extends StatelessWidget {
     required this.shownOf,
     required this.children,
   });
+
+  /// A navigational anchor, not a mood.
+  ///
+  /// Icons carry tone as readily as copy does and slip past review more
+  /// easily, because they do not read as a sentence. These are chosen to be
+  /// neutral: nothing that congratulates, nothing that alarms. A flame beside
+  /// a streak or a warning triangle beside weak spots would undo in one glyph
+  /// the restraint the wording is holding.
+  final IconData icon;
 
   final String title;
   final String subtitle;
@@ -481,7 +499,15 @@ class _SectionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: theme.textTheme.titleMedium),
+            Row(
+              children: [
+                Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(title, style: theme.textTheme.titleMedium),
+                ),
+              ],
+            ),
             const SizedBox(height: 2),
             Text(
               subtitle,

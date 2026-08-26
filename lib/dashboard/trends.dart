@@ -208,6 +208,7 @@ class PeriodTotals extends StatelessWidget {
 
     if (report.horizon == ReportHorizon.future) {
       return _Panel(
+        icon: Icons.calendar_today_outlined,
         title: range,
         child: Text(
           'This ${report.period.label} has not started yet.',
@@ -218,6 +219,7 @@ class PeriodTotals extends StatelessWidget {
 
     if (report.recordStartsOn == null) {
       return _Panel(
+        icon: Icons.calendar_today_outlined,
         title: range,
         child: Text(
           'Nothing has been synced yet, so there is nothing to report.',
@@ -230,6 +232,7 @@ class PeriodTotals extends StatelessWidget {
     final comparison = report.comparison;
 
     return _Panel(
+      icon: Icons.calendar_today_outlined,
       title: range,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -334,6 +337,8 @@ class SubjectAccuracyTrends extends StatelessWidget {
 
     if (trends.isEmpty) {
       return _Panel(
+        // A plotted line, not a target or a medal.
+        icon: Icons.show_chart,
         title: 'Accuracy by subject',
         child: Text(
           'No subject has any practice on record yet.',
@@ -368,6 +373,8 @@ class SubjectAccuracyTrends extends StatelessWidget {
     final window = trends.first.window;
 
     return _Panel(
+      // A plotted line, not a target or a medal.
+      icon: Icons.show_chart,
       title: 'Accuracy by subject',
       subtitle:
           '${trends.first.windowDays} days to '
@@ -738,7 +745,16 @@ class _Total extends StatelessWidget {
 /// on one screen is worse than either alone: the reader spends attention
 /// working out whether the difference means anything. It does not.
 class _Panel extends StatelessWidget {
-  const _Panel({required this.title, this.subtitle, required this.child});
+  const _Panel({
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    required this.child,
+  });
+
+  /// Neutral by policy — see `_SectionCard.icon` in focus.dart. Nothing that
+  /// congratulates and nothing that alarms.
+  final IconData icon;
 
   final String title;
   final String? subtitle;
@@ -755,7 +771,16 @@ class _Panel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: theme.textTheme.titleMedium),
+            Row(
+              children: [
+                Icon(icon,
+                    size: 18, color: theme.colorScheme.onSurfaceVariant),
+                const SizedBox(width: Gap.inner),
+                Expanded(
+                  child: Text(title, style: theme.textTheme.titleMedium),
+                ),
+              ],
+            ),
             if (subtitle != null) ...[
               const SizedBox(height: Gap.tight),
               Text(
