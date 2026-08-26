@@ -147,6 +147,28 @@ final class CalendarDay implements Comparable<CalendarDay> {
   CalendarDay addDays(int days) =>
       CalendarDay._(_midnight.add(Duration(days: days)));
 
+  /// The same day-of-month [months] later, clamped to the month's length.
+  ///
+  /// The counterpart to [addDays], and the reason it is separate: 31 March
+  /// minus one month has no 31 February to land on. This class normalises an
+  /// out-of-range date *forward*, so the naive arithmetic lands on 3 March —
+  /// which for a caller stepping through months means the month never
+  /// changed, and a Previous control that appears not to work.
+  ///
+  /// Clamping to the last valid day keeps the month moving, which is what
+  /// anything counting in months is actually asking for. February in a leap
+  /// year falls out of [CalendarMonth.lastDay] rather than out of a table of
+  /// month lengths kept here.
+  CalendarDay addMonthsClamped(int months) {
+    final target = CalendarMonth(year, month).addMonths(months);
+    final lastDay = target.lastDay.day;
+    return CalendarDay(
+      target.year,
+      target.month,
+      day <= lastDay ? day : lastDay,
+    );
+  }
+
   /// Whole calendar days from this date to [other]; negative if [other] is
   /// earlier.
   ///

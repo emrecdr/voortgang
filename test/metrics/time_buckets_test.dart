@@ -552,4 +552,39 @@ void main() {
       expect(code, isNot(contains('DateTime.now(')), reason: source.path);
     }
   });
+
+  group('addMonthsClamped', () {
+    test('keeps the day of month where the target month is long enough', () {
+      expect(CalendarDay(2026, 8, 15).addMonthsClamped(-1),
+          CalendarDay(2026, 7, 15));
+      expect(CalendarDay(2026, 8, 15).addMonthsClamped(1),
+          CalendarDay(2026, 9, 15));
+    });
+
+    test('clamps rather than overshooting into the following month', () {
+      // The reason this is not plain arithmetic: CalendarDay normalises an
+      // out-of-range date forward, so 31 February would become 3 March and a
+      // caller stepping months would never leave March.
+      expect(CalendarDay(2026, 3, 31).addMonthsClamped(-1),
+          CalendarDay(2026, 2, 28));
+    });
+
+    test('clamps to the 29th in a leap February', () {
+      expect(CalendarDay(2028, 3, 31).addMonthsClamped(-1),
+          CalendarDay(2028, 2, 29));
+    });
+
+    test('crosses a year boundary in both directions', () {
+      expect(CalendarDay(2026, 1, 15).addMonthsClamped(-1),
+          CalendarDay(2025, 12, 15));
+      expect(CalendarDay(2026, 12, 15).addMonthsClamped(1),
+          CalendarDay(2027, 1, 15));
+    });
+
+    test('zero is identity', () {
+      expect(CalendarDay(2026, 3, 31).addMonthsClamped(0),
+          CalendarDay(2026, 3, 31));
+    });
+  });
+
 }

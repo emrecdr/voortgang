@@ -39,7 +39,7 @@ class PeriodCursor {
         anchor: switch (period) {
           ReportPeriod.day => anchor.addDays(delta),
           ReportPeriod.week => anchor.addDays(delta * 7),
-          ReportPeriod.month => _addMonthsKeepingDay(delta),
+          ReportPeriod.month => anchor.addMonthsClamped(delta),
         },
       );
 
@@ -65,22 +65,6 @@ class PeriodCursor {
     };
   }
 
-  /// Month arithmetic that does not silently move a day.
-  ///
-  /// 31 March minus one month has no 31 February to land on. `CalendarDay`
-  /// normalises out-of-range dates forward, which would put it on 3 March and
-  /// then show *March* again — a Previous button that appears not to work.
-  /// Clamping to the last valid day of the target month keeps the month
-  /// changing, which is the only thing the month view reads off the anchor.
-  CalendarDay _addMonthsKeepingDay(int delta) {
-    final target = CalendarMonth(anchor.year, anchor.month).addMonths(delta);
-    final lastDay = target.lastDay.day;
-    return CalendarDay(
-      target.year,
-      target.month,
-      anchor.day <= lastDay ? anchor.day : lastDay,
-    );
-  }
 
   @override
   bool operator ==(Object other) =>
