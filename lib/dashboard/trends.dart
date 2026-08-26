@@ -280,6 +280,25 @@ class PeriodTotals extends StatelessWidget {
               ),
             ],
           ),
+          // Named rather than swallowed. StudyGo's `elapsed_time_in_seconds`
+          // is wall-clock with the exercise open, so an exercise abandoned
+          // overnight arrives as a day of "practice"; layer 5 caps those, and
+          // a total silently adjusted is a total a parent cannot reason
+          // about. See `PeriodSummary.timeSpent`.
+          if (summary.attemptsWithCappedTime > 0) ...[
+            const SizedBox(height: Gap.inner),
+            Text(
+              summary.attemptsWithCappedTime == 1
+                  ? 'One exercise was left open far longer than it was worked '
+                      'on; its time is counted at a plausible maximum.'
+                  : '${summary.attemptsWithCappedTime} exercises were left '
+                      'open far longer than they were worked on; their time '
+                      'is counted at a plausible maximum.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
           const SizedBox(height: 8),
           Text(
             switch (comparison) {

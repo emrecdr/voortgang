@@ -906,4 +906,108 @@ void main() {
       expect(summary.toString(), contains('5/10'));
     });
   });
+
+  group('implausible elapsed times', () {
+    // `elapsed_time_in_seconds` is wall-clock with the exercise open, not
+    // time on task. The live store made that concrete: across 101 attempts
+    // the median is 24 seconds a question, and the worst is 23.2 hours over
+    // 13 questions — an exercise left open overnight. Summed raw, those
+    // outliers were 80% of the reported total.
+
+    test('the real outlier is capped instead of counting as a day', () {
+      final events = [
+        attempt(
+          finishedAt: DateTime.utc(2026, 7, 1, 18),
+          elapsedSeconds: 83370, // 23.2 hours, from the live store
+          questionsTotal: 13,
+        ),
+      ];
+
+      final summary =
+          amsterdam.summariseDay(events, CalendarDay(2026, 7, 1));
+
+      expect(summary.timeSpent.inHours, lessThan(2));
+      expect(summary.timeSpent,
+          Duration(seconds: MetricsEngine.plausibleSecondsFor(13)));
+      expect(summary.attemptsWithCappedTime, 1);
+    });
+
+    test('an ordinary attempt is untouched', () {
+      // The captured 248s over 3 questions — 83 seconds a question, well
+      // inside the 95th percentile. A cap that moved this would be cutting
+      // real practice.
+      final events = [
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 23, 17),
+          elapsedSeconds: 248,
+          questionsTotal: 3,
+        ),
+      ];
+
+      final summary =
+          amsterdam.summariseDay(events, CalendarDay(2026, 8, 23));
+
+      expect(summary.timeSpent, const Duration(seconds: 248));
+      expect(summary.attemptsWithCappedTime, 0);
+    });
+
+    test('the ceiling scales with the questions, not a flat number', () {
+      // A sixteen-question exercise may honestly run longer than a
+      // two-question one; a flat cap would either cut the first or let the
+      // second through.
+      expect(MetricsEngine.plausibleSecondsFor(2),
+          lessThan(MetricsEngine.plausibleSecondsFor(16)));
+    });
+
+    test('an attempt reporting no questions still gets a ceiling', () {
+      // It took some time. Zero would be as wrong as a day.
+      expect(MetricsEngine.plausibleSecondsFor(0), greaterThan(0));
+    });
+
+    test('exactly on the ceiling is not capped', () {
+      final ceiling = MetricsEngine.plausibleSecondsFor(4);
+      final events = [
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 23, 17),
+          elapsedSeconds: ceiling,
+          questionsTotal: 4,
+        ),
+      ];
+
+      final summary =
+          amsterdam.summariseDay(events, CalendarDay(2026, 8, 23));
+
+      expect(summary.attemptsWithCappedTime, 0);
+      expect(summary.timeSpent, Duration(seconds: ceiling));
+    });
+
+    test('a week counts each capped attempt once', () {
+      final events = [
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 18, 17),
+          elapsedSeconds: 83370,
+          questionsTotal: 13,
+        ),
+        attempt(
+          exerciseId: 2,
+          finishedAt: DateTime.utc(2026, 8, 20, 17),
+          elapsedSeconds: 5722,
+          questionsTotal: 5,
+        ),
+        attempt(
+          exerciseId: 3,
+          finishedAt: DateTime.utc(2026, 8, 21, 17),
+          elapsedSeconds: 248,
+          questionsTotal: 3,
+        ),
+      ];
+
+      final summary = amsterdam.summariseWeek(
+          events, IsoWeek.containing(CalendarDay(2026, 8, 18)));
+
+      expect(summary.attemptsWithCappedTime, 2);
+      expect(summary.attemptCount, 3);
+    });
+  });
+
 }

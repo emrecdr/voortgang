@@ -976,13 +976,17 @@ final class MetricsEngine {
     if (attempts.isEmpty) return PeriodSummary<B>.empty(bucket);
 
     var seconds = 0;
+    var capped = 0;
     var questions = 0;
     var correct = 0;
     var incorrect = 0;
     final topics = <int>{};
     final chapters = <int>{};
     for (final attempt in attempts) {
-      seconds += attempt.elapsedSeconds;
+      final measured = attempt.elapsedSeconds;
+      final ceiling = plausibleSecondsFor(attempt.questionsTotal);
+      if (measured > ceiling) capped++;
+      seconds += measured > ceiling ? ceiling : measured;
       questions += attempt.questionsTotal;
       correct += attempt.correctCount;
       incorrect += attempt.incorrectCount;
@@ -998,6 +1002,7 @@ final class MetricsEngine {
       bucket: bucket,
       attemptCount: attempts.length,
       timeSpent: Duration(seconds: seconds),
+      attemptsWithCappedTime: capped,
       questionsAttempted: questions,
       questionsCorrect: correct,
       questionsIncorrect: incorrect,
@@ -1005,6 +1010,41 @@ final class MetricsEngine {
       chaptersTouched: chapters.length,
     );
   }
+
+  /// Seconds per question above which a measured time is not working time.
+  ///
+  /// **`elapsed_time_in_seconds` is wall-clock, not time on task.** The live
+  /// store settles it: across 101 attempts the median is 24 seconds per
+  /// question and the 95th percentile is 160, but the top two are 19 and 107
+  /// *minutes* per question — one of them 23.2 hours over 13 questions. That
+  /// is an exercise left open overnight, and summing it told a parent their
+  /// child had practised for a day.
+  ///
+  /// The damage was not marginal. Those outliers were **80% of the reported
+  /// total**: 30.3 hours of "practice" that is really 6 once they are cut.
+  ///
+  /// Five minutes a question is where the data separates. It leaves the 95th
+  /// percentile untouched — normal work is under three minutes a question —
+  /// and catches exactly the two abandonments. It is a ceiling on what will
+  /// be *counted*, not a claim that he worked that long; the raw value stays
+  /// in the snapshot, so a better rule can be replayed over all of history.
+  ///
+  /// A capped total is still an over-estimate. Nothing in the payload
+  /// distinguishes thinking from a tab left open, so this bounds the lie
+  /// rather than removing it — which is why the count of capped attempts
+  /// travels with the figure instead of being swallowed.
+  static const int maxPlausibleSecondsPerQuestion = 300;
+
+  /// The ceiling for an attempt of [questions] questions.
+  ///
+  /// Per question rather than a flat cap, so a sixteen-question exercise is
+  /// allowed longer than a two-question one. A flat ceiling would either cut
+  /// legitimate long exercises or let short abandoned ones through.
+  ///
+  /// An attempt reporting no questions still gets one question's worth: it
+  /// took *some* time, and zero would be as wrong as a day.
+  static int plausibleSecondsFor(int questions) =>
+      maxPlausibleSecondsPerQuestion * (questions > 0 ? questions : 1);
 
   /// Group every attempt by [bucketOf] and summarise each group.
   Map<B, PeriodSummary<B>> _summariseAll<B>(

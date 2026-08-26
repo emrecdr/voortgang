@@ -62,14 +62,35 @@ final class PeriodSummary<B> {
   /// attempts on five topics is a child skimming.
   final int attemptCount;
 
-  /// Sum of `elapsed_time_in_seconds`, exact.
+  /// Sum of `elapsed_time_in_seconds`, with implausible attempts capped.
   ///
   /// StudyGo measures this rather than the app estimating it, which is what
-  /// makes "how many minutes did he use" answerable at all. It is wall-clock
-  /// time inside the exercise, so an attempt left open counts the idle time —
-  /// nothing here clamps it, because a clamp would need a threshold nobody
-  /// has evidence for and would hide the outlier that reveals the habit.
+  /// makes "how many minutes did he use" answerable at all. But it is
+  /// **wall-clock time with the exercise open**, not time on task: an
+  /// exercise left open counts every idle minute.
+  ///
+  /// This used to be summed raw, on the reasoning that a clamp would need a
+  /// threshold nobody had evidence for. A live store of 101 attempts supplied
+  /// the evidence and overturned it. The median is 24 seconds a question and
+  /// the 95th percentile 160, but the top two are 19 and 107 *minutes* a
+  /// question — one of them 23.2 hours over 13 questions. Those two were
+  /// **80% of the total**, so an unclamped sum reported 30 hours of practice
+  /// where about 6 had happened.
+  ///
+  /// Capped at `MetricsEngine.maxPlausibleSecondsPerQuestion`. See
+  /// [attemptsWithCappedTime], which travels with this so the adjustment is
+  /// visible rather than silent, and note that even a capped figure is an
+  /// over-estimate: nothing in the payload separates thinking from a tab left
+  /// open. The raw value is untouched in the snapshot, so a better rule can
+  /// be replayed across all of history.
   final Duration timeSpent;
+
+  /// How many attempts in this bucket had their time capped.
+  ///
+  /// Carried rather than swallowed. A total quietly adjusted is a total a
+  /// parent cannot reason about, and "of which one was cut back" is the
+  /// difference between a figure and a figure you can trust.
+  final int attemptsWithCappedTime;
 
   /// Sum of `questions_total_count`.
   final int questionsAttempted;
@@ -106,6 +127,7 @@ final class PeriodSummary<B> {
     required this.bucket,
     required this.attemptCount,
     required this.timeSpent,
+    this.attemptsWithCappedTime = 0,
     required this.questionsAttempted,
     required this.questionsCorrect,
     required this.questionsIncorrect,
@@ -121,6 +143,7 @@ final class PeriodSummary<B> {
   PeriodSummary.empty(this.bucket)
     : attemptCount = 0,
       timeSpent = Duration.zero,
+      attemptsWithCappedTime = 0,
       questionsAttempted = 0,
       questionsCorrect = 0,
       questionsIncorrect = 0,
