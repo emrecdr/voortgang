@@ -51,6 +51,8 @@ library;
 
 import 'package:flutter/material.dart';
 
+import 'theme.dart';
+
 import '../dev/practice_day.dart';
 import '../metrics/metric_types.dart';
 import '../metrics/reports.dart';
@@ -180,18 +182,42 @@ class DashboardHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    // Two panels rather than three text blocks separated by rules. The rules
+    // were doing the grouping a container does better: a horizontal line
+    // drawn across a reading column reads as an interruption, where a filled
+    // panel reads as "these belong together". The same treatment the weak
+    // spots and lessons already had, applied to the half of the screen that
+    // did not have it — the inconsistency was the loudest thing here.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _TodayStatus(report: report, freshness: freshness),
-        const SizedBox(height: 20),
-        const Divider(height: 1),
-        const SizedBox(height: 16),
-        _Streaks(streak: report.standing.streak, reference: report.reference),
-        const SizedBox(height: 16),
-        const Divider(height: 1),
-        const SizedBox(height: 12),
-        _LastSynced(freshness: freshness),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(Gap.section),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _TodayStatus(report: report, freshness: freshness),
+                const SizedBox(height: Gap.section),
+                Divider(height: 1, color: theme.colorScheme.outlineVariant),
+                const SizedBox(height: Gap.section),
+                _Streaks(
+                    streak: report.standing.streak,
+                    reference: report.reference),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: Gap.inner),
+        // Outside the panel and quieter than everything in it: the age of the
+        // data qualifies the whole screen rather than belonging to any one
+        // figure on it.
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Gap.tight),
+          child: _LastSynced(freshness: freshness),
+        ),
       ],
     );
   }

@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import 'api/studygo_client.dart';
 import 'dashboard/dashboard_screen.dart';
+import 'dashboard/theme.dart';
 import 'dev/metrics_panel.dart';
 import 'dev/response_digest.dart';
 import 'parser/parser_service.dart';
@@ -29,7 +30,8 @@ class SkeletonApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'StudyGo Tracker',
-        theme: ThemeData(useMaterial3: true),
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
         home: const HomePage(),
       );
 }

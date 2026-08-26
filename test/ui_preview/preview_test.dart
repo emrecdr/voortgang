@@ -1,0 +1,160 @@
+@Tags(['preview'])
+library;
+
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:studygo_tracker/api/endpoints.dart';
+import 'package:studygo_tracker/dashboard/focus.dart';
+import 'package:studygo_tracker/dashboard/theme.dart';
+import 'package:studygo_tracker/dashboard/header.dart';
+import 'package:studygo_tracker/dashboard/trends.dart';
+import 'package:studygo_tracker/metrics/metrics.dart';
+import 'package:studygo_tracker/metrics/time_buckets.dart';
+import 'package:studygo_tracker/parser/events.dart';
+import 'package:studygo_tracker/parser/parsers.dart';
+
+/// Renders the dashboard to PNGs so its layout can actually be looked at.
+///
+/// Not part of the suite. Screen-scraping the developer's desktop would
+/// capture whatever else is on it and would not be reproducible; this builds
+/// the same widgets from the scrubbed fixtures at fixed sizes, so what comes
+/// out is deterministic and contains nobody's real data.
+///
+///   flutter test test/ui_preview/preview_test.dart --update-goldens
+/// Loads the SDK's own Roboto and the Material icon font.
+///
+/// Without this a widget test draws every glyph as a filled box, which is
+/// enough to judge layout and useless for judging typography — the thing this
+/// harness exists to look at.
+Future<void> loadRealFonts() async {
+  final root = File(Platform.resolvedExecutable).parent.parent.parent.path;
+  const dirs = [
+    '/Users/emrec/development/flutter/bin/cache/artifacts/material_fonts',
+  ];
+  for (final dir in dirs) {
+    if (!Directory(dir).existsSync()) continue;
+    for (final entry in {
+      'Roboto': ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf'],
+      'MaterialIcons': ['MaterialIcons-Regular.otf'],
+    }.entries) {
+      final loader = FontLoader(entry.key);
+      var any = false;
+      for (final name in entry.value) {
+        final file = File('$dir/$name');
+        if (!file.existsSync()) continue;
+        any = true;
+        loader.addFont(Future.value(
+            ByteData.view(file.readAsBytesSync().buffer)));
+      }
+      if (any) await loader.load();
+    }
+    return;
+  }
+  // ignore: avoid_print
+  print('PREVIEW|no font directory found, text will render as boxes ($root)');
+}
+
+void main() {
+  setUpAll(loadRealFonts);
+
+  final observedAt = DateTime.utc(2026, 8, 25, 12);
+  const engine = MetricsEngine(TimeBuckets(FixedOffsetZone(Duration(hours: 2))));
+
+  List<StudyGoEvent> events() {
+    final out = <StudyGoEvent>[];
+    for (final entry in {
+      Endpoints.userData: 'get_user_data.json',
+      Endpoints.itemsOverview: 'items_overview.json',
+      Endpoints.scheduledLessons: 'scheduled_lessons.json',
+      Endpoints.topic(1620): 'topic_detail.json',
+      Endpoints.exerciseResults(409016402): 'exercise_results.json',
+      Endpoints.exerciseQuestions(409016402): 'exercise_questions.json',
+    }.entries) {
+      final parser = Parsers.parserFor(entry.key)!;
+      out.addAll(parser(
+        File('test/fixtures/${entry.value}').readAsStringSync(),
+        observedAt,
+        endpoint: entry.key,
+      ).events);
+    }
+    return out;
+  }
+
+  Future<void> shoot(
+    WidgetTester tester,
+    String name,
+    Size size,
+    Widget child,
+  ) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      home: Scaffold(
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: child,
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('shots/$name.png'),
+    );
+  }
+
+  testWidgets('phone width', (tester) async {
+    final all = events();
+    final daily = engine.dailyReport(all, observedAt,
+        day: CalendarDay(2026, 8, 23));
+    await shoot(tester, 'phone', const Size(780, 2400), Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DashboardHeader(
+          report: daily,
+          freshness: SyncFreshness.observed(
+              newest: observedAt.subtract(const Duration(hours: 3)),
+              reference: observedAt),
+        ),
+        const SizedBox(height: 8),
+        TrendsSection(report: daily, onPeriodChanged: (_) {}),
+        const SizedBox(height: 8),
+        FocusPanel(standing: daily.standing),
+      ],
+    ));
+  });
+
+  testWidgets('laptop width', (tester) async {
+    final all = events();
+    final daily = engine.dailyReport(all, observedAt,
+        day: CalendarDay(2026, 8, 23));
+    await shoot(tester, 'laptop', const Size(2400, 1900), Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DashboardHeader(
+          report: daily,
+          freshness: SyncFreshness.observed(
+              newest: observedAt.subtract(const Duration(hours: 3)),
+              reference: observedAt),
+        ),
+        const SizedBox(height: 8),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: TrendsSection(report: daily, onPeriodChanged: (_) {})),
+              const SizedBox(width: 16),
+              Expanded(child: FocusPanel(standing: daily.standing)),
+            ],
+          ),
+        ),
+      ],
+    ));
+  });
+}

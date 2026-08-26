@@ -1,0 +1,12 @@
+# Tag definitions, so `@Tags` does not warn.
+#
+# `preview` marks the golden-image harness in test/ui_preview/. It renders the
+# dashboard from the scrubbed fixtures at fixed sizes so the layout can be
+# looked at, rather than screen-scraping a developer's desktop — which would
+# capture whatever else is on it and would not be reproducible.
+#
+# Regenerate after any visual change:
+#   flutter test test/ui_preview/preview_test.dart --update-goldens
+tags:
+  preview:
+    description: Renders dashboard goldens for visual review.

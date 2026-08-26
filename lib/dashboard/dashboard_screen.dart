@@ -7,6 +7,7 @@ import '../parser/parser_service.dart';
 import '../store/database.dart';
 import 'export_button.dart';
 import 'focus.dart';
+import 'theme.dart';
 import 'header.dart';
 import 'trends.dart';
 
@@ -172,13 +173,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
         children: wide
             ? [
                 header,
-                const SizedBox(height: 16),
+                const SizedBox(height: Gap.inner),
                 IntrinsicHeight(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(child: trends),
-                      const SizedBox(width: 16),
+                      const SizedBox(width: Gap.inner),
                       Expanded(child: focus),
                     ],
                   ),
@@ -186,9 +187,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ]
             : [
                 header,
-                const SizedBox(height: 16),
+                const SizedBox(height: Gap.inner),
                 trends,
-                const SizedBox(height: 16),
+                const SizedBox(height: Gap.inner),
                 focus,
               ],
       );
@@ -231,7 +232,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             'parsed. There are three steps, and they only need doing in '
             'order the first time:',
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: Gap.inner),
           const _Step(1, 'Sign in',
               'Opens StudyGo\'s own login page. The app never sees the '
               'password — it reads the session afterwards.'),

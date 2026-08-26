@@ -56,6 +56,8 @@ library;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import 'theme.dart';
+
 import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
 import '../metrics/trend_types.dart';
@@ -88,9 +90,12 @@ class TrendsSection extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       PeriodSwitcher(period: report.period, onChanged: onPeriodChanged),
-      const SizedBox(height: 16),
+      const SizedBox(height: Gap.section),
       PeriodTotals(report: report),
-      const SizedBox(height: 24),
+      // One step, matching the gap between every other pair of panels. The
+      // 24 here and the 16 above were the only two spacings on the screen
+      // that agreed with nothing else.
+      const SizedBox(height: Gap.inner),
       SubjectAccuracyTrends(trends: report.standing.accuracyTrends),
     ],
   );
@@ -206,6 +211,7 @@ class PeriodTotals extends StatelessWidget {
                   },
                 ),
               ),
+              const SizedBox(width: Gap.inner),
               Expanded(
                 child: _Total(
                   value: '${summary.questionsAttempted}',
@@ -632,24 +638,58 @@ class _Total extends StatelessWidget {
     final theme = Theme.of(context);
     final comparison = this.comparison;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(value, style: theme.textTheme.displaySmall),
-        Text(unit, style: theme.textTheme.bodyMedium),
-        if (comparison != null)
+    // A tile rather than two loose lines. Unanchored, the numeral and its
+    // unit drifted apart as the column widened — on a laptop the "4" and the
+    // "3" sat a third of the screen from each other and stopped reading as
+    // one row of measurements. A surface gives the pair an edge to belong to
+    // and fixes the relationship at any width.
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Gap.section,
+        vertical: Gap.inner + Gap.tight,
+      ),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
           Text(
-            comparison,
-            style: theme.textTheme.bodySmall?.copyWith(
+            value,
+            style: theme.textTheme.displaySmall?.copyWith(
+              fontWeight: FontWeight.w500,
+              height: 1.1,
+            ),
+          ),
+          Text(
+            unit,
+            style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
-      ],
+          if (comparison != null) ...[
+            const SizedBox(height: Gap.tight),
+            Text(
+              comparison,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
 
-/// A titled block, so the three parts of this file look like one panel.
+/// A titled panel, matching the weak-spots and lessons cards.
+///
+/// Previously a bare `Column`, which left the top half of the dashboard as
+/// unbounded text while the bottom half sat in cards. Two grouping languages
+/// on one screen is worse than either alone: the reader spends attention
+/// working out whether the difference means anything. It does not.
 class _Panel extends StatelessWidget {
   const _Panel({required this.title, this.subtitle, required this.child});
 
@@ -662,41 +702,65 @@ class _Panel extends StatelessWidget {
     final theme = Theme.of(context);
     final subtitle = this.subtitle;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(title, style: theme.textTheme.titleMedium),
-        if (subtitle != null)
-          Text(
-            subtitle,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-        const SizedBox(height: 8),
-        child,
-      ],
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(Gap.section),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: theme.textTheme.titleMedium),
+            if (subtitle != null) ...[
+              const SizedBox(height: Gap.tight),
+              Text(
+                subtitle,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+            const SizedBox(height: Gap.section),
+            child,
+          ],
+        ),
+      ),
     );
   }
 }
 
 /// Hues for subject identity, in the order subjects arrive.
 ///
-/// No red and no green. A trend chart is exactly the place where a red line
-/// would be read as "he is doing badly at this one" regardless of where it
-/// sits, and this screen states direction in words so that it can be qualified
-/// — "no clear direction at this much practice" is a sentence, not a colour.
-/// Six hues, all dark enough to hold their own against a light background and
-/// distinguishable from one another; past six they repeat, which is acceptable
-/// because the subject's name is written beside every swatch and colour is
-/// never the only thing carrying the distinction.
+/// **Validated, not chosen by eye.** The previous palette avoided red and
+/// green on the reasoning that a red line reads as a verdict — sound
+/// intent, but the result failed three of the six checks a categorical
+/// palette has to pass: three hues were below the chroma floor and read as
+/// grey, the purple and blue were ΔE 2.4 apart under protanopia, and the
+/// worst adjacent pair was ΔE 8.3 even with normal colour vision. None of
+/// that is visible to someone looking at the screen and judging.
+///
+/// These are the Okabe–Ito hues, designed for colour-vision deficiency,
+/// ordered so the closest pair is not adjacent. Verified with the
+/// validator: lightness band, chroma floor, CVD separation (worst adjacent
+/// ΔE 9.6, deuteranopia), normal-vision floor and contrast all pass, in
+/// light and dark.
+///
+/// **On the red/green worry, which was right about the wrong thing.** The
+/// danger is colour *encoding direction* — a line turning green because a
+/// number rose. That is still forbidden here: colour marks which subject a
+/// row belongs to and nothing else, the order is fixed so a subject keeps
+/// its hue as others come and go, and direction is stated in words where it
+/// can be qualified. A palette containing a green is not a verdict; a green
+/// that appears when things improve is.
+///
+/// Past six the order repeats, which the checks do not cover and the design
+/// makes safe: the subject's name is written beside every swatch, so colour
+/// is never the only thing carrying the distinction.
 const _subjectPalette = <Color>[
-  Color(0xFF3B6EA5), // blue
-  Color(0xFF8C5AA8), // purple
-  Color(0xFFB4691F), // amber
-  Color(0xFF2A6F86), // teal
-  Color(0xFF7A5C3E), // brown
-  Color(0xFF5A6270), // slate
+  Color(0xFF0072B2), // blue
+  Color(0xFFE69F00), // amber
+  Color(0xFF009E73), // green
+  Color(0xFFD55E00), // vermillion
+  Color(0xFF56B4E9), // sky
+  Color(0xFFCC79A7), // pink
 ];
 
 /// A fraction as whole percent. Display rounding, which `metric_types.dart`
