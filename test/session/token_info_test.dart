@@ -128,4 +128,101 @@ void main() {
       expect(TokenInfo.unknown.describeAt(now), 'session state unknown');
     });
   });
+
+  group('describeShapeAt', () {
+    final expiry = DateTime.utc(2026, 9, 3, 22, 8, 25);
+
+    test('reports the whole shape of a real-shaped token', () {
+      // The line the debug shell prints. Claim names in sorted order, the
+      // algorithm, and the expiry with a verdict — the four things that
+      // answer "is this 401 really just an expiry?".
+      expect(
+        TokenInfo.parse(realShapedToken(expiry)).describeShapeAt(now),
+        allOf(
+          contains('chars'),
+          contains('JWT alg=HS256'),
+          contains(
+            'claims=[can_access_admin_frontend, exp, refresh_token, user]',
+          ),
+          contains('exp=2026-09-03T22:08:25.000Z valid'),
+        ),
+      );
+    });
+
+    test('never contains any part of the token', () {
+      final raw = realShapedToken(expiry);
+      final described = TokenInfo.parse(raw).describeShapeAt(now);
+      for (final segment in raw.split('.')) {
+        expect(described, isNot(contains(segment)));
+      }
+      // Nor any claim value. `189369520` is the captured `user`.
+      expect(described, isNot(contains('189369520')));
+      expect(described, isNot(contains('opaque')));
+    });
+
+    test('says EXPIRED rather than leaving the reader to subtract', () {
+      final dead = realShapedToken(now.subtract(const Duration(days: 2)));
+      expect(TokenInfo.parse(dead).describeShapeAt(now), contains('EXPIRED'));
+      expect(
+        TokenInfo.parse(realShapedToken(expiry)).describeShapeAt(now),
+        isNot(contains('EXPIRED')),
+      );
+    });
+
+    test('a JWT without an exp claim says so', () {
+      expect(
+        TokenInfo.parse(jwt({'user': 1})).describeShapeAt(now),
+        contains('no exp claim'),
+      );
+    });
+
+    test('an opaque token reports how far parsing got', () {
+      expect(
+        TokenInfo.parse('deadbeefcafe').describeShapeAt(now),
+        allOf(contains('12 chars'), contains('1 dot-segment(s), not a JWT')),
+      );
+    });
+
+    test('a JSON body where a token was expected is named as one', () {
+      // The 401 that started this: StudyGo answered with a JSON error body
+      // and the shell needs to say that rather than "not a JWT".
+      expect(
+        TokenInfo.parse('{"error":"invalid_token"}').describeShapeAt(now),
+        contains('looks like JSON'),
+      );
+    });
+
+    test('three segments that do not decode are told apart from two', () {
+      expect(
+        TokenInfo.parse('not.valid.jwt').describeShapeAt(now),
+        contains('3 segments but not decodable'),
+      );
+    });
+
+    test('encoding peeled off the token is reported, not hidden', () {
+      final raw = realShapedToken(expiry);
+      final wrapped = Uri.encodeComponent('"$raw"');
+      final described = TokenInfo.parse(wrapped).describeShapeAt(now);
+      expect(described, contains('percent-encoded'));
+      expect(described, contains('quoted'));
+      expect(described, contains('JWT alg=HS256'));
+    });
+
+    test('the shell and the app reach the same verdict', () {
+      // The reason this moved out of `main.dart`. The shell's own copy kept
+      // going with the undecoded string after a percent-decode failure, so
+      // it could describe a live JWT while `parse` had returned unknown and
+      // the app was reporting "session state unknown".
+      const undecodable = '%zz';
+      final info = TokenInfo.parse(undecodable);
+      expect(info.isJwt, isFalse);
+      expect(info.describeShapeAt(now), contains('percent-decode failed'));
+      expect(info.describeShapeAt(now), isNot(contains('JWT alg=')));
+    });
+
+    test('an absent token describes as nothing at all', () {
+      expect(TokenInfo.unknown.describeShapeAt(now), isEmpty);
+      expect(TokenInfo.parse(null).describeShapeAt(now), isEmpty);
+    });
+  });
 }

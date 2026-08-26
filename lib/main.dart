@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' as drift;
@@ -16,6 +15,7 @@ import 'parser/parser_service.dart';
 import 'session/login_page.dart';
 import 'session/session_cookies.dart';
 import 'session/session_store.dart';
+import 'session/token_info.dart';
 import 'store/database.dart';
 import 'store/database_file.dart';
 import 'sync/sync_service.dart';
@@ -267,70 +267,18 @@ class _HomePageState extends State<HomePage> {
 
   /// Describes the captured token without ever revealing it.
   ///
-  /// A HAR of six live calls showed StudyGo's own client sending a 244-char
-  /// HS256 JWT whose claims are user, exp, refresh_token and
-  /// can_access_admin_frontend, and the captured cookie holds that same token
-  /// (confirmed: 244 chars, `eyJh`, three segments). Claim *names* and `exp`
-  /// are printed because they identify the token's kind and liveness — most
-  /// usefully whether a 401 is really just an expiry. No claim value ever is.
+  /// Absent and empty are told apart here rather than in [TokenInfo], because
+  /// that difference is about the session store and not about the token: no
+  /// cookie at all and a cookie holding an empty string are different bugs.
+  /// Everything past that is [TokenInfo]'s one parse — see
+  /// [TokenInfo.describeShapeAt] for why the shell stopped reading the JWT
+  /// itself.
   String _describeToken() {
     final captured = _session?.values[StudyGoClient.authCookieName];
     if (captured == null) return 'auth token: ABSENT';
     if (captured.isEmpty) return 'auth token: present but EMPTY';
-    // Non-nullable local: the reassignments below would defeat promotion.
-    var token = captured;
-
-    final notes = <String>['${token.length} chars'];
-    if (token.contains('%')) {
-      notes.add('percent-encoded');
-      try {
-        token = Uri.decodeComponent(token);
-        notes.add('decoded to ${token.length}');
-      } on ArgumentError {
-        notes.add('(decode failed)');
-      }
-    }
-    if (token.startsWith('"') && token.endsWith('"') && token.length > 1) {
-      notes.add('quoted');
-      token = token.substring(1, token.length - 1);
-    }
-
-    final parts = token.split('.');
-    if (parts.length != 3) {
-      notes.add('${parts.length} dot-segment(s), not a JWT');
-      if (token.startsWith('{')) notes.add('looks like JSON');
-      return 'auth token: ${notes.join(', ')}';
-    }
-
-    Map<String, dynamic>? decode(String segment) {
-      try {
-        final norm = base64Url.normalize(segment);
-        final json = utf8.decode(base64Url.decode(norm));
-        return jsonDecode(json) as Map<String, dynamic>;
-      } catch (_) {
-        return null;
-      }
-    }
-
-    final header = decode(parts[0]);
-    final payload = decode(parts[1]);
-    if (header == null || payload == null) {
-      return 'auth token: ${notes.join(', ')}, 3 segments but not decodable';
-    }
-
-    notes.add('JWT alg=${header['alg']}');
-    final claims = payload.keys.toList()..sort();
-    notes.add('claims=[${claims.join(', ')}]');
-
-    final exp = payload['exp'];
-    if (exp is int) {
-      final when = DateTime.fromMillisecondsSinceEpoch(exp * 1000, isUtc: true);
-      final expired = when.isBefore(DateTime.now().toUtc());
-      notes.add('exp=${when.toIso8601String()} ${expired ? 'EXPIRED' : 'valid'}');
-    } else {
-      notes.add('no exp claim');
-    }
-    return 'auth token: ${notes.join(', ')}';
+    return 'auth token: '
+        '${TokenInfo.parse(captured).describeShapeAt(DateTime.now())}';
   }
 
   @override
