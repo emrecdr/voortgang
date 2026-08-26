@@ -345,9 +345,10 @@ class SubjectAccuracyTrends extends StatelessWidget {
     // A colour per subject, assigned before the chartable ones are separated
     // out so that a row's swatch and its line are the same hue whether or not
     // the subjects between them could be plotted.
+    final palette = _subjectPaletteFor(theme.brightness);
     final colours = <int, Color>{
       for (var i = 0; i < trends.length; i++)
-        trends[i].subjectId: _subjectPalette[i % _subjectPalette.length],
+        trends[i].subjectId: palette[i % palette.length],
     };
 
     final bars = <LineChartBarData>[
@@ -800,7 +801,7 @@ class _Panel extends StatelessWidget {
 /// Past six the order repeats, which the checks do not cover and the design
 /// makes safe: the subject's name is written beside every swatch, so colour
 /// is never the only thing carrying the distinction.
-const _subjectPalette = <Color>[
+const _subjectPaletteLight = <Color>[
   Color(0xFF0072B2), // blue
   Color(0xFFE69F00), // amber
   Color(0xFF009E73), // green
@@ -808,6 +809,34 @@ const _subjectPalette = <Color>[
   Color(0xFF56B4E9), // sky
   Color(0xFFCC79A7), // pink
 ];
+
+/// The same hues, re-stepped for a dark surface.
+///
+/// **Not the light palette flipped or dimmed.** Run against `#1a1a19`, three
+/// of the light steps sit above the dark lightness band — amber at 0.753,
+/// sky at 0.735, pink at 0.679, where the band tops out at 0.67 — and glare
+/// off a dark ground. These are the same hues stepped down until all six land
+/// inside the band, then re-validated: CVD separation, normal-vision floor
+/// and contrast all pass against the dark surface, worst adjacent ΔE 8.9
+/// under protanopia.
+///
+/// Blue, green and vermillion are unchanged because they already passed; only
+/// the three that failed moved. Re-stepping a hue that was fine would drift
+/// the two palettes apart for no reason.
+const _subjectPaletteDark = <Color>[
+  Color(0xFF0072B2), // blue, unchanged
+  Color(0xFFC08400), // amber, stepped down from E69F00
+  Color(0xFF009E73), // green, unchanged
+  Color(0xFFD55E00), // vermillion, unchanged
+  Color(0xFF3D9AD1), // sky, stepped down from 56B4E9
+  Color(0xFFB86A93), // pink, stepped down from CC79A7
+];
+
+/// The palette for [brightness].
+List<Color> _subjectPaletteFor(Brightness brightness) =>
+    brightness == Brightness.dark
+        ? _subjectPaletteDark
+        : _subjectPaletteLight;
 
 /// A fraction as whole percent. Display rounding, which `metric_types.dart`
 /// and `trend_types.dart` both decline to do and leave to this layer.

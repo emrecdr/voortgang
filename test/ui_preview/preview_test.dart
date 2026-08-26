@@ -87,14 +87,15 @@ void main() {
     WidgetTester tester,
     String name,
     Size size,
-    Widget child,
-  ) async {
+    Widget child, {
+    ThemeData? theme,
+  }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(MaterialApp(
-      theme: AppTheme.light(),
+      theme: theme ?? AppTheme.light(),
       home: Scaffold(
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -128,6 +129,29 @@ void main() {
         FocusPanel(standing: daily.standing),
       ],
     ));
+  });
+
+  testWidgets('phone width, dark', (tester) async {
+    // Dark mode was defined and never looked at. A theme that is only ever
+    // rendered light is a theme with an untested half.
+    final all = events();
+    final daily = engine.dailyReport(all, observedAt,
+        day: CalendarDay(2026, 8, 23));
+    await shoot(tester, 'phone_dark', const Size(780, 2400), Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DashboardHeader(
+          report: daily,
+          freshness: SyncFreshness.observed(
+              newest: observedAt.subtract(const Duration(hours: 3)),
+              reference: observedAt),
+        ),
+        const SizedBox(height: 8),
+        TrendsSection(report: daily, onPeriodChanged: (_) {}),
+        const SizedBox(height: 8),
+        FocusPanel(standing: daily.standing),
+      ],
+    ), theme: AppTheme.dark());
   });
 
   testWidgets('laptop width', (tester) async {
