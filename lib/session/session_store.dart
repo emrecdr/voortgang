@@ -45,7 +45,21 @@ class SecureSessionStore implements SessionStore {
   /// | false       | data-protection   | -34018 |
   /// | false       | legacy            | PASS   |
   ///
-  /// Both conditions are required. The data-protection keychain needs an
+  /// **Amended 2026-08-26.** That matrix was measured in Debug. A *Release*
+  /// build — ad-hoc signed, with `app-sandbox` genuinely embedded and
+  /// verified via `codesign -d --entitlements` — passes the same probe
+  /// reproducibly on macOS 26.5.1. So the `app-sandbox: true` rows above do
+  /// not generalise to the shipped configuration, and the mechanism for the
+  /// difference is not established; what is established is that the Release
+  /// build persists a session, which is what shipping depends on.
+  ///
+  /// The legacy-keychain half of the finding still stands and is still
+  /// applied below. Treat a future move to a real Developer ID signature as
+  /// an untested configuration: proper signing enforces the sandbox
+  /// differently from ad-hoc, and this probe should be re-run before
+  /// assuming it survives.
+  ///
+  /// Both conditions were believed required. The data-protection keychain needs an
   /// `application-identifier` entitlement, and the sandbox needs a keychain
   /// access group — both of which require a real Apple Development Team. An
   /// ad-hoc-signed local build reports `TeamIdentifier=not set` and can
