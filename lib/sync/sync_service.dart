@@ -159,6 +159,11 @@ class SyncService {
     final items = _readRecentItems(recentItems.body, draft);
     final bookmarks = await _topicStates.lastTouchedByTopic();
 
+    // Topic ids named by a response but absent from the recent list. Filled
+    // as the traversal goes and drained afterwards, so a parent named by the
+    // last topic is still reached.
+    final discovered = <int>{};
+
     // Steps 3 and 4.
     for (final item in items) {
       final bookmark = bookmarks[item.topicId];
@@ -184,6 +189,17 @@ class SyncService {
         if (!await _syncExercise(exerciseId, draft)) complete = false;
       }
 
+      // Topics this one names as its parents. Following them is how the
+      // traversal reaches practice `recent_items` never mentions — its first
+      // page is 20 of 105 and the parameter for the rest has never been
+      // observed, so without this the record stops at whatever is recent.
+      //
+      // This is link-following, not enumeration. The id came out of StudyGo's
+      // own response and `topics/{id}` is an endpoint their client calls;
+      // nothing here invents an address, which is the line spec §3.2 draws.
+      // Guessing `?page=2` would cross it. This does not.
+      discovered.addAll(_readParentTopicIds(topic.body));
+
       // Bookmarked only when everything under the topic landed too. Writing it
       // after a failed exercise would strand that exercise until `last_touched`
       // moved again — and for a topic the student has finished with, that may
@@ -197,6 +213,68 @@ class SyncService {
       } else {
         draft.incomplete = true;
       }
+    }
+
+    await _followDiscovered(discovered, items, draft);
+  }
+
+  /// Fetches topics the responses named but the recent list did not.
+  ///
+  /// Deliberately shallower than the main loop: it takes the topic detail,
+  /// which carries `last_practiced_at`, `correctness_percentage` and the
+  /// exercise ids, and it follows the exercises — but it does not recurse
+  /// into *their* parents. One hop keeps the work bounded and predictable,
+  /// and a second hop would be discovering topics two removes from anything
+  /// the child has touched recently.
+  ///
+  /// No bookmark is written. A discovered topic has no `last_touched` to
+  /// bookmark against — that number only exists in `recent_items` — so the
+  /// next run would have nothing to compare and would refetch it. The
+  /// already-stored check on its exercises is what keeps that cheap.
+  Future<void> _followDiscovered(
+    Set<int> discovered,
+    List<_RecentTopic> alreadyWalked,
+    _ReportDraft draft,
+  ) async {
+    final walked = {for (final item in alreadyWalked) item.topicId};
+    for (final topicId in discovered) {
+      if (walked.contains(topicId)) continue;
+
+      final url = _client.urlFor(Endpoints.topic(topicId)).toString();
+      if (await _snapshots.hasSuccessfulObservationOf(url)) {
+        draft.skipped++;
+        continue;
+      }
+
+      final topic = await _fetchAndRecord(Endpoints.topic(topicId), draft);
+      if (topic == null) continue;
+      draft.topicsFetched++;
+      draft.topicsDiscovered++;
+
+      for (final exerciseId in _readExerciseIds(topic.body, draft)) {
+        await _syncExercise(exerciseId, draft);
+      }
+    }
+  }
+
+  /// The `parent_topics[].id` values in a topic-detail body.
+  ///
+  /// Reads nothing else and fails silently on a shape it does not recognise.
+  /// A discovery pass that aborted a sync because one topic listed its
+  /// parents oddly would trade data it has for data it might have got.
+  Set<int> _readParentTopicIds(String body) {
+    try {
+      final topic = (jsonDecode(body) as Map<String, dynamic>)['topic'];
+      if (topic is! Map<String, dynamic>) return const {};
+      final parents = topic['parent_topics'];
+      if (parents is! List) return const {};
+      return {
+        for (final parent in parents)
+          if (parent is Map<String, dynamic> && parent['id'] is int)
+            parent['id'] as int,
+      };
+    } catch (_) {
+      return const {};
     }
   }
 
@@ -459,6 +537,13 @@ class _ReportDraft {
   int skipped = 0;
   int topicsFetched = 0;
   int topicsSkipped = 0;
+
+  /// Of [topicsFetched], how many were reached by following an id a response
+  /// named rather than by reading the recent list. Worth counting separately:
+  /// it is the number that says how much of the record exists only because
+  /// the traversal follows links, which matters while `recent_items`
+  /// pagination is unavailable.
+  int topicsDiscovered = 0;
   int exercisesFetched = 0;
   int exercisesSkipped = 0;
   int nonTopicItems = 0;
@@ -495,6 +580,7 @@ class _ReportDraft {
         recentItemsReceived: recentItemsReceived,
         recentItemsTotal: recentItemsTotal,
         topicsFetched: topicsFetched,
+        topicsDiscovered: topicsDiscovered,
         topicsSkipped: topicsSkipped,
         exercisesFetched: exercisesFetched,
         exercisesSkipped: exercisesSkipped,

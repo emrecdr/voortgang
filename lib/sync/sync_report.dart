@@ -91,6 +91,10 @@ class SyncReport {
   /// because nothing was known about them yet).
   final int topicsFetched;
 
+  /// Of [topicsFetched], how many were reached by following an id a response
+  /// named rather than from the recent list.
+  final int topicsDiscovered;
+
   /// Topics left alone because `last_touched` matched the stored bookmark.
   final int topicsSkipped;
 
@@ -126,6 +130,7 @@ class SyncReport {
     required this.recentItemsReceived,
     required this.recentItemsTotal,
     required this.topicsFetched,
+    this.topicsDiscovered = 0,
     required this.topicsSkipped,
     required this.exercisesFetched,
     required this.exercisesSkipped,

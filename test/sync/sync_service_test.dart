@@ -67,10 +67,25 @@ String recentItemsBody(
   });
 }
 
-String topicBody(int id, List<int> exerciseIds) => jsonEncode({
+String topicBody(
+  int id,
+  List<int> exerciseIds, {
+  List<int> parentTopicIds = const [],
+}) =>
+    jsonEncode({
       'topic': {
         'id': id,
         'title': 'Topic $id',
+        if (parentTopicIds.isNotEmpty)
+          'parent_topics': [
+            for (final parentId in parentTopicIds)
+              {
+                'id': parentId,
+                'title': 'Topic $parentId',
+                'last_practiced_at': '2026-08-23T15:57:00.000Z',
+                'correctness_percentage': 100,
+              },
+          ],
         'exercises': [
           for (final exerciseId in exerciseIds)
             {'id': exerciseId, 'finished_at': '2026-08-23T15:59:20.000Z'},
@@ -600,4 +615,97 @@ void main() {
       expect(report.toString(), isNot(contains('tok-fake')));
     });
   });
+
+  group('following topics the responses name', () {
+    // recent_items returns 20 of 105 and the parameter for the rest has never
+    // been observed. Following the ids other responses hand us is how the
+    // record reaches practice the recent list never mentions — and it invents
+    // no address, which is the line that separates it from enumeration.
+
+    test('fetches a parent topic the recent list never mentioned', () async {
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [], parentTopicIds: [1618]));
+      api.serve(Endpoints.topic(1618), topicBody(1618, []));
+
+      final report = await buildService().sync();
+
+      expect(api.requests, contains(Endpoints.topic(1618)));
+      expect(report.topicsDiscovered, 1);
+    });
+
+    test('does not recurse into the parents of a discovered topic', () async {
+      // One hop, deliberately. A second would be discovering topics two
+      // removes from anything he has touched recently.
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [], parentTopicIds: [1618]));
+      api.serve(Endpoints.topic(1618), topicBody(1618, [], parentTopicIds: [1616]));
+      api.serve(Endpoints.topic(1616), topicBody(1616, []));
+
+      await buildService().sync();
+
+      expect(api.requests, isNot(contains(Endpoints.topic(1616))));
+    });
+
+    test('does not re-fetch a topic the recent list already walked', () async {
+      api.serve(Endpoints.recentItems,
+          recentItemsBody({1620: 1787501163, 1618: 1787501000}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [], parentTopicIds: [1618]));
+      api.serve(Endpoints.topic(1618), topicBody(1618, []));
+
+      await buildService().sync();
+
+      expect(
+        api.requests.where((p) => p == Endpoints.topic(1618)).length,
+        1,
+        reason: 'walked once from the recent list, not again as a parent',
+      );
+    });
+
+    test('does not re-fetch a discovered topic already in the store', () async {
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [], parentTopicIds: [1618]));
+      api.serve(Endpoints.topic(1618), topicBody(1618, []));
+
+      await buildService().sync();
+      final firstRun = api.requests.length;
+      await buildService().sync();
+
+      expect(
+        api.requests.length - firstRun,
+        lessThan(firstRun),
+        reason: 'the second run should not redo the discovery',
+      );
+    });
+
+    test('follows the exercises of a discovered topic', () async {
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [], parentTopicIds: [1618]));
+      api.serve(Endpoints.topic(1618), topicBody(1618, [777]));
+      api.serve(Endpoints.exerciseResults(777), '{"exercise":{}}');
+      api.serve(Endpoints.exerciseQuestions(777), '{"questions":[]}');
+
+      await buildService().sync();
+
+      expect(api.requests, contains(Endpoints.exerciseResults(777)));
+      expect(api.requests, contains(Endpoints.exerciseQuestions(777)));
+    });
+
+    test('a topic body with odd parents does not abort the sync', () async {
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serve(Endpoints.topic(1620), jsonEncode({
+        'topic': {
+          'id': 1620,
+          'title': 'Topic 1620',
+          'exercises': [],
+          'parent_topics': 'not a list at all',
+        },
+      }));
+
+      final report = await buildService().sync();
+
+      expect(report.sessionExpired, isFalse);
+      expect(report.topicsFetched, 1);
+    });
+  });
+
 }
