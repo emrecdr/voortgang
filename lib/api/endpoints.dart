@@ -19,10 +19,17 @@
 /// belong to work the account actually did; a later 404 on those means the
 /// item expired, not that the shape is wrong.
 ///
-/// Observation is necessary but not sufficient. `subjects/suggested_subjects`
-/// and `topics/{id}/qna_questions` were both seen in the same capture and are
-/// deliberately absent: the first is unrelated to progress, and the second
-/// returns an empty array for this account. Nothing sync needs is missing.
+/// Observation is necessary but not sufficient. `topics/{id}/qna_questions`
+/// was seen in the same capture and is deliberately unused by sync: it
+/// returns an empty array for this account.
+///
+/// **`/api/v3/send_event` was observed and must never be called.** It is
+/// telemetry — a write, not a read. Every other entry here asks StudyGo a
+/// question; that one would tell it something, on the account holder's
+/// behalf, about activity that did not happen. Observation makes an endpoint
+/// *callable* only when calling it is a read. This is the one place that
+/// distinction is recorded, so it is not rediscovered by someone noticing an
+/// unused observation and helpfully wiring it up.
 ///
 /// These are paths, not URLs. `StudyGoClient.fetch` joins them to the base
 /// URL and records the full URL on the resulting `RawResponse`.
@@ -88,4 +95,46 @@ class Endpoints {
   /// HAR-observed.
   static String exerciseQuestions(int id) =>
       '/api/v3/public/exercises/$id/questions';
+
+  // ---------------------------------------------------------------------
+  // Observed 2026-08-26, not yet used by sync.
+  //
+  // These came out of a browse session with the endpoint observer running.
+  // They are listed because several of them plausibly hold the practice the
+  // streak gap is made of: StudyGo counts 13 consecutive days where the
+  // exercise endpoints show 3, and the difference has always been "word
+  // lists, quizzes and live battles this app cannot see". If that practice is
+  // reachable, it is reachable through paths like these.
+  //
+  // Their response shapes are unknown, so nothing parses them yet. They are
+  // here to be *probed from the debug shell*, which is how every other
+  // endpoint in this file graduated from observed to understood.
+  // ---------------------------------------------------------------------
+
+  /// Word-list folders. A likely home for the practice exercises never show.
+  static const folders = '/api/v3/folders';
+
+  /// Items the account added itself, rather than from a school book.
+  ///
+  /// Observed as `added_items?item_type`, so the parameter name is known and
+  /// its values are not. Sent without it: the unfiltered call should return
+  /// at least as much as any filtered one.
+  static const addedItems = '/api/v3/get_user_data/added_items';
+
+  /// Items StudyGo considers practiceable, most recently created first.
+  static const practiceableItemsCreated = '/api/v3/practiceable_items/created';
+
+  /// The subjects StudyGo suggests. Not progress data, but it names subject
+  /// ids, which [subject] needs.
+  static const suggestedSubjects = '/api/v3/subjects/suggested_subjects';
+
+  /// One subject in full. Observed for ids 22 and 28.
+  static String subject(int id) => '/api/v3/public/subjects/$id';
+
+  /// One quiz the account took. Observed for id 683160.
+  ///
+  /// The most promising of these: a quiz is practice, it is not an exercise,
+  /// and it is exactly the kind of thing the streak counts and this app does
+  /// not.
+  static String userQuiz(int id) => '/api/v3/user_quizzes/$id';
 }

@@ -500,15 +500,83 @@ void main() {
         'reaches', (tester) async {
       await pump(tester, FocusPanel(standing: standing()));
 
-      expect(find.text('No lessons scheduled.'), findsOneWidget);
+      expect(find.text('Nothing booked.'), findsOneWidget);
       expect(
-        find.text(
-          'The last sync found nothing booked or recommended after '
-          'now.',
-        ),
+        find.text('The last sync found no lesson signed up for after now.'),
         findsOneWidget,
       );
       expect(find.byType(UpcomingLessonTile), findsNothing);
+
+      // No empty recommendations panel. "Nothing recommended" answers no
+      // question a parent has, where "nothing booked" answers a real one.
+      expect(find.text('Recommended, not booked'), findsNothing);
+    });
+
+    testWidgets('booked and recommended are separate panels, booked first', (
+      tester,
+    ) async {
+      // The two are different facts. A parent scanning for "where does he
+      // have to be on Thursday" should not be reading past lessons nobody
+      // has signed up for.
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            upcoming: [
+              lesson(
+                lessonId: 7,
+                title: 'Planten en dieren',
+                startsAt: DateTime.utc(2026, 8, 26, 15),
+                daysUntil: 1,
+                scheduledLessonId: 6362,
+              ),
+              lesson(
+                lessonId: 384,
+                title: 'Leren leren',
+                subject: 'Slim leren',
+                startsAt: DateTime.utc(2026, 8, 27, 16),
+                daysUntil: 2,
+                isPlanned: false,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('Booked lessons'), findsOneWidget);
+      expect(find.text('Recommended, not booked'), findsOneWidget);
+      expect(find.text('Planten en dieren'), findsOneWidget);
+      expect(find.text('Leren leren'), findsOneWidget);
+
+      // Booked sits above recommended, whatever order the engine handed them
+      // over in — the obligation comes first.
+      final booked = tester.getTopLeft(find.text('Booked lessons')).dy;
+      final suggested =
+          tester.getTopLeft(find.text('Recommended, not booked')).dy;
+      expect(booked, lessThan(suggested));
+    });
+
+    testWidgets('a booked lesson is not filed under recommendations', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            upcoming: [
+              lesson(
+                lessonId: 7,
+                title: 'Planten en dieren',
+                startsAt: DateTime.utc(2026, 8, 26, 15),
+                daysUntil: 1,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('Booked lessons'), findsOneWidget);
+      expect(find.text('Recommended, not booked'), findsNothing);
     });
 
     testWidgets('renders several, soonest first, each with its days-until', (

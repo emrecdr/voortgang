@@ -273,30 +273,71 @@ class UpcomingLessonsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _SectionCard(
-      // A diary entry, because that is literally what these are.
-      icon: Icons.event_outlined,
-      title: 'Upcoming lessons',
-      subtitle: 'What StudyGo has on the calendar from now on.',
-      emptyHeadline: lessons.isEmpty ? 'No lessons scheduled.' : null,
-      // Names the reach of the claim rather than making a bare one: the app
-      // only knows about lessons a sync fetched, so "nothing scheduled" is a
-      // statement about the last sync and should read as one.
-      emptyDetail:
-          'The last sync found nothing booked or recommended after '
-          'now.',
-      shownOf: lessons.length > limit
-          ? 'Showing the $limit soonest of ${lessons.length}.'
-          : null,
+    // Booked and recommended are different facts and were sharing a list,
+    // with the difference carried by a line of small print under the
+    // recommendations. A parent scanning for "where does he have to be on
+    // Thursday" was reading past lessons nobody has signed up for.
+    //
+    // `isPlanned` already told the two apart — it comes from StudyGo's own
+    // `planned_lessons` versus `recommended_lessons` — so this is a
+    // presentation fix, not new data. Booked first, because it is the half
+    // with an obligation attached.
+    final booked = lessons.where((l) => l.isPlanned).toList();
+    final suggested = lessons.where((l) => !l.isPlanned).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final lesson in lessons.take(limit))
-          UpcomingLessonTile(
-            key: ValueKey(
-              'upcoming-${lesson.lessonId}-${lesson.scheduledLessonId}',
-            ),
-            lesson: lesson,
-            referenceDay: referenceDay,
+        _SectionCard(
+          // A diary entry, because that is literally what these are.
+          icon: Icons.event_available_outlined,
+          title: 'Booked lessons',
+          subtitle: 'Signed up for. These are commitments.',
+          emptyHeadline: booked.isEmpty ? 'Nothing booked.' : null,
+          // Names the reach of the claim rather than making a bare one: the
+          // app only knows about lessons a sync fetched, so "nothing booked"
+          // is a statement about the last sync and should read as one.
+          emptyDetail: 'The last sync found no lesson signed up for after now.',
+          shownOf: booked.length > limit
+              ? 'Showing the $limit soonest of ${booked.length}.'
+              : null,
+          children: [
+            for (final lesson in booked.take(limit))
+              UpcomingLessonTile(
+                key: ValueKey(
+                  'booked-${lesson.lessonId}-${lesson.scheduledLessonId}',
+                ),
+                lesson: lesson,
+                referenceDay: referenceDay,
+              ),
+          ],
+        ),
+        // Recommendations are only worth a panel when there are some. An
+        // empty "nothing recommended" says nothing a parent needs, where an
+        // empty "nothing booked" is genuinely the answer to a question.
+        if (suggested.isNotEmpty) ...[
+          const SizedBox(height: 8),
+          _SectionCard(
+            icon: Icons.event_outlined,
+            title: 'Recommended, not booked',
+            subtitle: 'StudyGo suggests these. Nobody has signed up.',
+            emptyHeadline: null,
+            emptyDetail: '',
+            shownOf: suggested.length > limit
+                ? 'Showing the $limit soonest of ${suggested.length}.'
+                : null,
+            children: [
+              for (final lesson in suggested.take(limit))
+                UpcomingLessonTile(
+                  key: ValueKey(
+                    'suggested-${lesson.lessonId}-${lesson.scheduledLessonId}',
+                  ),
+                  lesson: lesson,
+                  referenceDay: referenceDay,
+                ),
+            ],
           ),
+        ],
       ],
     );
   }
