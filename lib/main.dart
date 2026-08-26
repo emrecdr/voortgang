@@ -445,6 +445,20 @@ class _HomePageState extends State<HomePage> {
             '/api/v3/public/topics/1620?source=topic_detail',
             '/api/v3/public/exercises/409016402/questions',
             '/api/v3/public/topics/1620/qna_questions',
+            // Observed 2026-08-26 and not yet understood. These are here to
+            // be probed: several plausibly hold the practice that makes up
+            // the streak gap — StudyGo counts 13 consecutive days where the
+            // exercise endpoints show 3, and the difference has always been
+            // word lists and quizzes this app cannot see.
+            //
+            // `send_event` was observed in the same session and is
+            // deliberately absent: it is a write. See Endpoints.
+            '/api/v3/user_quizzes/683160',
+            '/api/v3/folders',
+            '/api/v3/get_user_data/added_items',
+            '/api/v3/practiceable_items/created',
+            '/api/v3/subjects/suggested_subjects',
+            '/api/v3/public/subjects/28',
           ])
             OutlinedButton(
                 onPressed: () {
