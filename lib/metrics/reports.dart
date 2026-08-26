@@ -209,18 +209,6 @@ final class PeriodChange<B> extends PeriodComparison<B> {
   int get questionsAttemptedDelta =>
       current.questionsAttempted - previous.questionsAttempted;
 
-  int get questionsCorrectDelta =>
-      current.questionsCorrect - previous.questionsCorrect;
-
-  int get questionsIncorrectDelta =>
-      current.questionsIncorrect - previous.questionsIncorrect;
-
-  int get topicsPractisedDelta =>
-      current.topicsPractised - previous.topicsPractised;
-
-  int get chaptersTouchedDelta =>
-      current.chaptersTouched - previous.chaptersTouched;
-
   /// The change in accuracy, in fraction points, or null when either period
   /// has no accuracy to speak of.
   ///
@@ -233,36 +221,6 @@ final class PeriodChange<B> extends PeriodComparison<B> {
     final before = previous.accuracy;
     return now == null || before == null ? null : now - before;
   }
-
-  /// Whether the previous period held no practice at all.
-  ///
-  /// The named form of the division that has no answer. Every relative change
-  /// below is null in this state, and this getter is what lets Phase 5 write
-  /// "18 minutes, up from none" instead of falling back to a percentage it
-  /// cannot compute or, worse, printing an infinity.
-  bool get startedFromNothing => !previous.practised;
-
-  /// Time spent as a fraction of the previous period's: 0.5 is half again as
-  /// long, -0.25 is a quarter shorter. Null when the previous period spent no
-  /// time at all.
-  double? get relativeTimeChange => _relative(
-    current.timeSpent.inSeconds,
-    previous.timeSpent.inSeconds,
-  );
-
-  /// Questions attempted as a fraction of the previous period's. Null when the
-  /// previous period attempted none.
-  double? get relativeQuestionsChange =>
-      _relative(current.questionsAttempted, previous.questionsAttempted);
-
-  /// `(now - before) / before`, or null when `before` is zero.
-  ///
-  /// The whole of the division-by-zero handling, in one place rather than
-  /// once per metric. Returning null is not a dodge: there is no percentage
-  /// increase from nothing, and every alternative — infinity, 100%, 0% — is a
-  /// number that would be printed and would be wrong.
-  static double? _relative(int now, int before) =>
-      before == 0 ? null : (now - before) / before;
 
   @override
   bool operator ==(Object other) =>

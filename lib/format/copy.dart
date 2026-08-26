@@ -24,10 +24,19 @@
 ///
 /// Layer 6, deliberately, and in its own directory rather than under
 /// `dashboard/`: `export/` is the other consumer and neither should import
-/// the other. Nothing here reads a clock, takes a locale, or knows what a
-/// report is — it turns values into words and stops.
+/// the other. Nothing here reads a clock or takes a locale, and nothing here
+/// *builds* a report — it names metrics value types ([CalendarDay],
+/// [BaselineGap]) only in order to turn them into words, and stops there.
+///
+/// That boundary is drawn where it is because the first version of this file
+/// drew it at "knows what a report is", and two more duplicated helpers
+/// survived the consolidation on the strength of it: [comparisonPhrase] and
+/// [noBaselineReason] existed byte-for-byte, doc comments included, in both
+/// `trends.dart` and `pdf_export.dart`. Taking a domain enum as an argument
+/// is not the same as depending on the engine that produces it.
 library;
 
+import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
 
 /// How much of a month name to write.
@@ -173,3 +182,40 @@ String minutesPhrase(Duration spent) {
   if (spent.inMinutes == 0) return 'under a minute';
   return plural(spent.inMinutes, 'minute');
 }
+
+/// "up from no minutes", "down from 12 questions", "the same as 4 questions".
+///
+/// [now] and [before] are the values *as they will be printed*, not the exact
+/// deltas the report carries — which is why this takes two numbers rather
+/// than a `PeriodChange`. Eighteen minutes thirty against eighteen minutes
+/// ten is a positive delta and renders as "18, up from 18", reading as a bug
+/// in the app rather than as rounding. The word and the numbers beside it
+/// have to agree on screen.
+String comparisonPhrase({
+  required int now,
+  required int before,
+  required String beforePhrase,
+}) {
+  if (now > before) return 'up from $beforePhrase';
+  if (now < before) return 'down from $beforePhrase';
+  return 'the same as $beforePhrase';
+}
+
+/// Why there is no comparison, in the parent's terms rather than the type's.
+///
+/// One sentence per [BaselineGap], because the three invite different actions:
+/// press Sync, come back later, or accept that the app was not watching yet.
+///
+/// [previousRange] names the period instead of leaving it at "no comparison
+/// available". `PeriodComparison` carries the previous period's days on the
+/// base class rather than only on `PeriodChange` for exactly this sentence.
+String noBaselineReason(BaselineGap gap, String previousRange) => switch (gap) {
+  BaselineGap.noRecord =>
+    'Nothing has been synced yet, so there is nothing to compare with.',
+  BaselineGap.stillRunning =>
+    '$previousRange has not happened yet, so there is nothing to compare '
+        'with.',
+  BaselineGap.recordBeginsLater =>
+    'This app has no record reaching back to $previousRange, so there is '
+        'nothing to compare with.',
+};

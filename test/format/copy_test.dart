@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studygo_tracker/format/copy.dart';
+import 'package:studygo_tracker/metrics/reports.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
 
 /// The phrasing four files used to own a copy of each.
@@ -129,6 +130,90 @@ void main() {
       expect(minutesPhrase(const Duration(seconds: 40)), 'under a minute');
       expect(minutesPhrase(const Duration(minutes: 1)), '1 minute');
       expect(minutesPhrase(const Duration(minutes: 18)), '18 minutes');
+    });
+  });
+
+  group('comparisonPhrase', () {
+    test('picks the word from the two numbers given', () {
+      expect(
+        comparisonPhrase(now: 18, before: 12, beforePhrase: '12 minutes'),
+        'up from 12 minutes',
+      );
+      expect(
+        comparisonPhrase(now: 4, before: 12, beforePhrase: '12 minutes'),
+        'down from 12 minutes',
+      );
+      expect(
+        comparisonPhrase(now: 12, before: 12, beforePhrase: '12 minutes'),
+        'the same as 12 minutes',
+      );
+    });
+
+    test('equal printed figures read as unchanged, whatever the exact delta', () {
+      // 18m30s against 18m10s is a positive delta but prints as 18 both
+      // sides. Passing the rounded minutes is what stops the page saying
+      // "18 minutes, up from 18 minutes", which reads as a bug rather than
+      // as rounding.
+      const now = Duration(minutes: 18, seconds: 30);
+      const before = Duration(minutes: 18, seconds: 10);
+      expect(now - before, greaterThan(Duration.zero));
+      expect(
+        comparisonPhrase(
+          now: now.inMinutes,
+          before: before.inMinutes,
+          beforePhrase: minutesPhrase(before),
+        ),
+        'the same as 18 minutes',
+      );
+    });
+
+    test('composes with minutesPhrase for a period with no practice', () {
+      expect(
+        comparisonPhrase(
+          now: 18,
+          before: 0,
+          beforePhrase: minutesPhrase(Duration.zero),
+        ),
+        'up from no minutes',
+      );
+    });
+  });
+
+  group('noBaselineReason', () {
+    test('every gap gets its own sentence', () {
+      final said = <String>{
+        for (final gap in BaselineGap.values)
+          noBaselineReason(gap, '18-24 Aug'),
+      };
+      expect(said, hasLength(BaselineGap.values.length));
+    });
+
+    test('names the period rather than saying "no comparison available"', () {
+      expect(
+        noBaselineReason(BaselineGap.stillRunning, '18-24 Aug'),
+        startsWith('18-24 Aug'),
+      );
+      expect(
+        noBaselineReason(BaselineGap.recordBeginsLater, '18-24 Aug'),
+        contains('18-24 Aug'),
+      );
+    });
+
+    test('nothing synced yet has no period to name', () {
+      // The one case where the range is genuinely irrelevant: there is no
+      // record at all, so pointing at a week would suggest the week was the
+      // problem.
+      expect(
+        noBaselineReason(BaselineGap.noRecord, '18-24 Aug'),
+        isNot(contains('18-24 Aug')),
+      );
+    });
+
+    test('each one ends by saying there is nothing to compare with', () {
+      for (final gap in BaselineGap.values) {
+        expect(noBaselineReason(gap, '18-24 Aug'),
+            endsWith('nothing to compare with.'));
+      }
     });
   });
 }

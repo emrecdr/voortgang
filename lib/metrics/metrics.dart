@@ -628,6 +628,22 @@ final class MetricsEngine {
     return rows;
   }
 
+  /// How long after its start time a lesson is still worth showing.
+  ///
+  /// Forty-five minutes, which is how long StudyGo's lessons actually run.
+  ///
+  /// The payload carries no duration, so this came from the account holder
+  /// rather than from the API: lessons are 30–45 minutes. An earlier guess of
+  /// ninety was cautious in the wrong direction — it would have shown a
+  /// lesson as ongoing for the better part of an hour after it finished,
+  /// which is a confident statement about a child that happens to be false.
+  ///
+  /// Forty-five rather than thirty because the longer figure is the one that
+  /// keeps a genuinely-running lesson listed; a lesson still on screen five
+  /// minutes after it ended costs a stale line, where one dropped ten minutes
+  /// before it ended costs the answer to "where is he right now".
+  static const Duration inProgressGrace = Duration(minutes: 45);
+
   /// Lessons that have not happened yet, soonest first.
   ///
   /// The other half of "upcoming work and gaps". This is the one metric in
@@ -649,22 +665,6 @@ final class MetricsEngine {
   /// [UpcomingLesson.upcomingCount] above one means StudyGo knows about
   /// further occurrences whose times are simply not in the payload — a gap
   /// the app can name rather than one it does not know it has.
-  /// How long after its start time a lesson is still worth showing.
-  ///
-  /// Forty-five minutes, which is how long StudyGo's lessons actually run.
-  ///
-  /// The payload carries no duration, so this came from the account holder
-  /// rather than from the API: lessons are 30–45 minutes. An earlier guess of
-  /// ninety was cautious in the wrong direction — it would have shown a
-  /// lesson as ongoing for the better part of an hour after it finished,
-  /// which is a confident statement about a child that happens to be false.
-  ///
-  /// Forty-five rather than thirty because the longer figure is the one that
-  /// keeps a genuinely-running lesson listed; a lesson still on screen five
-  /// minutes after it ended costs a stale line, where one dropped ten minutes
-  /// before it ended costs the answer to "where is he right now".
-  static const Duration inProgressGrace = Duration(minutes: 45);
-
   List<UpcomingLesson> upcomingLessons(
     Iterable<StudyGoEvent> events,
     DateTime reference,

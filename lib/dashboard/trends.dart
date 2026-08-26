@@ -246,13 +246,10 @@ class PeriodTotals extends StatelessWidget {
                   value: _minutesValue(summary.timeSpent),
                   unit: 'minutes',
                   comparison: switch (comparison) {
-                    PeriodChange<Object>(:final previous) => _comparisonPhrase(
-                      // Chosen from the two numbers *as printed* rather than
-                      // from `timeSpentDelta`. Eighteen minutes thirty against
-                      // eighteen minutes ten is a positive delta and renders as
-                      // "18, up from 18", which reads as a bug in the app
-                      // rather than as rounding. The word and the numbers
-                      // beside it have to agree on screen.
+                    PeriodChange<Object>(:final previous) => comparisonPhrase(
+                      // Minutes as printed, not `timeSpentDelta` — see
+                      // [comparisonPhrase] for why the rounded figures are
+                      // the ones that pick the word.
                       now: summary.timeSpent.inMinutes,
                       before: previous.timeSpent.inMinutes,
                       beforePhrase: minutesPhrase(previous.timeSpent),
@@ -267,7 +264,7 @@ class PeriodTotals extends StatelessWidget {
                   value: '${summary.questionsAttempted}',
                   unit: 'questions',
                   comparison: switch (comparison) {
-                    PeriodChange<Object>(:final previous) => _comparisonPhrase(
+                    PeriodChange<Object>(:final previous) => comparisonPhrase(
                       now: summary.questionsAttempted,
                       before: previous.questionsAttempted,
                       beforePhrase: plural(
@@ -306,7 +303,7 @@ class PeriodTotals extends StatelessWidget {
               PeriodChange<Object>() =>
                 'Compared with '
                     '${dayRange(comparison.previousFirstDay, comparison.previousLastDay, relativeTo: report.referenceDay)}.',
-              NoBaseline<Object>(:final gap) => _noBaselineReason(
+              NoBaseline<Object>(:final gap) => noBaselineReason(
                 gap,
                 dayRange(
                   comparison.previousFirstDay,
@@ -661,37 +658,6 @@ String _sampleSentence(TrendSample sample) {
   if (accuracy == null) return 'no questions attempted';
   return '${percent(accuracy)} of '
       '${plural(sample.questionsAttempted, 'question')}';
-}
-
-/// Why there is no comparison, in the parent's terms rather than the type's.
-///
-/// One sentence per [BaselineGap], because the three invite different actions:
-/// press Sync, come back later, or accept that the app was not watching yet.
-String _noBaselineReason(BaselineGap gap, String previousRange) =>
-    switch (gap) {
-      BaselineGap.noRecord =>
-        'Nothing has been synced yet, so there is nothing to compare with.',
-      BaselineGap.stillRunning =>
-        '$previousRange has not happened yet, so there is nothing to '
-            'compare with.',
-      BaselineGap.recordBeginsLater =>
-        'This app has no record reaching back to $previousRange, so there '
-            'is nothing to compare with.',
-    };
-
-/// "down from 34 minutes", or null when there is nothing to compare against.
-///
-/// [now] and [before] are the values *as they will be printed*; see the call
-/// site for why the word is chosen from those rather than from the exact delta
-/// the report carries.
-String _comparisonPhrase({
-  required int now,
-  required int before,
-  required String beforePhrase,
-}) {
-  if (now > before) return 'up from $beforePhrase';
-  if (now < before) return 'down from $beforePhrase';
-  return 'the same as $beforePhrase';
 }
 
 /// One large number and its unit, with the previous period beneath it.

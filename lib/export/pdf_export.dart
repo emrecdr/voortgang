@@ -328,7 +328,7 @@ final class PdfReportExport {
 
     switch (comparison) {
       case NoBaseline(:final gap):
-        return [_paragraph(_noBaselineReason(gap, range))];
+        return [_paragraph(noBaselineReason(gap, range))];
       case PeriodChange(:final previous, :final current):
         return [
           _text('Compared with $range', style: _subheadStyle),
@@ -336,7 +336,7 @@ final class PdfReportExport {
           _figure(
             'Time practised',
             '${minutesPhrase(current.timeSpent)}, '
-            '${_comparisonPhrase(
+            '${comparisonPhrase(
               now: current.timeSpent.inMinutes,
               before: previous.timeSpent.inMinutes,
               beforePhrase: minutesPhrase(previous.timeSpent),
@@ -345,7 +345,7 @@ final class PdfReportExport {
           _figure(
             'Questions attempted',
             '${plural(current.questionsAttempted, 'question')}, '
-            '${_comparisonPhrase(
+            '${comparisonPhrase(
               now: current.questionsAttempted,
               before: previous.questionsAttempted,
               beforePhrase: plural(
@@ -710,39 +710,6 @@ String _instant(DateTime instant) => instant.toIso8601String();
 String _accuracyPhrase(double? accuracy) => accuracy == null
     ? 'not measured, no questions answered'
     : percent(accuracy);
-/// "up from 34 minutes", "the same as 34 minutes".
-///
-/// [now] and [before] are the values *as they will be printed*, not the exact
-/// ones. Choosing the word from the rounded figures is what stops a page
-/// reading "18 minutes, up from 18 minutes" when the underlying seconds
-/// differ by four. This mirrors `trends.dart`, which made the same choice for
-/// the same reason.
-String _comparisonPhrase({
-  required int now,
-  required int before,
-  required String beforePhrase,
-}) {
-  if (now > before) return 'up from $beforePhrase';
-  if (now < before) return 'down from $beforePhrase';
-  return 'the same as $beforePhrase';
-}
-
-/// Why there is no comparison, in the parent's terms rather than the type's.
-///
-/// One sentence per [BaselineGap], because the three invite different actions:
-/// press Sync, come back later, or accept that the app was not watching yet.
-String _noBaselineReason(BaselineGap gap, String previousRange) =>
-    switch (gap) {
-      BaselineGap.noRecord =>
-        'Nothing has been synced yet, so there is nothing to compare with.',
-      BaselineGap.stillRunning =>
-        '$previousRange has not happened yet, so there is nothing to '
-            'compare with.',
-      BaselineGap.recordBeginsLater =>
-        'This app has no record reaching back to $previousRange, so there is '
-            'nothing to compare with.',
-    };
-
 /// One sentence explaining the gap between the two streak numbers.
 ///
 /// Four cases, four sentences, because the difference is not symmetric.
