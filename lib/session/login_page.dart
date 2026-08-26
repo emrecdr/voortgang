@@ -39,9 +39,11 @@ class LoginPage extends StatefulWidget {
   /// the real API surface by watching the official client rather than by
   /// guessing paths against their server.
   ///
-  /// Receives `scheme://host/path` only — the query string is stripped before
-  /// this is called, because tokens and identifiers routinely travel in query
-  /// parameters and nothing here should surface them.
+  /// Receives `scheme://host/path?name1&name2` — parameter **names**, never
+  /// their values. Tokens and identifiers routinely travel in query
+  /// parameters, so no value may surface here; but the names are often the
+  /// discovery itself, and an observer that discarded them could never learn
+  /// how StudyGo asks for the second page of anything.
   final void Function(String endpoint)? onEndpointObserved;
 
   const LoginPage({
@@ -120,27 +122,14 @@ class _LoginPageState extends State<LoginPage> {
     _capture(cookies);
   }
 
-  /// File extensions that are page furniture rather than API surface.
-  static const _staticSuffixes = [
-    '.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp',
-    '.ico', '.woff', '.woff2', '.ttf', '.mp4', '.map',
-  ];
-
   /// Observes a resource the page loaded. Read-only: this never modifies,
   /// blocks, or inspects the body of any request — it records the address
   /// only, so we can see which endpoints StudyGo's own client calls.
   void _observeResource(WebUri? url) {
     final callback = widget.onEndpointObserved;
     if (callback == null || url == null) return;
-
-    final uri = Uri.tryParse(url.toString());
-    if (uri == null || !uri.host.contains('studygo.com')) return;
-
-    final path = uri.path.toLowerCase();
-    if (_staticSuffixes.any(path.endsWith)) return;
-
-    // Query stripped deliberately — see onEndpointObserved's doc comment.
-    callback('${uri.scheme}://${uri.host}${uri.path}');
+    final endpoint = observableEndpoint(url.toString());
+    if (endpoint != null) callback(endpoint);
   }
 
   @override
@@ -171,4 +160,42 @@ class _LoginPageState extends State<LoginPage> {
       ),
     );
   }
+}
+
+/// File extensions that are page furniture rather than API surface.
+const _staticSuffixes = [
+  '.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp',
+  '.ico', '.woff', '.woff2', '.ttf', '.mp4', '.map',
+];
+
+/// The endpoint worth recording for [url], or null to ignore it.
+///
+/// Pulled out of the widget because it is pure string work and because it is
+/// the part with rules worth testing: which hosts count, what is furniture,
+/// and — the one that matters most — what of the query survives.
+///
+/// **Parameter names are kept; values never are.** Stripping the whole query
+/// was the original rule and it made the discovery this exists for
+/// impossible: `recent_items` returns 20 of 105, the parameter for the rest
+/// has never been observed, and an observer that discards `?page=2` along
+/// with everything else can never observe it. Browsing the entire history
+/// would have recorded `/api/v3/recent_items` and taught us nothing.
+///
+/// Names carry the answer, values carry the risk. `?page&per_page` says what
+/// to send without exposing a token that travelled in a query parameter —
+/// the same trade `SessionCookies` makes by printing cookie names and
+/// `TokenInfo` by reporting a token's shape.
+///
+/// Names are sorted so one call arriving with its parameters in a different
+/// order is recognised as the same endpoint rather than recorded twice.
+String? observableEndpoint(String url) {
+  final uri = Uri.tryParse(url);
+  if (uri == null || !uri.host.contains('studygo.com')) return null;
+
+  final path = uri.path.toLowerCase();
+  if (_staticSuffixes.any(path.endsWith)) return null;
+
+  final names = uri.queryParameters.keys.toList()..sort();
+  final query = names.isEmpty ? '' : '?${names.join('&')}';
+  return '${uri.scheme}://${uri.host}${uri.path}$query';
 }
