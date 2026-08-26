@@ -6,6 +6,7 @@ import '../parser/events.dart';
 import '../parser/parser_service.dart';
 import '../store/database.dart';
 import 'export_button.dart';
+import 'period_cursor.dart';
 import 'focus.dart';
 import 'theme.dart';
 import 'header.dart';
@@ -49,7 +50,9 @@ class DashboardScreen extends StatefulWidget {
 }
 
 class _DashboardScreenState extends State<DashboardScreen> {
-  ReportPeriod _period = ReportPeriod.day;
+  /// Which period is on screen. Null until the first build reads the clock —
+  /// the composition root is the only place allowed to.
+  PeriodCursor? _cursor;
 
   /// Rebuilt each time the body renders, so the app bar always exports the
   /// period currently shown rather than the one selected when it was built.
@@ -143,8 +146,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // comparison — rare, and impossible to reproduce when reported.
     final now = DateTime.now();
     const engine = MetricsEngine.device();
+    final cursor = _cursor ??= PeriodCursor.now(engine.buckets, now);
+
+    // Today's report regardless of where the cursor is: the header answers
+    // "did he practise today", which is a different question from "what does
+    // the period I am browsing contain" and must not change as you navigate.
     final daily = engine.dailyReport(events, now);
-    final report = engine.report(events, _period, now);
+
+    final report = switch (cursor.period) {
+      ReportPeriod.day =>
+        engine.dailyReport(events, now, day: cursor.anchor)
+            as PeriodReport<Object>,
+      ReportPeriod.week => engine.weeklyReport(events, now,
+          week: cursor.weekOf(engine.buckets)) as PeriodReport<Object>,
+      ReportPeriod.month => engine.monthlyReport(events, now,
+          month: cursor.monthOf(engine.buckets)) as PeriodReport<Object>,
+    };
     final freshness = _freshness(events, now);
 
     // Held so the app bar can offer an export of exactly what is on screen.
@@ -164,7 +181,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final header = DashboardHeader(report: daily, freshness: freshness);
       final trends = TrendsSection(
         report: report,
-        onPeriodChanged: (period) => setState(() => _period = period),
+        onPeriodChanged: (period) =>
+            setState(() => _cursor = cursor.withPeriod(period)),
+        onStep: (delta) => setState(() => _cursor = cursor.step(delta)),
+        canGoForward: !cursor.isAtOrAfter(engine.buckets, now),
+        onToday: cursor.isAtOrAfter(engine.buckets, now)
+            ? null
+            : () => setState(() =>
+                _cursor = PeriodCursor.now(engine.buckets, now)
+                    .withPeriod(cursor.period)),
       );
       final focus = FocusPanel(standing: daily.standing);
 

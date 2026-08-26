@@ -196,6 +196,19 @@ final class IsoWeek implements Comparable<IsoWeek> {
 
   IsoWeek._(this.start);
 
+  /// The week containing [day].
+  ///
+  /// The counterpart to [addWeeks], and it exists for the same reason: a
+  /// caller holding a calendar day should not have to invent an instant to
+  /// ask which week it falls in. Navigation needs exactly this — the cursor
+  /// keeps an anchor day so that switching Day → Week shows the week that
+  /// day belongs to rather than jumping to today's.
+  ///
+  /// ISO weeks start on Monday, so this walks back to the Monday on or
+  /// before [day]. `weekday` is 1 for Monday, hence the subtraction of one.
+  factory IsoWeek.containing(CalendarDay day) =>
+      IsoWeek._(day.addDays(1 - day.weekday));
+
   /// The Sunday this week ends on.
   CalendarDay get end => start.addDays(6);
 

@@ -725,6 +725,97 @@ void main() {
       expect(tapped, [ReportPeriod.day]);
     });
   });
+
+  group('navigation', () {
+    // The navigation controls do not read the report's contents, only its
+    // period label, so the thinnest valid report is the clearest fixture.
+    PeriodReport<CalendarDay> bare() => _report(
+          period: ReportPeriod.day,
+          firstDay: _day(2026, 8, 23),
+          lastDay: _day(2026, 8, 23),
+          // Explicit rather than the file-level `reference`: an enclosing
+          // group shadows it with a DateTime.
+          referenceDay: _day(2026, 8, 25),
+          recordStartsOn: _day(2026, 7, 1),
+          summary: _summary(_day(2026, 8, 23)),
+          comparison: NoBaseline<CalendarDay>(
+            previousBucket: _day(2026, 8, 22),
+            previousFirstDay: _day(2026, 8, 22),
+            previousLastDay: _day(2026, 8, 22),
+            gap: BaselineGap.noRecord,
+          ),
+        );
+
+    testWidgets('no arrows at all when stepping is not offered', (tester) async {
+      await _pump(tester, TrendsSection(report: bare(), onPeriodChanged: (_) {}));
+      expect(find.byIcon(Icons.chevron_left), findsNothing);
+      expect(find.byIcon(Icons.chevron_right), findsNothing);
+    });
+
+    testWidgets('previous reports -1', (tester) async {
+      final steps = <int>[];
+      await _pump(tester, TrendsSection(
+        report: bare(),
+        onPeriodChanged: (_) {},
+        onStep: steps.add,
+      ));
+      await tester.tap(find.byIcon(Icons.chevron_left));
+      expect(steps, [-1]);
+    });
+
+    testWidgets('next is disabled at the forward edge, not hidden',
+        (tester) async {
+      // A control that vanishes at the edge makes the edge feel like a
+      // failure; a greyed one says "you are at the end".
+      await _pump(tester, TrendsSection(
+        report: bare(),
+        onPeriodChanged: (_) {},
+        onStep: (_) {},
+        canGoForward: false,
+      ));
+      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+      final button = tester.widget<IconButton>(
+        find.ancestor(
+          of: find.byIcon(Icons.chevron_right),
+          matching: find.byType(IconButton),
+        ),
+      );
+      expect(button.onPressed, isNull);
+    });
+
+    testWidgets('next reports +1 when there is somewhere to go', (tester) async {
+      final steps = <int>[];
+      await _pump(tester, TrendsSection(
+        report: bare(),
+        onPeriodChanged: (_) {},
+        onStep: steps.add,
+        canGoForward: true,
+      ));
+      await tester.tap(find.byIcon(Icons.chevron_right));
+      expect(steps, [1]);
+    });
+
+    testWidgets('the way back appears only once you have left today',
+        (tester) async {
+      await _pump(tester, TrendsSection(
+        report: bare(),
+        onPeriodChanged: (_) {},
+        onStep: (_) {},
+      ));
+      expect(find.byIcon(Icons.today), findsNothing);
+
+      var went = false;
+      await _pump(tester, TrendsSection(
+        report: bare(),
+        onPeriodChanged: (_) {},
+        onStep: (_) {},
+        onToday: () => went = true,
+      ));
+      await tester.tap(find.byIcon(Icons.today));
+      expect(went, isTrue);
+    });
+  });
+
 }
 
 /// The chart's data, read from the widget rather than from its painting.

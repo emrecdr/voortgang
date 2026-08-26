@@ -74,6 +74,9 @@ class TrendsSection extends StatelessWidget {
     super.key,
     required this.report,
     required this.onPeriodChanged,
+    this.onStep,
+    this.canGoForward = false,
+    this.onToday,
   });
 
   /// The report to render. Typed at `Object` so that a day, a week and a month
@@ -85,11 +88,54 @@ class TrendsSection extends StatelessWidget {
   /// Called with the period the user tapped. The parent re-runs the engine.
   final ValueChanged<ReportPeriod> onPeriodChanged;
 
+  /// Called with -1 or +1 to move one period back or forward. Null leaves the
+  /// arrows out entirely, which is what the export preview and the tests that
+  /// only care about content want.
+  final ValueChanged<int>? onStep;
+
+  /// Whether there is anything ahead. False disables Next rather than hiding
+  /// it: a control that vanishes at the edge makes the edge feel like a
+  /// failure, where a greyed one says "you are at the end".
+  final bool canGoForward;
+
+  /// Jumps back to the current period. Null when already there, which is what
+  /// hides it — an always-present "Today" that does nothing on most visits is
+  /// clutter, but one that appears the moment you leave today is a way back.
+  final VoidCallback? onToday;
+
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      PeriodSwitcher(period: report.period, onChanged: onPeriodChanged),
+      Row(
+        children: [
+          PeriodSwitcher(period: report.period, onChanged: onPeriodChanged),
+          if (onStep != null) ...[
+            const Spacer(),
+            IconButton(
+              tooltip: 'Previous ${report.period.label}',
+              onPressed: () => onStep!(-1),
+              icon: const Icon(Icons.chevron_left),
+            ),
+            IconButton(
+              tooltip: 'Next ${report.period.label}',
+              onPressed: canGoForward ? () => onStep!(1) : null,
+              icon: const Icon(Icons.chevron_right),
+            ),
+          ],
+        ],
+      ),
+      if (onToday != null) ...[
+        const SizedBox(height: Gap.tight),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton.icon(
+            onPressed: onToday,
+            icon: const Icon(Icons.today, size: 18),
+            label: Text('Back to this ${report.period.label}'),
+          ),
+        ),
+      ],
       const SizedBox(height: Gap.section),
       PeriodTotals(report: report),
       // One step, matching the gap between every other pair of panels. The
