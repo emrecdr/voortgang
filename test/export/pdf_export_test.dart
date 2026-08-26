@@ -122,7 +122,7 @@ void main() {
 
       expect(text, contains('Sem'));
       expect(text, contains('Daily report'));
-      expect(text, contains('23 Aug 2026'));
+      expect(text, contains('23 August 2026'));
       expect(text, contains('Generated on 26 August 2026.'));
       expect(text, contains('Practised on this day.'));
       // 248 measured seconds, spelled as whole minutes by the one piece of

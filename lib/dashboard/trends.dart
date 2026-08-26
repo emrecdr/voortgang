@@ -56,6 +56,7 @@ library;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
+import '../format/copy.dart';
 import 'theme.dart';
 
 import '../metrics/reports.dart';
@@ -204,7 +205,7 @@ class PeriodTotals extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final range = _dayRange(report.firstDay, report.lastDay);
+    final range = dayRange(report.firstDay, report.lastDay, relativeTo: report.referenceDay);
 
     if (report.horizon == ReportHorizon.future) {
       return _Panel(
@@ -254,7 +255,7 @@ class PeriodTotals extends StatelessWidget {
                       // beside it have to agree on screen.
                       now: summary.timeSpent.inMinutes,
                       before: previous.timeSpent.inMinutes,
-                      beforePhrase: _minutesPhrase(previous.timeSpent),
+                      beforePhrase: minutesPhrase(previous.timeSpent),
                     ),
                     NoBaseline<Object>() => null,
                   },
@@ -269,7 +270,7 @@ class PeriodTotals extends StatelessWidget {
                     PeriodChange<Object>(:final previous) => _comparisonPhrase(
                       now: summary.questionsAttempted,
                       before: previous.questionsAttempted,
-                      beforePhrase: _plural(
+                      beforePhrase: plural(
                         previous.questionsAttempted,
                         'question',
                       ),
@@ -304,12 +305,13 @@ class PeriodTotals extends StatelessWidget {
             switch (comparison) {
               PeriodChange<Object>() =>
                 'Compared with '
-                    '${_dayRange(comparison.previousFirstDay, comparison.previousLastDay)}.',
+                    '${dayRange(comparison.previousFirstDay, comparison.previousLastDay, relativeTo: report.referenceDay)}.',
               NoBaseline<Object>(:final gap) => _noBaselineReason(
                 gap,
-                _dayRange(
+                dayRange(
                   comparison.previousFirstDay,
                   comparison.previousLastDay,
+                  relativeTo: report.referenceDay,
                 ),
               ),
             },
@@ -397,7 +399,7 @@ class SubjectAccuracyTrends extends StatelessWidget {
       title: 'Accuracy by subject',
       subtitle:
           '${trends.first.windowDays} days to '
-          '${_dayLabel(window.recentEnd)}, against the '
+          '${dayLabel(window.recentEnd, relativeTo: window.recentEnd)}, against the '
           '${trends.first.windowDays} before',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -464,7 +466,7 @@ class SubjectAccuracyTrends extends StatelessWidget {
             reservedSize: 40,
             getTitlesWidget: (value, meta) => SideTitleWidget(
               meta: meta,
-              child: Text(_percent(value), style: labelStyle),
+              child: Text(percent(value), style: labelStyle),
             ),
           ),
         ),
@@ -480,13 +482,15 @@ class SubjectAccuracyTrends extends StatelessWidget {
               // therefore prints each stretch's dates twice, a few pixels
               // apart, which reads as four stretches rather than two.
               final label = switch (value) {
-                _ when (value - 0).abs() < 0.001 => _dayRange(
+                _ when (value - 0).abs() < 0.001 => dayRange(
                   window.previousStart,
                   window.previousEnd,
+                  relativeTo: window.recentEnd,
                 ),
-                _ when (value - 1).abs() < 0.001 => _dayRange(
+                _ when (value - 1).abs() < 0.001 => dayRange(
                   window.recentStart,
                   window.recentEnd,
+                  relativeTo: window.recentEnd,
                 ),
                 _ => null,
               };
@@ -615,8 +619,8 @@ String _trendHeadline(SubjectTrend trend) => switch (trend) {
         }} '
         '${_sampleSentence(trend.previous)}',
   TrendBaseline() =>
-    '${_percent(trend.accuracy)} of '
-        '${_plural(trend.recent.questionsAttempted, 'question')}',
+    '${percent(trend.accuracy)} of '
+        '${plural(trend.recent.questionsAttempted, 'question')}',
   // The words the plan asks for, verbatim. There is no accuracy on this type
   // to print instead, by design.
   TrendNotEnoughData() => 'Not enough practice to say.',
@@ -630,21 +634,21 @@ String? _trendDetail(SubjectTrend trend) => switch (trend) {
   TrendBaseline() =>
     trend.noPreviousPractice
         ? 'No practice at all in '
-              '${_dayRange(trend.window.previousStart, trend.window.previousEnd)} '
+              '${dayRange(trend.window.previousStart, trend.window.previousEnd, relativeTo: trend.window.recentEnd)} '
               'to compare with.'
         : 'Too little practice in '
-              '${_dayRange(trend.window.previousStart, trend.window.previousEnd)} '
+              '${dayRange(trend.window.previousStart, trend.window.previousEnd, relativeTo: trend.window.recentEnd)} '
               'to compare with.',
   // Counts only — never a percentage, and never the minimums the engine was
   // called with, which the trend does not carry and this file must not guess.
   TrendNotEnoughData() =>
     trend.noRecentPractice
         ? 'No practice in the ${trend.windowDays} days to '
-              '${_dayLabel(trend.window.recentEnd)}.'
-        : '${_plural(trend.recent.attemptCount, 'attempt')} over '
-              '${_plural(trend.recent.questionsAttempted, 'question')} '
+              '${dayLabel(trend.window.recentEnd, relativeTo: trend.window.recentEnd)}.'
+        : '${plural(trend.recent.attemptCount, 'attempt')} over '
+              '${plural(trend.recent.questionsAttempted, 'question')} '
               'in the ${trend.windowDays} days to '
-              '${_dayLabel(trend.window.recentEnd)}.',
+              '${dayLabel(trend.window.recentEnd, relativeTo: trend.window.recentEnd)}.',
 };
 
 /// "68% of 25 questions", for one stretch of a trend.
@@ -655,8 +659,8 @@ String? _trendDetail(SubjectTrend trend) => switch (trend) {
 String _sampleSentence(TrendSample sample) {
   final accuracy = sample.accuracy;
   if (accuracy == null) return 'no questions attempted';
-  return '${_percent(accuracy)} of '
-      '${_plural(sample.questionsAttempted, 'question')}';
+  return '${percent(accuracy)} of '
+      '${plural(sample.questionsAttempted, 'question')}';
 }
 
 /// Why there is no comparison, in the parent's terms rather than the type's.
@@ -881,11 +885,6 @@ List<Color> _subjectPaletteFor(Brightness brightness) =>
     brightness == Brightness.dark
         ? _subjectPaletteDark
         : _subjectPaletteLight;
-
-/// A fraction as whole percent. Display rounding, which `metric_types.dart`
-/// and `trend_types.dart` both decline to do and leave to this layer.
-String _percent(double fraction) => '${(fraction * 100).round()}%';
-
 /// The big number on a minutes tile.
 ///
 /// `<1` rather than `0` for a real but very short session: a zero beside the
@@ -896,51 +895,3 @@ String _minutesValue(Duration spent) {
   return '${spent.inMinutes}';
 }
 
-/// The same duration inside a sentence: "34 minutes", "1 minute", "no time".
-String _minutesPhrase(Duration spent) {
-  if (spent <= Duration.zero) return 'no time at all';
-  if (spent.inMinutes == 0) return 'under a minute';
-  return _plural(spent.inMinutes, 'minute');
-}
-
-/// "1 question" / "12 questions". English only; the app has no locale yet and
-/// inventing one here would be a decision made in the wrong file.
-String _plural(int count, String noun) =>
-    count == 1 ? '1 $noun' : '$count ${noun}s';
-
-/// "25 Aug", "1–28 Jul", "29 Jul – 25 Aug", "29 Dec 2025 – 4 Jan 2026".
-///
-/// Ranges are inclusive at both ends, as every day pair in `reports.dart` and
-/// `trend_types.dart` is. The year appears only when the two ends disagree
-/// about it, because a report a parent opens is nearly always about this year
-/// and repeating it is noise.
-String _dayRange(CalendarDay first, CalendarDay last) {
-  if (first == last) return _dayLabel(first);
-  if (first.year != last.year) {
-    return '${_dayLabel(first, withYear: true)} – '
-        '${_dayLabel(last, withYear: true)}';
-  }
-  if (first.month == last.month) return '${first.day}–${_dayLabel(last)}';
-  return '${_dayLabel(first)} – ${_dayLabel(last)}';
-}
-
-/// "25 Aug", or "25 Aug 2026" when the year is not obvious from context.
-String _dayLabel(CalendarDay day, {bool withYear = false}) {
-  final label = '${day.day} ${_monthNames[day.month - 1]}';
-  return withYear ? '$label ${day.year}' : label;
-}
-
-const _monthNames = <String>[
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];

@@ -51,12 +51,12 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../format/copy.dart';
 import 'theme.dart';
 
 import '../dev/practice_day.dart';
 import '../metrics/metric_types.dart';
 import '../metrics/reports.dart';
-import '../metrics/time_buckets.dart';
 
 /// Past this age, the newest observation is old enough that today's numbers
 /// could be wrong, and the header says so.
@@ -234,7 +234,7 @@ class _TodayStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final summary = report.summary;
-    final when = _dayPhrase(report.bucket, relativeTo: report.referenceDay);
+    final when = relativeDayPhrase(report.bucket, relativeTo: report.referenceDay);
 
     final String headline;
     final String? detail;
@@ -283,7 +283,7 @@ class _TodayStatus extends StatelessWidget {
   /// "18 minutes · 24 questions" — the two numbers the user asked for first.
   String _effortLine(DailySummary summary) =>
       '${_describeDuration(summary.timeSpent)} · '
-      '${_plural(summary.questionsAttempted, 'question')}';
+      '${plural(summary.questionsAttempted, 'question')}';
 
   /// What to say on a day with nothing in it.
   ///
@@ -294,7 +294,7 @@ class _TodayStatus extends StatelessWidget {
   String? _lastPractisedLine(DailyReport report) {
     final last = report.standing.streak.computed.lastPractisedDay;
     if (last == null) return null;
-    return 'Last practised ${_dayName(last, relativeTo: report.referenceDay)}.';
+    return 'Last practised ${relativeDayName(last, relativeTo: report.referenceDay)}.';
   }
 }
 
@@ -332,7 +332,7 @@ class _Streaks extends StatelessWidget {
           )
         else ...[
           Text(
-            reported.days == 0 ? 'No streak' : _plural(reported.days, 'day'),
+            reported.days == 0 ? 'No streak' : plural(reported.days, 'day'),
             style: theme.textTheme.headlineMedium,
           ),
           const SizedBox(height: 2),
@@ -354,7 +354,7 @@ class _Streaks extends StatelessWidget {
         Text(
           ours == 0
               ? 'No run in the exercises we can see'
-              : '${_plural(ours, 'day')} from exercises we can see',
+              : '${plural(ours, 'day')} from exercises we can see',
           style: theme.textTheme.titleMedium,
         ),
         const SizedBox(height: 6),
@@ -456,58 +456,6 @@ class _Note extends StatelessWidget {
 // `lib/dashboard/copy.dart` is the right move once all three exist.
 // ---------------------------------------------------------------------------
 
-const List<String> _weekdayNames = [
-  'Monday',
-  'Tuesday',
-  'Wednesday',
-  'Thursday',
-  'Friday',
-  'Saturday',
-  'Sunday',
-];
-
-const List<String> _monthNames = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-/// "3 days", "1 day" — a count with its noun, agreeing in number.
-String _plural(int count, String noun) =>
-    '$count $noun${count == 1 ? '' : 's'}';
-
-/// Names a day the way someone would say it out loud.
-///
-/// "today", "yesterday", then the weekday for the rest of the last week, then
-/// a date. The weekday band is what makes an empty day readable at a glance:
-/// "Last practised Sunday" is a fact a parent can place, where "Last practised
-/// 2026-08-23" needs a calendar. Past six days a weekday stops being unique
-/// and the date takes over, and the year joins it only when it differs from
-/// the reference year — a bare "23 Aug" for a date fourteen months back would
-/// read as this year's.
-String _dayName(CalendarDay day, {required CalendarDay relativeTo}) {
-  final ago = day.daysUntil(relativeTo);
-  if (ago == 0) return 'today';
-  if (ago == 1) return 'yesterday';
-  if (ago >= 2 && ago <= 6) return _weekdayNames[day.weekday - 1];
-  final date = '${day.day} ${_monthNames[day.month - 1]}';
-  return day.year == relativeTo.year ? date : '$date ${day.year}';
-}
-
-/// The same name, in a form that can end a headline: "today", "on Sunday".
-String _dayPhrase(CalendarDay day, {required CalendarDay relativeTo}) {
-  final name = _dayName(day, relativeTo: relativeTo);
-  return name == 'today' ? name : 'on $name';
-}
 
 /// A span of practice, in words.
 ///
@@ -520,9 +468,9 @@ String _describeDuration(Duration span) {
   if (span < const Duration(minutes: 1)) return 'under a minute';
   final hours = span.inHours;
   final minutes = span.inMinutes % 60;
-  if (hours == 0) return _plural(minutes, 'minute');
-  if (minutes == 0) return _plural(hours, 'hour');
-  return '${_plural(hours, 'hour')} ${_plural(minutes, 'minute')}';
+  if (hours == 0) return plural(minutes, 'minute');
+  if (minutes == 0) return plural(hours, 'hour');
+  return '${plural(hours, 'hour')} ${plural(minutes, 'minute')}';
 }
 
 /// How long ago something was, in words.
@@ -535,12 +483,12 @@ String _describeDuration(Duration span) {
 String _describeAge(Duration age) {
   if (age < const Duration(minutes: 1)) return 'just now';
   if (age < const Duration(hours: 1)) {
-    return '${_plural(age.inMinutes, 'minute')} ago';
+    return '${plural(age.inMinutes, 'minute')} ago';
   }
   if (age < const Duration(days: 1)) {
-    return '${_plural(age.inHours, 'hour')} ago';
+    return '${plural(age.inHours, 'hour')} ago';
   }
-  return '${_plural(age.inDays, 'day')} ago';
+  return '${plural(age.inDays, 'day')} ago';
 }
 
 /// One sentence explaining the gap between the two streak numbers.
@@ -566,7 +514,7 @@ String _divergenceSentence(StreakStatus streak) {
           : "StudyGo's count agrees with ours.";
     case StreakDivergence.unseenActivity:
       // difference is non-null and positive in this case by construction.
-      return 'The ${_plural(streak.difference!, 'day')} of difference is '
+      return 'The ${plural(streak.difference!, 'day')} of difference is '
           'practice outside exercises — word lists, live battles — which '
           'this app cannot see.';
     case StreakDivergence.unexplained:

@@ -69,6 +69,7 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import '../format/copy.dart';
 import '../metrics/metric_types.dart';
 import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
@@ -186,12 +187,12 @@ final class PdfReportExport {
     _nameBlock(),
     _text(
       '${_periodTitle(report.period)}, '
-      '${_dayRange(report.firstDay, report.lastDay)}',
+      '${dayRange(report.firstDay, report.lastDay, style: MonthStyle.full)}',
       style: _subtitleStyle,
     ),
     pw.SizedBox(height: 3),
     _text(
-      'Generated on ${_longDay(generatedOn)}.',
+      'Generated on ${dayLabel(generatedOn, style: MonthStyle.full, alwaysYear: true)}.',
       style: _mutedStyle,
     ),
     ..._reachNotes(report),
@@ -214,7 +215,7 @@ final class PdfReportExport {
   pw.Widget _footer(pw.Context context, PeriodReport<Object>? report) {
     final where = report == null
         ? childName
-        : '$childName - ${_dayRange(report.firstDay, report.lastDay)}';
+        : '$childName - ${dayRange(report.firstDay, report.lastDay, style: MonthStyle.full)}';
     return pw.Padding(
       padding: const pw.EdgeInsets.only(top: 12),
       child: pw.Row(
@@ -260,7 +261,7 @@ final class PdfReportExport {
         return [
           _paragraph(
             'This $period is not over. The figures below are a running count '
-            'as at ${_longDay(report.referenceDay)}, not a final one.',
+            'as at ${dayLabel(report.referenceDay, style: MonthStyle.full, alwaysYear: true)}, not a final one.',
           ),
         ];
       case ReportHorizon.past:
@@ -269,7 +270,7 @@ final class PdfReportExport {
           _paragraph(
             'This app has no record reaching back to the start of this '
             '$period, so the figures below are a floor rather than a count: '
-            'the record begins on ${_longDay(report.recordStartsOn!)}.',
+            'the record begins on ${dayLabel(report.recordStartsOn!, style: MonthStyle.full, alwaysYear: true)}.',
           ),
         ];
     }
@@ -286,11 +287,11 @@ final class PdfReportExport {
       _sectionTitle('Practice'),
       _text(_practiceHeadline(report), style: _headlineStyle),
       pw.SizedBox(height: 6),
-      _figure('Time practised', _minutesPhrase(summary.timeSpent)),
-      _figure('Exercises finished', _plural(summary.attemptCount, 'exercise')),
+      _figure('Time practised', minutesPhrase(summary.timeSpent)),
+      _figure('Exercises finished', plural(summary.attemptCount, 'exercise')),
       _figure(
         'Questions attempted',
-        _plural(summary.questionsAttempted, 'question'),
+        plural(summary.questionsAttempted, 'question'),
       ),
       // The unresolved count is normally zero and normally silent. When it is
       // not, correct plus incorrect does not reach the total and a reader
@@ -319,9 +320,10 @@ final class PdfReportExport {
   /// The period before this one, or why there is nothing to compare with.
   List<pw.Widget> _comparison(PeriodReport<Object> report) {
     final comparison = report.comparison;
-    final range = _dayRange(
+    final range = dayRange(
       comparison.previousFirstDay,
       comparison.previousLastDay,
+      style: MonthStyle.full,
     );
 
     switch (comparison) {
@@ -333,20 +335,20 @@ final class PdfReportExport {
           pw.SizedBox(height: 4),
           _figure(
             'Time practised',
-            '${_minutesPhrase(current.timeSpent)}, '
+            '${minutesPhrase(current.timeSpent)}, '
             '${_comparisonPhrase(
               now: current.timeSpent.inMinutes,
               before: previous.timeSpent.inMinutes,
-              beforePhrase: _minutesPhrase(previous.timeSpent),
+              beforePhrase: minutesPhrase(previous.timeSpent),
             )}',
           ),
           _figure(
             'Questions attempted',
-            '${_plural(current.questionsAttempted, 'question')}, '
+            '${plural(current.questionsAttempted, 'question')}, '
             '${_comparisonPhrase(
               now: current.questionsAttempted,
               before: previous.questionsAttempted,
-              beforePhrase: _plural(
+              beforePhrase: plural(
                 previous.questionsAttempted,
                 'question',
               ),
@@ -378,7 +380,7 @@ final class PdfReportExport {
         _text(
           reported.days == 0
               ? "StudyGo counts no streak."
-              : "StudyGo counts ${_plural(reported.days, 'day')}.",
+              : "StudyGo counts ${plural(reported.days, 'day')}.",
           style: _headlineStyle,
         ),
         pw.SizedBox(height: 3),
@@ -402,13 +404,13 @@ final class PdfReportExport {
       _text(
         ours.days == 0
             ? 'No run in the exercises this app can see.'
-            : "${_plural(ours.days, 'day')} in the exercises this app "
+            : "${plural(ours.days, 'day')} in the exercises this app "
                   'can see.',
         style: _subheadStyle,
       ),
       if (ours.lastPractisedDay != null)
         _text(
-          'Last practised on ${_longDay(ours.lastPractisedDay!)}.',
+          'Last practised on ${dayLabel(ours.lastPractisedDay!, style: MonthStyle.full, alwaysYear: true)}.',
           style: _mutedStyle,
         ),
       _paragraph(_divergenceSentence(streak)),
@@ -427,8 +429,8 @@ final class PdfReportExport {
           _figure(
             subject.subjectName,
             '${_accuracyPhrase(subject.accuracy)} of '
-            '${_plural(subject.questionsAttempted, 'question')}, over '
-            '${_plural(subject.attemptCount, 'exercise')}',
+            '${plural(subject.questionsAttempted, 'question')}, over '
+            '${plural(subject.attemptCount, 'exercise')}',
           ),
     ];
   }
@@ -459,7 +461,7 @@ final class PdfReportExport {
       _sectionTitle('Accuracy trend'),
       _text(
         '${trends.first.windowDays} days to '
-        '${_longDay(window.recentEnd)}, against the '
+        '${dayLabel(window.recentEnd, style: MonthStyle.full, alwaysYear: true)}, against the '
         '${trends.first.windowDays} before. Measured from the day this '
         'report was taken, not from the period above.',
         style: _mutedStyle,
@@ -691,27 +693,6 @@ String _periodTitle(ReportPeriod period) => switch (period) {
   ReportPeriod.month => 'Monthly report',
 };
 
-/// "23 August 2026". Always with the year — see the library doc.
-String _longDay(CalendarDay day) =>
-    '${day.day} ${_monthNames[day.month - 1]} ${day.year}';
-
-/// "23 Aug 2026", "17-23 Aug 2026", "29 Dec 2025 - 4 Jan 2026".
-///
-/// Inclusive at both ends, as every day pair in `reports.dart` is. The year is
-/// printed once when both ends share it and twice when they do not, and it is
-/// never dropped: a document read next April has no context to supply it from.
-String _dayRange(CalendarDay first, CalendarDay last) {
-  if (first == last) return _shortDay(first);
-  if (first.year != last.year) {
-    return '${_shortDay(first)} - ${_shortDay(last)}';
-  }
-  if (first.month == last.month) return '${first.day}-${_shortDay(last)}';
-  return '${first.day} ${_monthNames3[first.month - 1]} - ${_shortDay(last)}';
-}
-
-String _shortDay(CalendarDay day) =>
-    '${day.day} ${_monthNames3[day.month - 1]} ${day.year}';
-
 /// An instant, as an ISO 8601 string.
 ///
 /// Deliberately not prose. `StudyGoEvent.observedAt` may arrive UTC from a
@@ -720,19 +701,6 @@ String _shortDay(CalendarDay day) =>
 /// zone. ISO 8601 carries its own offset and is the honest rendering of a
 /// value whose zone this layer cannot establish.
 String _instant(DateTime instant) => instant.toIso8601String();
-
-/// "34 minutes", "1 minute", "under a minute", "no time at all".
-///
-/// Never rounds a real session down to "0 minutes". `metric_types.dart` keeps
-/// `PeriodSummary.timeSpent` exact to the second for exactly this reason, and
-/// throwing that away at the last step would print a finished 248-second
-/// exercise as a zero.
-String _minutesPhrase(Duration spent) {
-  if (spent <= Duration.zero) return 'no time at all';
-  if (spent.inMinutes == 0) return 'under a minute';
-  return _plural(spent.inMinutes, 'minute');
-}
-
 /// "67%", or a sentence when there is no accuracy to print.
 ///
 /// Null is not zero and the difference is the whole reason
@@ -741,17 +709,7 @@ String _minutesPhrase(Duration spent) {
 /// would act on. A dash would be read as zero by half the people who saw it.
 String _accuracyPhrase(double? accuracy) => accuracy == null
     ? 'not measured, no questions answered'
-    : _percent(accuracy);
-
-/// A fraction as whole percent. Display rounding, which `metric_types.dart`
-/// and `trend_types.dart` both decline to do and leave to this layer.
-String _percent(double fraction) => '${(fraction * 100).round()}%';
-
-/// "1 question" / "12 questions". English only; the app has no locale yet and
-/// inventing one here would be a decision made in the wrong file.
-String _plural(int count, String noun) =>
-    count == 1 ? '1 $noun' : '$count ${noun}s';
-
+    : percent(accuracy);
 /// "up from 34 minutes", "the same as 34 minutes".
 ///
 /// [now] and [before] are the values *as they will be printed*, not the exact
@@ -801,7 +759,7 @@ String _divergenceSentence(StreakStatus streak) => switch (streak.divergence) {
         : "StudyGo's count agrees with this one.",
   // difference is non-null and positive in this case by construction.
   StreakDivergence.unseenActivity =>
-    'The ${_plural(streak.difference!, 'day')} of difference is practice '
+    'The ${plural(streak.difference!, 'day')} of difference is practice '
         'outside exercises - word lists, live battles - which this app '
         'cannot see.',
   StreakDivergence.unexplained =>
@@ -819,7 +777,7 @@ String _divergenceSentence(StreakStatus streak) => switch (streak.divergence) {
 /// document read after its own reference instant has been overtaken, where
 /// naming only the date is the least misleading thing to do.
 String _when(UpcomingLesson lesson) {
-  final date = _longDay(lesson.startsOn);
+  final date = dayLabel(lesson.startsOn, style: MonthStyle.full, alwaysYear: true);
   final days = lesson.daysUntil;
   if (days <= 0) return date;
   if (days == 1) return 'the next day, $date';
@@ -840,7 +798,7 @@ String _when(UpcomingLesson lesson) {
 /// accusation, and on a page that may go to a school that matters more than
 /// it does on a screen.
 String _evidence(TopicWeakSpot spot) {
-  final seen = _plural(spot.questionsSeen, 'question');
+  final seen = plural(spot.questionsSeen, 'question');
   if (spot.questionsWrong > 0 && spot.questionsSkipped > 0) {
     return '${spot.questionsWrong} of $seen wrong, '
         '${spot.questionsSkipped} skipped';
@@ -859,11 +817,11 @@ String _evidence(TopicWeakSpot spot) {
 /// later means he was asked again and the topic still did not clear. Saying
 /// only the first would let a reader think he has not looked at it since.
 String _history(TopicWeakSpot spot) {
-  final missed = 'Last missed a question on ${_longDay(spot.lastStruggledOn)}';
+  final missed = 'Last missed a question on ${dayLabel(spot.lastStruggledOn, style: MonthStyle.full, alwaysYear: true)}';
   if (spot.lastPractisedOn.compareTo(spot.lastStruggledOn) <= 0) {
     return '$missed.';
   }
-  return '$missed, practised again on ${_longDay(spot.lastPractisedOn)}.';
+  return '$missed, practised again on ${dayLabel(spot.lastPractisedOn, style: MonthStyle.full, alwaysYear: true)}.';
 }
 
 /// What a subject's trend row says, one sentence per case of [SubjectTrend].
@@ -881,8 +839,8 @@ String _trendHeadline(SubjectTrend trend) => switch (trend) {
         }} '
         '${_sampleSentence(trend.previous)}',
   TrendBaseline() =>
-    '${_percent(trend.accuracy)} of '
-        '${_plural(trend.recent.questionsAttempted, 'question')}',
+    '${percent(trend.accuracy)} of '
+        '${plural(trend.recent.questionsAttempted, 'question')}',
   // There is no accuracy on this type to print instead, by design.
   TrendNotEnoughData() => 'Not enough practice to say.',
 };
@@ -902,50 +860,22 @@ String? _trendDetail(SubjectTrend trend) => switch (trend) {
   TrendNotEnoughData() =>
     trend.noRecentPractice
         ? 'No practice in the ${trend.windowDays} days to '
-              '${_longDay(trend.window.recentEnd)}.'
-        : '${_plural(trend.recent.attemptCount, 'attempt')} over '
-              '${_plural(trend.recent.questionsAttempted, 'question')} '
+              '${dayLabel(trend.window.recentEnd, style: MonthStyle.full, alwaysYear: true)}.'
+        : '${plural(trend.recent.attemptCount, 'attempt')} over '
+              '${plural(trend.recent.questionsAttempted, 'question')} '
               'in the ${trend.windowDays} days to '
-              '${_longDay(trend.window.recentEnd)}.',
+              '${dayLabel(trend.window.recentEnd, style: MonthStyle.full, alwaysYear: true)}.',
 };
 
 /// "68% of 25 questions", for one stretch of a trend.
 String _sampleSentence(TrendSample sample) {
   final accuracy = sample.accuracy;
   if (accuracy == null) return 'no questions attempted';
-  return '${_percent(accuracy)} of '
-      '${_plural(sample.questionsAttempted, 'question')}';
+  return '${percent(accuracy)} of '
+      '${plural(sample.questionsAttempted, 'question')}';
 }
 
-const List<String> _monthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
 
-const List<String> _monthNames3 = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
 
 /// Every text run in this document goes through here.
 ///

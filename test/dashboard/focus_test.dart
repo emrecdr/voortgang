@@ -27,7 +27,7 @@ import 'package:studygo_tracker/parser/events.dart';
 /// Nothing here touches the network, the clock or the database.
 void main() {
   /// A fixed instant, as everywhere in this project. The captured history has
-  /// its most recent burst on 23–24 August 2026.
+  /// its most recent burst on 23–24 Aug 2026.
   final reference = DateTime.utc(2026, 8, 25, 12);
   final referenceDay = CalendarDay(2026, 8, 25);
 
@@ -227,7 +227,7 @@ void main() {
         expect(find.text('Aanzichten'), findsOneWidget);
         expect(find.text('Wiskunde · 3 of 7 questions wrong'), findsOneWidget);
         expect(
-          find.text('Last missed a question on 24 August.'),
+          find.text('Last missed a question on 24 Aug.'),
           findsOneWidget,
         );
       },
@@ -332,8 +332,8 @@ void main() {
       // let a parent think he had not looked at it since.
       expect(
         find.text(
-          'Last missed a question on 23 August, practised again on '
-          '24 August.',
+          'Last missed a question on 23 Aug, practised again on '
+          '24 Aug.',
         ),
         findsOneWidget,
       );
@@ -358,7 +358,7 @@ void main() {
       );
 
       expect(
-        find.text('Last missed a question on 6 July 2025.'),
+        find.text('Last missed a question on 6 Jul 2025.'),
         findsOneWidget,
       );
     });
@@ -743,9 +743,9 @@ void main() {
 
       // Both the relative phrase and the date. "In 8 days" alone is a number
       // nobody can act on without counting; a bare date buries "tomorrow".
-      expect(find.text('Biologie · Tomorrow, 26 August'), findsOneWidget);
-      expect(find.text('Leren leren · In 3 days, 28 August'), findsOneWidget);
-      expect(find.text('Biologie · In 8 days, 2 September'), findsOneWidget);
+      expect(find.text('Biologie · Tomorrow, 26 Aug'), findsOneWidget);
+      expect(find.text('Leren leren · In 3 days, 28 Aug'), findsOneWidget);
+      expect(find.text('Biologie · In 8 days, 2 Sep'), findsOneWidget);
     });
 
     testWidgets('a lesson later today says so rather than "in 0 days"', (
@@ -767,7 +767,7 @@ void main() {
         ),
       );
 
-      expect(find.text('Biologie · Later today, 25 August'), findsOneWidget);
+      expect(find.text('Biologie · Later today, 25 Aug'), findsOneWidget);
     });
 
     testWidgets('a recommendation is marked as not booked', (tester) async {

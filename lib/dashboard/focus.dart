@@ -54,6 +54,8 @@ library;
 
 import 'package:flutter/material.dart';
 
+import '../format/copy.dart';
+
 import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
 import '../metrics/trend_types.dart';
@@ -205,16 +207,16 @@ class WeakSpotTile extends StatelessWidget {
   String get evidence {
     final seen = spot.questionsSeen;
     if (spot.questionsWrong > 0 && spot.questionsSkipped > 0) {
-      return '${spot.questionsWrong} of ${_count(seen)} wrong, '
+      return '${spot.questionsWrong} of ${plural(seen, 'question')} wrong, '
           '${spot.questionsSkipped} skipped';
     }
     if (spot.questionsWrong > 0) {
-      return '${spot.questionsWrong} of ${_count(seen)} wrong';
+      return '${spot.questionsWrong} of ${plural(seen, 'question')} wrong';
     }
     if (spot.questionsSkipped > 0) {
-      return '${spot.questionsSkipped} of ${_count(seen)} skipped';
+      return '${spot.questionsSkipped} of ${plural(seen, 'question')} skipped';
     }
-    return '${_count(seen)} on record, none wrong or skipped';
+    return '${plural(seen, 'question')} on record, none wrong or skipped';
   }
 
   /// When the misses were, and whether he has been back since.
@@ -228,12 +230,12 @@ class WeakSpotTile extends StatelessWidget {
   String get history {
     final missed =
         'Last missed a question on '
-        '${_formatDay(spot.lastStruggledOn, referenceDay)}';
+        '${dayLabel(spot.lastStruggledOn, relativeTo: referenceDay)}';
     if (spot.lastPractisedOn.compareTo(spot.lastStruggledOn) <= 0) {
       return '$missed.';
     }
     return '$missed, practised again on '
-        '${_formatDay(spot.lastPractisedOn, referenceDay)}.';
+        '${dayLabel(spot.lastPractisedOn, relativeTo: referenceDay)}.';
   }
 
   @override
@@ -367,7 +369,7 @@ class UpcomingLessonTile extends StatelessWidget {
   /// report whose reference has been overtaken, where "later today" is the
   /// least misleading thing to say.
   String get when {
-    final date = _formatDay(lesson.startsOn, referenceDay);
+    final date = dayLabel(lesson.startsOn, relativeTo: referenceDay);
 
     // Layer 5 keeps a lesson for `MetricsEngine.inProgressGrace` — 45
     // minutes, the length of a StudyGo lesson — after it begins, so a row can
@@ -684,48 +686,3 @@ class _FlagNote extends StatelessWidget {
   }
 }
 
-/// "1 question" or "7 questions".
-///
-/// A plural, not a calculation. It exists so that a topic with a single
-/// question on record does not read "1 of 1 questions wrong", which is the
-/// kind of seam that makes a parent doubt the rest of the number.
-String _count(int questions) =>
-    questions == 1 ? '1 question' : '$questions questions';
-
-/// "24 August", with the year only when it is not the report's own.
-///
-/// The year is dropped in the ordinary case because it is noise — a parent
-/// reading a dashboard in August knows what year it is — and restored the
-/// moment a date crosses out of it, because "6 July" for a struggle from last
-/// year would be a materially different fact rendered identically. Comparing
-/// the two years is a display choice, not a metric: no duration is derived
-/// here and none could be, since [CalendarDay] is the only date type in scope
-/// and layer 5 already placed every instant on the calendar.
-String _formatDay(CalendarDay day, CalendarDay reference) {
-  final month = _monthNames[day.month - 1];
-  return day.year == reference.year
-      ? '${day.day} $month'
-      : '${day.day} $month ${day.year}';
-}
-
-/// English month names, spelled out.
-///
-/// Hand-written rather than taken from `intl`, because a month name is not
-/// worth a pin change and this phase does not make those. The app's own copy
-/// is English throughout while the topic and subject titles it renders are
-/// Dutch, which is StudyGo's; mixing a Dutch month into an English sentence
-/// would be a worse result than either.
-const List<String> _monthNames = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
