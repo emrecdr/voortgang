@@ -39,6 +39,25 @@ class Endpoints {
   /// response resolved spec §4 (105 items, 53 days on page one).
   static const recentItems = '/api/v3/recent_items';
 
+  /// A later page of [recentItems].
+  ///
+  /// `offset` is **observed, not guessed**. StudyGo's own client was seen
+  /// requesting `recent_items?offset&subject_id` while the practice history
+  /// was browsed, recorded by the endpoint observer — which keeps parameter
+  /// names and never their values. Until that observer stopped stripping the
+  /// whole query string this parameter was unlearnable, and the sync stopped
+  /// at the 20 items page one returns of a `total_count` of 105.
+  ///
+  /// The name is the discovery; the values are arithmetic. The response says
+  /// how many items exist and how many it returned, so the offsets follow
+  /// from what StudyGo reports rather than from a guess about their API.
+  ///
+  /// `subject_id` was observed alongside it and is deliberately not sent:
+  /// this app wants every subject, and narrowing to one would ask for less
+  /// than the unfiltered call already gives.
+  static String recentItemsFrom(int offset) =>
+      offset <= 0 ? recentItems : '$recentItems?offset=$offset';
+
   /// What StudyGo says is still to practise. Observed being called by the
   /// web client.
   static const itemsOverview = '/api/v3/items_overview';

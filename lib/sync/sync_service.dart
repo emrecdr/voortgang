@@ -67,6 +67,16 @@ class SyncService {
   /// is positive at all.
   static const int defaultMaxRequests = 150;
 
+  /// How many pages of `recent_items` one run will walk.
+  ///
+  /// Ten, against a page of 20 and an observed `total_count` of 105 — six
+  /// pages covers that with room for the list to grow. The cap exists for the
+  /// case where it is not paging at all: an `offset` StudyGo chooses to
+  /// ignore hands back page one indefinitely, and without a ceiling the walk
+  /// would spend every request the run is allowed re-reading the same twenty
+  /// topics. Deduplication makes that harmless; the cap makes it cheap.
+  static const int _maxRecentItemsPages = 10;
+
   final StudyGoClient _client;
   final SnapshotStore _snapshots;
   final TopicStateStore _topicStates;
@@ -146,17 +156,15 @@ class SyncService {
       await _fetchAndRecord(path, draft);
     }
 
-    // Step 2. The one call the rest of the traversal depends on.
-    final recentItems = await _fetchAndRecord(Endpoints.recentItems, draft);
-    if (recentItems == null) {
+    // Step 2. The pages the rest of the traversal depends on.
+    final items = await _readAllRecentItems(draft);
+    if (items == null) {
       // Without the topic list there is nothing to be incremental *about*.
       // Stopping is not a degraded mode: re-walking stored topic ids would
       // spend a hundred requests to learn what one call would have said.
       draft.incomplete = true;
       return;
     }
-
-    final items = _readRecentItems(recentItems.body, draft);
     final bookmarks = await _topicStates.lastTouchedByTopic();
 
     // Topic ids named by a response but absent from the recent list. Filled
@@ -378,14 +386,72 @@ class SyncService {
   /// Reads the topic ids and their `last_touched` out of one `recent_items`
   /// page, skipping anything it cannot use.
   ///
-  /// Only one page is ever fetched. `recent_items` returned 20 entries of a
-  /// `total_count` of 105 and **the pagination parameter has never been
-  /// observed** — no capture of StudyGo's own client showed one. Guessing at
-  /// `?page=`, `?offset=` or `?limit=` would mean probing their server for a
-  /// parameter nobody has seen, which spec §3.2 rules out. The gap is
-  /// therefore reported, not closed: see [SyncReport.recentItemsTotal]. When
-  /// the parameter is eventually observed, this method is the only place that
-  /// changes.
+  /// Every page of `recent_items`, or null if the first one failed.
+  ///
+  /// The first page reports `total_count`; each subsequent request asks for
+  /// the next `offset`. `offset` is not a guess — StudyGo's own client was
+  /// observed sending it (see [Endpoints.recentItemsFrom]); only the values
+  /// are ours, and they are arithmetic on what the response itself reports.
+  ///
+  /// Four things stop the walk, and the belt-and-braces matters because the
+  /// alternative is a loop against someone else's server:
+  ///
+  /// 1. enough items to satisfy `total_count`;
+  /// 2. a page that returns nothing, which is the real end whatever the count
+  ///    claimed;
+  /// 3. a page that fails, which leaves the run `incomplete` rather than
+  ///    pretending the walk finished;
+  /// 4. a hard page cap, so a `total_count` that never arrives — or an
+  ///    `offset` StudyGo quietly ignores, handing back page one forever —
+  ///    costs a bounded number of requests instead of every request the run
+  ///    is allowed.
+  ///
+  /// Failing (3) rather than continuing is deliberate: a hole in the middle
+  /// of the list would silently under-report practice, and an incomplete run
+  /// that says so is recoverable where a complete-looking one is not.
+  Future<List<_RecentTopic>?> _readAllRecentItems(_ReportDraft draft) async {
+    final all = <_RecentTopic>[];
+    final seenTopicIds = <int>{};
+
+    for (var page = 0; page < _maxRecentItemsPages; page++) {
+      final offset = all.isEmpty ? 0 : draft.recentItemsReceived;
+      final response =
+          await _fetchAndRecord(Endpoints.recentItemsFrom(offset), draft);
+
+      if (response == null) {
+        if (page == 0) return null;
+        draft.incomplete = true;
+        break;
+      }
+
+      final before = draft.recentItemsReceived;
+      final items = _readRecentItems(response.body, draft);
+      final returned = draft.recentItemsReceived - before;
+
+      // Deduplicated because an ignored `offset` returns page one again, and
+      // walking the same twenty topics five times would look like progress
+      // while being none.
+      for (final item in items) {
+        if (seenTopicIds.add(item.topicId)) all.add(item);
+      }
+
+      if (returned == 0) break;
+      if (draft.recentItemsTotal > 0 &&
+          draft.recentItemsReceived >= draft.recentItemsTotal) {
+        break;
+      }
+    }
+
+    if (draft.recentItemsTotal > draft.recentItemsReceived) {
+      draft.incomplete = true;
+    }
+    return all;
+  }
+
+  /// Reads one page. [_readAllRecentItems] walks the rest.
+  ///
+  /// `recentItemsReceived` accumulates across pages rather than being set, so
+  /// the report counts what the whole walk saw and not just its last request.
   List<_RecentTopic> _readRecentItems(String body, _ReportDraft draft) {
     final Object? decoded;
     try {
@@ -404,12 +470,9 @@ class SyncService {
       return const [];
     }
 
-    draft.recentItemsReceived = items.length;
+    draft.recentItemsReceived += items.length;
     final total = _at(decoded, 'total_count');
-    draft.recentItemsTotal = total is int ? total : items.length;
-    if (draft.recentItemsTotal > draft.recentItemsReceived) {
-      draft.incomplete = true;
-    }
+    if (total is int) draft.recentItemsTotal = total;
 
     final topics = <_RecentTopic>[];
     for (final item in items) {

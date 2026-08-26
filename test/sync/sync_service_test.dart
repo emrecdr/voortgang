@@ -25,9 +25,21 @@ class FakeStudyGo {
   /// leave the sync running.
   final Set<String> throwFor = {};
 
+  /// Answers any path matching a predicate, for the cases where the point is
+  /// that *every* variant returns the same thing — an `offset` the server
+  /// ignores, for one.
+  final List<(bool Function(String), http.Response)> _patterns = [];
+
   void serve(String path, String body, {int status = 200}) {
     _routes[path] = http.Response(body, status);
   }
+
+  void serveStatus(String path, int status) =>
+      serve(path, '{"error":"$status"}', status: status);
+
+  void serveAll(bool Function(String path) matches, String body,
+          {int status = 200}) =>
+      _patterns.add((matches, http.Response(body, status)));
 
   http.Client get client => MockClient((request) async {
         final url = request.url;
@@ -37,7 +49,12 @@ class FakeStudyGo {
         if (throwFor.contains(path)) {
           throw http.ClientException('connection closed', url);
         }
-        return _routes[path] ?? http.Response('{"error":"unregistered"}', 404);
+        final exact = _routes[path];
+        if (exact != null) return exact;
+        for (final (matches, response) in _patterns) {
+          if (matches(path)) return response;
+        }
+        return http.Response('{"error":"unregistered"}', 404);
       });
 }
 
@@ -476,6 +493,93 @@ void main() {
     });
   });
 
+  group('walking every page of recent_items', () {
+    test('follows offset until total_count is satisfied', () async {
+      api.serve(Endpoints.recentItems,
+          recentItemsBody({1: 100, 2: 99}, totalCount: 4));
+      api.serve(Endpoints.recentItemsFrom(2),
+          recentItemsBody({3: 98, 4: 97}, totalCount: 4));
+      for (final id in [1, 2, 3, 4]) {
+        api.serve(Endpoints.topic(id), topicBody(id, []));
+      }
+
+      final report = await buildService().sync();
+
+      expect(api.requests, contains(Endpoints.recentItemsFrom(2)));
+      expect(report.topicsFetched, 4);
+      expect(report.incomplete, isFalse);
+    });
+
+    test('stops at a page that returns nothing, whatever the count claimed',
+        () async {
+      // The real end of the list beats the number the first page reported.
+      api.serve(Endpoints.recentItems,
+          recentItemsBody({1: 100}, totalCount: 99));
+      api.serve(Endpoints.recentItemsFrom(1),
+          recentItemsBody(const {}, totalCount: 99));
+      api.serve(Endpoints.topic(1), topicBody(1, []));
+
+      await buildService().sync();
+
+      expect(api.requests.where((p) => p.startsWith(Endpoints.recentItems)),
+          hasLength(2));
+    });
+
+    test('an ignored offset cannot loop, and does not double-count', () async {
+      // If StudyGo hands back page one forever, dedup makes it harmless and
+      // the page cap makes it cheap. Without both this walk would spend every
+      // request the run is allowed re-reading the same topics.
+      api.serveAll(
+        (path) => path.startsWith(Endpoints.recentItems),
+        recentItemsBody({1: 100}, totalCount: 99),
+      );
+      api.serve(Endpoints.topic(1), topicBody(1, []));
+
+      final report = await buildService().sync();
+
+      expect(report.topicsFetched, 1, reason: 'one topic, not one per page');
+      expect(
+        api.requests.where((p) => p.startsWith(Endpoints.recentItems)).length,
+        lessThanOrEqualTo(10),
+        reason: 'the page cap must bound an offset that is not honoured',
+      );
+      expect(report.incomplete, isTrue);
+    });
+
+    test('a failed later page leaves the run incomplete, not silently short',
+        () async {
+      // A hole in the middle would under-report practice while looking whole.
+      api.serve(Endpoints.recentItems,
+          recentItemsBody({1: 100}, totalCount: 50));
+      api.serveStatus(Endpoints.recentItemsFrom(1), 500);
+      api.serve(Endpoints.topic(1), topicBody(1, []));
+
+      final report = await buildService().sync();
+
+      expect(report.incomplete, isTrue);
+      expect(report.topicsFetched, 1, reason: 'what it did get is still used');
+    });
+
+    test('a failed FIRST page stops the run, as before', () async {
+      api.serveStatus(Endpoints.recentItems, 500);
+
+      final report = await buildService().sync();
+
+      expect(report.incomplete, isTrue);
+      expect(report.topicsFetched, 0);
+    });
+
+    test('the first request carries no offset at all', () async {
+      api.serve(Endpoints.recentItems, recentItemsBody({1: 100}, totalCount: 1));
+      api.serve(Endpoints.topic(1), topicBody(1, []));
+
+      await buildService().sync();
+
+      expect(api.requests, contains(Endpoints.recentItems));
+      expect(api.requests.any((p) => p.contains('offset=0')), isFalse);
+    });
+  });
+
   group('the recent_items pagination gap', () {
     test('reports incomplete when total_count exceeds the items received',
         () async {
@@ -507,7 +611,11 @@ void main() {
       expect(report.incomplete, isFalse);
     });
 
-    test('never guesses a pagination parameter', () async {
+    test('sends only the parameter that was observed', () async {
+      // The constraint was never "send no parameters" — it is "invent no
+      // address". `offset` was seen coming from StudyGo's own client;
+      // `page`, `limit` and `per_page` never were, and sending one to find
+      // out would be probing.
       api.serve(
         Endpoints.recentItems,
         recentItemsBody({1780: 1787590467}, totalCount: 105),
@@ -516,9 +624,15 @@ void main() {
 
       await buildService().sync();
 
-      expect(api.requests.where((p) => p.startsWith(Endpoints.recentItems)),
-          [Endpoints.recentItems],
-          reason: 'one unparameterised call; probing their server is barred');
+      final recentCalls = api.requests
+          .where((p) => p.startsWith(Endpoints.recentItems))
+          .toList();
+      expect(recentCalls, isNotEmpty);
+      for (final call in recentCalls) {
+        final query = Uri.parse(call).queryParameters.keys;
+        expect(query.every((name) => name == 'offset'), isTrue,
+            reason: 'only the observed parameter may be sent, got $call');
+      }
     });
   });
 
