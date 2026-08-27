@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studygo_tracker/format/copy.dart';
+import 'package:studygo_tracker/metrics/metric_types.dart';
 import 'package:studygo_tracker/metrics/reports.dart';
+import 'package:studygo_tracker/metrics/trend_types.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
 
 /// The phrasing four files used to own a copy of each.
@@ -214,6 +216,160 @@ void main() {
         expect(noBaselineReason(gap, '18-24 Aug'),
             endsWith('nothing to compare with.'));
       }
+    });
+  });
+
+  group('durations', () {
+    test('describeDuration says hours where minutesPhrase never does', () {
+      // Both are kept, and the difference is the point: a period total can be
+      // twenty-two hours, where "1340 minutes" answers nothing.
+      const long = Duration(hours: 22, minutes: 20);
+      expect(describeDuration(long), '22 hours 20 minutes');
+      expect(minutesPhrase(long), '1340 minutes');
+    });
+
+    test('describeDuration never rounds a real session to nothing', () {
+      expect(describeDuration(Duration.zero), 'no time');
+      expect(describeDuration(const Duration(seconds: 40)), 'under a minute');
+      expect(describeDuration(const Duration(minutes: 18)), '18 minutes');
+      expect(describeDuration(const Duration(hours: 2)), '2 hours');
+    });
+
+    test('describeAge floors rather than rounding up over the stale line', () {
+      // 11h30m must not read as "12 hours ago" while isStale still says false.
+      expect(describeAge(const Duration(hours: 11, minutes: 30)),
+          '11 hours ago');
+      expect(describeAge(const Duration(seconds: 5)), 'just now');
+      expect(describeAge(-const Duration(hours: 3)), 'just now');
+      expect(describeAge(const Duration(days: 2, hours: 20)), '2 days ago');
+    });
+  });
+
+  group('trend copy', () {
+    final window = TrendWindow(
+      recentStart: CalendarDay(2026, 7, 29),
+      recentEnd: CalendarDay(2026, 8, 25),
+      previousStart: CalendarDay(2026, 7, 1),
+      previousEnd: CalendarDay(2026, 7, 28),
+    );
+    TrendBaseline baseline({required int previousAttempts}) => TrendBaseline(
+          subjectId: 28,
+          subjectName: 'Wiskunde',
+          window: window,
+          recent: const TrendSample(
+            attemptCount: 4,
+            questionsAttempted: 24,
+            questionsCorrect: 16,
+          ),
+          previous: TrendSample(
+            attemptCount: previousAttempts,
+            questionsAttempted: previousAttempts,
+            questionsCorrect: previousAttempts,
+          ),
+        );
+
+    test('the export names the days instead of "the stretch before"', () {
+      // The drift this function was written to end. `pdf_export.dart` said
+      // "No practice at all in the stretch before to compare with", against
+      // its own rule that a date is always written out in full — and a report
+      // read next April has nothing to resolve "the stretch before" against.
+      final detail = trendDetail(
+        baseline(previousAttempts: 0),
+        style: MonthStyle.full,
+        alwaysYear: true,
+      );
+      expect(detail, isNot(contains('the stretch before')));
+      expect(detail, contains('1'));
+      expect(detail, contains('July 2026'));
+      expect(detail, contains('28 July 2026'));
+    });
+
+    test('the screen abbreviates and drops the year it can infer', () {
+      final detail = trendDetail(
+        baseline(previousAttempts: 0),
+        relativeTo: window.recentEnd,
+      );
+      expect(detail, contains('Jul'));
+      expect(detail, isNot(contains('2026')));
+      expect(detail, isNot(contains('July')));
+    });
+
+    test('too little practice is told apart from none at all', () {
+      expect(trendDetail(baseline(previousAttempts: 0), relativeTo: window.recentEnd),
+          startsWith('No practice at all in'));
+      expect(trendDetail(baseline(previousAttempts: 1), relativeTo: window.recentEnd),
+          startsWith('Too little practice in'));
+    });
+
+    test('sampleSentence says what an empty sample is, not "0%"', () {
+      expect(sampleSentence(const TrendSample.empty()), 'no questions attempted');
+      expect(
+        sampleSentence(const TrendSample(
+          attemptCount: 4, questionsAttempted: 24, questionsCorrect: 16)),
+        '67% of 24 questions',
+      );
+    });
+
+    test('a baseline headline is the recent accuracy alone', () {
+      expect(trendHeadline(baseline(previousAttempts: 0)), '67% of 24 questions');
+    });
+  });
+
+  group('streak copy', () {
+    final today = CalendarDay(2026, 8, 25);
+    StreakStatus status({required int ours, int? theirs}) => StreakStatus(
+          computed: ComputedStreak(
+            days: ours,
+            referenceDay: today,
+            lastPractisedDay: null,
+          ),
+          reported: theirs == null
+              ? null
+              : ReportedStreak(
+                  days: theirs,
+                  isActive: true,
+                  observedAt: DateTime.utc(2026, 8, 25, 18),
+                ),
+        );
+
+    test('one voice, not "we" on screen and "this app" in the export', () {
+      // These two lines render one above the other on the header. They used
+      // to disagree about who was counting.
+      expect(streakRunLine(3), contains('this app'));
+      expect(divergenceSentence(status(ours: 3, theirs: 1)),
+          matches(RegExp('this app', caseSensitive: false)));
+      for (final line in [
+        streakRunLine(0),
+        streakRunLine(3),
+        for (final s in [status(ours: 3), status(ours: 3, theirs: 1),
+                         status(ours: 3, theirs: 3), status(ours: 0, theirs: 0)])
+          divergenceSentence(s),
+      ]) {
+        expect(line, isNot(matches(RegExp(r'\b[Ww]e\b|\bours\b'))),
+            reason: 'first person leaked back into: $line');
+      }
+    });
+
+    test('the run line takes no full stop, so a heading can use it', () {
+      // The export appends one; a heading does not carry it.
+      expect(streakRunLine(3), isNot(endsWith('.')));
+      expect(streakRunLine(0), isNot(endsWith('.')));
+    });
+
+    test('every divergence gets its own sentence', () {
+      final said = {
+        divergenceSentence(status(ours: 3)),
+        divergenceSentence(status(ours: 3, theirs: 3)),
+        divergenceSentence(status(ours: 1, theirs: 3)),
+        divergenceSentence(status(ours: 3, theirs: 1)),
+      };
+      expect(said, hasLength(4));
+    });
+
+    test('agreement at zero says there is no run, not "0 days"', () {
+      expect(divergenceSentence(status(ours: 0, theirs: 0)),
+          'StudyGo agrees there is no run going.');
+      expect(streakRunLine(0), 'No run in the exercises this app can see');
     });
   });
 }

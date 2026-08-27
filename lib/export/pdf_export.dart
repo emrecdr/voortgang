@@ -402,10 +402,7 @@ final class PdfReportExport {
       ],
       pw.SizedBox(height: 6),
       _text(
-        ours.days == 0
-            ? 'No run in the exercises this app can see.'
-            : "${plural(ours.days, 'day')} in the exercises this app "
-                  'can see.',
+        '${streakRunLine(ours.days)}.',
         style: _subheadStyle,
       ),
       if (ours.lastPractisedDay != null)
@@ -413,7 +410,7 @@ final class PdfReportExport {
           'Last practised on ${dayLabel(ours.lastPractisedDay!, style: MonthStyle.full, alwaysYear: true)}.',
           style: _mutedStyle,
         ),
-      _paragraph(_divergenceSentence(streak)),
+      _paragraph(divergenceSentence(streak)),
     ];
   }
 
@@ -471,8 +468,8 @@ final class PdfReportExport {
         _entry(
           title: trend.subjectName,
           lines: [
-            _trendHeadline(trend),
-            ?_trendDetail(trend),
+            trendHeadline(trend),
+            ?trendDetail(trend, style: MonthStyle.full, alwaysYear: true),
           ],
         ),
     ];
@@ -710,31 +707,6 @@ String _instant(DateTime instant) => instant.toIso8601String();
 String _accuracyPhrase(double? accuracy) => accuracy == null
     ? 'not measured, no questions answered'
     : percent(accuracy);
-/// One sentence explaining the gap between the two streak numbers.
-///
-/// Four cases, four sentences, because the difference is not symmetric.
-/// StudyGo counting more than this app is the ordinary state of affairs and
-/// needs saying so; this app counting more cannot happen through practice and
-/// needs saying so differently. See [StreakDivergence].
-String _divergenceSentence(StreakStatus streak) => switch (streak.divergence) {
-  StreakDivergence.unknown =>
-    "StudyGo's own count has not been synced, so there is nothing to compare "
-        'this with.',
-  StreakDivergence.agree =>
-    streak.computed.days == 0
-        ? 'StudyGo agrees there is no run going.'
-        : "StudyGo's count agrees with this one.",
-  // difference is non-null and positive in this case by construction.
-  StreakDivergence.unseenActivity =>
-    'The ${plural(streak.difference!, 'day')} of difference is practice '
-        'outside exercises - word lists, live battles - which this app '
-        'cannot see.',
-  StreakDivergence.unexplained =>
-    'This app counts more days than StudyGo does, which practice it cannot '
-        "see does not explain. StudyGo's count may be out of date, or their "
-        'day may end at a different hour.',
-};
-
 /// "Tomorrow, 27 August 2026" - the relative phrase and the date together.
 ///
 /// Both, not either. The relative phrase is what a parent plans around and the
@@ -789,57 +761,6 @@ String _history(TopicWeakSpot spot) {
     return '$missed.';
   }
   return '$missed, practised again on ${dayLabel(spot.lastPractisedOn, style: MonthStyle.full, alwaysYear: true)}.';
-}
-
-/// What a subject's trend row says, one sentence per case of [SubjectTrend].
-String _trendHeadline(SubjectTrend trend) => switch (trend) {
-  TrendComparison() =>
-    '${_sampleSentence(trend.recent)}, '
-        '${switch (trend.direction) {
-          TrendDirection.improving => 'up from',
-          TrendDirection.declining => 'down from',
-          // Not "the same as". `TrendComparison.direction` answers steady when
-          // the move is inside the noise band its own sample sizes imply,
-          // which is a statement about how much evidence there is and not a
-          // claim that nothing moved.
-          TrendDirection.steady => 'against',
-        }} '
-        '${_sampleSentence(trend.previous)}',
-  TrendBaseline() =>
-    '${percent(trend.accuracy)} of '
-        '${plural(trend.recent.questionsAttempted, 'question')}',
-  // There is no accuracy on this type to print instead, by design.
-  TrendNotEnoughData() => 'Not enough practice to say.',
-};
-
-/// The muted second line of a trend row, or null when the headline says
-/// everything.
-String? _trendDetail(SubjectTrend trend) => switch (trend) {
-  TrendComparison(direction: TrendDirection.steady) =>
-    'No clear direction at this much practice.',
-  TrendComparison() => null,
-  TrendBaseline() =>
-    trend.noPreviousPractice
-        ? 'No practice at all in the stretch before to compare with.'
-        : 'Too little practice in the stretch before to compare with.',
-  // Counts only - never a percentage, and never the minimums the engine was
-  // called with, which the trend does not carry and this file must not guess.
-  TrendNotEnoughData() =>
-    trend.noRecentPractice
-        ? 'No practice in the ${trend.windowDays} days to '
-              '${dayLabel(trend.window.recentEnd, style: MonthStyle.full, alwaysYear: true)}.'
-        : '${plural(trend.recent.attemptCount, 'attempt')} over '
-              '${plural(trend.recent.questionsAttempted, 'question')} '
-              'in the ${trend.windowDays} days to '
-              '${dayLabel(trend.window.recentEnd, style: MonthStyle.full, alwaysYear: true)}.',
-};
-
-/// "68% of 25 questions", for one stretch of a trend.
-String _sampleSentence(TrendSample sample) {
-  final accuracy = sample.accuracy;
-  if (accuracy == null) return 'no questions attempted';
-  return '${percent(accuracy)} of '
-      '${plural(sample.questionsAttempted, 'question')}';
 }
 
 

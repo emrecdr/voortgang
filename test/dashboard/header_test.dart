@@ -288,8 +288,9 @@ void main() {
       await pump(tester, reportOf(streak: streakStatus(ours: 3, theirs: 3)));
 
       expect(find.text('3 days'), findsOneWidget);
-      expect(find.text('3 days from exercises we can see'), findsOneWidget);
-      expect(find.text("StudyGo's count agrees with ours."), findsOneWidget);
+      expect(find.text('3 days in the exercises this app can see'), findsOneWidget);
+      expect(
+        find.text("StudyGo's count agrees with this one."), findsOneWidget);
     });
 
     testWidgets('agreement at zero says there is no run rather than showing a '
@@ -297,7 +298,7 @@ void main() {
       await pump(tester, reportOf(streak: streakStatus(ours: 0, theirs: 0)));
 
       expect(find.text('No streak'), findsOneWidget);
-      expect(find.text('No run in the exercises we can see'), findsOneWidget);
+      expect(find.text('No run in the exercises this app can see'), findsOneWidget);
       expect(
         find.text('StudyGo agrees there is no run going.'),
         findsOneWidget,
@@ -310,7 +311,7 @@ void main() {
       await pump(tester, reportOf(streak: streakStatus(ours: 3, theirs: 13)));
 
       expect(find.text('13 days'), findsOneWidget);
-      expect(find.text('3 days from exercises we can see'), findsOneWidget);
+      expect(find.text('3 days in the exercises this app can see'), findsOneWidget);
       expect(
         find.text(
           'The 10 days of difference is practice outside exercises — word '
@@ -335,12 +336,12 @@ void main() {
       await pump(tester, reportOf(streak: streakStatus(ours: 3, theirs: 1)));
 
       expect(find.text('1 day'), findsOneWidget);
-      expect(find.text('3 days from exercises we can see'), findsOneWidget);
+      expect(find.text('3 days in the exercises this app can see'), findsOneWidget);
       expect(
         find.text(
-          'We count more days than StudyGo does, which practice we cannot see '
-          "does not explain. StudyGo's count may be out of date, or their day "
-          'may end at a different hour than ours.',
+          'This app counts more days than StudyGo does, which practice it '
+          "cannot see does not explain. StudyGo's count may be out of date, or "
+          'their day may end at a different hour.',
         ),
         findsOneWidget,
       );
@@ -351,10 +352,10 @@ void main() {
       await pump(tester, reportOf(streak: streakStatus(ours: 3)));
 
       expect(find.text('Not synced'), findsOneWidget);
-      expect(find.text('3 days from exercises we can see'), findsOneWidget);
+      expect(find.text('3 days in the exercises this app can see'), findsOneWidget);
       expect(
         find.text(
-          "StudyGo's own count has not been synced yet, so there is nothing "
+          "StudyGo's own count has not been synced, so there is nothing "
           'to compare this with.',
         ),
         findsOneWidget,

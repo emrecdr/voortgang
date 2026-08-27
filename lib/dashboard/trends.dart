@@ -541,7 +541,7 @@ class _TrendRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final detail = _trendDetail(trend);
+    final detail = trendDetail(trend, relativeTo: trend.window.recentEnd);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -557,7 +557,7 @@ class _TrendRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(trend.subjectName, style: theme.textTheme.titleSmall),
-                Text(_trendHeadline(trend), style: theme.textTheme.bodyMedium),
+                Text(trendHeadline(trend), style: theme.textTheme.bodyMedium),
                 if (detail != null)
                   Text(
                     detail,
@@ -597,67 +597,6 @@ class _SubjectSwatch extends StatelessWidget {
       ),
     );
   }
-}
-
-/// What a subject's row says, one sentence per case of [SubjectTrend].
-String _trendHeadline(SubjectTrend trend) => switch (trend) {
-  TrendComparison() =>
-    '${_sampleSentence(trend.recent)}, '
-        '${switch (trend.direction) {
-          TrendDirection.improving => 'up from',
-          TrendDirection.declining => 'down from',
-          // Not "the same as". `TrendComparison.direction` answers steady when
-          // the move is inside the noise band its own sample sizes imply, which
-          // is a statement about how much evidence there is and not a claim
-          // that nothing moved. "Against" states both numbers and asserts
-          // nothing about the gap between them; the detail line below explains
-          // why no direction is given.
-          TrendDirection.steady => 'against',
-        }} '
-        '${_sampleSentence(trend.previous)}',
-  TrendBaseline() =>
-    '${percent(trend.accuracy)} of '
-        '${plural(trend.recent.questionsAttempted, 'question')}',
-  // The words the plan asks for, verbatim. There is no accuracy on this type
-  // to print instead, by design.
-  TrendNotEnoughData() => 'Not enough practice to say.',
-};
-
-/// The muted second line, or null when the headline says everything.
-String? _trendDetail(SubjectTrend trend) => switch (trend) {
-  TrendComparison(direction: TrendDirection.steady) =>
-    'No clear direction at this much practice.',
-  TrendComparison() => null,
-  TrendBaseline() =>
-    trend.noPreviousPractice
-        ? 'No practice at all in '
-              '${dayRange(trend.window.previousStart, trend.window.previousEnd, relativeTo: trend.window.recentEnd)} '
-              'to compare with.'
-        : 'Too little practice in '
-              '${dayRange(trend.window.previousStart, trend.window.previousEnd, relativeTo: trend.window.recentEnd)} '
-              'to compare with.',
-  // Counts only — never a percentage, and never the minimums the engine was
-  // called with, which the trend does not carry and this file must not guess.
-  TrendNotEnoughData() =>
-    trend.noRecentPractice
-        ? 'No practice in the ${trend.windowDays} days to '
-              '${dayLabel(trend.window.recentEnd, relativeTo: trend.window.recentEnd)}.'
-        : '${plural(trend.recent.attemptCount, 'attempt')} over '
-              '${plural(trend.recent.questionsAttempted, 'question')} '
-              'in the ${trend.windowDays} days to '
-              '${dayLabel(trend.window.recentEnd, relativeTo: trend.window.recentEnd)}.',
-};
-
-/// "68% of 25 questions", for one stretch of a trend.
-///
-/// Total rather than nullable. Both cases that call it are constructed from
-/// samples that have an accuracy, and a function that cannot return null is a
-/// function whose caller cannot print a placeholder by accident.
-String _sampleSentence(TrendSample sample) {
-  final accuracy = sample.accuracy;
-  if (accuracy == null) return 'no questions attempted';
-  return '${percent(accuracy)} of '
-      '${plural(sample.questionsAttempted, 'question')}';
 }
 
 /// One large number and its unit, with the previous period beneath it.

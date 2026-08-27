@@ -49,3 +49,7 @@ app.*.map.json
 # Raw HAR captures: contain live auth tokens. Never commit.
 docs/req-*.md
 *.har
+
+# Golden-image diff output. Written by `flutter test` whenever a golden fails
+# and rewritten on the next failure — debug output, not a record of anything.
+test/ui_preview/failures/

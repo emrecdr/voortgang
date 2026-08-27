@@ -36,8 +36,10 @@
 /// is not the same as depending on the engine that produces it.
 library;
 
+import '../metrics/metric_types.dart';
 import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
+import '../metrics/trend_types.dart';
 
 /// How much of a month name to write.
 ///
@@ -218,4 +220,172 @@ String noBaselineReason(BaselineGap gap, String previousRange) => switch (gap) {
   BaselineGap.recordBeginsLater =>
     'This app has no record reaching back to $previousRange, so there is '
         'nothing to compare with.',
+};
+
+/// A span of practice, in words, including hours.
+///
+/// Distinct from [minutesPhrase], which never says "hour". A period total can
+/// be twenty-two hours and "1340 minutes" is not an answer to a question a
+/// parent asked; a single session's comparison line is minutes and turning
+/// that into "0 hours 18 minutes" would be worse. The two live side by side
+/// here so the difference is a visible choice rather than a per-file accident
+/// — which is what it was, one in `header.dart` and one in `trends.dart`,
+/// rendering the same `summary.timeSpent` two ways on one screen.
+///
+/// Never rounds a real session down to "no time": `metric_types.dart` keeps
+/// `PeriodSummary.timeSpent` exact to the second for exactly this reason.
+String describeDuration(Duration span) {
+  if (span <= Duration.zero) return 'no time';
+  if (span < const Duration(minutes: 1)) return 'under a minute';
+  final hours = span.inHours;
+  final minutes = span.inMinutes % 60;
+  if (hours == 0) return plural(minutes, 'minute');
+  if (minutes == 0) return plural(hours, 'hour');
+  return '${plural(hours, 'hour')} ${plural(minutes, 'minute')}';
+}
+
+/// How long ago something was, in words.
+///
+/// Floors at every step, so an eleven-and-a-half-hour-old observation reads as
+/// "11 hours ago" rather than being rounded up over `syncStaleAfter` in words
+/// while staying under it in `SyncFreshness.isStale`. A negative age — a clock
+/// that moved backwards, or an observation stamped in the future — reads as
+/// "just now", which is the honest reading of "no time has passed".
+String describeAge(Duration age) {
+  if (age < const Duration(minutes: 1)) return 'just now';
+  if (age < const Duration(hours: 1)) {
+    return '${plural(age.inMinutes, 'minute')} ago';
+  }
+  if (age < const Duration(days: 1)) {
+    return '${plural(age.inHours, 'hour')} ago';
+  }
+  return '${plural(age.inDays, 'day')} ago';
+}
+
+/// "67% of 24 questions", or that no questions were attempted.
+String sampleSentence(TrendSample sample) {
+  final accuracy = sample.accuracy;
+  if (accuracy == null) return 'no questions attempted';
+  return '${percent(accuracy)} of '
+      '${plural(sample.questionsAttempted, 'question')}';
+}
+
+/// The one line a subject's trend gets.
+String trendHeadline(SubjectTrend trend) => switch (trend) {
+  TrendComparison() =>
+    '${sampleSentence(trend.recent)}, '
+        '${switch (trend.direction) {
+          TrendDirection.improving => 'up from',
+          TrendDirection.declining => 'down from',
+          // Not "the same as". `TrendComparison.direction` answers steady when
+          // the move is inside the noise band its own sample sizes imply,
+          // which is a statement about how much evidence there is and not a
+          // claim that nothing moved. "Against" states both numbers and
+          // asserts nothing about the gap between them; [trendDetail] explains
+          // why no direction is given.
+          TrendDirection.steady => 'against',
+        }} '
+        '${sampleSentence(trend.previous)}',
+  TrendBaseline() =>
+    '${percent(trend.accuracy)} of '
+        '${plural(trend.recent.questionsAttempted, 'question')}',
+  // The words the plan asks for, verbatim. There is no accuracy on this type
+  // to print instead, by design.
+  TrendNotEnoughData() => 'Not enough practice to say.',
+};
+
+/// The second line, when the headline needs one, or null when it does not.
+///
+/// The date knobs are the same three [dayLabel] takes, and for the same
+/// reason: a screen drops a year it can infer and abbreviates a month, a
+/// document can infer nothing and spells both out.
+///
+/// The export used to say "the stretch before" here instead of naming the
+/// days — the one place `pdf_export.dart` contradicted its own rule that "the
+/// date is always written out in full". A report read next April cannot
+/// resolve "the stretch before" against anything.
+String? trendDetail(
+  SubjectTrend trend, {
+  CalendarDay? relativeTo,
+  MonthStyle style = MonthStyle.short,
+  bool alwaysYear = false,
+}) {
+  String previousStretch() => dayRange(
+    trend.window.previousStart,
+    trend.window.previousEnd,
+    relativeTo: relativeTo,
+    style: style,
+  );
+  String recentEnd() => dayLabel(
+    trend.window.recentEnd,
+    relativeTo: relativeTo,
+    style: style,
+    alwaysYear: alwaysYear,
+  );
+
+  return switch (trend) {
+    TrendComparison(direction: TrendDirection.steady) =>
+      'No clear direction at this much practice.',
+    TrendComparison() => null,
+    TrendBaseline() =>
+      trend.noPreviousPractice
+          ? 'No practice at all in ${previousStretch()} to compare with.'
+          : 'Too little practice in ${previousStretch()} to compare with.',
+    // Counts only — never a percentage, and never the minimums the engine was
+    // called with, which the trend does not carry and this layer must not
+    // guess.
+    TrendNotEnoughData() =>
+      trend.noRecentPractice
+          ? 'No practice in the ${trend.windowDays} days to ${recentEnd()}.'
+          : '${plural(trend.recent.attemptCount, 'attempt')} over '
+                '${plural(trend.recent.questionsAttempted, 'question')} '
+                'in the ${trend.windowDays} days to ${recentEnd()}.',
+  };
+}
+
+/// The run this app can vouch for, as a line.
+///
+/// No full stop: the screen renders this as a heading, where a heading does
+/// not take one, and the export appends it. That was the only real difference
+/// between the two copies — the rest was "we can see" on screen against "this
+/// app can see" in the export, for the same number.
+///
+/// "This app" for the reason [divergenceSentence] gives, and because that
+/// sentence sits directly beneath this line on the header. Two voices in
+/// adjacent lines is worse than either one of them.
+String streakRunLine(int days) => days == 0
+    ? 'No run in the exercises this app can see'
+    : '${plural(days, 'day')} in the exercises this app can see';
+
+/// One sentence explaining the gap between the two streak numbers.
+///
+/// Explains rather than restates: both numbers are already beside this line,
+/// so repeating them would say each of them three times.
+///
+/// Four cases, four sentences, because the difference is not symmetric.
+/// StudyGo counting more than this app is the ordinary state of affairs and
+/// needs reassuring; this app counting more cannot happen through practice and
+/// needs saying so differently. See `StreakDivergence`.
+///
+/// "This app" rather than "we", which is the voice the screen used while the
+/// export said "this app" — two answers to "who is counting?" for one number.
+/// There is no "we" in a single-user app on one device, and the export's
+/// phrasing is the one that survives being read by a teacher.
+String divergenceSentence(StreakStatus streak) => switch (streak.divergence) {
+  StreakDivergence.unknown =>
+    "StudyGo's own count has not been synced, so there is nothing to compare "
+        'this with.',
+  StreakDivergence.agree =>
+    streak.computed.days == 0
+        ? 'StudyGo agrees there is no run going.'
+        : "StudyGo's count agrees with this one.",
+  // difference is non-null and positive in this case by construction.
+  StreakDivergence.unseenActivity =>
+    'The ${plural(streak.difference!, 'day')} of difference is practice '
+        'outside exercises — word lists, live battles — which this app '
+        'cannot see.',
+  StreakDivergence.unexplained =>
+    'This app counts more days than StudyGo does, which practice it cannot '
+        "see does not explain. StudyGo's count may be out of date, or their "
+        'day may end at a different hour.',
 };

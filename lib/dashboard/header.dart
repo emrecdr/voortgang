@@ -294,7 +294,7 @@ class _TodayStatus extends StatelessWidget {
 
   /// "18 minutes · 24 questions" — the two numbers the user asked for first.
   String _effortLine(DailySummary summary) =>
-      '${_describeDuration(summary.timeSpent)} · '
+      '${describeDuration(summary.timeSpent)} · '
       '${plural(summary.questionsAttempted, 'question')}';
 
   /// What to say on a day with nothing in it.
@@ -352,7 +352,7 @@ class _Streaks extends StatelessWidget {
           // written: 13 heard last Tuesday is not 13 today.
           Text(
             "StudyGo's count, as of "
-            '${_describeAge(reference.difference(reported.observedAt))}.',
+            '${describeAge(reference.difference(reported.observedAt))}.',
             style: theme.textTheme.bodySmall?.copyWith(color: muted),
           ),
           if (!reported.isActive)
@@ -364,14 +364,12 @@ class _Streaks extends StatelessWidget {
         ],
         const SizedBox(height: 10),
         Text(
-          ours == 0
-              ? 'No run in the exercises we can see'
-              : '${plural(ours, 'day')} from exercises we can see',
+          streakRunLine(ours),
           style: theme.textTheme.titleMedium,
         ),
         const SizedBox(height: 6),
         Text(
-          _divergenceSentence(streak),
+          divergenceSentence(streak),
           style: theme.textTheme.bodyMedium?.copyWith(color: muted),
         ),
       ],
@@ -395,7 +393,7 @@ class _LastSynced extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          age == null ? 'Never synced.' : 'Synced ${_describeAge(age)}.',
+          age == null ? 'Never synced.' : 'Synced ${describeAge(age)}.',
           style: theme.textTheme.bodyMedium?.copyWith(color: muted),
         ),
         if (freshness.isStale) ...[
@@ -456,82 +454,5 @@ class _Note extends StatelessWidget {
         Expanded(child: Text(text, style: style)),
       ],
     );
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Copy. Pure functions over values layer 5 already computed — see the library
-// doc for why these are allowed to exist here and arithmetic is not. Private
-// on purpose: `trends.dart` and `focus.dart` need some of the same phrasing,
-// and two files exporting a `describeDuration` into one import scope is a
-// build break waiting for Task 5. Lifting these into a shared
-// `lib/dashboard/copy.dart` is the right move once all three exist.
-// ---------------------------------------------------------------------------
-
-
-/// A span of practice, in words.
-///
-/// Never rounds a real session down to "0 minutes". `metric_types.dart` keeps
-/// [PeriodSummary.timeSpent] exact to the second for exactly this reason, and
-/// throwing that away at the last step would render the captured 248-second
-/// attempt as a zero on the one screen that matters.
-String _describeDuration(Duration span) {
-  if (span <= Duration.zero) return 'no time';
-  if (span < const Duration(minutes: 1)) return 'under a minute';
-  final hours = span.inHours;
-  final minutes = span.inMinutes % 60;
-  if (hours == 0) return plural(minutes, 'minute');
-  if (minutes == 0) return plural(hours, 'hour');
-  return '${plural(hours, 'hour')} ${plural(minutes, 'minute')}';
-}
-
-/// How long ago something was, in words.
-///
-/// Floors at every step, so an eleven-and-a-half-hour-old observation reads as
-/// "11 hours ago" rather than being rounded up over [syncStaleAfter] in words
-/// while staying under it in [SyncFreshness.isStale]. A negative age — a clock
-/// that moved backwards, or an observation stamped in the future — reads as
-/// "just now", which is the honest reading of "no time has passed".
-String _describeAge(Duration age) {
-  if (age < const Duration(minutes: 1)) return 'just now';
-  if (age < const Duration(hours: 1)) {
-    return '${plural(age.inMinutes, 'minute')} ago';
-  }
-  if (age < const Duration(days: 1)) {
-    return '${plural(age.inHours, 'hour')} ago';
-  }
-  return '${plural(age.inDays, 'day')} ago';
-}
-
-/// One sentence explaining the gap between the two streak numbers.
-///
-/// Explains rather than restates: both numbers are already on screen directly
-/// above this line, so repeating them here — as the plan's example sentence
-/// does — would say each of them three times. The plan's sentence is rendered
-/// as *layout* instead, and this carries the half of it a layout cannot: the
-/// reason.
-///
-/// The four cases get four sentences because the difference is not symmetric.
-/// StudyGo counting more than us is the ordinary state of affairs and needs
-/// reassuring; us counting more than StudyGo cannot happen through practice
-/// and needs saying so. See [StreakDivergence].
-String _divergenceSentence(StreakStatus streak) {
-  switch (streak.divergence) {
-    case StreakDivergence.unknown:
-      return "StudyGo's own count has not been synced yet, so there is "
-          'nothing to compare this with.';
-    case StreakDivergence.agree:
-      return streak.computed.days == 0
-          ? 'StudyGo agrees there is no run going.'
-          : "StudyGo's count agrees with ours.";
-    case StreakDivergence.unseenActivity:
-      // difference is non-null and positive in this case by construction.
-      return 'The ${plural(streak.difference!, 'day')} of difference is '
-          'practice outside exercises — word lists, live battles — which '
-          'this app cannot see.';
-    case StreakDivergence.unexplained:
-      return 'We count more days than StudyGo does, which practice we cannot '
-          "see does not explain. StudyGo's count may be out of date, or "
-          'their day may end at a different hour than ours.';
   }
 }
