@@ -82,7 +82,15 @@ abstract final class AppTheme {
 ///
 /// Four values, deliberately few. The screen had 4, 8, 12, 16, 20 and 24
 /// scattered through it, which is not a rhythm — it is six people's
-/// judgement averaged.
+/// judgement averaged. Twelve is written [inner] + [tight] where it is still
+/// wanted, rather than being let back in as a fifth step.
+///
+/// The scale governs the rhythm *between* elements. Optical adjustments
+/// inside one composite widget — the 2px between two lines of a tile, the 6px
+/// inside a chip — stay literal on purpose: they are smaller than [tight] and
+/// were never part of the scatter this replaced. Tokenising them would say
+/// they belong to the same system, and a later change to the panel rhythm
+/// would then silently reflow the insides of every tile.
 abstract final class Gap {
   /// Between a label and the thing it labels.
   static const double tight = 4;

@@ -59,6 +59,7 @@ import '../format/copy.dart';
 import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
 import '../metrics/trend_types.dart';
+import 'theme.dart';
 
 /// Weak spots, upcoming lessons and suggested practice, stacked.
 ///
@@ -104,13 +105,13 @@ class FocusPanel extends StatelessWidget {
           referenceDay: standing.referenceDay,
           limit: weakSpotLimit,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: Gap.section),
         UpcomingLessonsSection(
           lessons: standing.upcoming,
           referenceDay: standing.referenceDay,
           limit: lessonLimit,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: Gap.section),
         SuggestedPracticeSection(
           topics: standing.notStarted,
           limit: suggestionLimit,
@@ -318,7 +319,7 @@ class UpcomingLessonsSection extends StatelessWidget {
         // empty "nothing recommended" says nothing a parent needs, where an
         // empty "nothing booked" is genuinely the answer to a question.
         if (suggested.isNotEmpty) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: Gap.inner),
           _SectionCard(
             icon: Icons.event_outlined,
             title: 'Recommended, not booked',
@@ -584,14 +585,14 @@ class _SectionCard extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(Gap.section),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
                 Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
-                const SizedBox(width: 8),
+                const SizedBox(width: Gap.inner),
                 Expanded(
                   child: Text(title, style: theme.textTheme.titleMedium),
                 ),
@@ -604,7 +605,7 @@ class _SectionCard extends StatelessWidget {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: Gap.inner + Gap.tight),
             if (headline != null) ...[
               Text(headline, style: theme.textTheme.bodyLarge),
               const SizedBox(height: 2),
@@ -617,7 +618,7 @@ class _SectionCard extends StatelessWidget {
             ] else
               ...children,
             if (shownOf != null) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: Gap.inner),
               Text(
                 shownOf!,
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -641,7 +642,7 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.only(bottom: Gap.inner + Gap.tight),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: children,
@@ -669,7 +670,7 @@ class _FlagNote extends StatelessWidget {
       color: theme.colorScheme.onSurfaceVariant,
     );
     return Padding(
-      padding: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.only(top: Gap.tight),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -678,7 +679,7 @@ class _FlagNote extends StatelessWidget {
             size: 14,
             color: theme.colorScheme.onSurfaceVariant,
           ),
-          const SizedBox(width: 4),
+          const SizedBox(width: Gap.tight),
           Expanded(child: Text(text, style: style)),
         ],
       ),
