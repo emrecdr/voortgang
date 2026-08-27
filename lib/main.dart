@@ -89,6 +89,33 @@ class _HomePageState extends State<HomePage> {
   /// See [StoreJob].
   final ValueNotifier<StoreJob?> _busy = ValueNotifier(null);
 
+  /// The last sync run this session, or null before the first one.
+  ///
+  /// Held at the root rather than only in [SyncPanel] because the dashboard
+  /// needs it and the panel is inside the shell the dashboard replaces. Not
+  /// persisted: a report describes a run, and after a restart the honest
+  /// answer to "did the last sync get everything" is that this app has not
+  /// run one. The store's shortfall outlives the process; the knowledge of
+  /// it does not, and inventing it back would be a claim with nothing behind
+  /// it.
+  SyncReport? _lastReport;
+
+  /// Whether the stored token's own `exp` has already passed.
+  ///
+  /// The half of "the session is dead" that survives a restart. A 401 is only
+  /// learned by running a sync, so on a cold launch the reactive signal is
+  /// always absent — which is exactly when a parent opening the app after a
+  /// week most needs telling. Reading the token costs nothing and needs no
+  /// request.
+  ///
+  /// Read at the composition root, which is the only place allowed to touch
+  /// the clock. The banner therefore appears at the next rebuild after
+  /// expiry rather than the instant of it, which for a session lasting about
+  /// ten days is a distinction without a difference.
+  bool get _sessionTokenExpired =>
+      TokenInfo.parse(_session?.values[StudyGoClient.authCookieName])
+          .isExpiredAt(DateTime.now());
+
   /// Whether the Phase 1-4 debug shell is showing instead of the dashboard.
   ///
   /// Defaults to false: the app opens on what it is for. The shell stays
@@ -291,6 +318,13 @@ class _HomePageState extends State<HomePage> {
       return DashboardScreen(
         database: _database,
         syncing: _busy.value == StoreJob.sync,
+        syncIncomplete: _lastReport?.incomplete ?? false,
+        // Either way of knowing. The 401 is the observed fact and the token's
+        // expiry is the one available before any request has been made; both
+        // mean the same thing to a parent, and the banner says the same thing
+        // to both.
+        sessionExpired:
+            (_lastReport?.sessionExpired ?? false) || _sessionTokenExpired,
         onOpenDebugShell: () => setState(() => _showDebugShell = true),
       );
     }
@@ -425,6 +459,9 @@ class _HomePageState extends State<HomePage> {
           databaseFile: _databaseFile,
           httpClient: _httpClient,
           busy: _busy,
+          onReport: (report) {
+            if (mounted) setState(() => _lastReport = report);
+          },
         ),
         const Divider(),
         // Below sync because that is the order the two are used in — fetch,
@@ -492,8 +529,19 @@ class SyncPanel extends StatefulWidget {
     required this.httpClient,
     this.databaseFile,
     this.busy,
+    this.onReport,
     this.requestInterval = SyncService.defaultRequestInterval,
   });
+
+  /// Called with each completed run, so the dashboard can say what the last
+  /// sync could not do.
+  ///
+  /// A callback rather than lifting the sync into [_HomePageState]: this panel
+  /// owns the whole run — the lock, the ticker, the guard against a second
+  /// press — and moving that to the root to expose two booleans would trade a
+  /// tested unit for an untestable one. Null in the widget tests, which care
+  /// about the panel and not about who is listening.
+  final ValueChanged<SyncReport>? onReport;
 
   /// Null until a login is captured. The sync button is disabled in that
   /// state rather than hidden, so the reason ("Sign in first") has somewhere
@@ -652,6 +700,11 @@ class _SyncPanelState extends State<SyncPanel> {
         topicStates: TopicStateStore(database),
         requestInterval: widget.requestInterval,
       ).sync();
+      // Before the mounted check, deliberately. Leaving the shell for the
+      // dashboard mid-run disposes this panel, and that is exactly the case
+      // where the dashboard needs the outcome — a report dropped here would
+      // be dropped precisely when someone had gone to look at it.
+      widget.onReport?.call(report);
       if (!mounted) return;
       setState(() => _report = report);
     } catch (e) {

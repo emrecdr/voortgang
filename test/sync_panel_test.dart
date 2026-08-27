@@ -10,6 +10,7 @@ import 'package:studygo_tracker/api/studygo_client.dart';
 import 'package:studygo_tracker/main.dart';
 import 'package:studygo_tracker/session/session_cookies.dart';
 import 'package:studygo_tracker/store/database.dart';
+import 'package:studygo_tracker/sync/sync_report.dart';
 
 /// The debug shell's sync panel, driven end to end without a live session.
 ///
@@ -84,6 +85,7 @@ void main() {
     SessionCookies? withSession = session,
     AppDatabase? withDatabase,
     bool useDatabase = true,
+    ValueChanged<SyncReport>? onReport,
   }) {
     return tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -92,6 +94,7 @@ void main() {
             session: withSession,
             database: useDatabase ? (withDatabase ?? database) : null,
             httpClient: client,
+            onReport: onReport,
             // Zero, not the real 250 ms. The pacing is asserted on directly
             // in test/sync/pacing_test.dart; here it would only make every
             // test in this file sleep.
@@ -223,6 +226,46 @@ void main() {
     final text = screenText(tester);
     expect(text, contains('sign in again'));
     expect(text, contains('session expired: YES'));
+  });
+
+  testWidgets('the completed run is handed upward, not just rendered',
+      (tester) async {
+    // The dashboard replaces the shell this panel lives in, so the only way
+    // it can say "the last sync did not get everything" is if the run is
+    // reported out. Rendering the counters here is not enough: for most of
+    // this app's life the screen a parent is looking at is the other one.
+    final reports = <SyncReport>[];
+    final routes = oneTopicOneExercise()
+      ..[Endpoints.userData] = http.Response('<html>Unauthorized</html>', 401);
+    await pumpPanel(
+      tester,
+      client: serving(routes),
+      onReport: reports.add,
+    );
+
+    await tester.tap(find.text('Sync now'));
+    await tester.pumpAndSettle();
+
+    expect(reports, hasLength(1));
+    expect(reports.single.sessionExpired, isTrue);
+    expect(reports.single.incomplete, isTrue);
+  });
+
+  testWidgets('a clean run is reported upward too', (tester) async {
+    final reports = <SyncReport>[];
+    await pumpPanel(
+      tester,
+      client: serving(oneTopicOneExercise()),
+      onReport: reports.add,
+    );
+
+    await tester.tap(find.text('Sync now'));
+    await tester.pumpAndSettle();
+
+    // Otherwise a banner raised by a failed run would never be cleared by
+    // the run that fixed it.
+    expect(reports, hasLength(1));
+    expect(reports.single.sessionExpired, isFalse);
   });
 
   testWidgets('no token value can reach the screen', (tester) async {

@@ -1,6 +1,10 @@
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studygo_tracker/dashboard/dashboard_screen.dart';
+import 'package:studygo_tracker/parser/events.dart';
+import 'package:studygo_tracker/parser/parser_service.dart';
+import 'package:studygo_tracker/store/database.dart';
 
 /// The assembly, not the panels.
 ///
@@ -8,6 +12,39 @@ import 'package:studygo_tracker/dashboard/dashboard_screen.dart';
 /// own behaviour when there is nothing to assemble — which is the state a new
 /// user actually meets first, and the one where three empty panels would read
 /// as breakage rather than as an empty record.
+/// A database holding one attempt, observed [observedAt].
+///
+/// The screen renders its header only when there is something to age — an
+/// empty store gets `_firstRun` instead — so a banner test needs at least one
+/// event in the table. Foreign keys are off (no `PRAGMA foreign_keys`), so the
+/// snapshot the event claims to come from does not have to exist.
+Future<AppDatabase> databaseWithOneAttempt(DateTime observedAt) async {
+  final database = AppDatabase(NativeDatabase.memory());
+  final attempt = ExerciseAttempt(
+    exerciseId: 1,
+    topicId: 1620,
+    topicTitle: 'De afstand van een punt tot een lijn (MW)',
+    chapterId: 162,
+    chapterTitle: 'Geodriehoek en passer',
+    subjectId: 28,
+    subjectName: 'Wiskunde',
+    finishedAt: observedAt,
+    elapsedSeconds: 60,
+    questionsTotal: 10,
+    correctCount: 5,
+    incorrectCount: 5,
+    percentage: 50,
+    localizedGrade: null,
+    targetGrade: null,
+    observedAt: observedAt,
+  );
+  await database.into(database.parsedEvents).insert(
+        EventCodec.toCompanion(attempt,
+            snapshotId: 1, parserVersion: ParserVersion.current),
+      );
+  return database;
+}
+
 void main() {
   Future<void> pump(WidgetTester tester, Widget child) async {
     await tester.pumpWidget(MaterialApp(home: child));
@@ -59,5 +96,68 @@ void main() {
     // read as the app having lost the session.
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
     expect(find.byIcon(Icons.sync), findsNothing);
+  });
+
+  group('what the last sync could not do', () {
+    // The banners these assert on live in `header.dart` and were already
+    // tested there against a hand-built SyncFreshness. What was never tested
+    // — and was in fact broken — is that the screen ever passes the flags in.
+    // `_freshness` built a SyncFreshness from the events alone, so both of
+    // these banners were unreachable in the running app.
+    late AppDatabase database;
+
+    setUp(() async {
+      database = await databaseWithOneAttempt(DateTime.now());
+    });
+
+    tearDown(() async => database.close());
+
+    Future<void> pumpDashboard(
+      WidgetTester tester, {
+      bool sessionExpired = false,
+      bool syncIncomplete = false,
+    }) async {
+      await tester.pumpWidget(MaterialApp(
+        home: DashboardScreen(
+          database: database,
+          sessionExpired: sessionExpired,
+          syncIncomplete: syncIncomplete,
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('an expired session is named on the screen', (tester) async {
+      await pumpDashboard(tester, sessionExpired: true);
+      expect(
+        find.textContaining('session has expired'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an incomplete run warns the numbers may be low',
+        (tester) async {
+      await pumpDashboard(tester, syncIncomplete: true);
+      expect(
+        find.textContaining('did not get everything'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('a clean run says neither', (tester) async {
+      await pumpDashboard(tester);
+      expect(find.textContaining('session has expired'), findsNothing);
+      expect(find.textContaining('did not get everything'), findsNothing);
+    });
+
+    testWidgets('an expired session replaces the incomplete note',
+        (tester) async {
+      // SyncReport sets both on a 401, and the expiry is the cause. Saying
+      // "did not get everything" underneath "the session has expired" adds a
+      // sentence and no information.
+      await pumpDashboard(tester, sessionExpired: true, syncIncomplete: true);
+      expect(find.textContaining('session has expired'), findsOneWidget);
+      expect(find.textContaining('did not get everything'), findsNothing);
+    });
   });
 }

@@ -112,9 +112,21 @@ final class SyncFreshness {
 
   /// The last run is known not to have seen everything. See
   /// `SyncReport.incomplete`.
+  ///
+  /// Scoped to runs this app has made since it launched. A shortfall in the
+  /// store outlives the process; the report that described it does not, and
+  /// the composition root deliberately does not persist one — see
+  /// `_HomePageState._lastReport`.
   final bool incomplete;
 
-  /// The last run stopped on a 401. See `SyncReport.sessionExpired`.
+  /// The StudyGo session is known to be unusable.
+  ///
+  /// Two things set this, and the banner is the same for both because the
+  /// answer is: a run that stopped on a 401 (`SyncReport.sessionExpired`),
+  /// and a stored token whose own `exp` has passed (`TokenInfo.isExpiredAt`).
+  /// The first is an observed fact and needs a sync to have been attempted;
+  /// the second is available on a cold launch, before any request, which is
+  /// when a parent returning after a week most needs it.
   final bool sessionExpired;
 
   /// Nothing has ever been observed.

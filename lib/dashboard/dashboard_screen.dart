@@ -30,6 +30,8 @@ class DashboardScreen extends StatefulWidget {
     this.onOpenDebugShell,
     this.onSync,
     this.syncing = false,
+    this.syncIncomplete = false,
+    this.sessionExpired = false,
   });
 
   /// Null while the database file is opening, or after opening it failed.
@@ -44,6 +46,19 @@ class DashboardScreen extends StatefulWidget {
   final Future<void> Function()? onSync;
 
   final bool syncing;
+
+  /// The last sync run in this session is known not to have seen everything.
+  ///
+  /// A plain bool rather than the `SyncReport` it comes from, so that
+  /// `lib/dashboard/` stays off `lib/sync/` — the same boundary `SyncFreshness`
+  /// keeps, and for the same reason. False after a restart, because a report
+  /// describes a run and no run has happened yet; the store's shortfall
+  /// survives the restart but the app's knowledge of it does not.
+  final bool syncIncomplete;
+
+  /// The StudyGo session is known to be unusable — see
+  /// [SyncFreshness.sessionExpired] for the two ways that is known.
+  final bool sessionExpired;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -277,17 +292,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// leaves the device. The parent knows whose report it is.
   static const String _exportSubject = 'Practice report';
 
-  /// How stale the screen is, from the newest thing actually observed.
+  /// How stale the screen is, from the newest thing actually observed, and
+  /// what the app knows is wrong with syncing.
+  ///
+  /// [events] is never empty here: [_buildView] returns null before this is
+  /// reached and the screen renders [_firstRun] instead. This used to branch
+  /// on a null newest and build a [SyncFreshness.never], which could not
+  /// happen — the empty store has its own screen, and it explains the three
+  /// steps rather than showing an aged header with nothing under it.
   SyncFreshness _freshness(List<StudyGoEvent> events, DateTime now) {
-    DateTime? newest;
+    var newest = events.first.observedAt;
     for (final event in events) {
-      if (newest == null || event.observedAt.isAfter(newest)) {
-        newest = event.observedAt;
-      }
+      if (event.observedAt.isAfter(newest)) newest = event.observedAt;
     }
-    return newest == null
-        ? const SyncFreshness.never()
-        : SyncFreshness.observed(newest: newest, reference: now);
+    return SyncFreshness.observed(
+      newest: newest,
+      reference: now,
+      incomplete: widget.syncIncomplete,
+      sessionExpired: widget.sessionExpired,
+    );
   }
 
   /// Signed out, or synced but never parsed: explain the path rather than
