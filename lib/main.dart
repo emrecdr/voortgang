@@ -12,6 +12,7 @@ import 'dashboard/theme.dart';
 import 'dev/metrics_panel.dart';
 import 'dev/response_digest.dart';
 import 'parser/parser_service.dart';
+import 'refresh.dart';
 import 'session/login_page.dart';
 import 'session/session_cookies.dart';
 import 'session/session_store.dart';
@@ -99,6 +100,53 @@ class _HomePageState extends State<HomePage> {
   /// it does not, and inventing it back would be a claim with nothing behind
   /// it.
   SyncReport? _lastReport;
+
+  /// Why the last dashboard refresh threw, or null.
+  ///
+  /// Separate from [_lastReport]: a report describes a run that finished and
+  /// says what StudyGo did to it, where this is the run that did not finish
+  /// at all. Held here rather than in `DashboardScreen` because pulling to
+  /// refresh rebuilds that widget, which would clear the message that
+  /// rebuild was meant to show.
+  String? _refreshError;
+
+  /// Fetch and derive, as the one press a parent means by "Sync now".
+  ///
+  /// The debug shell's two buttons stay two buttons — telling a failed fetch
+  /// apart from a failed parse is what that screen is for. Here they are one
+  /// operation, because a sync without a parse changes the store and nothing
+  /// on this screen. See [StoreRefresh].
+  Future<void> _refresh() async {
+    final session = _session;
+    final database = _database;
+    // Re-checked rather than trusted to the disabled button, for the reason
+    // both panels re-check: an affordance is not an invariant, and the null
+    // checks are what promote the two locals.
+    if (session == null || database == null || _busy.value != null) return;
+
+    _busy.value = StoreJob.sync;
+    setState(() => _refreshError = null);
+    try {
+      final report = await StoreRefresh(
+        session: session,
+        database: database,
+        httpClient: _httpClient,
+      ).run();
+      if (mounted) setState(() => _lastReport = report);
+    } catch (e) {
+      // The type, never the message. A sqlite exception can quote the
+      // statement parameter holding a raw StudyGo body, which is the same
+      // reason neither panel prints one.
+      if (mounted) {
+        setState(() {
+          _refreshError = 'The refresh did not finish (${e.runtimeType}). '
+              'The debug shell shows what each step did.';
+        });
+      }
+    } finally {
+      _busy.value = null;
+    }
+  }
 
   /// Whether the stored token's own `exp` has already passed.
   ///
@@ -315,17 +363,34 @@ class _HomePageState extends State<HomePage> {
     // rather than deleted, is deliberate — a dashboard cannot show what it
     // cannot parse, and every unknown so far was found in the shell.
     if (!_showDebugShell) {
-      return DashboardScreen(
-        database: _database,
-        syncing: _busy.value == StoreJob.sync,
-        syncIncomplete: _lastReport?.incomplete ?? false,
-        // Either way of knowing. The 401 is the observed fact and the token's
-        // expiry is the one available before any request has been made; both
-        // mean the same thing to a parent, and the banner says the same thing
-        // to both.
-        sessionExpired:
-            (_lastReport?.sessionExpired ?? false) || _sessionTokenExpired,
-        onOpenDebugShell: () => setState(() => _showDebugShell = true),
+      // Listening to the lock rather than reading it once. `_busy` is a
+      // notifier and this state never subscribed to it, so `syncing` was
+      // fixed at whatever it happened to be when the frame was built — a
+      // spinner that could not have appeared, latent until the button it
+      // drives was finally wired up.
+      return ValueListenableBuilder<StoreJob?>(
+        valueListenable: _busy,
+        builder: (context, job, _) => DashboardScreen(
+          database: _database,
+          // Any store job, not only a sync: a parse started in the shell
+          // holds the same lock, and a button that looked pressable during
+          // one would do nothing when pressed.
+          syncing: job != null,
+          syncIncomplete: _lastReport?.incomplete ?? false,
+          // Either way of knowing. The 401 is the observed fact and the
+          // token's expiry is the one available before any request has been
+          // made; both mean the same thing to a parent, and the banner says
+          // the same thing to both.
+          sessionExpired:
+              (_lastReport?.sessionExpired ?? false) || _sessionTokenExpired,
+          syncError: _refreshError,
+          // Null with no session or no database, which hides the control.
+          // Non-null throughout a run, so that `syncing` disables it rather
+          // than it vanishing mid-sync — a control that disappeared would
+          // read as the app having lost the session.
+          onSync: _session != null && _database != null ? _refresh : null,
+          onOpenDebugShell: () => setState(() => _showDebugShell = true),
+        ),
       );
     }
     return Scaffold(

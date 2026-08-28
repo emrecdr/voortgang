@@ -81,6 +81,30 @@ void main() {
     expect(find.byIcon(Icons.sync), findsNothing);
   });
 
+  testWidgets('a refresh that threw says so, and keeps saying it',
+      (tester) async {
+    // Not a snackbar. The one thing a parent would do about this is press the
+    // button again, and a message that has faded by the time they look up
+    // from the spinner cannot be acted on.
+    await pump(
+      tester,
+      const DashboardScreen(
+        database: null,
+        syncError: 'The refresh did not finish (SqliteException).',
+      ),
+    );
+    expect(find.textContaining('did not finish'), findsOneWidget);
+
+    // Still there a frame later: nothing dismisses it but the next refresh.
+    await tester.pump(const Duration(seconds: 8));
+    expect(find.textContaining('did not finish'), findsOneWidget);
+  });
+
+  testWidgets('with nothing wrong there is no error strip', (tester) async {
+    await pump(tester, const DashboardScreen(database: null));
+    expect(find.byIcon(Icons.sync_problem), findsNothing);
+  });
+
   testWidgets('a sync in flight disables the control rather than hiding it',
       (tester) async {
     await pump(

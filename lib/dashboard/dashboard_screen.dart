@@ -32,6 +32,7 @@ class DashboardScreen extends StatefulWidget {
     this.syncing = false,
     this.syncIncomplete = false,
     this.sessionExpired = false,
+    this.syncError,
   });
 
   /// Null while the database file is opening, or after opening it failed.
@@ -59,6 +60,17 @@ class DashboardScreen extends StatefulWidget {
   /// The StudyGo session is known to be unusable — see
   /// [SyncFreshness.sessionExpired] for the two ways that is known.
   final bool sessionExpired;
+
+  /// Why the last refresh ended badly, or null when it did not.
+  ///
+  /// Only for the failures a [SyncReport] cannot describe — the run threw
+  /// rather than returning. Everything StudyGo itself can do to a sync comes
+  /// back as a report and is said by the header instead.
+  ///
+  /// Held by the caller rather than this screen because the run outlives the
+  /// button: pulling to refresh rebuilds this widget, and an error stored here
+  /// would be cleared by the rebuild that was meant to display it.
+  final String? syncError;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -146,9 +158,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: _load,
-        child: view?.body ?? _placeholder(context),
+      // The error sits above the body rather than inside it because it is
+      // true of every state below — a failed refresh over yesterday's numbers
+      // and a failed refresh over an empty store both need saying, and only
+      // one of those has a body to put it in.
+      body: Column(
+        children: [
+          if (widget.syncError != null) _SyncError(widget.syncError!),
+          Expanded(
+            child: RefreshIndicator(
+              onRefresh: _load,
+              child: view?.body ?? _placeholder(context),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -397,4 +420,44 @@ class _DashboardView {
   final PeriodReport<Object> report;
   final Widget exportButton;
   final Widget body;
+}
+
+/// A refresh that ended in an exception, said plainly and left on screen.
+///
+/// Not a snackbar. The one thing a parent would do about this is try again,
+/// and a message that has already faded by the time they look up from the
+/// spinner cannot be acted on. It stays until the next refresh clears it.
+class _SyncError extends StatelessWidget {
+  const _SyncError(this.message);
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: double.infinity,
+      color: scheme.errorContainer,
+      padding: const EdgeInsets.symmetric(
+        horizontal: Gap.section,
+        vertical: Gap.inner + Gap.tight,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.sync_problem, size: 18, color: scheme.onErrorContainer),
+          const SizedBox(width: Gap.inner),
+          Expanded(
+            child: Text(
+              message,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodySmall
+                  ?.copyWith(color: scheme.onErrorContainer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
