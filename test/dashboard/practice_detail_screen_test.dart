@@ -6,6 +6,12 @@ import 'package:studygo_tracker/metrics/practice_detail.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
 import 'package:studygo_tracker/parser/events.dart';
 
+/// Every string rendered anywhere in the tree, joined.
+///
+/// Written against the rendered tree rather than the value objects, because
+/// "can a person see this" is only answerable about what was actually painted.
+/// The same reasoning as `test/sync_panel_test.dart`'s token check.
+
 import '../metrics/time_buckets_test.dart' show EuropeAmsterdam;
 
 /// The drill-down screen.
@@ -179,6 +185,101 @@ void main() {
       await pump(tester, [attempt(finishedAt: DateTime.utc(2026, 8, 25, 7))]);
       expect(find.textContaining('left open'), findsNothing);
       expect(find.textContaining('Left open'), findsNothing);
+    });
+  });
+
+  group('which questions were missed', () {
+    QuestionOutcome outcome({
+      required int questionId,
+      String title = 'Teken de afstand ',
+      bool correct = false,
+      bool skipped = false,
+    }) =>
+        QuestionOutcome(
+          exerciseId: 1,
+          questionId: questionId,
+          questionType: 'Question::InYourMind',
+          title: title,
+          wasCorrect: correct,
+          wasSkipped: skipped,
+          givenAnswer: 'DRIEHOEK-TYPED-BY-THE-CHILD',
+          expectedAnswer: 'THE-MODEL-ANSWER',
+          observedAt: DateTime.utc(2026, 8, 26),
+        );
+
+    testWidgets('names them rather than only counting them', (tester) async {
+      // The point of the screen, one level down: "two wrong" is a number;
+      // "got the two on drawing the distance wrong" is something to act on.
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 1, correct: true, title: 'Noem de formule'),
+        outcome(questionId: 2, title: 'Teken de afstand '),
+      ]);
+
+      expect(find.textContaining('Got wrong: Teken de afstand'),
+          findsOneWidget);
+      // A question answered correctly is not something to act on.
+      expect(find.textContaining('Noem de formule'), findsNothing);
+    });
+
+    testWidgets('keeps a skip apart from a wrong answer', (tester) async {
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 2, title: 'Teken de afstand'),
+        outcome(questionId: 3, skipped: true, title: 'Bereken de hoek'),
+      ]);
+
+      expect(find.textContaining('Got wrong: Teken de afstand'),
+          findsOneWidget);
+      expect(find.textContaining('Skipped: Bereken de hoek'), findsOneWidget);
+    });
+
+    testWidgets('says nothing when the questions were never fetched',
+        (tester) async {
+      // Silence is the honest rendering of "not known". Printing that nothing
+      // was missed, from a response that never arrived, would be the app
+      // inventing good news.
+      await pump(tester, [
+        attempt(
+            finishedAt: DateTime.utc(2026, 8, 25, 7),
+            questionsTotal: 10,
+            correctCount: 8),
+      ]);
+
+      expect(find.textContaining('2 wrong'), findsOneWidget);
+      expect(find.textContaining('Got wrong:'), findsNothing);
+      expect(find.textContaining('Skipped:'), findsNothing);
+    });
+
+    testWidgets('a question StudyGo gave no label is still listed',
+        (tester) async {
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 4471, title: '   '),
+      ]);
+      expect(find.textContaining('Question 4471'), findsOneWidget);
+    });
+
+    testWidgets('nothing the child typed reaches the screen', (tester) async {
+      // The constraint `focus.dart` states as "nothing a child typed can reach
+      // this file", asserted against the rendered tree rather than against the
+      // value objects — what a person can see is the only form of the question
+      // that matters. `QuestionResult` has no field for an answer, so this
+      // test is guarding the boundary rather than a habit.
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 2, title: 'Teken de afstand'),
+        outcome(questionId: 3, skipped: true),
+      ]);
+
+      final painted = tester
+          .widgetList<Text>(find.byType(Text))
+          .map((t) => t.data ?? '')
+          .join(' | ');
+      expect(painted, contains('Teken de afstand'),
+          reason: 'the label should be there, so the check below means something');
+      expect(painted, isNot(contains('DRIEHOEK-TYPED-BY-THE-CHILD')));
+      expect(painted, isNot(contains('THE-MODEL-ANSWER')));
     });
   });
 

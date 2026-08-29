@@ -261,6 +261,21 @@ void main() {
     });
   });
 
+  group('cappedTimeNote', () {
+    test('is null when nothing was capped, so no widget is drawn', () {
+      expect(cappedTimeNote(0), isNull);
+      expect(cappedTimeNote(-1), isNull);
+    });
+
+    test('agrees with itself in the singular and the plural', () {
+      expect(cappedTimeNote(1), startsWith('One exercise was'));
+      expect(cappedTimeNote(3), startsWith('3 exercises were'));
+      for (final n in [1, 2, 7]) {
+        expect(cappedTimeNote(n), contains('plausible maximum'));
+      }
+    });
+  });
+
   group('trend copy', () {
     final window = TrendWindow(
       recentStart: CalendarDay(2026, 7, 29),

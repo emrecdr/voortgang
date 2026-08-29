@@ -299,12 +299,7 @@ class PeriodTotals extends StatelessWidget {
           if (summary.attemptsWithCappedTime > 0) ...[
             const SizedBox(height: Gap.inner),
             Text(
-              summary.attemptsWithCappedTime == 1
-                  ? 'One exercise was left open far longer than it was worked '
-                      'on; its time is counted at a plausible maximum.'
-                  : '${summary.attemptsWithCappedTime} exercises were left '
-                      'open far longer than they were worked on; their time '
-                      'is counted at a plausible maximum.',
+              cappedTimeNote(summary.attemptsWithCappedTime)!,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

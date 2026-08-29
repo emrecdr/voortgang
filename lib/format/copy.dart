@@ -232,6 +232,29 @@ String noBaselineReason(BaselineGap gap, String previousRange) => switch (gap) {
 String clockTime(int hour, int minute) =>
     '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
+/// Why a time total is smaller than the figure StudyGo reported.
+///
+/// StudyGo's `elapsed_time_in_seconds` is wall-clock with the exercise open,
+/// so an exercise abandoned overnight arrives as most of a day. Layer 5 caps
+/// those at a plausible maximum, and a total silently adjusted is a total
+/// nobody can reason about.
+///
+/// The base sentence only. A surface that can also *name* the exercises adds
+/// its own clause — see `PracticeDetailScreen`, which shows both figures on
+/// the row itself. Sharing the stem and letting the caller extend it is what
+/// stops three surfaces wording the same caveat three ways, without inventing
+/// a boolean that means "and some more words".
+///
+/// Returns null when nothing was capped, so a caller renders no widget at all
+/// rather than an empty line.
+String? cappedTimeNote(int count) => switch (count) {
+  <= 0 => null,
+  1 => 'One exercise was left open far longer than it was worked on; its '
+      'time is counted at a plausible maximum.',
+  _ => '$count exercises were left open far longer than they were worked on; '
+      'their time is counted at a plausible maximum.',
+};
+
 /// A counter that is still running, for a spinner that says nothing on its own.
 ///
 /// Whole seconds, then minutes. Distinct from the debug shell's own

@@ -153,11 +153,24 @@ final class MetricsEngine {
   /// Titles are taken from the most recent attempt on the topic, for the
   /// reason `TopicAccuracy.subjectName` gives: StudyGo renames things, and the
   /// current name is the one a parent would recognise.
+  ///
+  /// Per-question outcomes are attached where they were fetched, so a row can
+  /// name which questions were missed. Nothing the child typed travels with
+  /// them — see [QuestionResult], which exists to make that structural.
   List<TopicSession> practiceBreakdown(
     Iterable<StudyGoEvent> events, {
     required CalendarDay from,
     required CalendarDay to,
   }) {
+    // Keyed by exercise, the same join `weakSpots` makes. An exercise whose
+    // `/questions` response was never fetched simply has no entry, and
+    // `ExerciseRun` renders that as "not known" rather than as "nothing
+    // missed".
+    final answers = <int, List<QuestionOutcome>>{};
+    for (final outcome in events.whereType<QuestionOutcome>()) {
+      (answers[outcome.exerciseId] ??= <QuestionOutcome>[]).add(outcome);
+    }
+
     // `attemptsOf` sorts by finishedAt, so each group comes out chronological
     // without sorting again.
     final byTopic = <int, List<ExerciseAttempt>>{};
@@ -182,6 +195,7 @@ final class MetricsEngine {
             ExerciseRun.of(
               attempt,
               plausibleSeconds: plausibleSecondsFor(attempt.questionsTotal),
+              outcomes: answers[attempt.exerciseId] ?? const [],
             ),
         ],
       ));

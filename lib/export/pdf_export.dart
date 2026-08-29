@@ -288,6 +288,15 @@ final class PdfReportExport {
       _text(_practiceHeadline(report), style: _headlineStyle),
       pw.SizedBox(height: 6),
       _figure('Time practised', minutesPhrase(summary.timeSpent)),
+      // The disclaimer the dashboard prints beside this number, which this
+      // document was printing without. `csv_export.dart` argues that a
+      // spreadsheet strips every disclaimer the screen would have put beside a
+      // figure, and solves it by naming a separate `seconds_open_raw` column.
+      // The same is true of a PDF, and more so: it is the one artefact that
+      // leaves the device, and a teacher reading "18 minutes" has no way to
+      // know it was adjusted down from four hours.
+      if (cappedTimeNote(summary.attemptsWithCappedTime) case final note?)
+        _paragraph(note),
       _figure('Exercises finished', plural(summary.attemptCount, 'exercise')),
       _figure(
         'Questions attempted',

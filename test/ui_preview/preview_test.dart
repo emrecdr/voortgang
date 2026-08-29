@@ -10,6 +10,7 @@ import 'package:studygo_tracker/api/endpoints.dart';
 import 'package:studygo_tracker/dashboard/focus.dart';
 import 'package:studygo_tracker/dashboard/theme.dart';
 import 'package:studygo_tracker/dashboard/header.dart';
+import 'package:studygo_tracker/dashboard/practice_detail_screen.dart';
 import 'package:studygo_tracker/dashboard/trends.dart';
 import 'package:studygo_tracker/metrics/metrics.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
@@ -110,6 +111,61 @@ void main() {
     );
   }
 
+  /// A shot of a whole screen rather than of a column of panels.
+  ///
+  /// [shoot] wraps its child in a Scaffold inside a scroll view, which is
+  /// right for the dashboard's panels and wrong for anything that brings its
+  /// own Scaffold and its own ListView — nesting those gives the inner list
+  /// unbounded height.
+  Future<void> shootScreen(
+    WidgetTester tester,
+    String name,
+    Size size,
+    Widget screen, {
+    ThemeData? theme,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MaterialApp(theme: theme ?? AppTheme.light(), home: screen),
+    );
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('shots/$name.png'),
+    );
+  }
+
+  /// The drill-down, built from the same fixtures as everything else.
+  ///
+  /// Worth a shot of its own because it is the screen with the most text per
+  /// row, and because the defect it shipped with — a time column too narrow
+  /// for the string in it, wrapping "09:14" onto two lines — raised no
+  /// exception and passed a widget test that only asked whether the text was
+  /// present. An image would have shown it at a glance.
+  Widget detailScreen() {
+    final all = events();
+    final day = CalendarDay(2026, 8, 23);
+    return PracticeDetailScreen(
+      title: '23 Aug',
+      sessions: engine.practiceBreakdown(all, from: day, to: day),
+      buckets: const TimeBuckets(FixedOffsetZone(Duration(hours: 2))),
+    );
+  }
+
+  testWidgets('practice detail', (tester) async {
+    await shootScreen(
+        tester, 'practice_detail', const Size(780, 1600), detailScreen());
+  });
+
+  testWidgets('practice detail, dark', (tester) async {
+    await shootScreen(tester, 'practice_detail_dark', const Size(780, 1600),
+        detailScreen(),
+        theme: AppTheme.dark());
+  });
+
   testWidgets('phone width', (tester) async {
     final all = events();
     final daily = engine.dailyReport(all, observedAt,
@@ -124,7 +180,11 @@ void main() {
               reference: observedAt),
         ),
         const SizedBox(height: 8),
-        TrendsSection(report: daily, onPeriodChanged: (_) {}),
+        TrendsSection(
+            report: daily,
+            onPeriodChanged: (_) {},
+            onSeeDetail: () {},
+          ),
         const SizedBox(height: 8),
         FocusPanel(standing: daily.standing),
       ],
@@ -147,7 +207,11 @@ void main() {
               reference: observedAt),
         ),
         const SizedBox(height: 8),
-        TrendsSection(report: daily, onPeriodChanged: (_) {}),
+        TrendsSection(
+            report: daily,
+            onPeriodChanged: (_) {},
+            onSeeDetail: () {},
+          ),
         const SizedBox(height: 8),
         FocusPanel(standing: daily.standing),
       ],
@@ -172,7 +236,11 @@ void main() {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Expanded(child: TrendsSection(report: daily, onPeriodChanged: (_) {})),
+              Expanded(child: TrendsSection(
+            report: daily,
+            onPeriodChanged: (_) {},
+            onSeeDetail: () {},
+          )),
               const SizedBox(width: 16),
               Expanded(child: FocusPanel(standing: daily.standing)),
             ],

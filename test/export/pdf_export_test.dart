@@ -112,6 +112,54 @@ void main() {
       );
     });
 
+    test('an adjusted time total says it was adjusted', () async {
+      // The document was printing a capped figure with nothing beside it.
+      // `csv_export.dart` argues that a spreadsheet strips every disclaimer
+      // the screen would have put beside a number, and names a separate raw
+      // column to solve it. A PDF strips them just as thoroughly and is the
+      // one artefact that leaves the device — a teacher reading "18 minutes"
+      // cannot know it was cut down from four hours.
+      final abandoned = ExerciseAttempt(
+        exerciseId: 1,
+        topicId: 1620,
+        topicTitle: 'De afstand van een punt tot een lijn (MW)',
+        chapterId: 162,
+        chapterTitle: 'Geodriehoek en passer',
+        subjectId: 28,
+        subjectName: 'Wiskunde',
+        finishedAt: DateTime.utc(2026, 8, 23, 15),
+        elapsedSeconds: 30000,
+        questionsTotal: 10,
+        correctCount: 8,
+        incorrectCount: 2,
+        percentage: 80,
+        localizedGrade: null,
+        targetGrade: null,
+        observedAt: reference,
+      );
+      final report = engine.dailyReport(
+        [abandoned],
+        reference,
+        day: CalendarDay(2026, 8, 23),
+      );
+      expect(report.summary.attemptsWithCappedTime, 1);
+
+      final text = drawnText(await export.renderOne(report));
+      expect(text, contains('left open far longer'));
+      expect(text, contains('plausible maximum'));
+    });
+
+    test('and stays quiet when nothing was adjusted', () async {
+      final report = engine.dailyReport(
+        fixtureEvents(),
+        reference,
+        day: CalendarDay(2026, 8, 23),
+      );
+      expect(report.summary.attemptsWithCappedTime, isZero);
+      expect(drawnText(await export.renderOne(report)),
+          isNot(contains('plausible maximum')));
+    });
+
     test('the figures the dashboard shows are all on the page', () async {
       final report = engine.dailyReport(
         fixtureEvents(),

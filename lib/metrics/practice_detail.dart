@@ -14,6 +14,54 @@ library;
 
 import '../parser/events.dart';
 
+/// One question, as it went — and deliberately nothing about the answer.
+///
+/// Not `QuestionOutcome`, which carries `givenAnswer` and `expectedAnswer`.
+/// Handing the UI that object would leave the child's own words one property
+/// access away from a screen, and `focus.dart` states the rule as "nothing a
+/// child typed can reach this file". A narrowed type keeps that rule; a
+/// convention only asks for it.
+///
+/// [title] is StudyGo's short label for the question — "Teken de afstand" —
+/// not the question body, which is HTML prose the parser never carries, and
+/// not anything the child produced.
+final class QuestionResult {
+  final int questionId;
+
+  /// Trimmed: the captured payload has trailing spaces on these.
+  final String title;
+
+  /// Right, wrong and skipped are three states, not two.
+  ///
+  /// `wasSkipped` is independent of `wasCorrect` and means "did not try"
+  /// rather than "got it wrong" — the rule `MetricsEngine` already applies
+  /// when it counts weak spots, and the reason a skip is never shown as an
+  /// error the child did not make.
+  final bool wasCorrect;
+  final bool wasSkipped;
+
+  const QuestionResult({
+    required this.questionId,
+    required this.title,
+    required this.wasCorrect,
+    required this.wasSkipped,
+  });
+
+  factory QuestionResult.of(QuestionOutcome outcome) => QuestionResult(
+        questionId: outcome.questionId,
+        title: outcome.title.trim(),
+        wasCorrect: outcome.wasCorrect,
+        wasSkipped: outcome.wasSkipped,
+      );
+
+  /// Answered, and answered wrongly. A skip is neither.
+  bool get wasWrong => !wasSkipped && !wasCorrect;
+
+  @override
+  String toString() => 'QuestionResult($questionId, '
+      '${wasSkipped ? 'skipped' : wasCorrect ? 'right' : 'wrong'})';
+}
+
 /// One exercise, as it was done.
 final class ExerciseRun {
   final int exerciseId;
@@ -47,6 +95,15 @@ final class ExerciseRun {
   /// The grade being aimed at, per StudyGo, or null.
   final String? targetGrade;
 
+  /// The individual questions, when StudyGo's `/questions` response for this
+  /// exercise was fetched and parsed.
+  ///
+  /// Empty when it was not — a failed request, or a sync that stopped early.
+  /// Empty therefore means "not known", never "nothing was missed", and
+  /// [questionDetailKnown] is the difference. Rendering a bare "Missed:
+  /// nothing" from an absent response would be the app inventing good news.
+  final List<QuestionResult> questions;
+
   const ExerciseRun({
     required this.exerciseId,
     required this.finishedAt,
@@ -57,6 +114,7 @@ final class ExerciseRun {
     required this.measuredTime,
     required this.grade,
     required this.targetGrade,
+    this.questions = const [],
   });
 
   /// Built from the stored attempt, with the caller's ceiling applied.
@@ -69,6 +127,7 @@ final class ExerciseRun {
   factory ExerciseRun.of(
     ExerciseAttempt attempt, {
     required int plausibleSeconds,
+    Iterable<QuestionOutcome> outcomes = const [],
   }) {
     final ceiling = plausibleSeconds;
     final measured = attempt.elapsedSeconds;
@@ -82,8 +141,20 @@ final class ExerciseRun {
       measuredTime: Duration(seconds: measured),
       grade: attempt.localizedGrade,
       targetGrade: attempt.targetGrade,
+      questions: [for (final o in outcomes) QuestionResult.of(o)],
     );
   }
+
+  /// Whether the per-question detail was fetched at all.
+  bool get questionDetailKnown => questions.isNotEmpty;
+
+  /// The questions answered wrongly, in the order StudyGo served them.
+  Iterable<QuestionResult> get wrongQuestions =>
+      questions.where((q) => q.wasWrong);
+
+  /// The questions left untried.
+  Iterable<QuestionResult> get skippedQuestions =>
+      questions.where((q) => q.wasSkipped);
 
   /// Whether StudyGo's figure was too large to believe and was cut down.
   bool get timeWasCapped => measuredTime > timeSpent;

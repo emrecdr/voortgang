@@ -330,6 +330,107 @@ void main() {
     });
   });
 
+  group('per-question detail', () {
+    QuestionOutcome outcome({
+      required int questionId,
+      int exerciseId = 1,
+      String title = 'Teken de afstand ',
+      bool correct = false,
+      bool skipped = false,
+      String? given = 'WHAT THE CHILD TYPED',
+      String? expected = 'THE MODEL ANSWER',
+    }) =>
+        QuestionOutcome(
+          exerciseId: exerciseId,
+          questionId: questionId,
+          questionType: 'Question::InYourMind',
+          title: title,
+          wasCorrect: correct,
+          wasSkipped: skipped,
+          givenAnswer: given,
+          expectedAnswer: expected,
+          observedAt: DateTime.utc(2026, 8, 26),
+        );
+
+    test('attaches to the exercise it belongs to', () {
+      final sessions = breakdown([
+        attempt(exerciseId: 1, finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        attempt(exerciseId: 2, finishedAt: DateTime.utc(2026, 8, 25, 8)),
+        outcome(questionId: 11, exerciseId: 1),
+        outcome(questionId: 22, exerciseId: 2),
+        outcome(questionId: 23, exerciseId: 2),
+      ]);
+
+      final runs = sessions.single.runs;
+      expect(runs.first.questions.map((q) => q.questionId), [11]);
+      expect(runs.last.questions.map((q) => q.questionId), [22, 23]);
+    });
+
+    test('a skip is not counted as a wrong answer', () {
+      // `wasSkipped` is independent of `wasCorrect` and means "did not try".
+      // Counting it as an error would invent one the child never made — the
+      // rule `MetricsEngine.weakSpots` already applies.
+      final sessions = breakdown([
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 1, correct: true),
+        outcome(questionId: 2),
+        outcome(questionId: 3, skipped: true),
+      ]);
+
+      final run = sessions.single.runs.single;
+      expect(run.wrongQuestions.map((q) => q.questionId), [2]);
+      expect(run.skippedQuestions.map((q) => q.questionId), [3]);
+    });
+
+    test('titles arrive trimmed, as the captured payload does not', () {
+      final sessions = breakdown([
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 1, title: 'Teken de afstand '),
+      ]);
+      expect(sessions.single.runs.single.questions.single.title,
+          'Teken de afstand');
+    });
+
+    test('an exercise whose questions were never fetched says so', () {
+      // Empty means "not known", never "nothing was missed". An exercise with
+      // two wrong answers and no fetched questions must not read as clean.
+      final sessions = breakdown([
+        attempt(
+            finishedAt: DateTime.utc(2026, 8, 25, 7),
+            questionsTotal: 10,
+            correctCount: 8),
+      ]);
+
+      final run = sessions.single.runs.single;
+      expect(run.questionDetailKnown, isFalse);
+      expect(run.questionsIncorrect, 2, reason: 'the count is still known');
+      expect(run.wrongQuestions, isEmpty);
+    });
+
+    test('carries nothing the child typed, by construction', () {
+      // `QuestionResult` has no field for an answer, so this is a type-level
+      // guarantee rather than a promise. The assertion is on `toString`,
+      // which is the one place a value type can leak by accident.
+      final sessions = breakdown([
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 1),
+      ]);
+
+      final result = sessions.single.runs.single.questions.single;
+      expect(result.toString(), isNot(contains('WHAT THE CHILD TYPED')));
+      expect(result.toString(), isNot(contains('THE MODEL ANSWER')));
+      expect(sessions.single.runs.single.toString(),
+          isNot(contains('WHAT THE CHILD TYPED')));
+    });
+
+    test('outcomes for an exercise nobody attempted are ignored', () {
+      expect(
+        breakdown([outcome(questionId: 1, exerciseId: 99)]),
+        isEmpty,
+      );
+    });
+  });
+
   group('a week and a month, not only a day', () {
     // `practiceBreakdown` takes a range so one call serves all three periods.
     // The day case was tested from the start; these are the ones where the
