@@ -23,16 +23,22 @@ import 'package:studygo_tracker/sync/sync_service.dart';
 /// it. The sync only ever needed the ids.
 void main() {
   // Longer than the 30-second default, which these blew twice in about fifteen
-  // runs. Each test here drives a real sync and a real parse over the captured
-  // fixtures — end-to-end work, not a unit test — and when the default fired
-  // the teardown closed the database under a still-running sync, so the
-  // failure surfaced as "Can't re-open a database after closing it" and hid
-  // the timeout that caused it.
+  // runs. When it fired, the teardown closed the database under a still-running
+  // sync, so the failure surfaced as "Can't re-open a database after closing
+  // it" and hid the timeout that caused it.
   //
-  // Measured at 424 ms when healthy and at 57 s and 60 s on two consecutive
-  // runs that would not reproduce afterwards, on a machine that was building
-  // and running the app at the same time. The cause of that swing is not
-  // established; this stops it turning into a confusing cascade either way.
+  // The cost is not the sync. Timing every request showed one stall of 11.9 s
+  // between the first and the second, with every other gap at 1–7 ms — and the
+  // first request is where the first response is written, which is where drift
+  // opens the database. Timed on its own, with no HTTP and no parser at all,
+  // `AppDatabase.memory()` costs 1 ms to construct and its *first query* costs
+  // 184 ms, 195 ms, 205 ms, 271 ms, 6.4 s and 14.5 s across six runs. The
+  // second query is always under a millisecond.
+  //
+  // So it is drift's lazy `ensureOpen` loading the native SQLite library,
+  // charged to whichever test touches a database first, and varying by two
+  // orders of magnitude with what the OS has cached. Nothing here can make
+  // that faster; a timeout that survives the worst of it is the whole fix.
   const generous = Timeout(Duration(minutes: 2));
 
   const session = SessionCookies({StudyGoClient.authCookieName: 'token'});
