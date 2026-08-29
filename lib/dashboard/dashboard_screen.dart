@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../format/copy.dart';
 import '../metrics/metrics.dart';
 import '../metrics/reports.dart';
 import '../parser/events.dart';
@@ -33,7 +34,16 @@ class DashboardScreen extends StatefulWidget {
     this.syncIncomplete = false,
     this.sessionExpired = false,
     this.syncError,
+    this.syncElapsed,
   });
+
+  /// How long a refresh runs before the screen starts explaining itself.
+  ///
+  /// A steady-state refresh finishes well inside two seconds and the spinner
+  /// in the bar is enough for it; anything longer is a backfill, where a strip
+  /// that appears and then visibly counts is the whole difference between
+  /// "working" and "hung". Below the threshold the strip would only flash.
+  static const Duration explainRefreshAfter = Duration(seconds: 2);
 
   /// Null while the database file is opening, or after opening it failed.
   final AppDatabase? database;
@@ -71,6 +81,14 @@ class DashboardScreen extends StatefulWidget {
   /// button: pulling to refresh rebuilds this widget, and an error stored here
   /// would be cleared by the rebuild that was meant to display it.
   final String? syncError;
+
+  /// How long the running refresh has been going, or null when none is.
+  ///
+  /// Passed in rather than timed here for the reason every instant on this
+  /// screen is passed in: the composition root is the only place that reads a
+  /// clock. It is also the only place that knows a refresh began — a sync
+  /// started from the debug shell holds the same lock and takes just as long.
+  final Duration? syncElapsed;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -131,6 +149,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // that "a small betrayal", which it was — of the user and of the reader,
     // since the comment claimed the opposite.
     final view = _buildView();
+    final elapsed = widget.syncElapsed;
 
     return Scaffold(
       appBar: AppBar(
@@ -165,6 +184,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: Column(
         children: [
           if (widget.syncError != null) _SyncError(widget.syncError!),
+          if (elapsed != null &&
+              elapsed >= DashboardScreen.explainRefreshAfter)
+            _SyncProgress(elapsed),
           Expanded(
             child: RefreshIndicator(
               onRefresh: _load,
@@ -458,6 +480,44 @@ class _SyncError extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+
+/// A refresh that is taking long enough to need saying so.
+///
+/// `SyncService` returns one report at the end and reports nothing on the way,
+/// so there is no progress to show — only elapsed time. That is not a
+/// consolation prize: a number that visibly advances is the only honest
+/// evidence the app is working rather than hung, which is the same reason the
+/// debug shell's panel carries one.
+class _SyncProgress extends StatelessWidget {
+  const _SyncProgress(this.elapsed);
+
+  final Duration elapsed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const LinearProgressIndicator(minHeight: 2),
+        Container(
+          width: double.infinity,
+          color: theme.colorScheme.surfaceContainerHighest,
+          padding: const EdgeInsets.symmetric(
+            horizontal: Gap.section,
+            vertical: Gap.inner,
+          ),
+          child: Text(
+            'Fetching practice from StudyGo — ${elapsedPhrase(elapsed)}',
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -105,6 +105,59 @@ void main() {
     expect(find.byIcon(Icons.sync_problem), findsNothing);
   });
 
+  group('a refresh that is taking a while', () {
+    testWidgets('says nothing while it is still quick', (tester) async {
+      // A steady-state refresh is over inside the threshold. A strip that
+      // appeared and vanished again would be noise, and the spinner in the
+      // bar already says the app is busy.
+      await pump(
+        tester,
+        const DashboardScreen(
+          database: null,
+          syncing: true,
+          syncElapsed: Duration(milliseconds: 900),
+        ),
+      );
+      expect(find.textContaining('Fetching practice'), findsNothing);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+    });
+
+    testWidgets('explains itself once it is not', (tester) async {
+      await pump(
+        tester,
+        const DashboardScreen(
+          database: null,
+          syncing: true,
+          syncElapsed: Duration(seconds: 12),
+        ),
+      );
+      expect(find.textContaining('Fetching practice'), findsOneWidget);
+      expect(find.textContaining('12s'), findsOneWidget);
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    });
+
+    testWidgets('counts in minutes once a backfill is really running',
+        (tester) async {
+      // The case this exists for. A first backfill runs for minutes with no
+      // per-request progress to report, so a number that visibly advances is
+      // the only evidence the app is working rather than hung.
+      await pump(
+        tester,
+        const DashboardScreen(
+          database: null,
+          syncing: true,
+          syncElapsed: Duration(minutes: 3, seconds: 7),
+        ),
+      );
+      expect(find.textContaining('3m 7s'), findsOneWidget);
+    });
+
+    testWidgets('a finished refresh leaves nothing behind', (tester) async {
+      await pump(tester, const DashboardScreen(database: null));
+      expect(find.textContaining('Fetching practice'), findsNothing);
+    });
+  });
+
   testWidgets('a sync in flight disables the control rather than hiding it',
       (tester) async {
     await pump(

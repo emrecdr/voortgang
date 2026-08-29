@@ -245,6 +245,22 @@ void main() {
     });
   });
 
+  group('elapsedPhrase', () {
+    test('whole seconds, then minutes', () {
+      expect(elapsedPhrase(const Duration(seconds: 12)), '12s');
+      expect(elapsedPhrase(const Duration(seconds: 59)), '59s');
+      expect(elapsedPhrase(const Duration(minutes: 3, seconds: 7)), '3m 7s');
+      expect(elapsedPhrase(const Duration(minutes: 2)), '2m 0s');
+    });
+
+    test('no fractions — it is read while it is moving', () {
+      // The debug shell's own formatter says "1.2 s", which is right for a
+      // finished run reported once and unreadable ticking in front of someone
+      // waiting.
+      expect(elapsedPhrase(const Duration(milliseconds: 1200)), '1s');
+    });
+  });
+
   group('trend copy', () {
     final window = TrendWindow(
       recentStart: CalendarDay(2026, 7, 29),

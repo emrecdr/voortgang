@@ -110,6 +110,17 @@ class _HomePageState extends State<HomePage> {
   /// rebuild was meant to show.
   String? _refreshError;
 
+  /// When the running refresh started, or null when none is.
+  ///
+  /// Drives the elapsed counter on the dashboard. `SyncService` returns one
+  /// report at the end and nothing on the way, so elapsed time is the only
+  /// progress there is to show — and on a backfill it is the difference
+  /// between a screen that is working and one that looks hung.
+  DateTime? _refreshStartedAt;
+
+  /// Rebuilds once a second, purely to advance that counter.
+  Timer? _refreshTicker;
+
   /// Fetch and derive, as the one press a parent means by "Sync now".
   ///
   /// The debug shell's two buttons stay two buttons — telling a failed fetch
@@ -125,7 +136,13 @@ class _HomePageState extends State<HomePage> {
     if (session == null || database == null || _busy.value != null) return;
 
     _busy.value = StoreJob.sync;
-    setState(() => _refreshError = null);
+    _refreshTicker = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+    setState(() {
+      _refreshError = null;
+      _refreshStartedAt = DateTime.now();
+    });
     try {
       final report = await StoreRefresh(
         session: session,
@@ -144,6 +161,10 @@ class _HomePageState extends State<HomePage> {
         });
       }
     } finally {
+      _refreshTicker?.cancel();
+      _refreshTicker = null;
+      _refreshStartedAt = null;
+      // Last, and the rebuild it triggers is what clears the strip above.
       _busy.value = null;
     }
   }
@@ -231,6 +252,7 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _httpClient.close();
     _pathController.dispose();
+    _refreshTicker?.cancel();
     _busy.dispose();
     // Not awaited — dispose cannot be async — but still issued, because
     // closing is what shuts down drift's background isolate and flushes the
@@ -370,27 +392,33 @@ class _HomePageState extends State<HomePage> {
       // drives was finally wired up.
       return ValueListenableBuilder<StoreJob?>(
         valueListenable: _busy,
-        builder: (context, job, _) => DashboardScreen(
-          database: _database,
-          // Any store job, not only a sync: a parse started in the shell
-          // holds the same lock, and a button that looked pressable during
-          // one would do nothing when pressed.
-          syncing: job != null,
-          syncIncomplete: _lastReport?.incomplete ?? false,
-          // Either way of knowing. The 401 is the observed fact and the
-          // token's expiry is the one available before any request has been
-          // made; both mean the same thing to a parent, and the banner says
-          // the same thing to both.
-          sessionExpired:
-              (_lastReport?.sessionExpired ?? false) || _sessionTokenExpired,
-          syncError: _refreshError,
-          // Null with no session or no database, which hides the control.
-          // Non-null throughout a run, so that `syncing` disables it rather
-          // than it vanishing mid-sync — a control that disappeared would
-          // read as the app having lost the session.
-          onSync: _session != null && _database != null ? _refresh : null,
-          onOpenDebugShell: () => setState(() => _showDebugShell = true),
-        ),
+        builder: (context, job, _) {
+          final startedAt = _refreshStartedAt;
+          return DashboardScreen(
+            database: _database,
+            // Any store job, not only a sync: a parse started in the shell
+            // holds the same lock, and a button that looked pressable during
+            // one would do nothing when pressed.
+            syncing: job != null,
+            syncIncomplete: _lastReport?.incomplete ?? false,
+            // Either way of knowing. The 401 is the observed fact and the
+            // token's expiry is the one available before any request has been
+            // made; both mean the same thing to a parent, and the banner says
+            // the same thing to both.
+            sessionExpired:
+                (_lastReport?.sessionExpired ?? false) || _sessionTokenExpired,
+            syncError: _refreshError,
+            syncElapsed: startedAt == null
+                ? null
+                : DateTime.now().difference(startedAt),
+            // Null with no session or no database, which hides the control.
+            // Non-null throughout a run, so that `syncing` disables it rather
+            // than it vanishing mid-sync — a control that disappeared would
+            // read as the app having lost the session.
+            onSync: _session != null && _database != null ? _refresh : null,
+            onOpenDebugShell: () => setState(() => _showDebugShell = true),
+          );
+        },
       );
     }
     return Scaffold(
