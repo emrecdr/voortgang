@@ -152,6 +152,7 @@ class _QuestionRowState extends State<_QuestionRow> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final question = widget.question;
+    final label = questionLabel(question);
 
     // Shape as well as colour. Three states told apart by hue alone are three
     // states a colourblind reader cannot tell apart at all, and this is the
@@ -173,7 +174,7 @@ class _QuestionRowState extends State<_QuestionRow> {
     return Padding(
       padding: const EdgeInsets.only(bottom: Gap.inner),
       child: Semantics(
-        label: '$state: ${questionLabel(question)}',
+        label: '$state: $label',
         excludeSemantics: true,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -194,10 +195,7 @@ class _QuestionRowState extends State<_QuestionRow> {
                   if (question.body case final body? when _open)
                     HtmlText(body, style: theme.textTheme.bodyMedium)
                   else
-                    Text(
-                      questionLabel(question),
-                      style: theme.textTheme.bodyMedium,
-                    ),
+                    Text(label, style: theme.textTheme.bodyMedium),
                   // The word only where it is news. A check mark reads as
                   // "right" without help, and thirty of them each captioned
                   // "Right" is thirty lines a reader has to skip past to find

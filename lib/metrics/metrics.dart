@@ -162,22 +162,31 @@ final class MetricsEngine {
     required CalendarDay from,
     required CalendarDay to,
   }) {
-    // Keyed by exercise, the same join `weakSpots` makes. An exercise whose
-    // `/questions` response was never fetched simply has no entry, and
-    // `ExerciseRun` renders that as "not known" rather than as "nothing
-    // missed".
-    final answers = <int, List<QuestionOutcome>>{};
-    for (final outcome in events.whereType<QuestionOutcome>()) {
-      (answers[outcome.exerciseId] ??= <QuestionOutcome>[]).add(outcome);
-    }
-
     // `attemptsOf` sorts by finishedAt, so each group comes out chronological
     // without sorting again.
     final byTopic = <int, List<ExerciseAttempt>>{};
+    final wanted = <int>{};
     for (final attempt in attemptsOf(events)) {
       final day = buckets.dayOf(attempt.finishedAt);
       if (day.compareTo(from) < 0 || day.compareTo(to) > 0) continue;
       (byTopic[attempt.topicId] ??= <ExerciseAttempt>[]).add(attempt);
+      wanted.add(attempt.exerciseId);
+    }
+
+    // Keyed by exercise, the same join `weakSpots` makes — but only for the
+    // exercises this period actually holds. Bucketing every outcome the store
+    // has ever seen, to reach the thirty a Tuesday needs, is work done in the
+    // tap handler that opens the screen: it lands in the frame that starts the
+    // page transition, and it grows with the whole history rather than with
+    // the period being looked at.
+    //
+    // An exercise whose `/questions` response was never fetched simply has no
+    // entry, and `ExerciseRun` renders that as "not known" rather than as
+    // "nothing missed".
+    final answers = <int, List<QuestionOutcome>>{};
+    for (final outcome in events.whereType<QuestionOutcome>()) {
+      if (!wanted.contains(outcome.exerciseId)) continue;
+      (answers[outcome.exerciseId] ??= <QuestionOutcome>[]).add(outcome);
     }
 
     final sessions = <TopicSession>[];
