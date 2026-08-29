@@ -218,8 +218,10 @@ void main() {
             given: '4mm'),
       ]);
 
-      expect(find.textContaining('Bereken de afstand in millimeters'),
-          findsNothing);
+      // The label is the question, so it is on screen — that is the point of
+      // labelling rows by the body. What is folded away is his answer.
+      expect(find.text('Bereken de afstand in millimeters.'), findsOneWidget);
+      expect(find.textContaining('4mm', findRichText: true), findsNothing);
       expect(find.text('Show the question'), findsOneWidget);
     });
 
@@ -239,15 +241,16 @@ void main() {
       ]);
       await openAll(tester);
 
-      // Rendered rather than flattened now, so the assertion has to look
-      // through the spans — and the emphasis on "P" is a span of its own.
+      // Twice: once as the row's label and once in the opened body. The
+      // label is plain text and truncated; the body is rendered, so the
+      // emphasis on "P" is a span of its own.
       expect(
         find.text(
           'Teken de afstand van punt P tot lijn a en meet de afstand in '
           'millimeters.',
           findRichText: true,
         ),
-        findsOneWidget,
+        findsNWidgets(2),
       );
       expect(find.textContaining('4mm', findRichText: true), findsOneWidget);
       expect(find.textContaining('40', findRichText: true), findsOneWidget);
@@ -351,10 +354,15 @@ void main() {
     // not opened a question has not asked to read his answer.
     await pump(tester, [
       attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
-      outcome(questionId: 1, title: 'Bereken de afstand', body: '<p>x</p>'),
+      outcome(
+          questionId: 1,
+          title: 'Bereken de afstand',
+          body: '<p>Bereken de afstand</p>'),
     ]);
 
     final painted = paintedText(tester);
+    // Non-vacuous: the question itself is on screen, so the absences below
+    // are about the answers and not about an empty page.
     expect(painted, contains('Bereken de afstand'));
     expect(painted, isNot(contains('TYPED-BY-THE-CHILD')));
     expect(painted, isNot(contains('THE-MODEL-ANSWER')));

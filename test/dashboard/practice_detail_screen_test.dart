@@ -192,7 +192,7 @@ void main() {
   group('which questions were missed', () {
     QuestionOutcome outcome({
       required int questionId,
-      String title = 'Teken de afstand ',
+      String title = 'Bereken de afstand',
       bool correct = false,
       bool skipped = false,
     }) =>
@@ -208,81 +208,29 @@ void main() {
           observedAt: DateTime.utc(2026, 8, 26),
         );
 
-    testWidgets('names them rather than only counting them', (tester) async {
-      // The point of the screen, one level down: "two wrong" is a number;
-      // "got the two on drawing the distance wrong" is something to act on.
+    testWidgets('are counted here and named one tap away', (tester) async {
+      // This row used to list them inline, by StudyGo's label for each — which
+      // against a live account is markup, and a generic instruction repeated
+      // once per question. Two screens showing one list was the mistake; the
+      // count is the way in and the questions screen does the naming.
       await pump(tester, [
         attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
-        outcome(questionId: 1, correct: true, title: 'Noem de formule'),
-        outcome(questionId: 2, title: 'Teken de afstand '),
+        outcome(questionId: 1, correct: true),
+        outcome(questionId: 2),
       ]);
 
-      expect(find.textContaining('Got wrong: Teken de afstand'),
-          findsOneWidget);
-      // A question answered correctly is not something to act on.
-      expect(find.textContaining('Noem de formule'), findsNothing);
-    });
-
-    testWidgets('keeps a skip apart from a wrong answer', (tester) async {
-      await pump(tester, [
-        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
-        outcome(questionId: 2, title: 'Teken de afstand'),
-        outcome(questionId: 3, skipped: true, title: 'Bereken de hoek'),
-      ]);
-
-      expect(find.textContaining('Got wrong: Teken de afstand'),
-          findsOneWidget);
-      expect(find.textContaining('Skipped: Bereken de hoek'), findsOneWidget);
-    });
-
-    testWidgets('says nothing when the questions were never fetched',
-        (tester) async {
-      // Silence is the honest rendering of "not known". Printing that nothing
-      // was missed, from a response that never arrived, would be the app
-      // inventing good news.
-      await pump(tester, [
-        attempt(
-            finishedAt: DateTime.utc(2026, 8, 25, 7),
-            questionsTotal: 10,
-            correctCount: 8),
-      ]);
-
-      expect(find.textContaining('2 wrong'), findsOneWidget);
-      expect(find.textContaining('Got wrong:'), findsNothing);
+      expect(find.textContaining('8 right, 2 wrong'), findsOneWidget);
+      expect(find.textContaining('Got wrong'), findsNothing);
       expect(find.textContaining('Skipped:'), findsNothing);
-    });
-
-    testWidgets('a question StudyGo gave no label is still listed',
-        (tester) async {
-      await pump(tester, [
-        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
-        outcome(questionId: 4471, title: '   '),
-      ]);
-      expect(find.textContaining('Question 4471'), findsOneWidget);
-    });
-
-    testWidgets('nothing the child typed reaches the screen', (tester) async {
-      // The constraint `focus.dart` states as "nothing a child typed can reach
-      // this file", asserted against the rendered tree rather than against the
-      // value objects — what a person can see is the only form of the question
-      // that matters. `QuestionResult` has no field for an answer, so this
-      // test is guarding the boundary rather than a habit.
-      await pump(tester, [
-        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
-        outcome(questionId: 2, title: 'Teken de afstand'),
-        outcome(questionId: 3, skipped: true),
-      ]);
-
+      // And nothing the child typed, on a screen that never shows answers.
       final painted = tester
           .widgetList<Text>(find.byType(Text))
           .map((t) => t.data ?? '')
           .join(' | ');
-      expect(painted, contains('Teken de afstand'),
-          reason: 'the label should be there, so the check below means something');
       expect(painted, isNot(contains('DRIEHOEK-TYPED-BY-THE-CHILD')));
-      expect(painted, isNot(contains('THE-MODEL-ANSWER')));
     });
   });
+
 
   group('opening the questions behind a count', () {
     QuestionOutcome q({
@@ -343,14 +291,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(QuestionsScreen), findsOneWidget);
-      // Both exercises are on the page, each under its own time.
       expect(find.textContaining('Finished 09:00'), findsOneWidget);
       expect(find.textContaining('Finished 10:00'), findsOneWidget);
     });
 
     testWidgets('one exercise gets no second way in', (tester) async {
-      // With a single exercise the row above already opens exactly these
-      // questions; a second control would be a second thing to read.
       await pump(tester, [
         attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
         q(questionId: 1, correct: true),

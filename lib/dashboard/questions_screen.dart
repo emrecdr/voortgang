@@ -165,7 +165,7 @@ class _QuestionRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: Gap.inner),
       child: Semantics(
-        label: '$state: ${question.title}',
+        label: '$state: ${questionLabel(question)}',
         excludeSemantics: true,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -177,11 +177,11 @@ class _QuestionRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    // A question StudyGo gave no label travels as its id
-                    // rather than as a blank row.
-                    question.title.isEmpty
-                        ? 'Question ${question.questionId}'
-                        : question.title,
+                    // The question's own words rather than StudyGo's label
+                    // for it: a live account calls four different questions
+                    // in one exercise "Geef het juiste antwoord", which names
+                    // none of them. See [questionLabel].
+                    questionLabel(question),
                     style: theme.textTheme.bodyMedium,
                   ),
                   // The word only where it is news. A check mark reads as

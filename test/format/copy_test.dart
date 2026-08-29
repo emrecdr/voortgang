@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studygo_tracker/format/copy.dart';
 import 'package:studygo_tracker/metrics/metric_types.dart';
+import 'package:studygo_tracker/metrics/practice_detail.dart';
 import 'package:studygo_tracker/metrics/reports.dart';
 import 'package:studygo_tracker/metrics/trend_types.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
@@ -328,6 +329,72 @@ void main() {
       expect(hadFigure('<p>Bereken de afstand in millimeters.</p>'), isFalse);
       // Not fooled by the word itself, only by the markup.
       expect(hadFigure('<p>Zie de figuur hieronder.</p>'), isFalse);
+    });
+  });
+
+  group('questionLabel', () {
+    QuestionResult question({String? body, String title = '', int id = 4471}) =>
+        QuestionResult(
+          questionId: id,
+          title: title,
+          wasCorrect: false,
+          wasSkipped: false,
+          body: body,
+        );
+
+    test('is the question, not StudyGo label for it', () {
+      // Against a live account the title is markup and a generic instruction:
+      // four questions in one exercise all called "Geef het juiste antwoord",
+      // which names none of them.
+      expect(
+        questionLabel(question(
+          title: '<p>Geef het juiste antwoord</p>',
+          body: '<p>Bereken de oppervlakte van de balk.</p>',
+        )),
+        'Bereken de oppervlakte van de balk.',
+      );
+    });
+
+    test('never leaves markup in a label', () {
+      expect(questionLabel(question(title: '<p>Geef het juiste antwoord</p>')),
+          'Geef het juiste antwoord');
+      expect(questionLabel(question(body: '<p>Punt <em>S</em>.</p>')),
+          'Punt S.');
+    });
+
+    test('falls back to the title, then to the id', () {
+      // Anything parsed before version 3 has no body at all.
+      expect(questionLabel(question(title: 'Teken de afstand ')),
+          'Teken de afstand');
+      expect(questionLabel(question(id: 4471)), 'Question 4471');
+      expect(questionLabel(question(title: '   ', body: '<p></p>')),
+          'Question 4471');
+    });
+
+    test('takes the first line, because a body can be several', () {
+      expect(
+        questionLabel(question(
+            body: '<p>Zie de figuur hieronder.</p><p>Teken de afstand.</p>')),
+        'Zie de figuur hieronder.',
+      );
+    });
+
+    test('truncates at a word so a list stays scannable', () {
+      final long = questionLabel(question(
+        body: '<p>Bereken de oppervlakte van de balk en geef het antwoord in '
+            'vierkante centimeters, afgerond op een decimaal.</p>',
+      ));
+      expect(long.length, lessThanOrEqualTo(81));
+      expect(long, endsWith('…'));
+      // Cut at a space, so the tail is not half a word.
+      expect(long, isNot(contains(' …')));
+      expect(long, startsWith('Bereken de oppervlakte'));
+    });
+
+    test('a single very long word is cut rather than thrown away', () {
+      final label = questionLabel(question(body: '<p>${'a' * 200}</p>'));
+      expect(label.length, lessThanOrEqualTo(81));
+      expect(label, endsWith('…'));
     });
   });
 

@@ -319,26 +319,13 @@ class _RunRow extends StatelessWidget {
                     'counted as ${describeDuration(run.timeSpent)}',
                     style: muted,
                   ),
-                // Only when the questions were actually fetched. An exercise
-                // whose `/questions` response never arrived has no list, and
-                // printing nothing is right — printing "missed nothing" from
-                // an absent response would be the app inventing good news.
-                if (run.questionDetailKnown) ...[
-                  if (run.wrongQuestions.isNotEmpty)
-                    _QuestionList(
-                      label: 'Got wrong',
-                      questions: run.wrongQuestions,
-                    ),
-                  // Separate from wrong, because they are different things.
-                  // A skip is "did not try", and counting it as an error
-                  // would invent one the child never made — the same rule the
-                  // weak-spot ranking applies.
-                  if (run.skippedQuestions.isNotEmpty)
-                    _QuestionList(
-                      label: 'Skipped',
-                      questions: run.skippedQuestions,
-                    ),
-                ],
+                // The questions themselves are one tap away and are shown
+                // there properly. This row used to list the missed ones by
+                // StudyGo's label for them, which against a live account is
+                // markup — "<p>Geef het juiste antwoord</p>" — repeated once
+                // per question because it is a generic instruction rather
+                // than a name. Two places showing one list was the mistake;
+                // the counts above are the way in.
               ],
             ),
           ),
@@ -375,42 +362,6 @@ class _CappedNote extends StatelessWidget {
   }
 }
 
-/// The questions behind a count, named.
-///
-/// The point of the whole screen, one level further down: "two wrong" is a
-/// number, and "got the two on drawing the distance wrong" is something a
-/// parent can do about it.
-///
-/// Only ever StudyGo's own short label for the question. Not the question
-/// body, which the parser does not carry, and not a syllable of what the
-/// child typed — [QuestionResult] has no field for it, which is why this
-/// widget cannot leak one by accident.
-class _QuestionList extends StatelessWidget {
-  const _QuestionList({required this.label, required this.questions});
-
-  final String label;
-  final Iterable<QuestionResult> questions;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    // A question StudyGo gave no label travels as its id rather than as a
-    // blank bullet, so a row never silently loses one.
-    final named = [
-      for (final q in questions)
-        q.title.isEmpty ? 'Question ${q.questionId}' : q.title,
-    ];
-
-    return Padding(
-      padding: const EdgeInsets.only(top: Gap.tight),
-      child: Text(
-        '$label: ${named.join(' · ')}',
-        style: theme.textTheme.bodySmall
-            ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-      ),
-    );
-  }
-}
 
 /// Opens the question-level view for one exercise or for a whole topic.
 void _openQuestions(

@@ -37,6 +37,7 @@
 library;
 
 import '../metrics/metric_types.dart';
+import '../metrics/practice_detail.dart';
 import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
 import '../metrics/trend_types.dart';
@@ -305,6 +306,42 @@ String plainText(String html) {
 /// the whole question.
 bool hadFigure(String html) =>
     RegExp(r'<(img|figure|svg)\b', caseSensitive: false).hasMatch(html);
+
+/// What to call a question in a list.
+///
+/// The question's own words, not StudyGo's label for it. `title` looked like
+/// the obvious choice against the captured fixture, where it reads "Teken de
+/// afstand" — and against a live account it reads
+/// `<p>Geef het juiste antwoord</p>`: markup, and a generic instruction that
+/// four different questions in one exercise share. A list of those names
+/// nothing.
+///
+/// So: the first line of the body, which is the question actually asked,
+/// falling back to the title when there is no body — anything parsed before
+/// version 3 — and to the id when there is neither, so a row is never blank.
+///
+/// [limit] keeps a list scannable. The whole question is one tap away and is
+/// shown in full there; this is the line you run your eye down.
+String questionLabel(QuestionResult question, {int limit = 80}) {
+  String? firstLine(String? html) {
+    if (html == null) return null;
+    final text = plainText(html);
+    if (text.isEmpty) return null;
+    final line = text.split('\n').first.trim();
+    return line.isEmpty ? null : line;
+  }
+
+  final label = firstLine(question.body) ?? firstLine(question.title);
+  if (label == null) return 'Question ${question.questionId}';
+  if (label.length <= limit) return label;
+
+  // Cut at a word, so the tail is not half a word and an ellipsis — unless
+  // the last space is so early that cutting there would throw most of the
+  // line away, which a very long first word can do.
+  final space = label.lastIndexOf(' ', limit);
+  final cut = space > limit ~/ 2 ? space : limit;
+  return '${label.substring(0, cut).trimRight()}…';
+}
 
 /// A counter that is still running, for a spinner that says nothing on its own.
 ///
