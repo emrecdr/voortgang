@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../format/copy.dart';
 import '../metrics/practice_detail.dart';
 import '../metrics/time_buckets.dart';
+import 'questions_screen.dart';
 import 'theme.dart';
 
 /// What was actually done, exercise by exercise.
@@ -200,7 +201,24 @@ class _TopicTile extends StatelessWidget {
         ),
         children: [
           for (final run in session.runs)
-            _RunRow(run: run, buckets: buckets),
+            _RunRow(
+              run: run,
+              buckets: buckets,
+              topicTitle: session.topicTitle,
+            ),
+          // Only when there is more than one exercise, since with one the
+          // row above already opens exactly these questions and a second way
+          // in would just be a second thing to read.
+          if (session.questionDetailKnown && session.exerciseCount > 1)
+            _AllQuestionsRow(
+              onTap: () => _openQuestions(
+                context,
+                session.topicTitle,
+                session.runs,
+                buckets,
+              ),
+              label: plural(session.allQuestions.length, 'question'),
+            ),
         ],
       ),
     );
@@ -209,10 +227,18 @@ class _TopicTile extends StatelessWidget {
 
 /// One exercise: when, how it went, how long it took.
 class _RunRow extends StatelessWidget {
-  const _RunRow({required this.run, required this.buckets});
+  const _RunRow({
+    required this.run,
+    required this.buckets,
+    required this.topicTitle,
+  });
 
   final ExerciseRun run;
   final TimeBuckets buckets;
+
+  /// Carried down so the screen this row opens is titled the same as the one
+  /// it was opened from.
+  final String topicTitle;
 
   @override
   Widget build(BuildContext context) {
@@ -253,17 +279,31 @@ class _RunRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '${run.questionsCorrect} right, '
-                  '${run.questionsIncorrect} wrong'
-                  // Named rather than left as arithmetic the reader has to do
-                  // and then distrust. Only appears when StudyGo's three
-                  // counts do not reconcile.
-                  '${run.questionsUnanswered == 0 ? '' : ', '
-                      '${run.questionsUnanswered} unanswered'}'
-                  '${accuracy == null ? '' : ' · ${percent(accuracy)}'}'
-                  ' · ${describeDuration(run.timeSpent)}',
-                  style: theme.textTheme.bodyMedium,
+                // The counts are the way into the questions behind them, when
+                // there are any. Coloured and underlined rather than left as
+                // plain text a reader would have to discover by pressing:
+                // this is the only tappable thing in the row.
+                _Tappable(
+                  onTap: run.questionDetailKnown
+                      ? () =>
+                          _openQuestions(context, topicTitle, [run], buckets)
+                      : null,
+                  child: Text(
+                    '${run.questionsCorrect} right, '
+                    '${run.questionsIncorrect} wrong'
+                    // Named rather than left as arithmetic the reader has to
+                    // do and then distrust. Only appears when StudyGo's three
+                    // counts do not reconcile.
+                    '${run.questionsUnanswered == 0 ? '' : ', '
+                        '${run.questionsUnanswered} unanswered'}'
+                    '${accuracy == null ? '' : ' · ${percent(accuracy)}'}'
+                    ' · ${describeDuration(run.timeSpent)}',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: run.questionDetailKnown
+                          ? theme.colorScheme.primary
+                          : null,
+                    ),
+                  ),
                 ),
                 if (run.grade != null)
                   Text(
@@ -367,6 +407,72 @@ class _QuestionList extends StatelessWidget {
         '$label: ${named.join(' · ')}',
         style: theme.textTheme.bodySmall
             ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+      ),
+    );
+  }
+}
+
+/// Opens the question-level view for one exercise or for a whole topic.
+void _openQuestions(
+  BuildContext context,
+  String title,
+  List<ExerciseRun> runs,
+  TimeBuckets buckets,
+) {
+  Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) =>
+          QuestionsScreen(title: title, runs: runs, buckets: buckets),
+    ),
+  );
+}
+
+/// A tap target that looks like one, or plain text when there is nothing
+/// behind it.
+class _Tappable extends StatelessWidget {
+  const _Tappable({required this.onTap, required this.child});
+
+  final VoidCallback? onTap;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => onTap == null
+      ? child
+      : InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(4),
+          child: child,
+        );
+}
+
+/// The way into every question on a topic at once.
+class _AllQuestionsRow extends StatelessWidget {
+  const _AllQuestionsRow({required this.onTap, required this.label});
+
+  final VoidCallback onTap;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: Gap.inner),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'All $label on this topic',
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.primary),
+              ),
+            ),
+            Icon(Icons.chevron_right,
+                size: 20, color: theme.colorScheme.primary),
+          ],
+        ),
       ),
     );
   }

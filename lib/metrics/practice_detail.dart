@@ -286,6 +286,19 @@ final class TopicSession {
   double? get accuracy =>
       questionsAttempted == 0 ? null : questionsCorrect / questionsAttempted;
 
+  /// Every question across every exercise on this topic, in the order they
+  /// were served.
+  Iterable<QuestionResult> get allQuestions =>
+      runs.expand((run) => run.questions);
+
+  /// Whether any exercise here had its questions fetched.
+  ///
+  /// Partial is possible and is treated as known: one exercise's questions
+  /// arriving and another's failing still tells the reader something, and the
+  /// screen shows per-exercise which is which.
+  bool get questionDetailKnown =>
+      runs.any((run) => run.questionDetailKnown);
+
   @override
   String toString() => 'TopicSession($topicTitle, $exerciseCount exercises, '
       '$questionsCorrect/$questionsAttempted, ${timeSpent.inMinutes}m)';

@@ -11,6 +11,7 @@ import 'package:studygo_tracker/dashboard/focus.dart';
 import 'package:studygo_tracker/dashboard/theme.dart';
 import 'package:studygo_tracker/dashboard/header.dart';
 import 'package:studygo_tracker/dashboard/practice_detail_screen.dart';
+import 'package:studygo_tracker/dashboard/questions_screen.dart';
 import 'package:studygo_tracker/dashboard/trends.dart';
 import 'package:studygo_tracker/metrics/metrics.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
@@ -164,6 +165,26 @@ void main() {
     await shootScreen(tester, 'practice_detail_dark', const Size(780, 1600),
         detailScreen(),
         theme: AppTheme.dark());
+  });
+
+  testWidgets('questions', (tester) async {
+    // The third level down, and the one screen whose entire content is a
+    // three-way distinction — right, wrong, skipped. Worth an image because
+    // that distinction is carried by icon, colour and word together, and only
+    // a rendering shows whether the three agree.
+    final all = events();
+    final day = CalendarDay(2026, 8, 23);
+    final session = engine.practiceBreakdown(all, from: day, to: day).single;
+    await shootScreen(
+      tester,
+      'questions',
+      const Size(780, 1200),
+      QuestionsScreen(
+        title: session.topicTitle,
+        runs: session.runs,
+        buckets: const TimeBuckets(FixedOffsetZone(Duration(hours: 2))),
+      ),
+    );
   });
 
   testWidgets('phone width', (tester) async {

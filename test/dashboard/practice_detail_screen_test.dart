@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studygo_tracker/dashboard/practice_detail_screen.dart';
+import 'package:studygo_tracker/dashboard/questions_screen.dart';
 import 'package:studygo_tracker/metrics/metrics.dart';
 import 'package:studygo_tracker/metrics/practice_detail.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
@@ -280,6 +281,81 @@ void main() {
           reason: 'the label should be there, so the check below means something');
       expect(painted, isNot(contains('DRIEHOEK-TYPED-BY-THE-CHILD')));
       expect(painted, isNot(contains('THE-MODEL-ANSWER')));
+    });
+  });
+
+  group('opening the questions behind a count', () {
+    QuestionOutcome q({
+      required int questionId,
+      int exerciseId = 1,
+      bool correct = false,
+    }) =>
+        QuestionOutcome(
+          exerciseId: exerciseId,
+          questionId: questionId,
+          questionType: 'Question::InYourMind',
+          title: 'Bereken de afstand',
+          wasCorrect: correct,
+          wasSkipped: false,
+          givenAnswer: null,
+          expectedAnswer: null,
+          observedAt: DateTime.utc(2026, 8, 26),
+        );
+
+    testWidgets('tapping an exercise count opens its questions',
+        (tester) async {
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        q(questionId: 1, correct: true),
+        q(questionId: 2),
+      ]);
+
+      await tester.tap(find.textContaining('8 right, 2 wrong'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(QuestionsScreen), findsOneWidget);
+      // Titled the same as the screen it was opened from, so two screens
+      // cannot name one topic two ways.
+      expect(find.text('De afstand van een punt tot een lijn'), findsWidgets);
+    });
+
+    testWidgets('the count is inert when there is nothing behind it',
+        (tester) async {
+      // An exercise whose questions were never fetched. A control that opened
+      // an empty screen would read as the app having lost them.
+      await pump(tester, [attempt(finishedAt: DateTime.utc(2026, 8, 25, 7))]);
+
+      await tester.tap(find.textContaining('8 right, 2 wrong'));
+      await tester.pumpAndSettle();
+      expect(find.byType(QuestionsScreen), findsNothing);
+    });
+
+    testWidgets('a topic with several exercises offers all of them at once',
+        (tester) async {
+      await pump(tester, [
+        attempt(exerciseId: 1, finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        attempt(exerciseId: 2, finishedAt: DateTime.utc(2026, 8, 25, 8)),
+        q(questionId: 1, exerciseId: 1, correct: true),
+        q(questionId: 2, exerciseId: 2),
+      ]);
+
+      await tester.tap(find.textContaining('All 2 questions on this topic'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(QuestionsScreen), findsOneWidget);
+      // Both exercises are on the page, each under its own time.
+      expect(find.textContaining('Finished 09:00'), findsOneWidget);
+      expect(find.textContaining('Finished 10:00'), findsOneWidget);
+    });
+
+    testWidgets('one exercise gets no second way in', (tester) async {
+      // With a single exercise the row above already opens exactly these
+      // questions; a second control would be a second thing to read.
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        q(questionId: 1, correct: true),
+      ]);
+      expect(find.textContaining('on this topic'), findsNothing);
     });
   });
 
