@@ -195,6 +195,101 @@ void main() {
     });
   });
 
+  group('recovering the questions a v2 parse discarded', () {
+    // The upgrade a live account actually has to go through. v2 read
+    // `given_answers` for two booleans and kept neither the question nor the
+    // choices; v3 keeps both. The claim is that this costs a sync and no
+    // request to StudyGo, because the bodies were stored the first time they
+    // were fetched — and this is the test of that claim rather than an
+    // argument for it.
+    /// v2's question parser, in the one respect v3 changed it: the outcome is
+    /// derived and the question is thrown away.
+    ///
+    /// Injected rather than achieved by passing `version: 2`, which only
+    /// stamps the rows — the parsing itself would still be today's. This is
+    /// the seam `parserFor` exists for, and the reason it exists: a replay
+    /// test must not edit `parsers.dart`, because the whole claim is that the
+    /// stored bodies were enough.
+    SnapshotParser asV2() => fake((raw, at) {
+          final real = Parsers.exerciseQuestions(raw, at,
+              endpoint: questionsEndpoint);
+          return ParseResult(
+            events: [
+              for (final event in real.events)
+                if (event is QuestionOutcome)
+                  QuestionOutcome(
+                    exerciseId: event.exerciseId,
+                    questionId: event.questionId,
+                    questionType: event.questionType,
+                    title: event.title,
+                    wasCorrect: event.wasCorrect,
+                    wasSkipped: event.wasSkipped,
+                    givenAnswer: event.givenAnswer,
+                    expectedAnswer: event.expectedAnswer,
+                    observedAt: event.observedAt,
+                  )
+                else
+                  event,
+            ],
+            failures: real.failures,
+          );
+        });
+
+    test('a version bump replays and fills in what was thrown away', () async {
+      await record(questionsEndpoint, fixture('exercise_questions.json'));
+
+      // Derive as a store synced before the bump would have been.
+      final v2 = await ParserService(
+        db,
+        version: 2,
+        parserFor: (endpoint) => asV2(),
+      ).parseNew();
+      expect(v2.wasReplay, isFalse);
+      expect(v2.eventsWritten, greaterThan(0));
+
+      final before = await ParsedEventStore(db).allEvents();
+      final outcomesBefore = before.whereType<QuestionOutcome>().toList();
+      expect(outcomesBefore, isNotEmpty);
+      expect(
+        outcomesBefore.every((o) => o.questionBody == null),
+        isTrue,
+        reason: 'v2 is meant to have discarded the question',
+      );
+
+      // Now the app the user has just installed, doing nothing but its
+      // ordinary parse.
+      final v3 = await ParserService(db).parseNew();
+      expect(v3.wasReplay, isTrue,
+          reason: 'a version change has no honest choice but to replay');
+
+      final after = await ParsedEventStore(db).allEvents();
+      final outcomesAfter = after.whereType<QuestionOutcome>().toList();
+      expect(outcomesAfter, hasLength(outcomesBefore.length));
+      expect(
+        outcomesAfter.every((o) => o.questionBody != null),
+        isTrue,
+        reason: 'the question should have come back from the stored body',
+      );
+      expect(outcomesAfter.every((o) => o.options.isNotEmpty), isTrue);
+
+      // And nothing was fetched to do it: one snapshot in, one snapshot out.
+      final snapshots = await db.select(db.snapshots).get();
+      expect(snapshots, hasLength(1));
+    });
+
+    test('and a second parse afterwards is a no-op', () async {
+      await record(questionsEndpoint, fixture('exercise_questions.json'));
+      await ParserService(db, version: 2, parserFor: (_) => asV2())
+          .parseNew();
+      await ParserService(db).parseNew();
+
+      final again = await ParserService(db).parseNew();
+      expect(again.wasReplay, isFalse,
+          reason: 'the store is at the current version now');
+      expect(again.eventsWritten, isZero);
+    });
+  });
+
   // ------------------------------------------------------- version discipline
 
   group('ParserVersion', () {
