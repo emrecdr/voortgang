@@ -276,6 +276,61 @@ void main() {
     });
   });
 
+  group('plainText', () {
+    test('drops the markup and keeps the words', () {
+      expect(
+        plainText('<p>Teken de afstand van punt <em>S</em> tot lijn '
+            '<em>m</em>.</p>'),
+        'Teken de afstand van punt S tot lijn m.',
+      );
+    });
+
+    test('block elements become line breaks, not run-on sentences', () {
+      expect(
+        plainText('<p>Zie de figuur hieronder.</p><p>Teken de afstand.</p>'),
+        'Zie de figuur hieronder.\nTeken de afstand.',
+      );
+      expect(plainText('een<br>twee'), 'een\ntwee');
+    });
+
+    test('decodes the entities that actually turn up in Dutch prose', () {
+      expect(plainText('40&nbsp;mm'), '40 mm');
+      expect(plainText('a &amp; b'), 'a & b');
+      expect(plainText('90&deg;'), '90°');
+    });
+
+    test('leaves an entity it does not know rather than mangling it', () {
+      // "&pound;5" reading oddly beats "5" quietly losing a unit.
+      expect(plainText('&pound;5'), '&pound;5');
+    });
+
+    test('collapses the whitespace the tags leave behind', () {
+      expect(plainText('<p>  a   b  </p>'), 'a b');
+      expect(plainText('<p></p><p>only this</p>'), 'only this');
+    });
+
+    test('an empty body is empty, not a stray line', () {
+      expect(plainText(''), isEmpty);
+      expect(plainText('<p></p>'), isEmpty);
+    });
+  });
+
+  group('hadFigure', () {
+    test('spots the questions that are mostly a drawing', () {
+      // A geometry question flattens to almost nothing, and the remainder
+      // reads as a whole question when it is not.
+      expect(hadFigure('<figure><img src="x"></figure>'), isTrue);
+      expect(hadFigure('<p>Zie de figuur</p><IMG SRC="x">'), isTrue);
+      expect(hadFigure('<svg></svg>'), isTrue);
+    });
+
+    test('and leaves prose alone', () {
+      expect(hadFigure('<p>Bereken de afstand in millimeters.</p>'), isFalse);
+      // Not fooled by the word itself, only by the markup.
+      expect(hadFigure('<p>Zie de figuur hieronder.</p>'), isFalse);
+    });
+  });
+
   group('trend copy', () {
     final window = TrendWindow(
       recentStart: CalendarDay(2026, 7, 29),

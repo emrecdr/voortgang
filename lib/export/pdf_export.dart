@@ -14,9 +14,10 @@
 /// is stricter here, not looser.** A dashboard is gone when the app closes. A
 /// PDF gets mailed, printed, and read by somebody who was not in the room. The
 /// guarantee is the same one `focus.dart` makes and it is structural rather
-/// than a matter of care: `QuestionOutcome` is the only type in the project
-/// that holds `givenAnswer` and `expectedAnswer`, it is not imported here, and
-/// none of the types that are — [PeriodReport], [StandingMetrics],
+/// than a matter of care: two types in the project hold answer text —
+/// `QuestionOutcome`, and `QuestionResult` since the drill-down began showing
+/// a wrong answer beside the right one — and *neither is imported here*. None
+/// of the types that are — [PeriodReport], [StandingMetrics],
 /// [TopicWeakSpot], [UpcomingLesson], [SubjectAccuracy], [SubjectTrend] — has
 /// a field that could carry either. Topic and subject titles are StudyGo's own
 /// labels for material and are the whole of what this document names. It is

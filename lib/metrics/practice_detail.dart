@@ -14,17 +14,25 @@ library;
 
 import '../parser/events.dart';
 
-/// One question, as it went — and deliberately nothing about the answer.
+/// One question, as it went — including what was answered.
 ///
-/// Not `QuestionOutcome`, which carries `givenAnswer` and `expectedAnswer`.
-/// Handing the UI that object would leave the child's own words one property
-/// access away from a screen, and `focus.dart` states the rule as "nothing a
-/// child typed can reach this file". A narrowed type keeps that rule; a
-/// convention only asks for it.
+/// **This type carries the child's answer, and that is a reversal.** Every
+/// layer above the parser used to refuse it: the rule was "nothing a child
+/// typed can reach a screen", and it was kept by types that had no field to
+/// put it in.
 ///
-/// [title] is StudyGo's short label for the question — "Teken de afstand" —
-/// not the question body, which is HTML prose the parser never carries, and
-/// not anything the child produced.
+/// The reason it changes here and not everywhere is the reason the rule
+/// existed. `metrics.dart` states it as "one step from a chart and two from an
+/// export" — the risk being answers reaching a PDF a teacher reads. That risk
+/// is unchanged: `csv_export.dart` and `pdf_export.dart` do not import this
+/// file, do not import `QuestionOutcome`, and say so in their own library
+/// docs. The guarantee that mattered rests on those imports, not on this
+/// type's fields.
+///
+/// What is left is a parent, on their own device, looking at their own child's
+/// work — where "answered 4mm, the answer was 40" is a units slip that can be
+/// helped with, and "1 wrong" is not. `TopicWeakSpot` and everything in
+/// `focus.dart` still hold no answer text and still assert it.
 final class QuestionResult {
   final int questionId;
 
@@ -40,11 +48,32 @@ final class QuestionResult {
   final bool wasCorrect;
   final bool wasSkipped;
 
+  /// The question as StudyGo posed it, still in StudyGo's HTML.
+  ///
+  /// Null on anything parsed before version 3, which did not carry it. A
+  /// replay fills it in from snapshots already on disk — no request needed.
+  final String? body;
+
+  /// Every answer StudyGo offered, correct ones marked. Empty when the
+  /// question had none listed, or when it was parsed before version 3.
+  final List<QuestionOption> options;
+
+  /// What the child answered, as StudyGo recorded it. Null for a question
+  /// answered by drawing, where there is no text to record.
+  final String? givenAnswer;
+
+  /// The first correct answer, per StudyGo. See [options] for the rest.
+  final String? expectedAnswer;
+
   const QuestionResult({
     required this.questionId,
     required this.title,
     required this.wasCorrect,
     required this.wasSkipped,
+    this.body,
+    this.options = const [],
+    this.givenAnswer,
+    this.expectedAnswer,
   });
 
   factory QuestionResult.of(QuestionOutcome outcome) => QuestionResult(
@@ -52,14 +81,26 @@ final class QuestionResult {
         title: outcome.title.trim(),
         wasCorrect: outcome.wasCorrect,
         wasSkipped: outcome.wasSkipped,
+        body: outcome.questionBody,
+        options: outcome.options,
+        givenAnswer: outcome.givenAnswer,
+        expectedAnswer: outcome.expectedAnswer,
       );
+
+  /// Whether there is anything to show beyond the title and the verdict.
+  bool get hasDetail =>
+      body != null || options.isNotEmpty || givenAnswer != null;
 
   /// Answered, and answered wrongly. A skip is neither.
   bool get wasWrong => !wasSkipped && !wasCorrect;
 
+  /// Still redacted here, for the reason `QuestionOutcome.toString` redacts:
+  /// a `toString` ends up in logs and crash reports, which are the one place
+  /// this content has no business being.
   @override
   String toString() => 'QuestionResult($questionId, '
-      '${wasSkipped ? 'skipped' : wasCorrect ? 'right' : 'wrong'})';
+      '${wasSkipped ? 'skipped' : wasCorrect ? 'right' : 'wrong'}'
+      '${hasDetail ? ', detail redacted' : ''})';
 }
 
 /// One exercise, as it was done.

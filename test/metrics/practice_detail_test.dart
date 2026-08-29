@@ -407,10 +407,22 @@ void main() {
       expect(run.wrongQuestions, isEmpty);
     });
 
-    test('carries nothing the child typed, by construction', () {
-      // `QuestionResult` has no field for an answer, so this is a type-level
-      // guarantee rather than a promise. The assertion is on `toString`,
-      // which is the one place a value type can leak by accident.
+    test('carries the answers, for the one screen that shows them', () {
+      final sessions = breakdown([
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 1),
+      ]);
+
+      final result = sessions.single.runs.single.questions.single;
+      expect(result.givenAnswer, 'WHAT THE CHILD TYPED');
+      expect(result.expectedAnswer, 'THE MODEL ANSWER');
+      expect(result.hasDetail, isTrue);
+    });
+
+    test('and still keeps them out of toString', () {
+      // A `toString` ends up in logs and crash reports, which is the one
+      // place this content has no business being — the reason
+      // `QuestionOutcome.toString` has always redacted it.
       final sessions = breakdown([
         attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
         outcome(questionId: 1),
@@ -419,8 +431,24 @@ void main() {
       final result = sessions.single.runs.single.questions.single;
       expect(result.toString(), isNot(contains('WHAT THE CHILD TYPED')));
       expect(result.toString(), isNot(contains('THE MODEL ANSWER')));
+      expect(result.toString(), contains('detail redacted'));
       expect(sessions.single.runs.single.toString(),
           isNot(contains('WHAT THE CHILD TYPED')));
+    });
+
+    test('an outcome from before version 3 has no question to show', () {
+      // Rows a v2 parser wrote carry no body and no options. They decode as
+      // absent rather than failing, and a replay — which the version bump
+      // forces — fills them in from snapshots already on disk.
+      final sessions = breakdown([
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 1, given: null, expected: null),
+      ]);
+
+      final result = sessions.single.runs.single.questions.single;
+      expect(result.body, isNull);
+      expect(result.options, isEmpty);
+      expect(result.hasDetail, isFalse);
     });
 
     test('outcomes for an exercise nobody attempted are ignored', () {

@@ -12,12 +12,17 @@ import 'theme.dart';
 /// answers the question the one above it raises, and this is where they stop,
 /// because StudyGo does not tell the app anything further that is fit to show.
 ///
-/// **It cannot show what the child typed.** [QuestionResult] has no field for
-/// it — `QuestionOutcome.givenAnswer` is dropped at the metrics boundary and
-/// never travels here. That is deliberate and structural rather than a habit
-/// of this file: the constraint `focus.dart` states as "nothing a child typed
-/// can reach this file" is kept by the type, so no future edit here can undo
-/// it by accident.
+/// **This screen shows the child's own answers, and it is the only one that
+/// does.** See [QuestionResult] for why the rule changed here and nowhere
+/// else: the risk the rule guarded was answers reaching an export, and the
+/// exports still do not import any type that could carry one. `focus.dart`
+/// and everything it renders still hold none, and still assert it.
+///
+/// The question text is StudyGo's HTML, flattened by `plainText`. A question
+/// whose content is a diagram flattens to almost nothing, and the screen says
+/// so rather than presenting the remainder as the whole question — the image
+/// itself is not fetched, which would be a new request against someone else's
+/// server for something a parent can see on StudyGo directly.
 class QuestionsScreen extends StatelessWidget {
   const QuestionsScreen({
     super.key,
@@ -83,6 +88,7 @@ class QuestionsScreen extends StatelessWidget {
                   if (known.length > 1) _ExerciseHead(run: run, buckets: buckets),
                   for (final question in run.questions)
                     _QuestionRow(question: question),
+
                   if (run != known.last) const SizedBox(height: Gap.section),
                 ],
               ],
@@ -189,7 +195,146 @@ class _QuestionRow extends StatelessWidget {
                       state,
                       style: theme.textTheme.bodySmall?.copyWith(color: colour),
                     ),
+                  if (question.hasDetail) _QuestionDetail(question: question),
                 ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The question as it was asked, what was answered, and what was expected.
+///
+/// Folded shut by default. A parent scanning for the two wrong answers among
+/// thirty wants the list; a parent who has found one wants all of this, and
+/// showing it to both would bury the first inside the second.
+class _QuestionDetail extends StatefulWidget {
+  const _QuestionDetail({required this.question});
+
+  final QuestionResult question;
+
+  @override
+  State<_QuestionDetail> createState() => _QuestionDetailState();
+}
+
+class _QuestionDetailState extends State<_QuestionDetail> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final question = widget.question;
+    final muted = theme.textTheme.bodySmall
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: () => setState(() => _open = !_open),
+          borderRadius: BorderRadius.circular(4),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: Gap.tight),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _open ? 'Hide the question' : 'Show the question',
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.colorScheme.primary),
+                ),
+                Icon(_open ? Icons.expand_less : Icons.expand_more,
+                    size: 16, color: theme.colorScheme.primary),
+              ],
+            ),
+          ),
+        ),
+        if (_open) ...[
+          if (question.body case final body?) ...[
+            Text(plainText(body), style: theme.textTheme.bodyMedium),
+            // Said rather than left for the reader to notice. A geometry
+            // question is mostly its figure, and the words around it read as
+            // a complete question when they are not.
+            if (hadFigure(body))
+              Padding(
+                padding: const EdgeInsets.only(top: Gap.tight),
+                child: Text(
+                  'This question included a drawing, which the app does not '
+                  'fetch. StudyGo shows it in full.',
+                  style: muted,
+                ),
+              ),
+            const SizedBox(height: Gap.inner),
+          ],
+          // Every option, correct one marked — a multiple-choice question with
+          // its distractors removed cannot be understood after the fact.
+          if (question.options.length > 1) ...[
+            Text('The options were:', style: muted),
+            for (final option in question.options)
+              Padding(
+                padding: const EdgeInsets.only(left: Gap.inner, top: 2),
+                child: Text(
+                  '${option.isCorrect ? '✓' : '·'} ${plainText(option.display)}',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ),
+            const SizedBox(height: Gap.inner),
+          ],
+          _Line(
+            label: 'He answered',
+            // Null means there was no text to record — a drawing, or a skip —
+            // rather than an empty answer, and the two read differently.
+            value: question.givenAnswer == null
+                ? question.wasSkipped
+                    ? 'nothing — this one was skipped'
+                    : 'by drawing, so there is no text to show'
+                : plainText(question.givenAnswer!),
+            emphasis: !question.wasCorrect && !question.wasSkipped,
+          ),
+          if (question.expectedAnswer case final expected?
+              when !question.wasCorrect)
+            _Line(label: 'The answer was', value: plainText(expected)),
+        ],
+      ],
+    );
+  }
+}
+
+/// One labelled line of the detail block.
+class _Line extends StatelessWidget {
+  const _Line({
+    required this.label,
+    required this.value,
+    this.emphasis = false,
+  });
+
+  final String label;
+  final String value;
+
+  /// Colours the value where it is the thing the reader came for — the wrong
+  /// answer itself. Never the only encoding: the label says what it is.
+  final bool emphasis;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 2),
+      child: RichText(
+        text: TextSpan(
+          style: theme.textTheme.bodySmall
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          children: [
+            TextSpan(text: '$label: '),
+            TextSpan(
+              text: value,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: emphasis
+                    ? theme.colorScheme.error
+                    : theme.colorScheme.onSurface,
               ),
             ),
           ],

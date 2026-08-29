@@ -39,7 +39,9 @@
 /// **A child's answer text cannot reach this file.** Not "is not written" —
 /// cannot. The only event types read below are [ExerciseAttempt] and
 /// [TopicSnapshot], and neither has a field that holds what he typed;
-/// `QuestionOutcome.givenAnswer` lives on a type this file never destructures.
+/// `QuestionOutcome.givenAnswer` lives on a type this file never destructures,
+/// and `QuestionResult` — which does now carry answers, for the screen that
+/// explains a wrong one — is not imported here at all.
 /// Both exporters take the whole event stream, answers included, precisely so
 /// that the test can hand them the answers and prove none comes out.
 ///

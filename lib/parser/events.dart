@@ -258,6 +258,36 @@ final class ExerciseAttempt extends StudyGoEvent {
 /// Like [ExerciseAttempt], [exerciseId] comes from the request path: the
 /// questions payload is a bare `{"questions": [...]}` with no exercise
 /// identity anywhere inside it.
+/// One of the answers StudyGo offered for a question, and whether it was the
+/// right one.
+///
+/// [display] is StudyGo's own rendering, which is HTML: usually a short string
+/// like "40", sometimes a `<figure>` wrapping an image. Carried as it arrived
+/// rather than flattened here, so a better renderer later needs no reparse —
+/// the same reason the store keeps raw bodies.
+final class QuestionOption {
+  final String display;
+  final bool isCorrect;
+
+  const QuestionOption({required this.display, required this.isCorrect});
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is QuestionOption &&
+          other.display == display &&
+          other.isCorrect == isCorrect;
+
+  @override
+  int get hashCode => Object.hash(display, isCorrect);
+
+  /// Redacted, like the answers on [QuestionOutcome]. An option's text is
+  /// StudyGo's, not the child's, but a `toString` that printed it would put
+  /// exercise content into any log that ever prints an event.
+  @override
+  String toString() => 'QuestionOption(${isCorrect ? 'correct' : 'wrong'})';
+}
+
 final class QuestionOutcome extends StudyGoEvent {
   /// From the request path, not the body. See the class doc.
   final int exerciseId;
@@ -319,6 +349,29 @@ final class QuestionOutcome extends StudyGoEvent {
   /// half too, and the pair is only meaningful together anyway.
   final String? expectedAnswer;
 
+  /// The question as StudyGo posed it, in the HTML it posed it in.
+  ///
+  /// v1 and v2 did not carry this at all — "the question body is HTML prose
+  /// and is not carried" was the rule until a parent asked to see what was
+  /// actually asked, which is a fair thing to want from a screen whose whole
+  /// job is explaining a wrong answer.
+  ///
+  /// Raw rather than flattened to text. Stripping is a display decision and
+  /// belongs where it can be improved without reparsing every snapshot on
+  /// disk; `plainText` in `format/copy.dart` does it at render time.
+  ///
+  /// Null when StudyGo sent none, which the screens render as "the question
+  /// text was not captured" rather than as an empty line.
+  final String? questionBody;
+
+  /// Every answer StudyGo offered, in its order, correct ones included.
+  ///
+  /// [expectedAnswer] is the first correct one and stays because it is the
+  /// cheap question; this is here because "which options were there" is a
+  /// different one, and a multiple-choice question with its distractors
+  /// removed cannot be understood after the fact.
+  final List<QuestionOption> options;
+
   const QuestionOutcome({
     required this.exerciseId,
     required this.questionId,
@@ -329,6 +382,8 @@ final class QuestionOutcome extends StudyGoEvent {
     required this.givenAnswer,
     required this.expectedAnswer,
     required super.observedAt,
+    this.questionBody,
+    this.options = const [],
   });
 
   @override
@@ -343,7 +398,17 @@ final class QuestionOutcome extends StudyGoEvent {
           wasSkipped == other.wasSkipped &&
           givenAnswer == other.givenAnswer &&
           expectedAnswer == other.expectedAnswer &&
+          questionBody == other.questionBody &&
+          _sameOptions(other.options) &&
           observedAt == other.observedAt;
+
+  bool _sameOptions(List<QuestionOption> other) {
+    if (other.length != options.length) return false;
+    for (var i = 0; i < options.length; i++) {
+      if (options[i] != other[i]) return false;
+    }
+    return true;
+  }
 
   @override
   int get hashCode => Object.hash(
@@ -355,6 +420,10 @@ final class QuestionOutcome extends StudyGoEvent {
         wasSkipped,
         givenAnswer,
         expectedAnswer,
+        questionBody,
+        // The options' own hashes, so two questions differing only in their
+        // distractors are not equal.
+        Object.hashAll(options),
         observedAt,
       );
 

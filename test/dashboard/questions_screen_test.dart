@@ -44,6 +44,10 @@ void main() {
     String title = 'Bereken de afstand',
     bool correct = false,
     bool skipped = false,
+    String? given = 'TYPED-BY-THE-CHILD',
+    String? expected = 'THE-MODEL-ANSWER',
+    String? body,
+    List<QuestionOption> options = const [],
   }) =>
       QuestionOutcome(
         exerciseId: exerciseId,
@@ -52,10 +56,35 @@ void main() {
         title: title,
         wasCorrect: correct,
         wasSkipped: skipped,
-        givenAnswer: 'TYPED-BY-THE-CHILD',
-        expectedAnswer: 'THE-MODEL-ANSWER',
+        givenAnswer: given,
+        expectedAnswer: expected,
+        questionBody: body,
+        options: options,
         observedAt: DateTime.utc(2026, 8, 26),
       );
+
+  /// Every string painted anywhere, including the ones inside a [RichText].
+  ///
+  /// `find.byType(Text)` cannot see a `TextSpan`, so a scrape built on it
+  /// would pass while an answer was on screen in a rich span — which is
+  /// exactly how the detail block renders. The privacy assertion below is
+  /// only worth having if it can see everything a person can.
+  String paintedText(WidgetTester tester) {
+    final out = <String>[];
+    for (final widget in tester.allWidgets) {
+      if (widget is Text) out.add(widget.data ?? '');
+      if (widget is RichText) out.add(widget.text.toPlainText());
+    }
+    return out.join(' | ');
+  }
+
+  /// Opens every disclosure on the page.
+  Future<void> openAll(WidgetTester tester) async {
+    for (final e in find.text('Show the question').evaluate().toList()) {
+      await tester.tap(find.byWidget(e.widget));
+      await tester.pumpAndSettle();
+    }
+  }
 
   List<TopicSession> sessionsOf(List<StudyGoEvent> events) =>
       engine.practiceBreakdown(events, from: aug25, to: aug25);
@@ -177,20 +206,146 @@ void main() {
     expect(find.textContaining('Sync again'), findsOneWidget);
   });
 
-  testWidgets('nothing the child typed reaches this screen either',
+  group('the question itself', () {
+    testWidgets('is folded shut until asked for', (tester) async {
+      // A parent scanning thirty questions for the two wrong ones wants the
+      // list; showing all of this to both readers buries the first.
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(
+            questionId: 1,
+            body: '<p>Bereken de afstand in millimeters.</p>',
+            given: '4mm'),
+      ]);
+
+      expect(find.textContaining('Bereken de afstand in millimeters'),
+          findsNothing);
+      expect(find.text('Show the question'), findsOneWidget);
+    });
+
+    testWidgets('shows what was asked, answered and expected', (tester) async {
+      // The captured case, and the whole reason for this screen: "4mm" where
+      // the answer was "40" is a units slip a parent can help with, and
+      // "1 wrong" is not.
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(
+          questionId: 1,
+          body: '<p>Teken de afstand van punt <em>P</em> tot lijn a en meet '
+              'de afstand in millimeters.</p>',
+          given: '4mm',
+          expected: '40',
+        ),
+      ]);
+      await openAll(tester);
+
+      expect(
+        find.text('Teken de afstand van punt P tot lijn a en meet de afstand '
+            'in millimeters.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('4mm', findRichText: true), findsOneWidget);
+      expect(find.textContaining('40', findRichText: true), findsOneWidget);
+    });
+
+    testWidgets('does not print the answer for a question he got right',
+        (tester) async {
+      // "The answer was 55" under "He answered 55" is a line that tells a
+      // reader nothing.
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 1, correct: true, given: '55', expected: '55'),
+      ]);
+      await openAll(tester);
+
+      expect(find.textContaining('He answered', findRichText: true),
+          findsOneWidget);
+      expect(find.textContaining('The answer was', findRichText: true),
+          findsNothing);
+    });
+
+    testWidgets('says when the question was a drawing', (tester) async {
+      // A geometry question is mostly its figure. The words around it read as
+      // a whole question when they are not, and the app does not fetch the
+      // image — that would be a fresh request against someone else's server.
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(
+          questionId: 1,
+          body: '<p>Zie de figuur.</p><figure><img src="x"></figure>',
+          given: null,
+        ),
+      ]);
+      await openAll(tester);
+
+      expect(find.textContaining('included a drawing'), findsOneWidget);
+      expect(
+          find.textContaining('by drawing, so there is no text',
+              findRichText: true),
+          findsOneWidget);
+    });
+
+    testWidgets('tells a skip apart from an empty answer', (tester) async {
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 1, skipped: true, given: null, body: '<p>x</p>'),
+      ]);
+      await openAll(tester);
+
+      expect(
+          find.textContaining('nothing — this one was skipped',
+              findRichText: true),
+          findsOneWidget);
+    });
+
+    testWidgets('lists the options when there was a choice', (tester) async {
+      // A multiple-choice question with its distractors removed cannot be
+      // understood after the fact.
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(
+          questionId: 1,
+          body: '<p>Welke is het?</p>',
+          given: '30',
+          expected: '40',
+          options: const [
+            QuestionOption(display: '30', isCorrect: false),
+            QuestionOption(display: '40', isCorrect: true),
+            QuestionOption(display: '50', isCorrect: false),
+          ],
+        ),
+      ]);
+      await openAll(tester);
+
+      expect(find.text('The options were:'), findsOneWidget);
+      expect(find.text('✓ 40'), findsOneWidget);
+      expect(find.text('· 30'), findsOneWidget);
+      expect(find.text('· 50'), findsOneWidget);
+    });
+
+    testWidgets('offers no disclosure when there is nothing behind it',
+        (tester) async {
+      // Anything parsed before version 3 carries no body and no options.
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 1, given: null, expected: null),
+      ]);
+      expect(find.text('Show the question'), findsNothing);
+    });
+  });
+
+  testWidgets('an answer is never shown without being asked for',
       (tester) async {
-    // Asserted here as well as one screen up. `QuestionResult` has no field
-    // for an answer, so this guards the boundary rather than the habit — but
-    // this is the screen a future edit would be most tempted to enrich.
+    // This screen does show the child's answers — see `QuestionResult` for
+    // why the rule changed here and nowhere else. What it must not do is put
+    // them on screen unbidden: the list is for scanning, and a reader who has
+    // not opened a question has not asked to read his answer.
     await pump(tester, [
       attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
-      outcome(questionId: 1, title: 'Bereken de afstand'),
+      outcome(questionId: 1, title: 'Bereken de afstand', body: '<p>x</p>'),
     ]);
 
-    final painted = tester
-        .widgetList<Text>(find.byType(Text))
-        .map((t) => t.data ?? '')
-        .join(' | ');
+    final painted = paintedText(tester);
     expect(painted, contains('Bereken de afstand'));
     expect(painted, isNot(contains('TYPED-BY-THE-CHILD')));
     expect(painted, isNot(contains('THE-MODEL-ANSWER')));

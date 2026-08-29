@@ -672,6 +672,14 @@ class Parsers {
       final expectedAnswer =
           _expectedAnswer(question, path, draft);
 
+      // Optional, both of them. A question whose body or answer list StudyGo
+      // omitted is still a scored outcome, and failing the whole question over
+      // presentation would lose the count as well as the prose.
+      final questionBody = _read<String>(
+          question, 'question', '$path.question', draft,
+          required: false);
+      final options = _options(question, path, draft);
+
       if (questionId == null ||
           questionType == null ||
           title == null ||
@@ -689,6 +697,8 @@ class Parsers {
         wasSkipped: wasSkipped,
         givenAnswer: givenAnswer,
         expectedAnswer: expectedAnswer,
+        questionBody: questionBody,
+        options: options,
         observedAt: observedAt,
       ));
     }
@@ -707,6 +717,37 @@ class Parsers {
   ///
   /// May hold HTML: the drawing question's answer is an `<img>` in a
   /// `<figure>`, so Phase 6 must not assume plain text.
+  /// Every answer StudyGo offered, in its order.
+  ///
+  /// Separate from [_expectedAnswer], which answers the cheaper question of
+  /// which one was right. An option whose `answer_display` is missing is
+  /// skipped rather than recorded as an empty choice: a blank line among the
+  /// alternatives reads as an option the child could have picked.
+  static List<QuestionOption> _options(
+    Object? question,
+    String path,
+    _Draft draft,
+  ) {
+    final answers = _read<List>(
+        question, 'answers', '$path.answers', draft,
+        required: false);
+    if (answers == null) return const [];
+
+    final out = <QuestionOption>[];
+    for (var i = 0; i < answers.length; i++) {
+      final display = _read<String>(answers[i], 'answer_display',
+          '$path.answers[$i].answer_display', draft,
+          required: false);
+      if (display == null) continue;
+      final isCorrect = _read<bool>(answers[i], 'is_correct',
+              '$path.answers[$i].is_correct', draft,
+              required: false) ??
+          false;
+      out.add(QuestionOption(display: display, isCorrect: isCorrect));
+    }
+    return out;
+  }
+
   static String? _expectedAnswer(Object? question, String path, _Draft draft) {
     final answers =
         _read<List>(question, 'answers', '$path.answers', draft, required: false);

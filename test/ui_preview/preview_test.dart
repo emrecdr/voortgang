@@ -187,6 +187,36 @@ void main() {
     );
   });
 
+  testWidgets('questions, opened', (tester) async {
+    // The collapsed shot proves the list; this proves what is behind it. A
+    // golden of a shut disclosure says nothing about the content inside.
+    final all = events();
+    final day = CalendarDay(2026, 8, 23);
+    final session = engine.practiceBreakdown(all, from: day, to: day).single;
+
+    tester.view.physicalSize = const Size(780, 1600);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      home: QuestionsScreen(
+        title: session.topicTitle,
+        runs: session.runs,
+        buckets: const TimeBuckets(FixedOffsetZone(Duration(hours: 2))),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    for (final tap in find.text('Show the question').evaluate().toList()) {
+      await tester.tap(find.byWidget(tap.widget));
+      await tester.pumpAndSettle();
+    }
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('shots/questions_open.png'),
+    );
+  });
+
   testWidgets('phone width', (tester) async {
     final all = events();
     final daily = engine.dailyReport(all, observedAt,

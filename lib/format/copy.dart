@@ -255,6 +255,57 @@ String? cappedTimeNote(int count) => switch (count) {
       'their time is counted at a plausible maximum.',
 };
 
+/// StudyGo's HTML, as much of it as is words.
+///
+/// The question bodies and answer displays arrive as markup — `<p>`, `<em>`,
+/// and `<figure><img>` for the ones that are drawings. This is deliberately a
+/// tag stripper and not a renderer: the app shows a question so a parent can
+/// see what was asked, and the shape of StudyGo's markup is not part of that.
+///
+/// Entities are decoded for the handful that actually appear in Dutch school
+/// prose. An unrecognised entity is left as it stands rather than mangled —
+/// "&pound;5" reading oddly is better than "5" quietly losing a unit.
+///
+/// [hadFigure] is how a caller learns the text is incomplete. A question whose
+/// content is a diagram flattens to almost nothing, and a screen that showed
+/// the remainder without saying so would present a fragment as the question.
+String plainText(String html) {
+  var text = html
+      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'</(p|div|li|h[1-6])>', caseSensitive: false), '\n')
+      .replaceAll(RegExp(r'<[^>]*>'), '');
+
+  const entities = {
+    '&nbsp;': ' ',
+    '&amp;': '&',
+    '&lt;': '<',
+    '&gt;': '>',
+    '&quot;': '"',
+    '&#39;': "'",
+    '&apos;': "'",
+    '&hellip;': '…',
+    '&mdash;': '—',
+    '&ndash;': '–',
+    '&deg;': '°',
+  };
+  for (final entry in entities.entries) {
+    text = text.replaceAll(entry.key, entry.value);
+  }
+
+  // Collapse the whitespace the tags left behind, without joining the lines
+  // the block elements earned.
+  return text
+      .split('\n')
+      .map((line) => line.replaceAll(RegExp(r'\s+'), ' ').trim())
+      .where((line) => line.isNotEmpty)
+      .join('\n');
+}
+
+/// Whether [html] carried an image, and therefore whether [plainText] of it is
+/// the whole question.
+bool hadFigure(String html) =>
+    RegExp(r'<(img|figure|svg)\b', caseSensitive: false).hasMatch(html);
+
 /// A counter that is still running, for a spinner that says nothing on its own.
 ///
 /// Whole seconds, then minutes. Distinct from the debug shell's own

@@ -615,6 +615,11 @@ void main() {
         for (final outcome in outcomes) ...[
           outcome.givenAnswer,
           outcome.expectedAnswer,
+          // Parser v3 carries the question as StudyGo posed it. It is
+          // StudyGo's prose rather than the child's, and it has no business
+          // in a spreadsheet either.
+          outcome.questionBody,
+          for (final option in outcome.options) option.display,
         ],
       ].nonNulls.toSet();
       expect(answers, contains('4mm'), reason: 'the wrong answer he typed');

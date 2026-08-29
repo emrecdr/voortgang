@@ -36,13 +36,25 @@ import 'parsers.dart';
 abstract final class ParserVersion {
   /// Version 1: the six parsers introduced in Phase 3, Task 2.
   ///
+  /// Version 3 (2026-08-29): the question itself is carried.
+  ///
+  /// v1 and v2 read `given_answers` for two booleans and dropped the rest of
+  /// the payload on the floor — the body StudyGo posed the question in, and
+  /// every answer it offered but the first correct one. Counting a wrong
+  /// answer needs neither. Explaining one needs both: "4mm where the answer
+  /// was 40" is a units slip a parent can act on, and "1 wrong" is not.
+  ///
+  /// A replay recovers all of it without a single request. The bodies have
+  /// been on disk since the first sync; only the derivation was throwing them
+  /// away.
+  ///
   /// Version 2 (2026-08-26): `given_answers` may hold more than one entry.
   /// A live corpus showed `Question::MultipleChoiceMultipleAnswers` returning
   /// one entry per box ticked, which v1 treated as an unknown shape — reading
   /// only the first and recording a failure. That scored a question right
   /// where he had ticked one correct box and one incorrect one. v2 requires
   /// every entry to be correct, and a replay corrects the history v1 wrote.
-  static const int current = 2;
+  static const int current = 3;
 }
 
 /// What one run of [ParserService.parseNew] or [ParserService.replayAll] did.
@@ -543,6 +555,17 @@ abstract final class EventCodec {
           wasSkipped: json['wasSkipped']! as bool,
           givenAnswer: json['givenAnswer'] as String?,
           expectedAnswer: json['expectedAnswer'] as String?,
+          questionBody: json['questionBody'] as String?,
+          // Absent on rows a v2 parser wrote. They decode as an empty list
+          // rather than failing, and a replay — which a version bump forces —
+          // fills them in.
+          options: [
+            for (final option in (json['options'] as List?) ?? const [])
+              QuestionOption(
+                display: (option as Map)['display']! as String,
+                isCorrect: option['isCorrect']! as bool,
+              ),
+          ],
           observedAt: observedAt,
         ),
       _EventType.topicSnapshot => TopicSnapshot(
@@ -652,6 +675,11 @@ abstract final class EventCodec {
             'wasSkipped': event.wasSkipped,
             'givenAnswer': event.givenAnswer,
             'expectedAnswer': event.expectedAnswer,
+            'questionBody': event.questionBody,
+            'options': [
+              for (final option in event.options)
+                {'display': option.display, 'isCorrect': option.isCorrect},
+            ],
             'observedAt': _iso(event.observedAt),
           },
         TopicSnapshot() => {
