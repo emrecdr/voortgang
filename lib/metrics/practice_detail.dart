@@ -14,6 +14,37 @@ library;
 
 import '../parser/events.dart';
 
+/// One answer StudyGo offered, and whether it was the right one.
+///
+/// The metrics layer's own type rather than the parser's `QuestionOption`,
+/// for the reason [QuestionResult] is not `QuestionOutcome`: a screen that
+/// imported `parser/events.dart` to name an option would have
+/// `QuestionOutcome` in scope, and the boundary this file exists to draw
+/// would be a boundary the UI has already stepped over.
+final class QuestionChoice {
+  /// StudyGo's own rendering, which is HTML — usually a short string like
+  /// "40", sometimes a figure. Rendered by `HtmlText` rather than flattened.
+  final String display;
+  final bool isCorrect;
+
+  const QuestionChoice({required this.display, required this.isCorrect});
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is QuestionChoice &&
+          other.display == display &&
+          other.isCorrect == isCorrect;
+
+  @override
+  int get hashCode => Object.hash(display, isCorrect);
+
+  /// Redacted, like everything else that carries exercise content: a
+  /// `toString` is what ends up in a log.
+  @override
+  String toString() => 'QuestionChoice(${isCorrect ? 'correct' : 'wrong'})';
+}
+
 /// One question, as it went — including what was answered.
 ///
 /// **This type carries the child's answer, and that is a reversal.** Every
@@ -56,7 +87,7 @@ final class QuestionResult {
 
   /// Every answer StudyGo offered, correct ones marked. Empty when the
   /// question had none listed, or when it was parsed before version 3.
-  final List<QuestionOption> options;
+  final List<QuestionChoice> options;
 
   /// What the child answered, as StudyGo recorded it. Null for a question
   /// answered by drawing, where there is no text to record.
@@ -82,7 +113,13 @@ final class QuestionResult {
         wasCorrect: outcome.wasCorrect,
         wasSkipped: outcome.wasSkipped,
         body: outcome.questionBody,
-        options: outcome.options,
+        options: [
+          for (final option in outcome.options)
+            QuestionChoice(
+              display: option.display,
+              isCorrect: option.isCorrect,
+            ),
+        ],
         givenAnswer: outcome.givenAnswer,
         expectedAnswer: outcome.expectedAnswer,
       );

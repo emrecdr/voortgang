@@ -239,9 +239,14 @@ void main() {
       ]);
       await openAll(tester);
 
+      // Rendered rather than flattened now, so the assertion has to look
+      // through the spans — and the emphasis on "P" is a span of its own.
       expect(
-        find.text('Teken de afstand van punt P tot lijn a en meet de afstand '
-            'in millimeters.'),
+        find.text(
+          'Teken de afstand van punt P tot lijn a en meet de afstand in '
+          'millimeters.',
+          findRichText: true,
+        ),
         findsOneWidget,
       );
       expect(find.textContaining('4mm', findRichText: true), findsOneWidget);
@@ -317,10 +322,14 @@ void main() {
       ]);
       await openAll(tester);
 
-      expect(find.text('The options were:'), findsOneWidget);
-      expect(find.text('✓ 40'), findsOneWidget);
-      expect(find.text('· 30'), findsOneWidget);
-      expect(find.text('· 50'), findsOneWidget);
+      expect(find.text('The options:'), findsOneWidget);
+      for (final option in ['30', '40', '50']) {
+        expect(find.text(option, findRichText: true), findsOneWidget,
+            reason: 'option $option should be listed');
+      }
+      // Which one he picked, said in words as well as marked — colour and
+      // icon together still do not say which of the two marked rows was his.
+      expect(find.text('he chose this'), findsOneWidget);
     });
 
     testWidgets('offers no disclosure when there is nothing behind it',

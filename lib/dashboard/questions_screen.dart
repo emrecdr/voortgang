@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../format/copy.dart';
 import '../metrics/practice_detail.dart';
 import '../metrics/time_buckets.dart';
+import 'html_text.dart';
 import 'theme.dart';
 
 /// The questions themselves — the last thing there is to know.
@@ -254,35 +255,40 @@ class _QuestionDetailState extends State<_QuestionDetail> {
         ),
         if (_open) ...[
           if (question.body case final body?) ...[
-            Text(plainText(body), style: theme.textTheme.bodyMedium),
+            // Rendered, not flattened. The emphasis in "punt <em>S</em> tot
+            // lijn <em>m</em>" is what says which letters name the figure.
+            HtmlText(body, style: theme.textTheme.bodyMedium),
             // Said rather than left for the reader to notice. A geometry
             // question is mostly its figure, and the words around it read as
             // a complete question when they are not.
             if (hadFigure(body))
               Padding(
                 padding: const EdgeInsets.only(top: Gap.tight),
-                child: Text(
-                  'This question included a drawing, which the app does not '
-                  'fetch. StudyGo shows it in full.',
-                  style: muted,
-                ),
+                child: Text(HtmlText.imageNotice, style: muted),
               ),
             const SizedBox(height: Gap.inner),
           ],
-          // Every option, correct one marked — a multiple-choice question with
-          // its distractors removed cannot be understood after the fact.
+          // Every option StudyGo offered, always — a question shown without
+          // its alternatives cannot be understood after the fact, and a
+          // single-option question is an open one whose answer belongs here
+          // too rather than on a line of its own.
+          // More than one, or it is not a choice. An open question's single
+          // "option" is just its answer, and listing it as an option — then
+          // repeating it on the "He answered" line below — says the same
+          // thing three ways.
           if (question.options.length > 1) ...[
-            Text('The options were:', style: muted),
+            Text('The options:', style: muted),
             for (final option in question.options)
-              Padding(
-                padding: const EdgeInsets.only(left: Gap.inner, top: 2),
-                child: Text(
-                  '${option.isCorrect ? '✓' : '·'} ${plainText(option.display)}',
-                  style: theme.textTheme.bodySmall,
-                ),
+              _OptionRow(
+                option: option,
+                chosen: _wasChosen(option, question),
               ),
-            const SizedBox(height: Gap.inner),
-          ],
+          ] else if (question.expectedAnswer case final expected?
+              when !question.wasCorrect)
+            // Nothing was listed, so the one thing known about the answer
+            // gets its own line.
+            _Line(label: 'The answer was', value: plainText(expected)),
+          const SizedBox(height: Gap.tight),
           _Line(
             label: 'He answered',
             // Null means there was no text to record — a drawing, or a skip —
@@ -294,9 +300,6 @@ class _QuestionDetailState extends State<_QuestionDetail> {
                 : plainText(question.givenAnswer!),
             emphasis: !question.wasCorrect && !question.wasSkipped,
           ),
-          if (question.expectedAnswer case final expected?
-              when !question.wasCorrect)
-            _Line(label: 'The answer was', value: plainText(expected)),
         ],
       ],
     );
@@ -339,6 +342,85 @@ class _Line extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Whether [option] is the one he picked.
+///
+/// Compared as flattened text, because `givenAnswer` is StudyGo's record of
+/// what was submitted and `answer_display` is its rendering of the choice —
+/// the same value arriving through two fields that need not agree on markup
+/// or on spacing.
+///
+/// A miss is silent. Marking the wrong row would be worse than marking none,
+/// and the "He answered" line below states it either way.
+bool _wasChosen(QuestionChoice option, QuestionResult question) {
+  final given = question.givenAnswer;
+  if (given == null) return false;
+  String flatten(String value) =>
+      plainText(value).replaceAll(RegExp(r'\s+'), '').toLowerCase();
+  return flatten(option.display) == flatten(given);
+}
+
+/// One answer StudyGo offered, marked for whether it was right and whether it
+/// was picked.
+///
+/// Four states, and each needs its own reading: right and picked, right and
+/// missed, wrong and picked, wrong and ignored. A tick alone would collapse
+/// the middle two, which are the interesting ones.
+class _OptionRow extends StatelessWidget {
+  const _OptionRow({required this.option, required this.chosen});
+
+  final QuestionChoice option;
+  final bool chosen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colour = option.isCorrect
+        ? theme.colorScheme.primary
+        : chosen
+            ? theme.colorScheme.error
+            : theme.colorScheme.onSurfaceVariant;
+
+    return Padding(
+      padding: const EdgeInsets.only(left: Gap.inner, top: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            option.isCorrect
+                ? Icons.check_circle_outline
+                : chosen
+                    ? Icons.cancel_outlined
+                    : Icons.circle_outlined,
+            size: 14,
+            color: colour,
+          ),
+          const SizedBox(width: Gap.tight),
+          Expanded(
+            child: HtmlText(
+              option.display,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: option.isCorrect || chosen
+                    ? theme.colorScheme.onSurface
+                    : theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+          // The word, because colour and icon together still do not say which
+          // of the two marked rows he chose.
+          if (chosen)
+            Padding(
+              padding: const EdgeInsets.only(left: Gap.tight),
+              child: Text(
+                'he chose this',
+                style: theme.textTheme.bodySmall?.copyWith(color: colour),
+              ),
+            ),
+        ],
       ),
     );
   }
