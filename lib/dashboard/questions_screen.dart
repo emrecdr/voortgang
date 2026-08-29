@@ -243,7 +243,16 @@ class _QuestionDetailState extends State<_QuestionDetail> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  _open ? 'Hide the question' : 'Show the question',
+                  // Named for what is actually behind it. A question derived
+                  // before parser v3 has answers and no question, and
+                  // "Show the question" over a block that cannot show one is
+                  // a promise the screen does not keep.
+                  switch ((_open, question.questionTextKnown)) {
+                    (true, true) => 'Hide the question',
+                    (false, true) => 'Show the question',
+                    (true, false) => 'Hide his answer',
+                    (false, false) => 'Show his answer',
+                  },
                   style: theme.textTheme.bodySmall
                       ?.copyWith(color: theme.colorScheme.primary),
                 ),
@@ -254,6 +263,19 @@ class _QuestionDetailState extends State<_QuestionDetail> {
           ),
         ),
         if (_open) ...[
+          // Said plainly, with the one action that fixes it. The question was
+          // stored the first time it was fetched; only the derivation threw
+          // it away, so this costs a sync and no request to StudyGo.
+          if (!question.questionTextKnown)
+            Padding(
+              padding: const EdgeInsets.only(bottom: Gap.tight),
+              child: Text(
+                'The question itself was not kept when this was last read. '
+                'Sync once and it will be recovered from what is already '
+                'stored.',
+                style: muted,
+              ),
+            ),
           if (question.body case final body?) ...[
             // Rendered, not flattened. The emphasis in "punt <em>S</em> tot
             // lijn <em>m</em>" is what says which letters name the figure.

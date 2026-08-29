@@ -128,6 +128,15 @@ final class QuestionResult {
   bool get hasDetail =>
       body != null || options.isNotEmpty || givenAnswer != null;
 
+  /// Whether the question itself was stored, as against only how it went.
+  ///
+  /// False for everything derived before parser version 3, which read
+  /// `given_answers` for two booleans and kept neither the question nor the
+  /// choices. The bodies were on disk the whole time; only the derivation
+  /// discarded them, so a replay recovers this without a request. The screen
+  /// says so rather than opening onto a question that is not there.
+  bool get questionTextKnown => body != null || options.isNotEmpty;
+
   /// Answered, and answered wrongly. A skip is neither.
   bool get wasWrong => !wasSkipped && !wasCorrect;
 

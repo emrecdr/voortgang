@@ -79,10 +79,15 @@ void main() {
   }
 
   /// Opens every disclosure on the page.
+  ///
+  /// Both labels: a question derived before parser v3 has answers and no
+  /// question, and its control says so.
   Future<void> openAll(WidgetTester tester) async {
-    for (final e in find.text('Show the question').evaluate().toList()) {
-      await tester.tap(find.byWidget(e.widget));
-      await tester.pumpAndSettle();
+    for (final label in ['Show the question', 'Show his answer']) {
+      for (final e in find.text(label).evaluate().toList()) {
+        await tester.tap(find.byWidget(e.widget));
+        await tester.pumpAndSettle();
+      }
     }
   }
 
@@ -333,6 +338,47 @@ void main() {
       // Which one he picked, said in words as well as marked — colour and
       // icon together still do not say which of the two marked rows was his.
       expect(find.text('he chose this'), findsOneWidget);
+    });
+
+    testWidgets('names the disclosure for what is behind it', (tester) async {
+      // Derived before parser v3: the answers were kept, the question was not.
+      // "Show the question" over a block that cannot show one is a promise
+      // the screen does not keep.
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 1, given: 'AC LIJN', expected: 'AC'),
+      ]);
+
+      expect(find.text('Show his answer'), findsOneWidget);
+      expect(find.text('Show the question'), findsNothing);
+    });
+
+    testWidgets('and says how to get the question back', (tester) async {
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 1, given: 'AC LIJN', expected: 'AC'),
+      ]);
+      await tester.tap(find.text('Show his answer'));
+      await tester.pumpAndSettle();
+
+      // The bodies were on disk the whole time; only the derivation discarded
+      // them, so this costs a sync and no request to StudyGo.
+      expect(find.textContaining('Sync once and it will be recovered'),
+          findsOneWidget);
+      // And what was kept is still shown.
+      expect(find.textContaining('AC LIJN', findRichText: true),
+          findsOneWidget);
+    });
+
+    testWidgets('stays quiet about it once the question is there',
+        (tester) async {
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 1, body: '<p>Bereken de afstand.</p>'),
+      ]);
+      await openAll(tester);
+
+      expect(find.textContaining('Sync once'), findsNothing);
     });
 
     testWidgets('offers no disclosure when there is nothing behind it',
