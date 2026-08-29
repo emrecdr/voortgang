@@ -203,7 +203,7 @@ void main() {
           title: title,
           wasCorrect: correct,
           wasSkipped: skipped,
-          givenAnswer: 'DRIEHOEK-TYPED-BY-THE-CHILD',
+          givenAnswers: const ['DRIEHOEK-TYPED-BY-THE-CHILD'],
           expectedAnswer: 'THE-MODEL-ANSWER',
           observedAt: DateTime.utc(2026, 8, 26),
         );
@@ -223,10 +223,19 @@ void main() {
       expect(find.textContaining('Got wrong'), findsNothing);
       expect(find.textContaining('Skipped:'), findsNothing);
       // And nothing the child typed, on a screen that never shows answers.
-      final painted = tester
-          .widgetList<Text>(find.byType(Text))
-          .map((t) => t.data ?? '')
-          .join(' | ');
+      //
+      // Walks spans as well as `Text`. `find.byType(Text)` cannot see a
+      // `TextSpan`, so a scrape built on it would pass while an answer was on
+      // screen in a rich span — and proving that absence is this assertion's
+      // whole purpose. It is not wrong today; it would stop being right the
+      // moment this screen rendered one.
+      final painted = [
+        for (final widget in tester.allWidgets)
+          if (widget is Text)
+            widget.data ?? ''
+          else if (widget is RichText)
+            widget.text.toPlainText(),
+      ].join(' | ');
       expect(painted, isNot(contains('DRIEHOEK-TYPED-BY-THE-CHILD')));
     });
   });
@@ -245,7 +254,7 @@ void main() {
           title: 'Bereken de afstand',
           wasCorrect: correct,
           wasSkipped: false,
-          givenAnswer: null,
+          givenAnswers: const [],
           expectedAnswer: null,
           observedAt: DateTime.utc(2026, 8, 26),
         );

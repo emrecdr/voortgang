@@ -100,11 +100,21 @@ class _Overview extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final exercises = sessions.fold(0, (n, s) => n + s.exerciseCount);
-    final attempted = sessions.fold(0, (n, s) => n + s.questionsAttempted);
-    final correct = sessions.fold(0, (n, s) => n + s.questionsCorrect);
-    final time = sessions.fold(Duration.zero, (t, s) => t + s.timeSpent);
-    final capped = sessions.fold(0, (n, s) => n + s.runsWithCappedTime);
+    // One pass. This is built inside a `ListView.itemBuilder`, so five folds
+    // here were five walks per rebuild — and `TopicSession`'s own doc defends
+    // storing its totals precisely to avoid that.
+    var exercises = 0;
+    var attempted = 0;
+    var correct = 0;
+    var capped = 0;
+    var time = Duration.zero;
+    for (final session in sessions) {
+      exercises += session.exerciseCount;
+      attempted += session.questionsAttempted;
+      correct += session.questionsCorrect;
+      capped += session.runsWithCappedTime;
+      time += session.timeSpent;
+    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -123,14 +133,7 @@ class _Overview extends StatelessWidget {
         ),
         if (capped > 0) ...[
           const SizedBox(height: Gap.inner),
-          // The shared stem, plus the one thing only this screen can add:
-          // it knows which exercises they were and shows both figures on the
-          // row itself.
-          _CappedNote(
-            '${cappedTimeNote(capped)!} '
-            '${capped == 1 ? 'What StudyGo reported is shown beside it below.'
-                : 'What StudyGo reported is shown beside each below.'}',
-          ),
+          _CappedNote(cappedTimeNote(capped, namesThem: true)!),
         ],
       ],
     );
@@ -210,14 +213,16 @@ class _TopicTile extends StatelessWidget {
           // row above already opens exactly these questions and a second way
           // in would just be a second thing to read.
           if (session.questionDetailKnown && session.exerciseCount > 1)
-            _AllQuestionsRow(
+            DrillDownRow(
               onTap: () => _openQuestions(
                 context,
                 session.topicTitle,
                 session.runs,
                 buckets,
               ),
-              label: plural(session.allQuestions.length, 'question'),
+              label: 'All '
+                  '${plural(session.allQuestions.length, 'question')} '
+                  'on this topic',
             ),
         ],
       ),
@@ -283,11 +288,12 @@ class _RunRow extends StatelessWidget {
                 // there are any. Coloured and underlined rather than left as
                 // plain text a reader would have to discover by pressing:
                 // this is the only tappable thing in the row.
-                _Tappable(
-                  onTap: run.questionDetailKnown
-                      ? () =>
-                          _openQuestions(context, topicTitle, [run], buckets)
-                      : null,
+                // Wrapped only when there is something behind it: a plain
+                // Text otherwise, so nothing looks tappable that is not.
+                _wrapTap(
+                  enabled: run.questionDetailKnown,
+                  onTap: () =>
+                      _openQuestions(context, topicTitle, [run], buckets),
                   child: Text(
                     '${run.questionsCorrect} right, '
                     '${run.questionsIncorrect} wrong'
@@ -378,53 +384,17 @@ void _openQuestions(
   );
 }
 
-/// A tap target that looks like one, or plain text when there is nothing
-/// behind it.
-class _Tappable extends StatelessWidget {
-  const _Tappable({required this.onTap, required this.child});
+/// [child], tappable when there is something behind it.
+Widget _wrapTap({
+  required bool enabled,
+  required VoidCallback onTap,
+  required Widget child,
+}) =>
+    enabled
+        ? InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(4),
+            child: child,
+          )
+        : child;
 
-  final VoidCallback? onTap;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => onTap == null
-      ? child
-      : InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(4),
-          child: child,
-        );
-}
-
-/// The way into every question on a topic at once.
-class _AllQuestionsRow extends StatelessWidget {
-  const _AllQuestionsRow({required this.onTap, required this.label});
-
-  final VoidCallback onTap;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: Gap.inner),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                'All $label on this topic',
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: theme.colorScheme.primary),
-              ),
-            ),
-            Icon(Icons.chevron_right,
-                size: 20, color: theme.colorScheme.primary),
-          ],
-        ),
-      ),
-    );
-  }
-}

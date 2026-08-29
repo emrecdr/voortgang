@@ -19,7 +19,7 @@ import 'theme.dart';
 /// exports still do not import any type that could carry one. `focus.dart`
 /// and everything it renders still hold none, and still assert it.
 ///
-/// The question text is StudyGo's HTML, flattened by `plainText`. A question
+/// The question text is StudyGo's HTML, rendered by `HtmlText`. A question
 /// whose content is a diagram flattens to almost nothing, and the screen says
 /// so rather than presenting the remainder as the whole question — the image
 /// itself is not fetched, which would be a new request against someone else's
@@ -205,7 +205,7 @@ class _QuestionRowState extends State<_QuestionRow> {
                   // the rest of the app uses. Every row still carries the
                   // state in its [Semantics] label, so a screen reader hears
                   // all three.
-                  if (!question.wasCorrect || question.wasSkipped)
+                  if (question.wasWrong || question.wasSkipped)
                     Text(
                       state,
                       style: theme.textTheme.bodySmall?.copyWith(color: colour),
@@ -299,7 +299,7 @@ class _QuestionDetail extends StatelessWidget {
             ),
           // The question itself is the heading above, which grew when this
           // opened. Only what the heading cannot carry belongs here.
-          if (question.body case final body? when hadFigure(body))
+          if (question.body case final body? when hasDrawing(body))
             // Said rather than left for the reader to notice. A geometry
             // question is mostly its figure, and the words around it read as
             // a complete question when they are not.
@@ -320,7 +320,7 @@ class _QuestionDetail extends StatelessWidget {
             for (final option in question.options)
               _OptionRow(
                 option: option,
-                chosen: _wasChosen(option, question),
+                chosen: question.wasGiven(option),
               ),
           ] else if (question.expectedAnswer case final expected?
               when !question.wasCorrect)
@@ -384,23 +384,6 @@ class _Line extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Whether [option] is the one he picked.
-///
-/// Compared as flattened text, because `givenAnswer` is StudyGo's record of
-/// what was submitted and `answer_display` is its rendering of the choice —
-/// the same value arriving through two fields that need not agree on markup
-/// or on spacing.
-///
-/// A miss is silent. Marking the wrong row would be worse than marking none,
-/// and the "Given answer" line below states it either way.
-bool _wasChosen(QuestionChoice option, QuestionResult question) {
-  final given = question.givenAnswer;
-  if (given == null) return false;
-  String flatten(String value) =>
-      plainText(value).replaceAll(RegExp(r'\s+'), '').toLowerCase();
-  return flatten(option.display) == flatten(given);
 }
 
 /// One answer StudyGo offered, marked for whether it was right and whether it

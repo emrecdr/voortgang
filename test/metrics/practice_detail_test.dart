@@ -347,7 +347,7 @@ void main() {
           title: title,
           wasCorrect: correct,
           wasSkipped: skipped,
-          givenAnswer: given,
+          givenAnswers: given == null ? const [] : [given],
           expectedAnswer: expected,
           observedAt: DateTime.utc(2026, 8, 26),
         );
@@ -456,6 +456,86 @@ void main() {
         breakdown([outcome(questionId: 1, exerciseId: 99)]),
         isEmpty,
       );
+    });
+  });
+
+  group('which option was given', () {
+    QuestionOutcome multipleChoice({required List<String> given}) =>
+        QuestionOutcome(
+          exerciseId: 1,
+          questionId: 1,
+          questionType: 'Question::MultipleChoiceMultipleAnswers',
+          title: 'Kies de juiste antwoorden',
+          wasCorrect: false,
+          wasSkipped: false,
+          givenAnswers: given,
+          expectedAnswer: '40',
+          questionBody: '<p>Welke kloppen?</p>',
+          options: const [
+            QuestionOption(display: '30', isCorrect: false),
+            QuestionOption(display: '40', isCorrect: true),
+            QuestionOption(display: '50', isCorrect: false),
+          ],
+          observedAt: DateTime.utc(2026, 8, 26),
+        );
+
+    QuestionResult resultOf(List<String> given) => breakdown([
+          attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+          multipleChoice(given: given),
+        ]).single.runs.single.questions.single;
+
+    test('every ticked box is matched, not the joined string', () {
+      // The defect this fixes. `MultipleChoiceMultipleAnswers` returns one
+      // entry per box ticked; the parser used to join them into "30, 50", and
+      // layer 6 compared that to a single option — so nothing was ever marked
+      // on the one question type where the options are the whole content.
+      final result = resultOf(['30', '50']);
+      final marked = [
+        for (final option in result.options)
+          if (result.wasGiven(option)) option.display,
+      ];
+      expect(marked, ['30', '50']);
+    });
+
+    test('a single answer still matches', () {
+      final result = resultOf(['40']);
+      expect(result.options.where(result.wasGiven).map((o) => o.display),
+          ['40']);
+    });
+
+    test('and nothing is marked when nothing was answered', () {
+      final result = resultOf(const []);
+      expect(result.options.any(result.wasGiven), isFalse);
+      expect(result.givenAnswer, isNull);
+    });
+
+    test('matching ignores markup and spacing, which the two fields differ in',
+        () {
+      // `answer_display` is StudyGo's rendering and `answer_text` its record
+      // of what was submitted; they need not agree on either.
+      final result = breakdown([
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        QuestionOutcome(
+          exerciseId: 1,
+          questionId: 1,
+          questionType: 'Question::MultipleChoiceMultipleAnswers',
+          title: 'x',
+          wasCorrect: false,
+          wasSkipped: false,
+          givenAnswers: const [' 40 mm '],
+          expectedAnswer: null,
+          options: const [
+            QuestionOption(display: '<p>40&nbsp;mm</p>', isCorrect: true),
+          ],
+          observedAt: DateTime.utc(2026, 8, 26),
+        ),
+      ]).single.runs.single.questions.single;
+
+      expect(result.wasGiven(result.options.single), isTrue);
+    });
+
+    test('still joins them for display', () {
+      expect(resultOf(['30', '50']).givenAnswer, '30, 50');
     });
   });
 

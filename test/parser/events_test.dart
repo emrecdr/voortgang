@@ -79,7 +79,10 @@ QuestionOutcome outcome({
       title: title,
       wasCorrect: wasCorrect,
       wasSkipped: wasSkipped,
-      givenAnswer: _optString(givenAnswer, '4mm'),
+      givenAnswers: switch (_optString(givenAnswer, '4mm')) {
+        final String text => [text],
+        _ => const <String>[],
+      },
       expectedAnswer: _optString(expectedAnswer, '40'),
       observedAt: observedAt ?? _observedAt,
     );

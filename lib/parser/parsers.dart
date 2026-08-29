@@ -621,7 +621,7 @@ class Parsers {
           required: true);
 
       bool? wasCorrect;
-      String? givenAnswer;
+      var givenAnswers = const <String>[];
       if (given != null) {
         if (given.isEmpty) {
           // Not the benign empty array: `wasCorrect` is non-nullable and there
@@ -665,7 +665,7 @@ class Parsers {
                 required: false);
             if (text != null) texts.add(text);
           }
-          givenAnswer = texts.isEmpty ? null : texts.join(', ');
+          givenAnswers = texts;
         }
       }
 
@@ -695,7 +695,7 @@ class Parsers {
         title: title,
         wasCorrect: wasCorrect,
         wasSkipped: wasSkipped,
-        givenAnswer: givenAnswer,
+        givenAnswers: givenAnswers,
         expectedAnswer: expectedAnswer,
         questionBody: questionBody,
         options: options,
@@ -705,18 +705,6 @@ class Parsers {
     return draft.build();
   }
 
-  /// The answer key StudyGo marked correct, or null when there is no textual
-  /// one.
-  ///
-  /// `answers[]` can hold several and each carries its own `is_correct`; the
-  /// correct one is the only useful half of the "given vs expected" pair, so
-  /// it is preferred over position. Falling back to the first entry rather
-  /// than to null when none is marked correct, because a key StudyGo forgot to
-  /// flag is still closer to the truth than no key at all — and the field is
-  /// optional either way, so nothing is lost if it turns out to be neither.
-  ///
-  /// May hold HTML: the drawing question's answer is an `<img>` in a
-  /// `<figure>`, so Phase 6 must not assume plain text.
   /// Every answer StudyGo offered, in its order.
   ///
   /// Separate from [_expectedAnswer], which answers the cheaper question of
@@ -748,6 +736,18 @@ class Parsers {
     return out;
   }
 
+  /// The answer key StudyGo marked correct, or null when there is no textual
+  /// one.
+  ///
+  /// `answers[]` can hold several and each carries its own `is_correct`; the
+  /// correct one is the only useful half of the "given vs expected" pair, so
+  /// it is preferred over position. Falling back to the first entry rather
+  /// than to null when none is marked correct, because a key StudyGo forgot to
+  /// flag is still closer to the truth than no key at all — and the field is
+  /// optional either way, so nothing is lost if it turns out to be neither.
+  ///
+  /// May hold HTML: the drawing question's answer is an `<img>` in a
+  /// `<figure>`, so Phase 6 must not assume plain text.
   static String? _expectedAnswer(Object? question, String path, _Draft draft) {
     final answers =
         _read<List>(question, 'answers', '$path.answers', draft, required: false);

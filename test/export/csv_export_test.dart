@@ -778,7 +778,7 @@ QuestionOutcome _outcome({
   title: 'Bereken de afstand ',
   wasCorrect: givenAnswer == expectedAnswer,
   wasSkipped: false,
-  givenAnswer: givenAnswer,
+  givenAnswers: givenAnswer == null ? const [] : [givenAnswer],
   expectedAnswer: expectedAnswer,
   observedAt: DateTime.utc(2026, 8, 25, 12),
 );

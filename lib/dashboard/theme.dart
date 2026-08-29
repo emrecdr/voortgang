@@ -104,3 +104,46 @@ abstract final class Gap {
   /// Between panels.
   static const double panel = 20;
 }
+
+/// The way into a screen with more detail on it.
+///
+/// One definition because the app now has three of these and had two
+/// definitions of them — `trends.dart`'s way into the day's exercises and
+/// `practice_detail_screen.dart`'s way into a topic's questions were the same
+/// widget written twice, differing only in the sentence. Tap target, chevron
+/// and radius are one decision, and a third drill-down should not be a third
+/// copy.
+///
+/// The label says what is behind it rather than "See more": the count is what
+/// decides whether it is worth a tap.
+class DrillDownRow extends StatelessWidget {
+  const DrillDownRow({super.key, required this.label, required this.onTap});
+
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: Gap.inner),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.primary),
+              ),
+            ),
+            Icon(Icons.chevron_right,
+                size: 20, color: theme.colorScheme.primary),
+          ],
+        ),
+      ),
+    );
+  }
+}

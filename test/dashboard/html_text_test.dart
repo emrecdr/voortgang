@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studygo_tracker/dashboard/html_text.dart';
+import 'package:studygo_tracker/format/copy.dart';
 
 /// StudyGo's question markup, rendered rather than flattened.
 ///
@@ -12,14 +13,14 @@ void main() {
   const base = TextStyle(fontSize: 14);
 
   /// The rendered text, with the styles thrown away.
-  String plain(String html) => parseHtml(html, base)
+  String plain(String html) => spansOf(html, base)
       .whereType<TextSpan>()
       .map((span) => span.text ?? '')
       .join();
 
   /// The spans whose style satisfies [test], as text.
   List<String> styled(String html, bool Function(TextStyle) test) => [
-        for (final span in parseHtml(html, base).whereType<TextSpan>())
+        for (final span in spansOf(html, base).whereType<TextSpan>())
           if (span.style != null && test(span.style!)) span.text ?? '',
       ];
 
@@ -140,8 +141,8 @@ void main() {
     });
 
     test('an empty body renders nothing at all', () {
-      expect(parseHtml('', base), isEmpty);
-      expect(parseHtml('<p></p>', base), isEmpty);
+      expect(spansOf('', base), isEmpty);
+      expect(spansOf('<p></p>', base), isEmpty);
     });
   });
 
@@ -155,6 +156,51 @@ void main() {
 
     test('leaves one it does not know rather than mangling it', () {
       expect(plain('&pound;5'), '&pound;5');
+    });
+  });
+
+  group('the two readings agree', () {
+    // The test that could not exist while there were two readers. They had
+    // drifted three ways — entities, figures, whitespace — and each was
+    // pinned by its own expectations, so no assertion anywhere could fail
+    // when they disagreed. One pass, two folds, one conformance table.
+    const cases = [
+      '<p>Teken de afstand van punt <em>S</em> tot lijn <em>m</em>.</p>',
+      '<p>een</p><p>twee</p>',
+      'een<br>twee',
+      '<ul><li>eerst</li><li>dan</li></ul>',
+      '<figure><img src="x"></figure>',
+      '<p>Zie hieronder.</p><figure><img src="x"></figure>',
+      '<table><tr><td>40</td></tr></table>',
+      '5 < 7 is waar',
+      '<em>onaf',
+      '<p>  a   b  </p>',
+      '<h2>Kop</h2><p>tekst</p>',
+      // The maths set, which one reader used to lack entirely — and it was
+      // the reader behind the "Correct answer" line.
+      '3&times;4', '8&divide;2', '&frac12;', '5 cm&sup2;', '90&deg;',
+      '&pound;5',
+      '',
+    ];
+
+    test('plainText is the spans, read as text', () {
+      for (final html in cases) {
+        final asSpans = spansOf(html, base)
+            .whereType<TextSpan>()
+            .map((s) => s.text ?? '')
+            .join();
+        expect(plainText(html), asSpans, reason: 'disagreed on: $html');
+      }
+    });
+
+    test('and the drawing query agrees with the drawing marker', () {
+      // A regex and a tokeniser could not be kept in step; a query over the
+      // same pass cannot come apart from it. Before, a screen could show the
+      // "includes a drawing" notice with nothing marked, or the reverse.
+      for (final html in cases) {
+        expect(hasDrawing(html), plainText(html).contains('[drawing]'),
+            reason: 'disagreed on: $html');
+      }
     });
   });
 

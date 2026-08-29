@@ -33,7 +33,7 @@ QuestionOutcome answer({
     title: 'Bereken de afstand ',
     wasCorrect: wasCorrect,
     wasSkipped: wasSkipped,
-    givenAnswer: givenAnswer,
+    givenAnswers: givenAnswer == null ? const [] : [givenAnswer],
     expectedAnswer: expectedAnswer,
     observedAt: observedAt ?? DateTime.utc(2026, 8, 25, 18),
   );

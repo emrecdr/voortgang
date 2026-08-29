@@ -36,6 +36,16 @@ import 'parsers.dart';
 abstract final class ParserVersion {
   /// Version 1: the six parsers introduced in Phase 3, Task 2.
   ///
+  /// Version 4 (2026-08-29): given answers are kept apart.
+  ///
+  /// v1-v3 joined `given_answers[].answer_text` into one string.
+  /// `Question::MultipleChoiceMultipleAnswers` returns one entry per box
+  /// ticked, so "4mm, 40" arrived downstream as a single value that no option
+  /// could ever equal — and the screen that names which option was chosen
+  /// silently named none, on the one question type where the options are the
+  /// whole content. Joining is a display decision and now happens at display
+  /// time.
+  ///
   /// Version 3 (2026-08-29): the question itself is carried.
   ///
   /// v1 and v2 read `given_answers` for two booleans and dropped the rest of
@@ -54,7 +64,7 @@ abstract final class ParserVersion {
   /// only the first and recording a failure. That scored a question right
   /// where he had ticked one correct box and one incorrect one. v2 requires
   /// every entry to be correct, and a replay corrects the history v1 wrote.
-  static const int current = 3;
+  static const int current = 4;
 }
 
 /// What one run of [ParserService.parseNew] or [ParserService.replayAll] did.
@@ -553,7 +563,15 @@ abstract final class EventCodec {
           title: json['title']! as String,
           wasCorrect: json['wasCorrect']! as bool,
           wasSkipped: json['wasSkipped']! as bool,
-          givenAnswer: json['givenAnswer'] as String?,
+          // A v3 row stored one joined string; a v4 row stores the entries.
+          // Both decode, and the version bump replays the old shape away.
+          givenAnswers: switch (json['givenAnswers']) {
+            final List entries => [for (final e in entries) e as String],
+            _ => switch (json['givenAnswer']) {
+                final String joined => [joined],
+                _ => const <String>[],
+              },
+          },
           expectedAnswer: json['expectedAnswer'] as String?,
           questionBody: json['questionBody'] as String?,
           // Absent on rows a v2 parser wrote. They decode as an empty list
@@ -673,7 +691,7 @@ abstract final class EventCodec {
             'title': event.title,
             'wasCorrect': event.wasCorrect,
             'wasSkipped': event.wasSkipped,
-            'givenAnswer': event.givenAnswer,
+            'givenAnswers': event.givenAnswers,
             'expectedAnswer': event.expectedAnswer,
             'questionBody': event.questionBody,
             'options': [

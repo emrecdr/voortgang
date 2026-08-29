@@ -224,7 +224,7 @@ void main() {
                     title: event.title,
                     wasCorrect: event.wasCorrect,
                     wasSkipped: event.wasSkipped,
-                    givenAnswer: event.givenAnswer,
+                    givenAnswers: event.givenAnswers,
                     expectedAnswer: event.expectedAnswer,
                     observedAt: event.observedAt,
                   )
@@ -305,7 +305,7 @@ void main() {
     // hash the failure prints into `expected` below to record that you looked.
     test('is reconsidered whenever the parsing logic changes', () {
       const expected =
-          'b033794f8c6e0b9aca06a1e894974b6487b78567912069fa2d2125939f08a9cf';
+          'abba56fbce3112afe1c0412c37b8749da0186ed43430196cf847bb3effa124ff';
 
       const sources = ['lib/parser/parsers.dart', 'lib/parser/events.dart'];
       final bytes = <int>[
@@ -359,7 +359,7 @@ void main() {
             title: 'Wat is 2/4 vereenvoudigd?',
             wasCorrect: false,
             wasSkipped: false,
-            givenAnswer: 'twee vierde',
+            givenAnswers: const ['twee vierde'],
             expectedAnswer: '1/2',
             observedAt: at,
           ),

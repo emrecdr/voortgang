@@ -339,9 +339,10 @@ class PeriodTotals extends StatelessWidget {
           // the app having lost the data rather than as there being none.
           if (onSeeDetail != null && summary.attemptCount > 0) ...[
             const SizedBox(height: Gap.inner),
-            _SeeDetailRow(
+            DrillDownRow(
               onTap: onSeeDetail!,
-              label: '${plural(summary.attemptCount, 'exercise')} across '
+              label: 'What he practised — '
+                  '${plural(summary.attemptCount, 'exercise')} across '
                   '${plural(summary.topicsPractised, 'topic')}',
             ),
           ],
@@ -821,40 +822,3 @@ String _minutesValue(Duration spent) {
 
 
 
-/// The way into the exercise-by-exercise view.
-///
-/// Says what is behind it rather than "See more", because the count is the
-/// thing that decides whether it is worth a tap — four exercises across two
-/// topics is an evening a parent can picture, and one exercise is not worth
-/// leaving the summary for.
-class _SeeDetailRow extends StatelessWidget {
-  const _SeeDetailRow({required this.onTap, required this.label});
-
-  final VoidCallback onTap;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: Gap.inner),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                'What he practised — $label',
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: theme.colorScheme.primary),
-              ),
-            ),
-            Icon(Icons.chevron_right,
-                size: 20, color: theme.colorScheme.primary),
-          ],
-        ),
-      ),
-    );
-  }
-}

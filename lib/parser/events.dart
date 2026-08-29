@@ -336,7 +336,17 @@ final class QuestionOutcome extends StudyGoEvent {
   /// none of those is a place a twelve-year-old's homework should turn up.
   /// Anything that needs the text has to ask for the field by name, which
   /// makes every such use greppable.
-  final String? givenAnswer;
+  /// One per entry StudyGo recorded, in its order.
+  ///
+  /// A list rather than a joined string, and that is the whole point.
+  /// `Question::MultipleChoiceMultipleAnswers` returns one entry per box
+  /// ticked — the type parser v2 exists to score correctly — so joining them
+  /// into "4mm, 40" made it impossible for anything downstream to say *which
+  /// option* was ticked without unpicking a string it should never have been
+  /// given. Layer 6 matched the joined form against a single option and
+  /// silently never matched, on precisely the question type where the list of
+  /// options is the entire content.
+  final List<String> givenAnswers;
 
   /// The expected answer, from `answers[].answer_display`, or null when there
   /// is no textual answer key — the drawing question's is an `<img>` in a
@@ -379,7 +389,7 @@ final class QuestionOutcome extends StudyGoEvent {
     required this.title,
     required this.wasCorrect,
     required this.wasSkipped,
-    required this.givenAnswer,
+    required this.givenAnswers,
     required this.expectedAnswer,
     required super.observedAt,
     this.questionBody,
@@ -396,19 +406,17 @@ final class QuestionOutcome extends StudyGoEvent {
           title == other.title &&
           wasCorrect == other.wasCorrect &&
           wasSkipped == other.wasSkipped &&
-          givenAnswer == other.givenAnswer &&
+          _sameValues(givenAnswers, other.givenAnswers) &&
           expectedAnswer == other.expectedAnswer &&
           questionBody == other.questionBody &&
-          _sameOptions(other.options) &&
+          _sameValues(options, other.options) &&
           observedAt == other.observedAt;
 
-  bool _sameOptions(List<QuestionOption> other) {
-    if (other.length != options.length) return false;
-    for (var i = 0; i < options.length; i++) {
-      if (options[i] != other[i]) return false;
-    }
-    return true;
-  }
+  /// Every entry, as one line. What a screen prints when it is showing the
+  /// answer rather than matching it; null when nothing textual was recorded,
+  /// which a drawing question and a skip both produce.
+  String? get givenAnswer =>
+      givenAnswers.isEmpty ? null : givenAnswers.join(', ');
 
   @override
   int get hashCode => Object.hash(
@@ -418,7 +426,7 @@ final class QuestionOutcome extends StudyGoEvent {
         title,
         wasCorrect,
         wasSkipped,
-        givenAnswer,
+        Object.hashAll(givenAnswers),
         expectedAnswer,
         questionBody,
         // The options' own hashes, so two questions differing only in their
@@ -555,7 +563,7 @@ final class TopicSnapshot extends StudyGoEvent {
           lastPracticedAt == other.lastPracticedAt &&
           isDifficult == other.isDifficult &&
           timeEstimateSeconds == other.timeEstimateSeconds &&
-          _sameInts(exerciseIds, other.exerciseIds) &&
+          _sameValues(exerciseIds, other.exerciseIds) &&
           observedAt == other.observedAt;
 
   @override
@@ -835,14 +843,19 @@ final class PracticeSuggestion extends StudyGoEvent {
       '${estimateMinutes ?? '?'} min remaining, observed $observedAt)';
 }
 
-/// Element-wise comparison, so [TopicSnapshot.exerciseIds] takes part in value
-/// equality like every other field instead of comparing by reference.
+/// Element-wise comparison, so a list field takes part in value equality like
+/// every other field instead of comparing by reference.
 ///
 /// Written out rather than imported from `package:flutter/foundation.dart`:
 /// layer 4 is the highest layer that can still be pure Dart, and the pure
 /// MetricsEngine above it (spec §5) inherits whatever this file depends on.
 /// Six lines is a cheap price for keeping that boundary honest.
-bool _sameInts(List<int> a, List<int> b) {
+///
+/// Generic because it was written three times before it was written once —
+/// for `TopicSnapshot.exerciseIds`, then for a question's given answers, then
+/// for its options. Nothing about it was ever int-specific, and the third copy
+/// was an instance method, so the fourth list field could not have reused it.
+bool _sameValues<T>(List<T> a, List<T> b) {
   if (identical(a, b)) return true;
   if (a.length != b.length) return false;
   for (var i = 0; i < a.length; i++) {

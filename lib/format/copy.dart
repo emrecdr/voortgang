@@ -36,6 +36,12 @@
 /// is not the same as depending on the engine that produces it.
 library;
 
+/// Re-exported so a caller needs one import for phrasing. The reading itself
+/// is `html.dart`, which is shared with the widget that renders spans.
+export 'html.dart' show plainText, hasDrawing;
+
+import 'html.dart';
+
 import '../metrics/metric_types.dart';
 import '../metrics/practice_detail.dart';
 import '../metrics/reports.dart';
@@ -240,72 +246,24 @@ String clockTime(int hour, int minute) =>
 /// those at a plausible maximum, and a total silently adjusted is a total
 /// nobody can reason about.
 ///
-/// The base sentence only. A surface that can also *name* the exercises adds
-/// its own clause — see `PracticeDetailScreen`, which shows both figures on
-/// the row itself. Sharing the stem and letting the caller extend it is what
-/// stops three surfaces wording the same caveat three ways, without inventing
-/// a boolean that means "and some more words".
+/// [namesThem] is for the one surface that can also *name* the exercises —
+/// `PracticeDetailScreen` shows both figures on the row itself. It is a
+/// parameter rather than a clause the caller appends, because the tail is
+/// count-dependent too: a caller adding it re-decided "one or many" about the
+/// same integer this function had just decided, so a plurality change landed
+/// in two files.
 ///
 /// Returns null when nothing was capped, so a caller renders no widget at all
 /// rather than an empty line.
-String? cappedTimeNote(int count) => switch (count) {
+String? cappedTimeNote(int count, {bool namesThem = false}) => switch (count) {
   <= 0 => null,
   1 => 'One exercise was left open far longer than it was worked on; its '
-      'time is counted at a plausible maximum.',
+      'time is counted at a plausible maximum.'
+      '${namesThem ? ' What StudyGo reported is shown beside it below.' : ''}',
   _ => '$count exercises were left open far longer than they were worked on; '
-      'their time is counted at a plausible maximum.',
+      'their time is counted at a plausible maximum.'
+      '${namesThem ? ' What StudyGo reported is shown beside each below.' : ''}',
 };
-
-/// StudyGo's HTML, as much of it as is words.
-///
-/// The question bodies and answer displays arrive as markup — `<p>`, `<em>`,
-/// and `<figure><img>` for the ones that are drawings. This is deliberately a
-/// tag stripper and not a renderer: the app shows a question so a parent can
-/// see what was asked, and the shape of StudyGo's markup is not part of that.
-///
-/// Entities are decoded for the handful that actually appear in Dutch school
-/// prose. An unrecognised entity is left as it stands rather than mangled —
-/// "&pound;5" reading oddly is better than "5" quietly losing a unit.
-///
-/// [hadFigure] is how a caller learns the text is incomplete. A question whose
-/// content is a diagram flattens to almost nothing, and a screen that showed
-/// the remainder without saying so would present a fragment as the question.
-String plainText(String html) {
-  var text = html
-      .replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '\n')
-      .replaceAll(RegExp(r'</(p|div|li|h[1-6])>', caseSensitive: false), '\n')
-      .replaceAll(RegExp(r'<[^>]*>'), '');
-
-  const entities = {
-    '&nbsp;': ' ',
-    '&amp;': '&',
-    '&lt;': '<',
-    '&gt;': '>',
-    '&quot;': '"',
-    '&#39;': "'",
-    '&apos;': "'",
-    '&hellip;': '…',
-    '&mdash;': '—',
-    '&ndash;': '–',
-    '&deg;': '°',
-  };
-  for (final entry in entities.entries) {
-    text = text.replaceAll(entry.key, entry.value);
-  }
-
-  // Collapse the whitespace the tags left behind, without joining the lines
-  // the block elements earned.
-  return text
-      .split('\n')
-      .map((line) => line.replaceAll(RegExp(r'\s+'), ' ').trim())
-      .where((line) => line.isNotEmpty)
-      .join('\n');
-}
-
-/// Whether [html] carried an image, and therefore whether [plainText] of it is
-/// the whole question.
-bool hadFigure(String html) =>
-    RegExp(r'<(img|figure|svg)\b', caseSensitive: false).hasMatch(html);
 
 /// What to call a question in a list.
 ///
@@ -325,9 +283,7 @@ bool hadFigure(String html) =>
 String questionLabel(QuestionResult question, {int limit = 80}) {
   String? firstLine(String? html) {
     if (html == null) return null;
-    final text = plainText(html);
-    if (text.isEmpty) return null;
-    final line = text.split('\n').first.trim();
+    final line = plainText(html).split('\n').first.trim();
     return line.isEmpty ? null : line;
   }
 

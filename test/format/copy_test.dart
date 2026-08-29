@@ -320,15 +320,15 @@ void main() {
     test('spots the questions that are mostly a drawing', () {
       // A geometry question flattens to almost nothing, and the remainder
       // reads as a whole question when it is not.
-      expect(hadFigure('<figure><img src="x"></figure>'), isTrue);
-      expect(hadFigure('<p>Zie de figuur</p><IMG SRC="x">'), isTrue);
-      expect(hadFigure('<svg></svg>'), isTrue);
+      expect(hasDrawing('<figure><img src="x"></figure>'), isTrue);
+      expect(hasDrawing('<p>Zie de figuur</p><IMG SRC="x">'), isTrue);
+      expect(hasDrawing('<svg></svg>'), isTrue);
     });
 
     test('and leaves prose alone', () {
-      expect(hadFigure('<p>Bereken de afstand in millimeters.</p>'), isFalse);
+      expect(hasDrawing('<p>Bereken de afstand in millimeters.</p>'), isFalse);
       // Not fooled by the word itself, only by the markup.
-      expect(hadFigure('<p>Zie de figuur hieronder.</p>'), isFalse);
+      expect(hasDrawing('<p>Zie de figuur hieronder.</p>'), isFalse);
     });
   });
 

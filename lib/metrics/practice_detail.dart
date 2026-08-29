@@ -12,38 +12,24 @@
 /// exercise timing is shown as itself rather than folded into a total.
 library;
 
+import '../format/html.dart';
 import '../parser/events.dart';
 
 /// One answer StudyGo offered, and whether it was the right one.
 ///
-/// The metrics layer's own type rather than the parser's `QuestionOption`,
-/// for the reason [QuestionResult] is not `QuestionOutcome`: a screen that
-/// imported `parser/events.dart` to name an option would have
-/// `QuestionOutcome` in scope, and the boundary this file exists to draw
-/// would be a boundary the UI has already stepped over.
-final class QuestionChoice {
-  /// StudyGo's own rendering, which is HTML — usually a short string like
-  /// "40", sometimes a figure. Rendered by `HtmlText` rather than flattened.
-  final String display;
-  final bool isCorrect;
-
-  const QuestionChoice({required this.display, required this.isCorrect});
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is QuestionChoice &&
-          other.display == display &&
-          other.isCorrect == isCorrect;
-
-  @override
-  int get hashCode => Object.hash(display, isCorrect);
-
-  /// Redacted, like everything else that carries exercise content: a
-  /// `toString` is what ends up in a log.
-  @override
-  String toString() => 'QuestionChoice(${isCorrect ? 'correct' : 'wrong'})';
-}
+/// The parser's type, re-exported rather than copied. The copy that stood here
+/// justified itself by saying a screen importing `parser/events.dart` "would
+/// have `QuestionOutcome` in scope, and the boundary this file exists to draw
+/// would be a boundary the UI has already stepped over" — which was true in a
+/// way the comment did not intend: `dashboard/dashboard_screen.dart` and
+/// `dashboard/export_button.dart` already import that library, for
+/// `StudyGoEvent`. The boundary was not being kept, and a duplicate type was
+/// being paid for to defend it.
+///
+/// Re-exporting keeps what was actually wanted — a screen imports only this
+/// layer — without a second `==`, a second `hashCode` and a mapper that would
+/// silently drop any field added to one and not the other.
+typedef QuestionChoice = QuestionOption;
 
 /// One question, as it went — including what was answered.
 ///
@@ -89,9 +75,12 @@ final class QuestionResult {
   /// question had none listed, or when it was parsed before version 3.
   final List<QuestionChoice> options;
 
-  /// What the child answered, as StudyGo recorded it. Null for a question
-  /// answered by drawing, where there is no text to record.
-  final String? givenAnswer;
+  /// What was answered, one entry per answer StudyGo recorded.
+  ///
+  /// A list because a multiple-answer question has several, and matching a
+  /// joined string against a single option is a match that can never succeed.
+  /// Empty for a question answered by drawing, and for a skip.
+  final List<String> givenAnswers;
 
   /// The first correct answer, per StudyGo. See [options] for the rest.
   final String? expectedAnswer;
@@ -103,7 +92,7 @@ final class QuestionResult {
     required this.wasSkipped,
     this.body,
     this.options = const [],
-    this.givenAnswer,
+    this.givenAnswers = const [],
     this.expectedAnswer,
   });
 
@@ -113,20 +102,32 @@ final class QuestionResult {
         wasCorrect: outcome.wasCorrect,
         wasSkipped: outcome.wasSkipped,
         body: outcome.questionBody,
-        options: [
-          for (final option in outcome.options)
-            QuestionChoice(
-              display: option.display,
-              isCorrect: option.isCorrect,
-            ),
-        ],
-        givenAnswer: outcome.givenAnswer,
+        options: outcome.options,
+        givenAnswers: outcome.givenAnswers,
         expectedAnswer: outcome.expectedAnswer,
       );
 
   /// Whether there is anything to show beyond the title and the verdict.
   bool get hasDetail =>
-      body != null || options.isNotEmpty || givenAnswer != null;
+      questionTextKnown || givenAnswers.isNotEmpty;
+
+  /// Every entry as one line, for a screen showing the answer rather than
+  /// matching it. Null when nothing textual was recorded.
+  String? get givenAnswer =>
+      givenAnswers.isEmpty ? null : givenAnswers.join(', ');
+
+  /// Whether [option] is one of the answers given.
+  ///
+  /// Compared as flattened text: StudyGo's `given_answers` carry no id linking
+  /// them to `answers[]`, so text is the only join available. Per entry, which
+  /// is the part that used to be impossible — the parser joined them first and
+  /// layer 6 tried to unpick the result.
+  bool wasGiven(QuestionChoice option) {
+    String flatten(String value) =>
+        plainText(value).replaceAll(RegExp(r'\s+'), '').toLowerCase();
+    final wanted = flatten(option.display);
+    return givenAnswers.any((given) => flatten(given) == wanted);
+  }
 
   /// Whether the question itself was stored, as against only how it went.
   ///
@@ -337,29 +338,70 @@ final class TopicSession {
   /// [ExerciseRun.questionsUnanswered].
   final int questionsUnanswered;
 
-  TopicSession({
+  const TopicSession._({
     required this.topicId,
     required this.topicTitle,
     required this.chapterId,
     required this.chapterTitle,
     required this.subjectId,
     required this.subjectName,
+    required this.runs,
+    required this.timeSpent,
+    required this.questionsAttempted,
+    required this.questionsCorrect,
+    required this.questionsIncorrect,
+    required this.runsWithCappedTime,
+    required this.questionsUnanswered,
+  });
+
+  /// Totals accumulated in one pass.
+  ///
+  /// An initialiser list cannot hold a loop, so six stored totals meant six
+  /// separate walks of the same list and a seventh total would have meant a
+  /// seventh walk. A factory can loop, which makes adding one a line inside an
+  /// existing loop rather than another pass.
+  factory TopicSession({
+    required int topicId,
+    required String topicTitle,
+    required int? chapterId,
+    required String? chapterTitle,
+    required int subjectId,
+    required String subjectName,
     required List<ExerciseRun> runs,
-  })  : assert(runs.isNotEmpty, 'a topic with no exercises is not a session'),
-        runs = List.unmodifiable(runs),
-        timeSpent = runs.fold(
-          Duration.zero,
-          (total, run) => total + run.timeSpent,
-        ),
-        questionsAttempted =
-            runs.fold(0, (total, run) => total + run.questionsTotal),
-        questionsCorrect =
-            runs.fold(0, (total, run) => total + run.questionsCorrect),
-        questionsIncorrect =
-            runs.fold(0, (total, run) => total + run.questionsIncorrect),
-        runsWithCappedTime = runs.where((run) => run.timeWasCapped).length,
-        questionsUnanswered =
-            runs.fold(0, (total, run) => total + run.questionsUnanswered);
+  }) {
+    assert(runs.isNotEmpty, 'a topic with no exercises is not a session');
+
+    var time = Duration.zero;
+    var attempted = 0;
+    var correct = 0;
+    var incorrect = 0;
+    var unanswered = 0;
+    var capped = 0;
+    for (final run in runs) {
+      time += run.timeSpent;
+      attempted += run.questionsTotal;
+      correct += run.questionsCorrect;
+      incorrect += run.questionsIncorrect;
+      unanswered += run.questionsUnanswered;
+      if (run.timeWasCapped) capped++;
+    }
+
+    return TopicSession._(
+      topicId: topicId,
+      topicTitle: topicTitle,
+      chapterId: chapterId,
+      chapterTitle: chapterTitle,
+      subjectId: subjectId,
+      subjectName: subjectName,
+      runs: List.unmodifiable(runs),
+      timeSpent: time,
+      questionsAttempted: attempted,
+      questionsCorrect: correct,
+      questionsIncorrect: incorrect,
+      runsWithCappedTime: capped,
+      questionsUnanswered: unanswered,
+    );
+  }
 
   /// How many exercises were done on this topic.
   int get exerciseCount => runs.length;

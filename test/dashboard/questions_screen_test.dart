@@ -56,7 +56,7 @@ void main() {
         title: title,
         wasCorrect: correct,
         wasSkipped: skipped,
-        givenAnswer: given,
+        givenAnswers: given == null ? const [] : [given],
         expectedAnswer: expected,
         questionBody: body,
         options: options,
