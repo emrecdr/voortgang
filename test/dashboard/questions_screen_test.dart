@@ -246,24 +246,44 @@ void main() {
       ]);
       await openAll(tester);
 
-      // Twice: once as the row's label and once in the opened body. The
-      // label is plain text and truncated; the body is rendered, so the
-      // emphasis on "P" is a span of its own.
+      // Once, not twice. The heading grows into the whole question when the
+      // row opens rather than printing a line of it and then repeating that
+      // line underneath — which is what the first draft did.
       expect(
         find.text(
           'Teken de afstand van punt P tot lijn a en meet de afstand in '
           'millimeters.',
           findRichText: true,
         ),
-        findsNWidgets(2),
+        findsOneWidget,
       );
       expect(find.textContaining('4mm', findRichText: true), findsOneWidget);
       expect(find.textContaining('40', findRichText: true), findsOneWidget);
     });
 
+    testWidgets('never prints the question twice', (tester) async {
+      // The heading is one line of the question when closed and the whole of
+      // it when open. Showing both at once printed the first sentence twice.
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(
+            questionId: 1,
+            body: '<p>Zie de figuur.</p><p>Teken de afstand.</p>'),
+      ]);
+
+      expect(find.text('Zie de figuur.'), findsOneWidget);
+      await openAll(tester);
+      expect(find.text('Zie de figuur.'), findsNothing,
+          reason: 'the one-line heading should have been replaced, not joined');
+      expect(
+        find.text('Zie de figuur.\nTeken de afstand.', findRichText: true),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('does not print the answer for a question he got right',
         (tester) async {
-      // "The answer was 55" under "He answered 55" is a line that tells a
+      // "Correct answer: 55" under "Given answer: 55" is a line that tells a
       // reader nothing.
       await pump(tester, [
         attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
@@ -271,9 +291,9 @@ void main() {
       ]);
       await openAll(tester);
 
-      expect(find.textContaining('He answered', findRichText: true),
+      expect(find.textContaining('Given answer', findRichText: true),
           findsOneWidget);
-      expect(find.textContaining('The answer was', findRichText: true),
+      expect(find.textContaining('Correct answer', findRichText: true),
           findsNothing);
     });
 
@@ -335,9 +355,9 @@ void main() {
         expect(find.text(option, findRichText: true), findsOneWidget,
             reason: 'option $option should be listed');
       }
-      // Which one he picked, said in words as well as marked — colour and
-      // icon together still do not say which of the two marked rows was his.
-      expect(find.text('he chose this'), findsOneWidget);
+      // Which one was given, said in words as well as marked — colour and
+      // icon together still do not say which of the two marked rows it was.
+      expect(find.text('given'), findsOneWidget);
     });
 
     testWidgets('names the disclosure for what is behind it', (tester) async {

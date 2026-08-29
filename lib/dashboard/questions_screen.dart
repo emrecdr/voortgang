@@ -136,14 +136,22 @@ class _ExerciseHead extends StatelessWidget {
 }
 
 /// One question and how it went.
-class _QuestionRow extends StatelessWidget {
+class _QuestionRow extends StatefulWidget {
   const _QuestionRow({required this.question});
 
   final QuestionResult question;
 
   @override
+  State<_QuestionRow> createState() => _QuestionRowState();
+}
+
+class _QuestionRowState extends State<_QuestionRow> {
+  bool _open = false;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final question = widget.question;
 
     // Shape as well as colour. Three states told apart by hue alone are three
     // states a colourblind reader cannot tell apart at all, and this is the
@@ -176,14 +184,20 @@ class _QuestionRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    // The question's own words rather than StudyGo's label
-                    // for it: a live account calls four different questions
-                    // in one exercise "Geef het juiste antwoord", which names
-                    // none of them. See [questionLabel].
-                    questionLabel(question),
-                    style: theme.textTheme.bodyMedium,
-                  ),
+                  // The heading grows rather than repeating itself. Closed,
+                  // it is one line of the question — StudyGo's own label for
+                  // it names nothing, since a live account calls four
+                  // different questions in one exercise "Geef het juiste
+                  // antwoord". Open, it is the whole question, rendered. The
+                  // first draft showed the line *and then* the question
+                  // underneath it, which printed the first sentence twice.
+                  if (question.body case final body? when _open)
+                    HtmlText(body, style: theme.textTheme.bodyMedium)
+                  else
+                    Text(
+                      questionLabel(question),
+                      style: theme.textTheme.bodyMedium,
+                    ),
                   // The word only where it is news. A check mark reads as
                   // "right" without help, and thirty of them each captioned
                   // "Right" is thirty lines a reader has to skip past to find
@@ -196,7 +210,12 @@ class _QuestionRow extends StatelessWidget {
                       state,
                       style: theme.textTheme.bodySmall?.copyWith(color: colour),
                     ),
-                  if (question.hasDetail) _QuestionDetail(question: question),
+                  if (question.hasDetail)
+                    _QuestionDetail(
+                      question: question,
+                      open: _open,
+                      onToggle: () => setState(() => _open = !_open),
+                    ),
                 ],
               ),
             ),
@@ -212,22 +231,24 @@ class _QuestionRow extends StatelessWidget {
 /// Folded shut by default. A parent scanning for the two wrong answers among
 /// thirty wants the list; a parent who has found one wants all of this, and
 /// showing it to both would bury the first inside the second.
-class _QuestionDetail extends StatefulWidget {
-  const _QuestionDetail({required this.question});
+class _QuestionDetail extends StatelessWidget {
+  const _QuestionDetail({
+    required this.question,
+    required this.open,
+    required this.onToggle,
+  });
 
   final QuestionResult question;
 
-  @override
-  State<_QuestionDetail> createState() => _QuestionDetailState();
-}
-
-class _QuestionDetailState extends State<_QuestionDetail> {
-  bool _open = false;
+  /// Owned by the row above, which shows the whole question in place of its
+  /// one-line heading while this is true.
+  final bool open;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final question = widget.question;
+
     final muted = theme.textTheme.bodySmall
         ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
 
@@ -235,7 +256,7 @@ class _QuestionDetailState extends State<_QuestionDetail> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         InkWell(
-          onTap: () => setState(() => _open = !_open),
+          onTap: onToggle,
           borderRadius: BorderRadius.circular(4),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: Gap.tight),
@@ -247,7 +268,7 @@ class _QuestionDetailState extends State<_QuestionDetail> {
                   // before parser v3 has answers and no question, and
                   // "Show the question" over a block that cannot show one is
                   // a promise the screen does not keep.
-                  switch ((_open, question.questionTextKnown)) {
+                  switch ((open, question.questionTextKnown)) {
                     (true, true) => 'Hide the question',
                     (false, true) => 'Show the question',
                     (true, false) => 'Hide his answer',
@@ -256,13 +277,13 @@ class _QuestionDetailState extends State<_QuestionDetail> {
                   style: theme.textTheme.bodySmall
                       ?.copyWith(color: theme.colorScheme.primary),
                 ),
-                Icon(_open ? Icons.expand_less : Icons.expand_more,
+                Icon(open ? Icons.expand_less : Icons.expand_more,
                     size: 16, color: theme.colorScheme.primary),
               ],
             ),
           ),
         ),
-        if (_open) ...[
+        if (open) ...[
           // Said plainly, with the one action that fixes it. The question was
           // stored the first time it was fetched; only the derivation threw
           // it away, so this costs a sync and no request to StudyGo.
@@ -276,27 +297,23 @@ class _QuestionDetailState extends State<_QuestionDetail> {
                 style: muted,
               ),
             ),
-          if (question.body case final body?) ...[
-            // Rendered, not flattened. The emphasis in "punt <em>S</em> tot
-            // lijn <em>m</em>" is what says which letters name the figure.
-            HtmlText(body, style: theme.textTheme.bodyMedium),
+          // The question itself is the heading above, which grew when this
+          // opened. Only what the heading cannot carry belongs here.
+          if (question.body case final body? when hadFigure(body))
             // Said rather than left for the reader to notice. A geometry
             // question is mostly its figure, and the words around it read as
             // a complete question when they are not.
-            if (hadFigure(body))
-              Padding(
-                padding: const EdgeInsets.only(top: Gap.tight),
-                child: Text(HtmlText.imageNotice, style: muted),
-              ),
-            const SizedBox(height: Gap.inner),
-          ],
+            Padding(
+              padding: const EdgeInsets.only(bottom: Gap.inner),
+              child: Text(HtmlText.imageNotice, style: muted),
+            ),
           // Every option StudyGo offered, always — a question shown without
           // its alternatives cannot be understood after the fact, and a
           // single-option question is an open one whose answer belongs here
           // too rather than on a line of its own.
           // More than one, or it is not a choice. An open question's single
           // "option" is just its answer, and listing it as an option — then
-          // repeating it on the "He answered" line below — says the same
+          // repeating it on the "Given answer" line below — says the same
           // thing three ways.
           if (question.options.length > 1) ...[
             Text('The options:', style: muted),
@@ -309,10 +326,10 @@ class _QuestionDetailState extends State<_QuestionDetail> {
               when !question.wasCorrect)
             // Nothing was listed, so the one thing known about the answer
             // gets its own line.
-            _Line(label: 'The answer was', value: plainText(expected)),
+            _Line(label: 'Correct answer', value: plainText(expected)),
           const SizedBox(height: Gap.tight),
           _Line(
-            label: 'He answered',
+            label: 'Given answer',
             // Null means there was no text to record — a drawing, or a skip —
             // rather than an empty answer, and the two read differently.
             value: question.givenAnswer == null
@@ -377,7 +394,7 @@ class _Line extends StatelessWidget {
 /// or on spacing.
 ///
 /// A miss is silent. Marking the wrong row would be worse than marking none,
-/// and the "He answered" line below states it either way.
+/// and the "Given answer" line below states it either way.
 bool _wasChosen(QuestionChoice option, QuestionResult question) {
   final given = question.givenAnswer;
   if (given == null) return false;
@@ -432,13 +449,15 @@ class _OptionRow extends StatelessWidget {
               ),
             ),
           ),
-          // The word, because colour and icon together still do not say which
-          // of the two marked rows he chose.
+          // The word, because colour and icon together still do not say
+          // which of the two marked rows was the one given. Matches the
+          // "Given answer" label below rather than inventing a second way to
+          // say the same thing.
           if (chosen)
             Padding(
               padding: const EdgeInsets.only(left: Gap.tight),
               child: Text(
-                'he chose this',
+                'given',
                 style: theme.textTheme.bodySmall?.copyWith(color: colour),
               ),
             ),
