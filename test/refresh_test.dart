@@ -22,6 +22,19 @@ import 'package:studygo_tracker/sync/sync_service.dart';
 /// step and was in fact a payload with no `title`, `subject` or `topic_id` in
 /// it. The sync only ever needed the ids.
 void main() {
+  // Longer than the 30-second default, which these blew twice in about fifteen
+  // runs. Each test here drives a real sync and a real parse over the captured
+  // fixtures — end-to-end work, not a unit test — and when the default fired
+  // the teardown closed the database under a still-running sync, so the
+  // failure surfaced as "Can't re-open a database after closing it" and hid
+  // the timeout that caused it.
+  //
+  // Measured at 424 ms when healthy and at 57 s and 60 s on two consecutive
+  // runs that would not reproduce afterwards, on a machine that was building
+  // and running the app at the same time. The cause of that swing is not
+  // established; this stops it turning into a confusing cascade either way.
+  const generous = Timeout(Duration(minutes: 2));
+
   const session = SessionCookies({StudyGoClient.authCookieName: 'token'});
 
   late AppDatabase database;
@@ -98,7 +111,7 @@ void main() {
         reason: 'the sync should have stored something');
     expect(await storedEvents(), isZero,
         reason: 'a sync alone cannot be expected to produce events');
-  });
+  }, timeout: generous);
 
   test('a refresh derives what it fetched', () async {
     expect(await storedEvents(), isZero);
@@ -108,7 +121,7 @@ void main() {
     expect(report.sessionExpired, isFalse);
     expect(await storedEvents(), greaterThan(0),
         reason: 'the parse did not run, so the button would change nothing');
-  });
+  }, timeout: generous);
 
   test('an incomplete fetch still derives the half that arrived', () async {
     // Punishing the user twice for one failed request is the easy mistake
@@ -122,7 +135,7 @@ void main() {
     expect(report.incomplete, isTrue, reason: 'the fetch should have noticed');
     expect(await storedEvents(), greaterThan(0),
         reason: 'what did arrive should still have been derived');
-  });
+  }, timeout: generous);
 
   test('an expired session comes back as a report, not an exception', () async {
     // `SyncService.sync` is documented never to throw for anything StudyGo can
@@ -135,7 +148,7 @@ void main() {
 
     expect(report.sessionExpired, isTrue);
     expect(report.incomplete, isTrue);
-  });
+  }, timeout: generous);
 
   test('a second refresh does not duplicate what the first derived', () async {
     await refreshing().run();
@@ -148,5 +161,5 @@ void main() {
     // content-addressed, so a steady-state refresh must not double every
     // event it has seen before.
     expect(await storedEvents(), afterFirst);
-  });
+  }, timeout: generous);
 }

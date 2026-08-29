@@ -50,6 +50,7 @@ library;
 import 'dart:math' as math;
 
 import '../parser/events.dart';
+import 'practice_detail.dart';
 import 'metric_types.dart';
 import 'reports.dart';
 import 'time_buckets.dart';
@@ -129,6 +130,65 @@ final class MetricsEngine {
   ) => attemptsOf(
     events,
   ).where((a) => buckets.monthOf(a.finishedAt) == month).toList();
+
+  /// What was practised between [from] and [to], grouped by topic.
+  ///
+  /// The drill-down behind every total on the dashboard. `PeriodSummary` says
+  /// how many questions were right and `TopicAccuracy` says which topics they
+  /// were spread over; neither can say what was actually sat down and done,
+  /// which is the next question once a number looks wrong.
+  ///
+  /// Inclusive at both ends, like every day pair in `reports.dart`, and taking
+  /// a range rather than a bucket so that one call serves a day, a week and a
+  /// month — `PeriodReport` already carries `firstDay` and `lastDay`, and a
+  /// period that has not finished simply has no attempts in its remaining
+  /// days.
+  ///
+  /// Topics come back most recently practised first, because the question is
+  /// almost always about the latest sitting. The exercises *inside* a topic go
+  /// the other way, oldest first: there the order is the progression through
+  /// the sitting, and whether the second attempt beat the first is the thing
+  /// worth seeing.
+  ///
+  /// Titles are taken from the most recent attempt on the topic, for the
+  /// reason `TopicAccuracy.subjectName` gives: StudyGo renames things, and the
+  /// current name is the one a parent would recognise.
+  List<TopicSession> practiceBreakdown(
+    Iterable<StudyGoEvent> events, {
+    required CalendarDay from,
+    required CalendarDay to,
+  }) {
+    // `attemptsOf` sorts by finishedAt, so each group comes out chronological
+    // without sorting again.
+    final byTopic = <int, List<ExerciseAttempt>>{};
+    for (final attempt in attemptsOf(events)) {
+      final day = buckets.dayOf(attempt.finishedAt);
+      if (day.compareTo(from) < 0 || day.compareTo(to) > 0) continue;
+      (byTopic[attempt.topicId] ??= <ExerciseAttempt>[]).add(attempt);
+    }
+
+    final sessions = <TopicSession>[];
+    for (final group in byTopic.values) {
+      final newest = group.last;
+      sessions.add(TopicSession(
+        topicId: newest.topicId,
+        topicTitle: newest.topicTitle,
+        chapterId: newest.chapterId,
+        chapterTitle: newest.chapterTitle,
+        subjectId: newest.subjectId,
+        subjectName: newest.subjectName,
+        runs: [
+          for (final attempt in group)
+            ExerciseRun.of(
+              attempt,
+              plausibleSeconds: plausibleSecondsFor(attempt.questionsTotal),
+            ),
+        ],
+      ));
+    }
+    sessions.sort((a, b) => b.lastFinishedAt.compareTo(a.lastFinishedAt));
+    return sessions;
+  }
 
   /// Did he practise on [day]?
   ///

@@ -8,6 +8,7 @@ import '../parser/parser_service.dart';
 import '../store/database.dart';
 import 'export_button.dart';
 import 'period_cursor.dart';
+import 'practice_detail_screen.dart';
 import 'focus.dart';
 import 'theme.dart';
 import 'header.dart';
@@ -198,6 +199,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  /// Opens the exercise-by-exercise view of the period on screen.
+  ///
+  /// The breakdown is built here, on the tap, rather than in `_buildView`
+  /// alongside the report. It walks every attempt in the period to produce
+  /// rows almost nobody looks at on any given frame, and building it per frame
+  /// to have it ready for a tap that usually does not come is work spent
+  /// against the one thing the dashboard has to be, which is quick to open.
+  ///
+  /// [PeriodReport.firstDay] and `lastDay` rather than the cursor: the report
+  /// already resolved which days the period covers, including the awkward ones
+  /// at the ends of a month, and asking it twice invites two answers.
+  void _openDetail(
+    List<StudyGoEvent> events,
+    MetricsEngine engine,
+    PeriodReport<Object> report,
+  ) {
+    final sessions = engine.practiceBreakdown(
+      events,
+      from: report.firstDay,
+      to: report.lastDay,
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PracticeDetailScreen(
+          // The same words the panel it was opened from used, so the two
+          // screens cannot name one period two ways.
+          title: dayRange(
+            report.firstDay,
+            report.lastDay,
+            relativeTo: report.referenceDay,
+          ),
+          sessions: sessions,
+          buckets: engine.buckets,
+        ),
+      ),
+    );
+  }
+
   /// The states with nothing to report, which have no export and no body of
   /// their own to build from a report.
   Widget _placeholder(BuildContext context) {
@@ -289,6 +328,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         report: report,
         onPeriodChanged: (period) =>
             setState(() => _cursor = cursor.withPeriod(period)),
+        onSeeDetail: () => _openDetail(events, engine, report),
         onStep: (delta) => setState(() => _cursor = cursor.step(delta)),
         canGoForward: !cursor.isAtOrAfter(engine.buckets, now),
         onToday: cursor.isAtOrAfter(engine.buckets, now)

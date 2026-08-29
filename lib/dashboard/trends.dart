@@ -75,6 +75,7 @@ class TrendsSection extends StatelessWidget {
     super.key,
     required this.report,
     required this.onPeriodChanged,
+    this.onSeeDetail,
     this.onStep,
     this.canGoForward = false,
     this.onToday,
@@ -88,6 +89,14 @@ class TrendsSection extends StatelessWidget {
 
   /// Called with the period the user tapped. The parent re-runs the engine.
   final ValueChanged<ReportPeriod> onPeriodChanged;
+
+  /// Opens the exercise-by-exercise view of the period on screen.
+  ///
+  /// Null hides the row rather than showing a dead one. It belongs here rather
+  /// than on the header because the header deliberately answers "did he
+  /// practise *today*" whatever the cursor is on, and the thing a reader wants
+  /// to open is the period they are looking at.
+  final VoidCallback? onSeeDetail;
 
   /// Called with -1 or +1 to move one period back or forward. Null leaves the
   /// arrows out entirely, which is what the export preview and the tests that
@@ -138,7 +147,7 @@ class TrendsSection extends StatelessWidget {
         ),
       ],
       const SizedBox(height: Gap.section),
-      PeriodTotals(report: report),
+      PeriodTotals(report: report, onSeeDetail: onSeeDetail),
       // One step, matching the gap between every other pair of panels. The
       // 24 here and the 16 above were the only two spacings on the screen
       // that agreed with nothing else.
@@ -198,9 +207,13 @@ class PeriodSwitcher extends StatelessWidget {
 /// * **There is no comparable previous period.** Rendered as no comparison,
 ///   with a line saying why — never as a fall from zero. See [BaselineGap].
 class PeriodTotals extends StatelessWidget {
-  const PeriodTotals({super.key, required this.report});
+  const PeriodTotals({super.key, required this.report, this.onSeeDetail});
 
   final PeriodReport<Object> report;
+
+  /// Opens the exercise-by-exercise view of this period. See
+  /// [TrendsSection.onSeeDetail].
+  final VoidCallback? onSeeDetail;
 
   @override
   Widget build(BuildContext context) {
@@ -326,6 +339,17 @@ class PeriodTotals extends StatelessWidget {
                 ),
               ),
             ),
+          // Hidden when there is nothing to open. A row promising detail that
+          // turns out to be an empty screen is worse than no row: it reads as
+          // the app having lost the data rather than as there being none.
+          if (onSeeDetail != null && summary.attemptCount > 0) ...[
+            const SizedBox(height: Gap.inner),
+            _SeeDetailRow(
+              onTap: onSeeDetail!,
+              label: '${plural(summary.attemptCount, 'exercise')} across '
+                  '${plural(summary.topicsPractised, 'topic')}',
+            ),
+          ],
         ],
       ),
     );
@@ -800,3 +824,42 @@ String _minutesValue(Duration spent) {
   return '${spent.inMinutes}';
 }
 
+
+
+/// The way into the exercise-by-exercise view.
+///
+/// Says what is behind it rather than "See more", because the count is the
+/// thing that decides whether it is worth a tap — four exercises across two
+/// topics is an evening a parent can picture, and one exercise is not worth
+/// leaving the summary for.
+class _SeeDetailRow extends StatelessWidget {
+  const _SeeDetailRow({required this.onTap, required this.label});
+
+  final VoidCallback onTap;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: Gap.inner),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                'What he practised — $label',
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.primary),
+              ),
+            ),
+            Icon(Icons.chevron_right,
+                size: 20, color: theme.colorScheme.primary),
+          ],
+        ),
+      ),
+    );
+  }
+}

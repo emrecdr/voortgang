@@ -1,0 +1,298 @@
+import 'package:flutter/material.dart';
+
+import '../format/copy.dart';
+import '../metrics/practice_detail.dart';
+import '../metrics/time_buckets.dart';
+import 'theme.dart';
+
+/// What was actually done, exercise by exercise.
+///
+/// The screen behind every total on the dashboard. The three panels there
+/// answer "how much" and "how well"; the question they raise and cannot answer
+/// is "doing what?" — which is the one a parent asks the moment a number looks
+/// wrong, and the one this screen exists for.
+///
+/// A separate screen rather than a fourth panel. A day with a real evening of
+/// practice in it runs to a dozen rows, and a panel that long pushes weak
+/// spots and upcoming lessons off the bottom of a phone — trading the summary
+/// the dashboard is for against detail almost nobody needs on first look.
+///
+/// Renders only. Every number here is a field on a [TopicSession] that layer 5
+/// computed, including the capping, so this screen cannot disagree with the
+/// total it was opened from.
+class PracticeDetailScreen extends StatelessWidget {
+  const PracticeDetailScreen({
+    super.key,
+    required this.title,
+    required this.sessions,
+    required this.buckets,
+  });
+
+  /// What the period is called, in the words the dashboard used for it.
+  ///
+  /// Passed in rather than derived, so the screen the user arrived from and
+  /// the screen they arrive at cannot name the same period two ways.
+  final String title;
+
+  /// Most recently practised topic first — see `MetricsEngine.practiceBreakdown`.
+  final List<TopicSession> sessions;
+
+  /// For turning an instant into the wall clock a household reads. The screen
+  /// never calls `toLocal()`: the zone is the engine's and travels with it.
+  final TimeBuckets buckets;
+
+  /// How many topics may all stand open before the screen starts folding them.
+  ///
+  /// Three. A day is usually one or two topics and expanding them is what the
+  /// reader came for; a month is thirty, and thirty open topics is a wall of
+  /// rows with the summary buried in it. Past the threshold only the most
+  /// recent stays open, which is the one most likely to be the reason for the
+  /// visit.
+  static const int expandAllUpTo = 3;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title)),
+      body: sessions.isEmpty
+          ? _nothing(context)
+          : ListView.separated(
+              padding: const EdgeInsets.symmetric(
+                horizontal: Gap.section,
+                vertical: Gap.inner,
+              ),
+              itemCount: sessions.length + 1,
+              separatorBuilder: (_, _) => const SizedBox(height: Gap.inner),
+              itemBuilder: (context, index) => index == 0
+                  ? _Overview(sessions: sessions)
+                  : _TopicTile(
+                      session: sessions[index - 1],
+                      buckets: buckets,
+                      // The header row is index 0, so the first topic is 1.
+                      startsOpen: index == 1 ||
+                          sessions.length <= expandAllUpTo,
+                    ),
+            ),
+    );
+  }
+
+  Widget _nothing(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(Gap.section),
+          child: Text(
+            'No exercises finished in this period.',
+            style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+            textAlign: TextAlign.center,
+          ),
+        ),
+      );
+}
+
+/// The totals, restated at the top so the detail has something to add up to.
+class _Overview extends StatelessWidget {
+  const _Overview({required this.sessions});
+
+  final List<TopicSession> sessions;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final exercises = sessions.fold(0, (n, s) => n + s.exerciseCount);
+    final attempted = sessions.fold(0, (n, s) => n + s.questionsAttempted);
+    final correct = sessions.fold(0, (n, s) => n + s.questionsCorrect);
+    final time = sessions.fold(Duration.zero, (t, s) => t + s.timeSpent);
+    final capped = sessions.fold(0, (n, s) => n + s.runsWithCappedTime);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          '${describeDuration(time)} · $correct of '
+          '${plural(attempted, 'question')} right',
+          style: theme.textTheme.titleMedium,
+        ),
+        const SizedBox(height: Gap.tight),
+        Text(
+          '${plural(exercises, 'exercise')} across '
+          '${plural(sessions.length, 'topic')}',
+          style: theme.textTheme.bodyMedium
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        if (capped > 0) ...[
+          const SizedBox(height: Gap.inner),
+          _CappedNote(
+            capped == 1
+                ? 'One exercise below was left open far longer than it was '
+                    'worked on. Its time is counted at a plausible maximum, '
+                    'and the figure StudyGo reported is shown beside it.'
+                : '$capped exercises below were left open far longer than '
+                    'they were worked on. Their time is counted at a '
+                    'plausible maximum, and what StudyGo reported is shown '
+                    'beside each.',
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// One topic, with its exercises folded underneath.
+class _TopicTile extends StatelessWidget {
+  const _TopicTile({
+    required this.session,
+    required this.buckets,
+    required this.startsOpen,
+  });
+
+  final TopicSession session;
+  final TimeBuckets buckets;
+  final bool startsOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final accuracy = session.accuracy;
+
+    // Subject and chapter as a breadcrumb rather than as levels of their own:
+    // the grouping is by topic, and a chapter heading with one topic under it
+    // would be a level of nesting carrying no information.
+    final breadcrumb = session.chapterTitle == null
+        ? session.subjectName
+        : '${session.subjectName} › ${session.chapterTitle}';
+
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: ExpansionTile(
+        initiallyExpanded: startsOpen,
+        tilePadding: const EdgeInsets.symmetric(horizontal: Gap.section),
+        childrenPadding: const EdgeInsets.only(
+          left: Gap.section,
+          right: Gap.section,
+          bottom: Gap.inner,
+        ),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        title: Text(session.topicTitle, style: theme.textTheme.titleSmall),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: Gap.tight),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                breadcrumb,
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: Gap.tight),
+              Text(
+                // Accuracy is null only when nothing was attempted, which the
+                // count beside it already says; printing "0%" there would be
+                // a claim about the child rather than about the data.
+                '${session.questionsCorrect} of '
+                '${plural(session.questionsAttempted, 'question')} right'
+                '${accuracy == null ? '' : ' (${percent(accuracy)})'} · '
+                '${describeDuration(session.timeSpent)} · '
+                '${plural(session.exerciseCount, 'exercise')}',
+                style: theme.textTheme.bodyMedium,
+              ),
+            ],
+          ),
+        ),
+        children: [
+          for (final run in session.runs)
+            _RunRow(run: run, buckets: buckets),
+        ],
+      ),
+    );
+  }
+}
+
+/// One exercise: when, how it went, how long it took.
+class _RunRow extends StatelessWidget {
+  const _RunRow({required this.run, required this.buckets});
+
+  final ExerciseRun run;
+  final TimeBuckets buckets;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted =
+        theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    final at = buckets.clockAt(run.finishedAt);
+    final accuracy = run.accuracy;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Gap.inner),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Fixed width so the times form a column rather than drifting with
+          // the width of the counts beside them.
+          SizedBox(
+            width: 44,
+            child: Text(clockTime(at.hour, at.minute), style: muted),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${run.questionsCorrect} right, '
+                  '${run.questionsIncorrect} wrong'
+                  '${accuracy == null ? '' : ' · ${percent(accuracy)}'}',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                if (run.grade != null)
+                  Text(
+                    run.targetGrade == null
+                        ? 'StudyGo graded it ${run.grade}'
+                        : 'StudyGo graded it ${run.grade}, '
+                            'against a target of ${run.targetGrade}',
+                    style: muted,
+                  ),
+                if (run.timeWasCapped)
+                  Text(
+                    'Left open for ${describeDuration(run.measuredTime)}, '
+                    'counted as ${describeDuration(run.timeSpent)}',
+                    style: muted,
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: Gap.inner),
+          Text(describeDuration(run.timeSpent), style: muted),
+        ],
+      ),
+    );
+  }
+}
+
+/// The disclaimer that travels with a capped total.
+class _CappedNote extends StatelessWidget {
+  const _CappedNote(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(Icons.info_outline,
+            size: 16, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(width: Gap.inner),
+        Expanded(
+          child: Text(
+            text,
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ),
+      ],
+    );
+  }
+}

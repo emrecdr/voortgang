@@ -62,6 +62,65 @@ void main() {
     });
   });
 
+  group('the way into the exercise detail', () {
+    PeriodTotals totals({VoidCallback? onSeeDetail, int attempts = 4}) =>
+        PeriodTotals(
+          onSeeDetail: onSeeDetail,
+          report: _report(
+            period: ReportPeriod.day,
+            firstDay: _day(2026, 8, 25),
+            lastDay: _day(2026, 8, 25),
+            referenceDay: reference,
+            recordStartsOn: _day(2026, 7, 1),
+            summary: _summary(
+              _day(2026, 8, 25),
+              attempts: attempts,
+              time: const Duration(minutes: 18),
+              questions: attempts == 0 ? 0 : 42,
+              correct: attempts == 0 ? 0 : 30,
+              incorrect: attempts == 0 ? 0 : 12,
+              topics: attempts == 0 ? 0 : 2,
+            ),
+            comparison: NoBaseline(
+              previousBucket: _day(2026, 8, 24),
+              previousFirstDay: _day(2026, 8, 24),
+              previousLastDay: _day(2026, 8, 24),
+              gap: BaselineGap.recordBeginsLater,
+            ),
+          ),
+        );
+
+    testWidgets('says what is behind it, not "see more"', (tester) async {
+      // The count is what decides whether it is worth a tap.
+      await _pump(tester, totals(onSeeDetail: () {}));
+      expect(
+        find.textContaining('What he practised — 4 exercises across 2 topics'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('opens the detail when tapped', (tester) async {
+      var opened = false;
+      await _pump(tester, totals(onSeeDetail: () => opened = true));
+
+      await tester.tap(find.textContaining('What he practised'));
+      await tester.pump();
+      expect(opened, isTrue);
+    });
+
+    testWidgets('is absent when nothing was practised', (tester) async {
+      // A row promising detail that opens an empty screen reads as the app
+      // having lost the data rather than as there being none.
+      await _pump(tester, totals(onSeeDetail: () {}, attempts: 0));
+      expect(find.textContaining('What he practised'), findsNothing);
+    });
+
+    testWidgets('is absent when nobody is listening', (tester) async {
+      await _pump(tester, totals());
+      expect(find.textContaining('What he practised'), findsNothing);
+    });
+  });
+
   group('PeriodTotals', () {
     testWidgets('renders both totals against the period before them', (
       tester,

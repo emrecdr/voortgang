@@ -222,6 +222,16 @@ String noBaselineReason(BaselineGap gap, String previousRange) => switch (gap) {
         'nothing to compare with.',
 };
 
+/// A time of day, zero-padded: "09:14".
+///
+/// Twenty-four hour, which is what a Dutch household reads and what StudyGo's
+/// own site shows. Takes the two numbers rather than a `DateTime` so that
+/// converting an instant to a wall clock stays where the time zone is —
+/// `TimeBuckets.clockAt` — and cannot be done here by accident with
+/// `toLocal()`.
+String clockTime(int hour, int minute) =>
+    '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
+
 /// A counter that is still running, for a spinner that says nothing on its own.
 ///
 /// Whole seconds, then minutes. Distinct from the debug shell's own

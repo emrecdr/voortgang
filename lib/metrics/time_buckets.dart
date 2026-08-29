@@ -370,6 +370,21 @@ final class TimeBuckets {
     return CalendarDay(wall.year, wall.month, wall.day);
   }
 
+  /// What a wall clock in this zone read at [instant], as hour and minute.
+  ///
+  /// A record rather than a `DateTime`, deliberately. A `DateTime` carrying
+  /// local wall-clock fields while tagged UTC is exactly the footgun
+  /// `_wallClock` is private to avoid — nothing downstream can mistake this
+  /// pair for an instant and go on doing arithmetic with it.
+  ///
+  /// Correct across a transition for the same reason [dayOf] is: the offset is
+  /// looked up per instant, so 02:30 on the morning the clocks go back reads
+  /// as whichever 02:30 it actually was.
+  ({int hour, int minute}) clockAt(DateTime instant) {
+    final wall = _wallClock(instant);
+    return (hour: wall.hour, minute: wall.minute);
+  }
+
   /// The ISO week (Monday–Sunday) [instant] falls in.
   IsoWeek weekOf(DateTime instant) {
     final day = dayOf(instant);

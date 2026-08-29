@@ -1,0 +1,229 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:studygo_tracker/dashboard/practice_detail_screen.dart';
+import 'package:studygo_tracker/metrics/metrics.dart';
+import 'package:studygo_tracker/metrics/practice_detail.dart';
+import 'package:studygo_tracker/metrics/time_buckets.dart';
+import 'package:studygo_tracker/parser/events.dart';
+
+import '../metrics/time_buckets_test.dart' show EuropeAmsterdam;
+
+/// The drill-down screen.
+///
+/// Built from real [TopicSession]s rather than from hand-made ones, so the
+/// screen is exercised against what the engine actually produces — including
+/// the capping, which is the one number here a reader could be misled by.
+void main() {
+  const engine = MetricsEngine(TimeBuckets(EuropeAmsterdam()));
+  final aug25 = CalendarDay(2026, 8, 25);
+
+  ExerciseAttempt attempt({
+    required DateTime finishedAt,
+    int exerciseId = 1,
+    int topicId = 1620,
+    String topicTitle = 'De afstand van een punt tot een lijn',
+    String? chapterTitle = 'Geodriehoek en passer',
+    String subjectName = 'Wiskunde',
+    int elapsedSeconds = 240,
+    int questionsTotal = 10,
+    int correctCount = 8,
+    String? grade,
+    String? targetGrade,
+  }) =>
+      ExerciseAttempt(
+        exerciseId: exerciseId,
+        topicId: topicId,
+        topicTitle: topicTitle,
+        chapterId: chapterTitle == null ? null : 162,
+        chapterTitle: chapterTitle,
+        subjectId: 28,
+        subjectName: subjectName,
+        finishedAt: finishedAt,
+        elapsedSeconds: elapsedSeconds,
+        questionsTotal: questionsTotal,
+        correctCount: correctCount,
+        incorrectCount: questionsTotal - correctCount,
+        percentage:
+            questionsTotal == 0 ? 0 : (correctCount * 100) ~/ questionsTotal,
+        localizedGrade: grade,
+        targetGrade: targetGrade,
+        observedAt: DateTime.utc(2026, 8, 26, 6),
+      );
+
+  Future<void> pump(WidgetTester tester, List<StudyGoEvent> events) =>
+      tester.pumpWidget(MaterialApp(
+        home: PracticeDetailScreen(
+          title: '25 Aug',
+          sessions:
+              engine.practiceBreakdown(events, from: aug25, to: aug25),
+          buckets: const TimeBuckets(EuropeAmsterdam()),
+        ),
+      ));
+
+  testWidgets('names the period it was opened for', (tester) async {
+    await pump(tester, [attempt(finishedAt: DateTime.utc(2026, 8, 25, 7))]);
+    expect(find.text('25 Aug'), findsOneWidget);
+  });
+
+  testWidgets('shows the topic, its breadcrumb and its totals',
+      (tester) async {
+    await pump(tester, [
+      attempt(
+          exerciseId: 1,
+          finishedAt: DateTime.utc(2026, 8, 25, 7, 14),
+          questionsTotal: 10,
+          correctCount: 8,
+          elapsedSeconds: 240),
+      attempt(
+          exerciseId: 2,
+          finishedAt: DateTime.utc(2026, 8, 25, 7, 22),
+          questionsTotal: 5,
+          correctCount: 4,
+          elapsedSeconds: 120),
+    ]);
+
+    expect(find.text('De afstand van een punt tot een lijn'), findsOneWidget);
+    expect(find.text('Wiskunde › Geodriehoek en passer'), findsOneWidget);
+    // Twice: once in the overview at the top and once on the topic itself.
+    // With a single topic those are the same numbers, which is the point —
+    // the detail has to add up to the total it was opened from.
+    expect(
+      find.textContaining('12 of 15 questions right'),
+      findsNWidgets(2),
+    );
+    expect(find.textContaining('6 minutes'), findsWidgets);
+    expect(find.textContaining('2 exercises'), findsWidgets);
+  });
+
+  testWidgets('lists each exercise with the wall-clock time it finished',
+      (tester) async {
+    // 07:14 UTC is 09:14 in Amsterdam, which is the time the household reads.
+    // The screen must never reach for toLocal(); the zone travels with the
+    // engine.
+    await pump(tester, [
+      attempt(exerciseId: 1, finishedAt: DateTime.utc(2026, 8, 25, 7, 14)),
+      attempt(exerciseId: 2, finishedAt: DateTime.utc(2026, 8, 25, 7, 22)),
+    ]);
+
+    expect(find.text('09:14'), findsOneWidget);
+    expect(find.text('09:22'), findsOneWidget);
+  });
+
+  testWidgets('says right and wrong per exercise, not just a percentage',
+      (tester) async {
+    await pump(tester, [
+      attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 7),
+          questionsTotal: 10,
+          correctCount: 8),
+    ]);
+
+    expect(find.textContaining('8 right, 2 wrong'), findsOneWidget);
+  });
+
+  testWidgets('a topic with no chapter shows the subject alone',
+      (tester) async {
+    await pump(tester, [
+      attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 7), chapterTitle: null),
+    ]);
+
+    expect(find.text('Wiskunde'), findsOneWidget);
+    expect(find.textContaining('›'), findsNothing);
+  });
+
+  testWidgets("StudyGo's grade is attributed to StudyGo", (tester) async {
+    await pump(tester, [
+      attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 7),
+          grade: '8,2',
+          targetGrade: '7,0'),
+    ]);
+
+    expect(find.textContaining('StudyGo graded it 8,2'), findsOneWidget);
+    expect(find.textContaining('target of 7,0'), findsOneWidget);
+  });
+
+  group('an exercise left open too long', () {
+    final overnight = [
+      attempt(
+        finishedAt: DateTime.utc(2026, 8, 25, 7),
+        questionsTotal: 10,
+        elapsedSeconds: 30000,
+      ),
+    ];
+
+    testWidgets('shows what was counted and what StudyGo reported',
+        (tester) async {
+      // A total can absorb one absurd figure. A row naming a single exercise
+      // cannot — the reader is looking straight at the thing it is about, so
+      // the screen says both numbers rather than quietly showing the ceiling.
+      await pump(tester, overnight);
+
+      expect(find.textContaining('Left open for'), findsOneWidget);
+      expect(find.textContaining('8 hours 20 minutes'), findsOneWidget);
+      expect(find.textContaining('counted as 50 minutes'), findsOneWidget);
+    });
+
+    testWidgets('is explained once at the top as well', (tester) async {
+      await pump(tester, overnight);
+      expect(
+        find.textContaining('left open far longer than it was worked on'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('and an ordinary day says nothing about capping',
+        (tester) async {
+      await pump(tester, [attempt(finishedAt: DateTime.utc(2026, 8, 25, 7))]);
+      expect(find.textContaining('left open'), findsNothing);
+      expect(find.textContaining('Left open'), findsNothing);
+    });
+  });
+
+  testWidgets('a period with nothing in it says so rather than showing zeros',
+      (tester) async {
+    await pump(tester, []);
+    expect(find.textContaining('No exercises finished'), findsOneWidget);
+  });
+
+  testWidgets('folds all but the most recent topic once there are many',
+      (tester) async {
+    // Thirty open topics is a wall of rows with the summary buried in it.
+    final many = [
+      for (var i = 0; i < PracticeDetailScreen.expandAllUpTo + 2; i++)
+        attempt(
+          exerciseId: i,
+          topicId: i,
+          topicTitle: 'Topic $i',
+          finishedAt: DateTime.utc(2026, 8, 25, 7 + i),
+        ),
+    ];
+    await pump(tester, many);
+
+    // Five topics at 07:00..11:00 UTC, which is 09:00..13:00 in Amsterdam.
+    // The newest is open, so its exercise row is on screen; the others are
+    // folded, so theirs are not.
+    expect(find.text('13:00'), findsOneWidget);
+    expect(find.text('09:00'), findsNothing);
+  });
+
+  testWidgets('leaves every topic open when there are only a few',
+      (tester) async {
+    await pump(tester, [
+      attempt(
+          exerciseId: 1,
+          topicId: 1,
+          topicTitle: 'One',
+          finishedAt: DateTime.utc(2026, 8, 25, 7)),
+      attempt(
+          exerciseId: 2,
+          topicId: 2,
+          topicTitle: 'Two',
+          finishedAt: DateTime.utc(2026, 8, 25, 8)),
+    ]);
+
+    expect(find.text('09:00'), findsOneWidget);
+    expect(find.text('10:00'), findsOneWidget);
+  });
+}

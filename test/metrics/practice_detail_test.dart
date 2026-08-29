@@ -1,0 +1,353 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:studygo_tracker/metrics/metrics.dart';
+import 'package:studygo_tracker/metrics/practice_detail.dart';
+import 'package:studygo_tracker/metrics/time_buckets.dart';
+import 'package:studygo_tracker/parser/events.dart';
+
+import 'time_buckets_test.dart' show EuropeAmsterdam;
+
+/// The drill-down: what was actually done, rather than what it adds up to.
+void main() {
+  const engine = MetricsEngine(TimeBuckets(EuropeAmsterdam()));
+
+  /// An attempt with plausible defaults, so each test states only what it is
+  /// about. Defaults are the captured fixture's — topic 1620, chapter 162,
+  /// subject 28 "Wiskunde".
+  ExerciseAttempt attempt({
+    required DateTime finishedAt,
+    int exerciseId = 1,
+    int topicId = 1620,
+    String topicTitle = 'De afstand van een punt tot een lijn',
+    int? chapterId = 162,
+    String? chapterTitle = 'Geodriehoek en passer',
+    int subjectId = 28,
+    String subjectName = 'Wiskunde',
+    int elapsedSeconds = 60,
+    int questionsTotal = 10,
+    int correctCount = 5,
+    String? grade,
+    String? targetGrade,
+  }) =>
+      ExerciseAttempt(
+        exerciseId: exerciseId,
+        topicId: topicId,
+        topicTitle: topicTitle,
+        chapterId: chapterId,
+        chapterTitle: chapterTitle,
+        subjectId: subjectId,
+        subjectName: subjectName,
+        finishedAt: finishedAt,
+        elapsedSeconds: elapsedSeconds,
+        questionsTotal: questionsTotal,
+        correctCount: correctCount,
+        incorrectCount: questionsTotal - correctCount,
+        percentage:
+            questionsTotal == 0 ? 0 : (correctCount * 100) ~/ questionsTotal,
+        localizedGrade: grade,
+        targetGrade: targetGrade,
+        observedAt: DateTime.utc(2026, 8, 26, 6),
+      );
+
+  final aug25 = CalendarDay(2026, 8, 25);
+
+  List<TopicSession> breakdown(
+    List<StudyGoEvent> events, {
+    CalendarDay? from,
+    CalendarDay? to,
+  }) =>
+      engine.practiceBreakdown(events,
+          from: from ?? aug25, to: to ?? aug25);
+
+  group('grouping', () {
+    test('one topic gathers all its exercises', () {
+      final sessions = breakdown([
+        attempt(
+            exerciseId: 1, finishedAt: DateTime.utc(2026, 8, 25, 7, 14)),
+        attempt(
+            exerciseId: 2, finishedAt: DateTime.utc(2026, 8, 25, 7, 22)),
+      ]);
+
+      expect(sessions, hasLength(1));
+      expect(sessions.single.exerciseCount, 2);
+      expect(sessions.single.topicTitle, 'De afstand van een punt tot een lijn');
+      expect(sessions.single.subjectName, 'Wiskunde');
+      expect(sessions.single.chapterTitle, 'Geodriehoek en passer');
+    });
+
+    test('different topics are different sessions', () {
+      final sessions = breakdown([
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 8),
+          topicId: 99,
+          topicTitle: 'Persoonsvorm',
+          subjectId: 3,
+          subjectName: 'Nederlands',
+          chapterId: 12,
+          chapterTitle: 'Werkwoordspelling',
+        ),
+      ]);
+
+      expect(sessions, hasLength(2));
+      expect(sessions.map((s) => s.topicTitle),
+          containsAll(['De afstand van een punt tot een lijn', 'Persoonsvorm']));
+    });
+
+    test('topics come back most recently practised first', () {
+      // The question is almost always about the latest sitting.
+      final sessions = breakdown([
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7), topicId: 1),
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 9), topicId: 2),
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 8), topicId: 3),
+      ]);
+
+      expect(sessions.map((s) => s.topicId), [2, 3, 1]);
+    });
+
+    test('exercises inside a topic go the other way, oldest first', () {
+      // There the order is the progression through the sitting: whether the
+      // second attempt beat the first is the thing worth seeing.
+      final sessions = breakdown([
+        attempt(exerciseId: 2, finishedAt: DateTime.utc(2026, 8, 25, 9)),
+        attempt(exerciseId: 1, finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        attempt(exerciseId: 3, finishedAt: DateTime.utc(2026, 8, 25, 11)),
+      ]);
+
+      expect(sessions.single.runs.map((r) => r.exerciseId), [1, 2, 3]);
+    });
+
+    test('the title is the most recent one StudyGo used', () {
+      // StudyGo renames things; the current name is the one a parent would
+      // recognise. Same rule as `TopicAccuracy.subjectName`.
+      final sessions = breakdown([
+        attempt(
+            finishedAt: DateTime.utc(2026, 8, 25, 7), topicTitle: 'Old name'),
+        attempt(
+            finishedAt: DateTime.utc(2026, 8, 25, 9), topicTitle: 'New name'),
+      ]);
+
+      expect(sessions.single.topicTitle, 'New name');
+    });
+
+    test('a topic StudyGo filed under no chapter still groups', () {
+      final sessions = breakdown([
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 7),
+          chapterId: null,
+          chapterTitle: null,
+        ),
+      ]);
+
+      expect(sessions.single.chapterId, isNull);
+      expect(sessions.single.chapterTitle, isNull);
+    });
+  });
+
+  group('totals', () {
+    test('add up the exercises they contain', () {
+      final sessions = breakdown([
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 7),
+          elapsedSeconds: 240,
+          questionsTotal: 10,
+          correctCount: 8,
+        ),
+        attempt(
+          exerciseId: 2,
+          finishedAt: DateTime.utc(2026, 8, 25, 8),
+          elapsedSeconds: 120,
+          questionsTotal: 5,
+          correctCount: 4,
+        ),
+      ]);
+
+      final session = sessions.single;
+      expect(session.timeSpent, const Duration(minutes: 6));
+      expect(session.questionsAttempted, 15);
+      expect(session.questionsCorrect, 12);
+      expect(session.questionsIncorrect, 3);
+      expect(session.accuracy, closeTo(12 / 15, 1e-9));
+    });
+
+    test('accuracy is null, not zero, when nothing was attempted', () {
+      // A quiet exercise did not score 0%.
+      final sessions = breakdown([
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 7),
+          questionsTotal: 0,
+          correctCount: 0,
+        ),
+      ]);
+
+      expect(sessions.single.accuracy, isNull);
+      expect(sessions.single.runs.single.accuracy, isNull);
+    });
+  });
+
+  group('time capping', () {
+    test('an exercise left open overnight is cut down and marked', () {
+      // StudyGo's `elapsed_time_in_seconds` is wall-clock with the exercise
+      // open, so an abandoned one arrives as most of a day. The summary counts
+      // these without saying which; this is the layer that can say which.
+      final sessions = breakdown([
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 7),
+          questionsTotal: 10,
+          elapsedSeconds: 30000,
+        ),
+      ]);
+
+      final run = sessions.single.runs.single;
+      expect(run.timeWasCapped, isTrue);
+      expect(run.timeSpent,
+          Duration(seconds: MetricsEngine.plausibleSecondsFor(10)));
+      expect(run.measuredTime, const Duration(seconds: 30000),
+          reason: 'what StudyGo said must survive, so the screen can say it');
+      expect(sessions.single.runsWithCappedTime, 1);
+    });
+
+    test('an ordinary exercise is left exactly as measured', () {
+      final sessions = breakdown([
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7), elapsedSeconds: 248),
+      ]);
+
+      final run = sessions.single.runs.single;
+      expect(run.timeWasCapped, isFalse);
+      expect(run.timeSpent, const Duration(seconds: 248));
+      expect(run.measuredTime, run.timeSpent);
+      expect(sessions.single.runsWithCappedTime, isZero);
+    });
+
+    test('the session total uses the capped figures', () {
+      // Otherwise the rows and the total above them would disagree.
+      final sessions = breakdown([
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 7),
+          questionsTotal: 10,
+          elapsedSeconds: 30000,
+        ),
+        attempt(
+          exerciseId: 2,
+          finishedAt: DateTime.utc(2026, 8, 25, 8),
+          elapsedSeconds: 120,
+        ),
+      ]);
+
+      expect(
+        sessions.single.timeSpent,
+        Duration(seconds: MetricsEngine.plausibleSecondsFor(10) + 120),
+      );
+    });
+
+    test('the same ceiling the day summary uses', () {
+      // One rule, applied twice, so a drill-down can never contradict the
+      // total it was opened from.
+      final events = [
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 7),
+          questionsTotal: 10,
+          elapsedSeconds: 30000,
+        ),
+        attempt(
+          exerciseId: 2,
+          finishedAt: DateTime.utc(2026, 8, 25, 8),
+          elapsedSeconds: 300,
+        ),
+      ];
+      final summary =
+          engine.dailyReport(events, DateTime.utc(2026, 8, 26), day: aug25)
+              .summary;
+      final sessions = breakdown(events);
+
+      expect(
+        sessions.fold(Duration.zero, (total, s) => total + s.timeSpent),
+        summary.timeSpent,
+      );
+      expect(sessions.fold(0, (total, s) => total + s.runsWithCappedTime),
+          summary.attemptsWithCappedTime);
+    });
+  });
+
+  group('the range', () {
+    test('is inclusive at both ends', () {
+      final events = [
+        attempt(finishedAt: DateTime.utc(2026, 8, 23, 10), topicId: 1),
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 10), topicId: 2),
+      ];
+
+      expect(
+        breakdown(events,
+                from: CalendarDay(2026, 8, 23), to: CalendarDay(2026, 8, 25))
+            .map((s) => s.topicId),
+        containsAll([1, 2]),
+      );
+    });
+
+    test('excludes what falls outside it', () {
+      final events = [
+        attempt(finishedAt: DateTime.utc(2026, 8, 22, 10), topicId: 1),
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 10), topicId: 2),
+      ];
+
+      final sessions = breakdown(events,
+          from: CalendarDay(2026, 8, 23), to: CalendarDay(2026, 8, 25));
+      expect(sessions.map((s) => s.topicId), [2]);
+    });
+
+    test('buckets by local day, not by UTC', () {
+      // 22:30 UTC on the 24th is 00:30 Amsterdam on the 25th — the day the
+      // child would name.
+      final sessions = breakdown(
+        [attempt(finishedAt: DateTime.utc(2026, 8, 24, 22, 30))],
+        from: aug25,
+        to: aug25,
+      );
+      expect(sessions, hasLength(1));
+    });
+
+    test('a period with no practice in it is empty, not zero-filled', () {
+      expect(breakdown([]), isEmpty);
+      expect(
+        breakdown([attempt(finishedAt: DateTime.utc(2026, 8, 20, 10))]),
+        isEmpty,
+      );
+    });
+
+    test('ignores events that are not attempts', () {
+      expect(
+        breakdown([
+          ProfileSnapshot(
+            userId: 1,
+            streakCount: 13,
+            streakActive: true,
+            formattedGrade: null,
+            observedAt: DateTime.utc(2026, 8, 25, 10),
+          ),
+        ]),
+        isEmpty,
+      );
+    });
+  });
+
+  group('what StudyGo said about the exercise', () {
+    test('grades travel through when present', () {
+      final sessions = breakdown([
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 7),
+          grade: '8,2',
+          targetGrade: '7,0',
+        ),
+      ]);
+
+      expect(sessions.single.runs.single.grade, '8,2');
+      expect(sessions.single.runs.single.targetGrade, '7,0');
+    });
+
+    test('and are null when StudyGo gave none', () {
+      final sessions =
+          breakdown([attempt(finishedAt: DateTime.utc(2026, 8, 25, 7))]);
+      expect(sessions.single.runs.single.grade, isNull);
+      expect(sessions.single.runs.single.targetGrade, isNull);
+    });
+  });
+}
