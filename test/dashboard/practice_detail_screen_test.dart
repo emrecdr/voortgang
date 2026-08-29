@@ -27,6 +27,7 @@ void main() {
     int elapsedSeconds = 240,
     int questionsTotal = 10,
     int correctCount = 8,
+    int? incorrectCount,
     String? grade,
     String? targetGrade,
   }) =>
@@ -42,7 +43,7 @@ void main() {
         elapsedSeconds: elapsedSeconds,
         questionsTotal: questionsTotal,
         correctCount: correctCount,
-        incorrectCount: questionsTotal - correctCount,
+        incorrectCount: incorrectCount ?? questionsTotal - correctCount,
         percentage:
             questionsTotal == 0 ? 0 : (correctCount * 100) ~/ questionsTotal,
         localizedGrade: grade,
@@ -179,6 +180,88 @@ void main() {
       expect(find.textContaining('left open'), findsNothing);
       expect(find.textContaining('Left open'), findsNothing);
     });
+  });
+
+  group('the time column', () {
+    /// Whether [finder]'s text was given at least the width it wanted.
+    ///
+    /// `find.text` matches a wrapped string just as happily as an unwrapped
+    /// one, and `Text` wraps rather than overflowing, so neither the widget
+    /// finder nor an exception can see this. It has to be measured.
+    void expectOnOneLine(WidgetTester tester, Finder finder) {
+      final rendered = tester.getSize(finder);
+      final wanted = (tester.renderObject(finder) as RenderBox)
+          .getMaxIntrinsicWidth(double.infinity);
+      expect(rendered.width, greaterThanOrEqualTo(wanted - 0.5),
+          reason: 'the time wrapped: given ${rendered.width}px, wanted '
+              '${wanted}px');
+    }
+
+    testWidgets('does not wrap at the default text size', (tester) async {
+      // It did. A `SizedBox(width: 44)` held a string that wants 62px, so
+      // every row read "09:" over "14" — on every device, at the default
+      // scale, past a widget test that only asked whether the text was there.
+      await pump(tester, [
+        attempt(exerciseId: 1, finishedAt: DateTime.utc(2026, 8, 25, 7, 14)),
+      ]);
+      expectOnOneLine(tester, find.text('09:14'));
+    });
+
+    testWidgets('does not wrap when the reader has scaled the text up',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 720);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
+          child: PracticeDetailScreen(
+            title: '25 Aug',
+            sessions: engine.practiceBreakdown(
+              [attempt(finishedAt: DateTime.utc(2026, 8, 25, 7, 14))],
+              from: aug25,
+              to: aug25,
+            ),
+            buckets: const TimeBuckets(EuropeAmsterdam()),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expectOnOneLine(tester, find.text('09:14'));
+      // And nothing overflowed sideways instead, which is the failure the
+      // first attempt at this fix traded for the wrapping.
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  testWidgets('names the questions StudyGo counted but did not score',
+      (tester) async {
+    // StudyGo reports the three counts independently. Ten questions, seven
+    // right and two wrong leaves one unaccounted for, and a row that says
+    // "7 right, 2 wrong" under a heading saying "7 of 10" reads as the app
+    // having lost it.
+    await pump(tester, [
+      attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 7),
+          questionsTotal: 10,
+          correctCount: 7,
+          incorrectCount: 2),
+    ]);
+
+    expect(find.textContaining('7 right, 2 wrong, 1 unanswered'),
+        findsOneWidget);
+  });
+
+  testWidgets('and stays quiet when the counts do reconcile', (tester) async {
+    await pump(tester, [
+      attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 7),
+          questionsTotal: 10,
+          correctCount: 8),
+    ]);
+    expect(find.textContaining('unanswered'), findsNothing);
   });
 
   testWidgets('a period with nothing in it says so rather than showing zeros',

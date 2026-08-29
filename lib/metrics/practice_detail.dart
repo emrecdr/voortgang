@@ -88,6 +88,24 @@ final class ExerciseRun {
   /// Whether StudyGo's figure was too large to believe and was cut down.
   bool get timeWasCapped => measuredTime > timeSpent;
 
+  /// Questions counted in the exercise that came back neither right nor
+  /// wrong.
+  ///
+  /// StudyGo reports the three counts independently and does not promise they
+  /// reconcile — `QuestionOutcome` has a `wasSkipped` distinct from
+  /// `wasCorrect`, so a skipped question is a real thing in its vocabulary. A
+  /// row saying "7 right, 2 wrong" under a heading saying "7 of 10" leaves a
+  /// question unaccounted for and the reader to wonder whether the app lost
+  /// it.
+  ///
+  /// Clamped at zero rather than going negative: if StudyGo ever reports more
+  /// answers than questions, that is a claim about its own bookkeeping and not
+  /// something to render as a negative count.
+  int get questionsUnanswered {
+    final answered = questionsCorrect + questionsIncorrect;
+    return questionsTotal > answered ? questionsTotal - answered : 0;
+  }
+
   /// Correct over attempted, or null when nothing was attempted.
   ///
   /// Null rather than zero, as everywhere else in this layer: an exercise with
@@ -157,6 +175,10 @@ final class TopicSession {
   /// [ExerciseRun.timeWasCapped].
   final int runsWithCappedTime;
 
+  /// Questions in this topic that came back neither right nor wrong. See
+  /// [ExerciseRun.questionsUnanswered].
+  final int questionsUnanswered;
+
   TopicSession({
     required this.topicId,
     required this.topicTitle,
@@ -165,7 +187,8 @@ final class TopicSession {
     required this.subjectId,
     required this.subjectName,
     required List<ExerciseRun> runs,
-  })  : runs = List.unmodifiable(runs),
+  })  : assert(runs.isNotEmpty, 'a topic with no exercises is not a session'),
+        runs = List.unmodifiable(runs),
         timeSpent = runs.fold(
           Duration.zero,
           (total, run) => total + run.timeSpent,
@@ -176,14 +199,16 @@ final class TopicSession {
             runs.fold(0, (total, run) => total + run.questionsCorrect),
         questionsIncorrect =
             runs.fold(0, (total, run) => total + run.questionsIncorrect),
-        runsWithCappedTime =
-            runs.where((run) => run.timeWasCapped).length;
+        runsWithCappedTime = runs.where((run) => run.timeWasCapped).length,
+        questionsUnanswered =
+            runs.fold(0, (total, run) => total + run.questionsUnanswered);
 
   /// How many exercises were done on this topic.
   int get exerciseCount => runs.length;
 
-  /// When the last of them was finished. Non-null: a session with no runs is
-  /// never built.
+  /// When the last of them was finished. Safe: the constructor asserts that a
+  /// session always has at least one run, which is what makes this total
+  /// rather than partial.
   DateTime get lastFinishedAt => runs.last.finishedAt;
 
   /// Correct over attempted, or null when nothing was attempted.

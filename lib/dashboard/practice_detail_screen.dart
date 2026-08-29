@@ -229,12 +229,28 @@ class _RunRow extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Fixed width so the times form a column rather than drifting with
-          // the width of the counts beside them.
-          SizedBox(
-            width: 44,
-            child: Text(clockTime(at.hour, at.minute), style: muted),
+          // No fixed width, and no wrapping. The times align because
+          // `clockTime` zero-pads them — every row's first child is five
+          // characters of tabular digits and therefore exactly as wide as
+          // every other, at any text scale.
+          //
+          // A `SizedBox(width: 44)` did this job until it was measured: the
+          // text wants 62px at the default scale and 92px at 1.5, so it was
+          // wrapping to "09:" over "14" on every row, on every device. It
+          // raised no overflow error because `Text` wraps rather than
+          // overflowing, and `find.text` matches a wrapped string, so both
+          // the widget test and the eye passed it.
+          Text(
+            clockTime(at.hour, at.minute),
+            style: muted,
+            softWrap: false,
           ),
+          const SizedBox(width: Gap.inner),
+          // Everything else goes in the one flexible child, including the
+          // duration. It used to sit outside as a third element pinned to the
+          // right, which reads well at the default text size and cannot fit at
+          // all at 1.5x on a narrow phone — three rigid children in a Row
+          // leave nothing to give. Inside the column it simply wraps.
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,7 +258,13 @@ class _RunRow extends StatelessWidget {
                 Text(
                   '${run.questionsCorrect} right, '
                   '${run.questionsIncorrect} wrong'
-                  '${accuracy == null ? '' : ' · ${percent(accuracy)}'}',
+                  // Named rather than left as arithmetic the reader has to do
+                  // and then distrust. Only appears when StudyGo's three
+                  // counts do not reconcile.
+                  '${run.questionsUnanswered == 0 ? '' : ', '
+                      '${run.questionsUnanswered} unanswered'}'
+                  '${accuracy == null ? '' : ' · ${percent(accuracy)}'}'
+                  ' · ${describeDuration(run.timeSpent)}',
                   style: theme.textTheme.bodyMedium,
                 ),
                 if (run.grade != null)
@@ -262,8 +284,6 @@ class _RunRow extends StatelessWidget {
               ],
             ),
           ),
-          const SizedBox(width: Gap.inner),
-          Text(describeDuration(run.timeSpent), style: muted),
         ],
       ),
     );

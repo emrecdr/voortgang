@@ -25,6 +25,7 @@ void main() {
     int elapsedSeconds = 60,
     int questionsTotal = 10,
     int correctCount = 5,
+    int? incorrectCount,
     String? grade,
     String? targetGrade,
   }) =>
@@ -40,7 +41,7 @@ void main() {
         elapsedSeconds: elapsedSeconds,
         questionsTotal: questionsTotal,
         correctCount: correctCount,
-        incorrectCount: questionsTotal - correctCount,
+        incorrectCount: incorrectCount ?? questionsTotal - correctCount,
         percentage:
             questionsTotal == 0 ? 0 : (correctCount * 100) ~/ questionsTotal,
         localizedGrade: grade,
@@ -327,6 +328,118 @@ void main() {
         isEmpty,
       );
     });
+  });
+
+  group('a week and a month, not only a day', () {
+    // `practiceBreakdown` takes a range so one call serves all three periods.
+    // The day case was tested from the start; these are the ones where the
+    // range and the report's own bucketing could drift apart.
+    final spread = [
+      attempt(finishedAt: DateTime.utc(2026, 8, 17, 9), exerciseId: 1, topicId: 1),
+      attempt(
+          finishedAt: DateTime.utc(2026, 8, 20, 9),
+          exerciseId: 2,
+          topicId: 2,
+          questionsTotal: 10,
+          elapsedSeconds: 30000),
+      // 21:30 UTC on the 23rd is 23:30 in Amsterdam — still inside the week.
+      attempt(finishedAt: DateTime.utc(2026, 8, 23, 21, 30), exerciseId: 3, topicId: 3),
+    ];
+
+    test('a week breakdown adds up to the week summary', () {
+      final report = engine.weeklyReport(spread, DateTime.utc(2026, 8, 26),
+          week: engine.buckets.weekOf(DateTime.utc(2026, 8, 18)));
+      final sessions = engine.practiceBreakdown(spread,
+          from: report.firstDay, to: report.lastDay);
+
+      expect(sessions.fold(Duration.zero, (t, s) => t + s.timeSpent),
+          report.summary.timeSpent);
+      expect(sessions.fold(0, (n, s) => n + s.questionsAttempted),
+          report.summary.questionsAttempted);
+      expect(sessions.fold(0, (n, s) => n + s.exerciseCount),
+          report.summary.attemptCount);
+      expect(sessions.length, report.summary.topicsPractised);
+    });
+
+    test('a month breakdown reaches both ends of the month', () {
+      final edges = [
+        attempt(finishedAt: DateTime.utc(2026, 8, 1, 9), exerciseId: 1, topicId: 1),
+        attempt(
+            finishedAt: DateTime.utc(2026, 8, 31, 21, 30),
+            exerciseId: 2,
+            topicId: 2),
+      ];
+      final report = engine.monthlyReport(edges, DateTime.utc(2026, 9, 2),
+          month: engine.buckets.monthOf(DateTime.utc(2026, 8, 15)));
+      final sessions = engine.practiceBreakdown(edges,
+          from: report.firstDay, to: report.lastDay);
+
+      expect(sessions.fold(0, (n, s) => n + s.exerciseCount),
+          report.summary.attemptCount);
+      expect(sessions, hasLength(2));
+    });
+  });
+
+  group('questions StudyGo counted but did not score', () {
+    test('are named rather than left as arithmetic', () {
+      // The three counts come off the payload independently and StudyGo does
+      // not promise they reconcile — `QuestionOutcome.wasSkipped` is a real
+      // thing in its vocabulary.
+      final sessions = breakdown([
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 7),
+          questionsTotal: 10,
+          correctCount: 7,
+          incorrectCount: 2,
+        ),
+      ]);
+
+      expect(sessions.single.runs.single.questionsUnanswered, 1);
+      expect(sessions.single.questionsUnanswered, 1);
+    });
+
+    test('are zero when the counts reconcile', () {
+      final sessions = breakdown([
+        attempt(
+            finishedAt: DateTime.utc(2026, 8, 25, 7),
+            questionsTotal: 10,
+            correctCount: 8),
+      ]);
+      expect(sessions.single.runs.single.questionsUnanswered, isZero);
+    });
+
+    test('never go negative on a payload that over-counts', () {
+      // If StudyGo ever reports more answers than questions, that is a claim
+      // about its own bookkeeping, not a negative number to render.
+      final sessions = breakdown([
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 7),
+          questionsTotal: 3,
+          correctCount: 3,
+          incorrectCount: 2,
+        ),
+      ]);
+      expect(sessions.single.runs.single.questionsUnanswered, isZero);
+    });
+  });
+
+  test('a session with no exercises is refused rather than half-built', () {
+    // `lastFinishedAt` reads `runs.last`, so an empty session used to
+    // construct happily and then throw StateError when anything asked it when
+    // it happened. The doc claimed it could not happen; now the constructor
+    // makes that true.
+    expect(
+      () => TopicSession(
+        topicId: 1,
+        topicTitle: 'x',
+        chapterId: null,
+        chapterTitle: null,
+        subjectId: 1,
+        subjectName: 'y',
+        runs: const [],
+      ),
+      throwsA(isA<AssertionError>()),
+    );
   });
 
   group('what StudyGo said about the exercise', () {
