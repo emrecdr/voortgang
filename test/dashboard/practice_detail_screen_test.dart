@@ -14,6 +14,7 @@ import 'package:studygo_tracker/parser/events.dart';
 /// The same reasoning as `test/sync_panel_test.dart`'s token check.
 
 import '../metrics/time_buckets_test.dart' show EuropeAmsterdam;
+import '../support/screen_text.dart';
 
 /// The drill-down screen.
 ///
@@ -229,13 +230,7 @@ void main() {
       // screen in a rich span — and proving that absence is this assertion's
       // whole purpose. It is not wrong today; it would stop being right the
       // moment this screen rendered one.
-      final painted = [
-        for (final widget in tester.allWidgets)
-          if (widget is Text)
-            widget.data ?? ''
-          else if (widget is RichText)
-            widget.text.toPlainText(),
-      ].join(' | ');
+      final painted = screenText(tester);
       expect(painted, isNot(contains('DRIEHOEK-TYPED-BY-THE-CHILD')));
     });
   });

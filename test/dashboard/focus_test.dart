@@ -8,6 +8,8 @@ import 'package:studygo_tracker/metrics/time_buckets.dart';
 import 'package:studygo_tracker/metrics/trend_types.dart';
 import 'package:studygo_tracker/parser/events.dart';
 
+import '../support/screen_text.dart';
+
 /// The focus panel: weak spots, upcoming lessons and suggested practice.
 ///
 /// Most of these tests hand the widget a list built by hand, because the point
@@ -144,42 +146,6 @@ void main() {
       ),
     ),
   );
-
-  /// Every string currently on screen, joined.
-  ///
-  /// Reads the painted tree rather than any state object, for the reason
-  /// `parse_panel_test.dart` gives: "can an answer reach the screen" is only
-  /// answerable about what is actually rendered.
-  String screenText(WidgetTester tester) {
-    final found = <String>[];
-    for (final widget in tester.allWidgets) {
-      if (widget is Text) {
-        final data = widget.data;
-        if (data != null) found.add(data);
-        final span = widget.textSpan;
-        if (span != null) found.add(span.toPlainText());
-      } else if (widget is SelectableText) {
-        final data = widget.data;
-        if (data != null) found.add(data);
-      } else if (widget is EditableText) {
-        found.add(widget.controller.text);
-      } else if (widget is Tooltip) {
-        final message = widget.message;
-        if (message != null) found.add(message);
-      } else if (widget is Semantics) {
-        final properties = widget.properties;
-        for (final value in [
-          properties.label,
-          properties.value,
-          properties.hint,
-          properties.tooltip,
-        ]) {
-          if (value != null) found.add(value);
-        }
-      }
-    }
-    return found.join('\n');
-  }
 
   /// The topic ids of the weak-spot rows, top to bottom.
   List<int> renderedWeakSpotIds(WidgetTester tester) => tester

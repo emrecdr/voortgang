@@ -7,6 +7,7 @@ import 'package:studygo_tracker/metrics/time_buckets.dart';
 import 'package:studygo_tracker/parser/events.dart';
 
 import '../metrics/time_buckets_test.dart' show EuropeAmsterdam;
+import '../support/screen_text.dart';
 
 /// The third screen down: which questions, and how each went.
 void main() {
@@ -62,21 +63,6 @@ void main() {
         options: options,
         observedAt: DateTime.utc(2026, 8, 26),
       );
-
-  /// Every string painted anywhere, including the ones inside a [RichText].
-  ///
-  /// `find.byType(Text)` cannot see a `TextSpan`, so a scrape built on it
-  /// would pass while an answer was on screen in a rich span — which is
-  /// exactly how the detail block renders. The privacy assertion below is
-  /// only worth having if it can see everything a person can.
-  String paintedText(WidgetTester tester) {
-    final out = <String>[];
-    for (final widget in tester.allWidgets) {
-      if (widget is Text) out.add(widget.data ?? '');
-      if (widget is RichText) out.add(widget.text.toPlainText());
-    }
-    return out.join(' | ');
-  }
 
   /// Opens every disclosure on the page.
   ///
@@ -478,7 +464,7 @@ void main() {
           body: '<p>Bereken de afstand</p>'),
     ]);
 
-    final painted = paintedText(tester);
+    final painted = screenText(tester);
     // Non-vacuous: the question itself is on screen, so the absences below
     // are about the answers and not about an empty page.
     expect(painted, contains('Bereken de afstand'));

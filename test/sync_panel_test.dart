@@ -12,6 +12,8 @@ import 'package:studygo_tracker/session/session_cookies.dart';
 import 'package:studygo_tracker/store/database.dart';
 import 'package:studygo_tracker/sync/sync_report.dart';
 
+import 'support/screen_text.dart';
+
 /// The debug shell's sync panel, driven end to end without a live session.
 ///
 /// Task 7 forbids running a sync against StudyGo, and rightly — but "we
@@ -103,30 +105,6 @@ void main() {
         ),
       ),
     ));
-  }
-
-  /// Every string currently on screen, joined.
-  ///
-  /// Deliberately reads the widget tree rather than the state object: the
-  /// question "can a token reach the screen" is only answerable about what is
-  /// actually rendered, and a helper that asked the panel what it *intended*
-  /// to show would pass even if the answer were painted anyway.
-  String screenText(WidgetTester tester) {
-    final found = <String>[];
-    for (final widget in tester.allWidgets) {
-      if (widget is Text) {
-        final data = widget.data;
-        if (data != null) found.add(data);
-        final span = widget.textSpan;
-        if (span != null) found.add(span.toPlainText());
-      } else if (widget is SelectableText) {
-        final data = widget.data;
-        if (data != null) found.add(data);
-      } else if (widget is EditableText) {
-        found.add(widget.controller.text);
-      }
-    }
-    return found.join('\n');
   }
 
   ElevatedButton syncButton(WidgetTester tester) =>

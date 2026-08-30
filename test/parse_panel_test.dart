@@ -11,6 +11,8 @@ import 'package:studygo_tracker/parser/parser_service.dart';
 import 'package:studygo_tracker/session/session_cookies.dart';
 import 'package:studygo_tracker/store/database.dart';
 
+import 'support/screen_text.dart';
+
 /// The debug shell's parse panel, driven end to end.
 ///
 /// Everything this panel needs is a database, so unlike the sync panel there
@@ -99,29 +101,6 @@ void main() {
         ),
       ),
     ));
-  }
-
-  /// Every string currently on screen, joined.
-  ///
-  /// Reads the rendered tree rather than the state object, for the same reason
-  /// `sync_panel_test.dart` does: "can an answer reach the screen" is only
-  /// answerable about what is actually painted.
-  String screenText(WidgetTester tester) {
-    final found = <String>[];
-    for (final widget in tester.allWidgets) {
-      if (widget is Text) {
-        final data = widget.data;
-        if (data != null) found.add(data);
-        final span = widget.textSpan;
-        if (span != null) found.add(span.toPlainText());
-      } else if (widget is SelectableText) {
-        final data = widget.data;
-        if (data != null) found.add(data);
-      } else if (widget is EditableText) {
-        found.add(widget.controller.text);
-      }
-    }
-    return found.join('\n');
   }
 
   ElevatedButton parseButton(WidgetTester tester) =>
