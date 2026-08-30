@@ -416,18 +416,34 @@ if (defaultTargetPlatform == TargetPlatform.windows) {
 
 ## 8. Dependencies
 
-Versions below were resolved against Flutter 3.44.6 / Dart 3.12.2 and
-verified to build.
+**Reconciled with `pubspec.yaml` on 2026-08-31.** What follows had drifted
+into a plan rather than a description: it named three packages the build does
+not contain and gave the wrong version for a fourth, while omitting four it
+does. That mattered — this is the table §8.1 and the Phase 1 handover send a
+reader to before changing a pin. `test/pubspec_matches_spec_test.dart` now
+fails when the two disagree.
 
 | Need | Package | Version | Notes |
 |---|---|---|---|
 | Embedded browser | `flutter_inappwebview` | **6.1.5 (pinned exactly)** | See 8.1 — do not float this constraint |
-| Database | `drift` | 2.34.3 | Zero native setup |
-| Session storage | `flutter_secure_storage` | 11.0.0 | Keychain / Credential Manager |
-| Charts | `fl_chart` | 1.2.0 | MIT. Degrades above ~5k points; our volumes are far below |
-| Notifications | `flutter_local_notifications` | 22.3.0 | Requires Flutter >= 3.38.1 (satisfied) |
-| PDF reports | `pdf` 3.13.0 + `printing` 5.15.0 | | `printing` requires Flutter >= 3.41.0 (satisfied) |
-| CSV export | `csv` | 8.0.0 | |
+| Session storage | `flutter_secure_storage` | **10.3.1 (pinned exactly)** | Keychain / Credential Manager. 11.0.0 exists and was backed out in Phase 1; see 8.3 |
+| Database | `drift` | ^2.34.3 | Zero native setup |
+| SQLite | `sqlite3` | ^3.5.2 | Via drift's native build hooks; **not** `sqlite3_flutter_libs` |
+| HTTP | `http` | ^1.2.0 | |
+| Hashing | `crypto` | ^3.0.7 | Snapshot content addressing |
+| App data directory | `path_provider` | ^2.1.6 | The only way to ask the platform where app data belongs |
+| Charts | `fl_chart` | ^1.2.0 | MIT. Degrades above ~5k points; our volumes are far below |
+| PDF reports | `pdf` | ^3.13.0 | **Without `printing`.** That package exists to display or print a document and pulls platform plugins to do it; composing bytes and writing a file needs neither |
+| Sharing a file | `share_plus` | ^13.3.0 | |
+
+Named in earlier drafts and deliberately **not** in the build:
+
+| Package | Why not |
+|---|---|
+| `flutter_local_notifications` | Never added. No phase shipped notifications |
+| `printing` | Native surface bought nothing — see the `pdf` row and the comment in `pubspec.yaml` |
+| `csv` | The writer is ~500 lines in `lib/export/csv_export.dart`, because the dialect question — Dutch-Excel semicolons and comma decimals versus RFC 4180 — is the whole problem and a package would have decided it for us |
+| `sqlite3_flutter_libs` | Latest release is `0.6.0+eol`, "Not used anymore" per its own author |
 
 `sqlite3_flutter_libs` must **not** be added. Its latest release is
 `0.6.0+eol`, described by its own author as *"Not used anymore"* — it is
@@ -457,6 +473,33 @@ builds will still work"* — no new pods can be published, but consumption
 continues. This is a migration to schedule, not an emergency. Revisit
 when `flutter_inappwebview` ships a stable release with working SPM
 support.
+
+### 8.3 flutter_secure_storage: pin to 10.3.1
+
+Recorded on 2026-08-31, because it never was. The Phase 1 handover says this
+pin is "a deliberate workaround for a verified upstream incompatibility. See
+design spec §8.1 and §8.2" — and neither section mentions the package. The
+original failure is lost.
+
+The pin is not arbitrary, though. Phase 1 specified `^11.0.0`, someone hit
+something real, and it came down to an exact 10.3.1. What re-checking
+establishes:
+
+- 11.0.0 (2026-08-06) resolves against this project, `flutter analyze` is
+  clean, and the full suite passes. Nothing in the Dart surface breaks.
+- Its breaking changes are Android-native: minSdk to API 24, compileSdk to
+  37, and the removal of the `RSA_ECB_PKCS1Padding` and
+  `AES_CBC_PKCS7Padding` ciphers.
+- **The data migration is one-way and ordered.** Anything written under the
+  removed ciphers is unreadable on 11.x. v10 is the step that rewrites it
+  under `RSA_ECB_OAEPwithSHA_256andMGF1Padding` and `AES_GCM_NoPadding`, so
+  running 10.3.1 first is the correct path to 11, not an obstacle to it.
+- The Android build was **not** verified — the machine ran out of disk
+  mid-build. That is the missing check before moving.
+
+No security reason to hurry: this app passes no `AndroidOptions`, so 10.3.1
+already uses the modern ciphers by default. 11.0.0 adds biometric
+confirmation and Linux/macOS keyring fixes, none of which this app needs.
 
 ### 8.2 Verified environment prerequisites
 
