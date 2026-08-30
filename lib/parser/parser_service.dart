@@ -564,7 +564,13 @@ abstract final class EventCodec {
           wasCorrect: json['wasCorrect']! as bool,
           wasSkipped: json['wasSkipped']! as bool,
           // A v3 row stored one joined string; a v4 row stores the entries.
-          // Both decode, and the version bump replays the old shape away.
+          //
+          // The legacy branch keeps the joined string as a single entry rather
+          // than splitting on ", ". The join is lossy — an answer may contain
+          // a comma — and inventing a split would corrupt one to rescue
+          // another. Such a row is readable, not repaired; the version bump
+          // replays it from the stored body, which is where the entries still
+          // exist separately.
           givenAnswers: switch (json['givenAnswers']) {
             final List entries => [for (final e in entries) e as String],
             _ => switch (json['givenAnswer']) {

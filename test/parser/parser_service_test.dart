@@ -277,6 +277,62 @@ void main() {
       expect(snapshots, hasLength(1));
     });
 
+    test('a v3 row decodes even though it stored the joined form', () async {
+      // The other half of the upgrade a live store has to make. v3 wrote
+      // `givenAnswer` as one joined string; v4 writes `givenAnswers` as the
+      // entries. A row written by v3 must still decode — the codec keeps a
+      // branch for it — and the replay then rewrites it in the new shape.
+      await record(questionsEndpoint, fixture('exercise_questions.json'));
+
+      // Derive at v3: today's parser, stamped with the old version, so the
+      // store looks like one synced before the bump.
+      await ParserService(db, version: 3).parseNew();
+
+      final upgrade = await ParserService(db).parseNew();
+      expect(upgrade.wasReplay, isTrue);
+
+      final outcomes = (await ParsedEventStore(db).allEvents())
+          .whereType<QuestionOutcome>()
+          .toList();
+      expect(outcomes, isNotEmpty);
+      // The captured exercise has one answer per question, so each comes back
+      // as a single entry rather than as one joined string.
+      expect(
+        outcomes.where((o) => o.givenAnswers.isNotEmpty).every(
+              (o) => o.givenAnswers.length == 1,
+            ),
+        isTrue,
+      );
+      expect(
+        outcomes.map((o) => o.givenAnswer),
+        contains('4mm'),
+        reason: 'the captured wrong answer should have survived the replay',
+      );
+    });
+
+    test('a joined answer is read whole, not split back apart', () async {
+      // A v3 row that has not been replayed yet. "30, 50" stays one entry:
+      // the join is lossy, an answer may legitimately contain a comma, and
+      // splitting to rescue the multi-select case would corrupt the ordinary
+      // one. Readable, not repaired — the replay is what repairs it.
+      await db.into(db.parsedEvents).insert(ParsedEventsCompanion.insert(
+            snapshotId: 1,
+            parserVersion: ParserVersion.current,
+            type: 'questionOutcome',
+            payload: '{"exerciseId":1,"questionId":2,'
+                '"questionType":"Question::MultipleChoiceMultipleAnswers",'
+                '"title":"Kies","wasCorrect":false,"wasSkipped":false,'
+                '"givenAnswer":"30, 50","expectedAnswer":"40",'
+                '"observedAt":"2026-08-25T18:00:00.000Z"}',
+          ));
+
+      final outcome = (await ParsedEventStore(db).allEvents())
+          .whereType<QuestionOutcome>()
+          .single;
+      expect(outcome.givenAnswers, ['30, 50']);
+      expect(outcome.givenAnswer, '30, 50');
+    });
+
     test('and a second parse afterwards is a no-op', () async {
       await record(questionsEndpoint, fixture('exercise_questions.json'));
       await ParserService(db, version: 2, parserFor: (_) => asV2())
