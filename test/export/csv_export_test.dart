@@ -325,6 +325,71 @@ void main() {
     });
   });
 
+  group('the header and the rows agree', () {
+    // A column added without its cell — or a cell without its column — shifts
+    // every field after the gap, and a CSV gives no sign of it. The file
+    // still parses, the numbers are still numbers, and a reader takes `grade`
+    // out of the `exercise_id` column. `_table` now asserts on it at the one
+    // place a table is assembled; these check that the two real tables
+    // satisfy it, and reach the three period columns nothing else reads.
+    final reference = DateTime.utc(2026, 8, 25, 12);
+
+    test('every attempt row has exactly one cell per column', () {
+      final rows = _parseCsv(
+        rfc.attemptRowsText([
+          _attempt(),
+          _attempt(exerciseId: 2, chapterTitle: null, localizedGrade: null),
+        ]),
+        delimiter: ',',
+      );
+
+      expect(rows.first, CsvExport.attemptColumns,
+          reason: 'the header is the column list, in order');
+      for (final row in rows) {
+        expect(row, hasLength(CsvExport.attemptColumns.length));
+      }
+    });
+
+    test('every period row has exactly one cell per column', () {
+      final events = [_attempt()];
+      final rows = _parseCsv(
+        rfc.periodRowsText([
+          engine.dailyReport(events, reference),
+          engine.weeklyReport(events, reference),
+          engine.monthlyReport(events, reference),
+        ]),
+        delimiter: ',',
+      );
+
+      expect(rows.first, CsvExport.periodColumns);
+      expect(rows, hasLength(4), reason: 'a header and three periods');
+      for (final row in rows) {
+        expect(row, hasLength(CsvExport.periodColumns.length));
+      }
+    });
+
+    test('the three columns no other test reads carry the right values', () {
+      // first_day, last_day and questions_unresolved were emitted by the
+      // writer and asserted by nobody. A wrong value in any of them survived
+      // every test in this file.
+      final rows = _parseCsv(
+        rfc.periodRowsText([
+          engine.weeklyReport([_attempt()], reference),
+        ]),
+        delimiter: ',',
+      );
+
+      // The week 2026-W35 runs Monday to Sunday; the reference is a Tuesday.
+      expect(_cell(rows, 'first_day'), '2026-08-24');
+      expect(_cell(rows, 'last_day'), '2026-08-30');
+
+      // The captured attempt is 2 right and 1 wrong of 3, so nothing is left
+      // over. It is the column that would carry a StudyGo total exceeding the
+      // answers it reported, which has not happened in the real store.
+      expect(_cell(rows, 'questions_unresolved'), '0');
+    });
+  });
+
   group('an empty export', () {
     test('attempt rows are a header and nothing else, with the BOM', () {
       final bytes = dutch.attemptRows(const <StudyGoEvent>[]);

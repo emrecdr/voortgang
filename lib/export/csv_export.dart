@@ -453,6 +453,16 @@ final class CsvExport {
   /// nothing this month" is a real answer that deserves a file saying so in
   /// named columns — which is also what Task 4's empty-state honesty rests on.
   String _table(List<String> header, List<List<String>> rows) {
+    // A row shorter or longer than the header shifts every column after the
+    // gap, and a CSV gives no sign of it: the file still parses, the numbers
+    // are still numbers, and a reader gets `grade` out of the `exercise_id`
+    // column. Nothing downstream can detect that, so it is caught here, at
+    // the one place a table is assembled.
+    assert(
+      rows.every((row) => row.length == header.length),
+      'a row has ${rows.map((r) => r.length).toSet()} cells for '
+      '${header.length} columns',
+    );
     final buffer = StringBuffer()
       ..write(header.map(_text).join(dialect.delimiter))
       ..write(csvLineTerminator);
