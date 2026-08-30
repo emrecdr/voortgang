@@ -577,6 +577,32 @@ void main() {
       expect(miss, isEmpty);
     });
 
+    test('no range returns a question outcome, however wide', () async {
+      // `allEvents`' own doc used to name `eventsInRange` as the narrowing to
+      // reach for when the whole-table read got slow. Following that would
+      // have emptied the weak spots and the practice breakdown without
+      // erroring: both read every outcome for `wasCorrect`/`wasSkipped`, and
+      // an outcome has no time of its own to be in a range with. All 684 in
+      // the real store have a null `occurredAt`.
+      //
+      // The doc is corrected. This is what keeps it corrected.
+      await record(questionsEndpoint, fixture('exercise_questions.json'));
+      await ParserService(db).parseNew();
+
+      expect(await events.allEvents(), isNotEmpty,
+          reason: 'the fixture really does produce outcomes');
+      expect((await events.allEvents()).whereType<QuestionOutcome>(),
+          isNotEmpty);
+
+      final everything = await events.eventsInRange(
+        DateTime.utc(1970),
+        DateTime.utc(2100),
+      );
+      expect(everything.whereType<QuestionOutcome>(), isEmpty,
+          reason: 'a range must never be used to narrow a read that needs '
+              'outcomes — it silently returns none of them');
+    });
+
     test('never prints a child\'s answer, even as a whole row', () async {
       await record(questionsEndpoint, fixture('exercise_questions.json'));
       await ParserService(db).parseNew();

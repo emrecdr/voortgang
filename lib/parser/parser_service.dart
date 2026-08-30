@@ -433,9 +433,42 @@ class ParsedEventStore {
   /// Every stored event, oldest row first.
   ///
   /// The whole table, because Phase 4 is specified as pure functions over
-  /// events and computes in memory. For a corpus of tens of thousands of
-  /// events on a personal device that is the simple thing that works; when it
-  /// stops being, [eventsInRange] is the narrowing that replaces it.
+  /// events and computes in memory. Measured against the real store on macOS,
+  /// best of five, the larger sizes reached by duplicating its rows:
+  ///
+  /// |    rows | payload | allEvents |
+  /// |--------:|--------:|----------:|
+  /// |     981 |  580 KB |    7.2 ms |
+  /// |   3,924 |  2.3 MB |   23.2 ms |
+  /// |   7,848 |  4.5 MB |   46.7 ms |
+  /// |  15,696 |  9.1 MB |   95.3 ms |
+  ///
+  /// Linear, about 6 µs a row, nearly all of it `jsonDecode` on the calling
+  /// isolate — `createInBackground` runs the statement elsewhere and then
+  /// hands the rows here to decode. That store grew 981 rows in 84 days, so
+  /// the bottom of the table is roughly three years away, and a phone should
+  /// be assumed several times slower than these numbers.
+  ///
+  /// **[eventsInRange] is not the narrowing that replaces this.** An earlier
+  /// version of this comment said it was, and following that would have
+  /// emptied two screens without erroring: a question outcome carries no time
+  /// of its own, every one of the 684 in the real store has a null
+  /// `occurredAt`, and so no range returns any of them — while `weakSpots`
+  /// and `practiceBreakdown` both read every outcome for its `wasCorrect`
+  /// and `wasSkipped`. The rows are all needed. It is the *fields* that are
+  /// not.
+  ///
+  /// Which is where the narrowing actually is, when one is wanted: question
+  /// outcomes are 83% of the stored bytes (483 KB of 580 KB), and
+  /// `questionBody` and `options` are 52% of *that* — 254 KB, 44% of the
+  /// whole store, decoded on every dashboard load and read by nothing but the
+  /// questions screen. Moving them out of the payload column would leave the
+  /// hot path about 44% less to decode. The architecture is already built for
+  /// it: a `ParserVersion` bump replays every event from the stored
+  /// snapshots, so the change costs a codec and a version, not a migration.
+  ///
+  /// At 7.2 ms none of that is worth doing. Around 8,000 events — where the
+  /// load crosses ~50 ms, on the order of two years out — it starts to be.
   Future<List<StudyGoEvent>> allEvents() async {
     final rows = await (_db.select(_db.parsedEvents)
           ..orderBy([(e) => OrderingTerm.asc(e.id)]))
