@@ -74,13 +74,24 @@ dependencies:
   #   rewrites it under `RSA_ECB_OAEPwithSHA_256andMGF1Padding` and
   #   `AES_GCM_NoPadding`. Running 10.3.1 first is therefore the correct
   #   order, not an accident.
-  # - The Android build was not verified, because this machine ran out of
-  #   disk mid-build. That check is what is missing before moving.
+  # - The Android build was verified too, and it is where the lost reason
+  #   turns up: against compileSdk 36 — Flutter 3.44's default, inherited
+  #   here — the APK builds but Flutter warns that the plugin needs SDK 37.
+  #   A warning of that shape becomes a runtime NoSuchMethodError, not a
+  #   build failure. In August SDK 36 was the newest platform installed, so
+  #   there was nothing to move to.
+  # - **The fix is one line**: `compileSdk = 37` in
+  #   android/app/build.gradle.kts. Tried it; the warning goes and the APK
+  #   builds clean. minSdk needs nothing — v11 wants API 24 and Flutter
+  #   already defaults there.
   #
-  # There is no security reason to hurry: this app passes no `AndroidOptions`,
-  # so 10.3.1 already uses the modern ciphers by default. The gain from 11 is
-  # biometric confirmation and some Linux/macOS keyring fixes, none of which
-  # this app needs today.
+  # Not taken, deliberately. The one thing that cannot be tested here is a
+  # keystore round-trip on a real Android device, which is the whole job of
+  # this package, and Phase 2's Android verification has never been done.
+  # Against that the gain is nil: no `AndroidOptions` are passed, so 10.3.1
+  # already uses the modern ciphers, and 11.0.0 adds biometric confirmation
+  # and keyring fixes nothing here needs. See spec §8.3 — the upgrade is a
+  # five-minute job whenever there is a reason for it.
   flutter_secure_storage: 10.3.1
   http: ^1.2.0
   drift: ^2.34.3

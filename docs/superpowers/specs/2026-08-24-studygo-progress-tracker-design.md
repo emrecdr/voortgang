@@ -494,12 +494,38 @@ establishes:
   removed ciphers is unreadable on 11.x. v10 is the step that rewrites it
   under `RSA_ECB_OAEPwithSHA_256andMGF1Padding` and `AES_GCM_NoPadding`, so
   running 10.3.1 first is the correct path to 11, not an obstacle to it.
-- The Android build was **not** verified — the machine ran out of disk
-  mid-build. That is the missing check before moving.
+- The Android build **was** verified, once the machine had disk again, and
+  this is where the lost reason turns up. Against `compileSdk 36` — Flutter
+  3.44's default, which `android/app/build.gradle.kts` inherits via
+  `flutter.compileSdkVersion` — the APK still builds, but Flutter warns:
 
-No security reason to hurry: this app passes no `AndroidOptions`, so 10.3.1
-already uses the modern ciphers by default. 11.0.0 adds biometric
-confirmation and Linux/macOS keyring fixes, none of which this app needs.
+      The plugin flutter_secure_storage requires Android SDK version 37 or
+      higher. Your project is configured to compile against Android SDK 36.
+
+  A warning, not an error, and the worse kind for it: an SDK mismatch of
+  that shape surfaces as a runtime `NoSuchMethodError`, not a failed build.
+  On 2026-08-24 the machine had SDK 36 as its newest platform — §8.2 records
+  installing it — so there was no `compileSdk = 37` to move to. That is
+  almost certainly the incompatibility nobody wrote down.
+
+- **The fix is one line, and it works.** With `compileSdk = 37` in
+  `android/app/build.gradle.kts`, the warning is gone and the APK builds
+  clean; only the unrelated Gradle 8.13 notice remains. `android-37.0` is
+  installed on this machine now. `minSdk` needs no change — v11 requires API
+  24 and Flutter 3.44 already defaults there.
+
+**Not taken, deliberately.** Every axis that can be tested here passes, and
+the one that cannot is the one the package exists for: a keystore round-trip
+on a real Android device. Phase 2's Android verification has never been done,
+so the app may never have run on Android at all. Against that, the gain is
+nil — this app passes no `AndroidOptions`, so 10.3.1 already uses the modern
+ciphers by default, and 11.0.0 adds biometric confirmation and Linux/macOS
+keyring fixes that nothing here needs.
+
+A change with verified zero benefit and unverifiable risk is not worth
+making. What was worth having is this paragraph: the upgrade is now a
+five-minute job — raise `compileSdk`, bump the pin — for whenever there is a
+reason to do it.
 
 ### 8.2 Verified environment prerequisites
 
