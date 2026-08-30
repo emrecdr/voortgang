@@ -456,10 +456,124 @@ void main() {
           ),
         ];
 
+    /// One of each type again, with every optional field carrying a value.
+    ///
+    /// [oneOfEach] leaves seven of them null or empty — `chapterId`,
+    /// `chapterTitle` and `targetGrade` on the attempt, `questionBody` and
+    /// `options` on the outcome, `bookName` on the topic, `formattedGrade` on
+    /// the profile. A codec that dropped any one of those round-tripped
+    /// null to null and passed, which was measured rather than assumed:
+    /// deleting `questionBody` from the encoder left the round trip green.
+    ///
+    /// Both shapes are round-tripped, because both can break and they break
+    /// differently. A field can be dropped on the way out, and a null can
+    /// come back as a zero or an empty string.
+    List<StudyGoEvent> oneOfEachPopulated(DateTime at) => [
+          ExerciseAttempt(
+            exerciseId: 11,
+            topicId: 12,
+            topicTitle: 'Breuken vereenvoudigen',
+            chapterId: 13,
+            chapterTitle: 'H2 Breuken',
+            subjectId: 3,
+            subjectName: 'Wiskunde',
+            finishedAt: DateTime.utc(2026, 8, 24, 9, 15, 5),
+            elapsedSeconds: 301,
+            questionsTotal: 5,
+            correctCount: 4,
+            incorrectCount: 1,
+            percentage: 80,
+            localizedGrade: '8,5',
+            targetGrade: '7',
+            observedAt: at,
+          ),
+          QuestionOutcome(
+            exerciseId: 11,
+            questionId: 19,
+            questionType: 'Question::MultipleChoiceMultipleAnswers',
+            title: 'Welke breuken zijn gelijk aan 1/2?',
+            wasCorrect: true,
+            wasSkipped: false,
+            givenAnswers: const ['2/4', '3/6'],
+            expectedAnswer: '2/4, 3/6',
+            questionBody: '<p>Kies <em>alle</em> juiste antwoorden.</p>',
+            options: const [
+              QuestionOption(display: '2/4', isCorrect: true),
+              QuestionOption(display: '3/6', isCorrect: true),
+              QuestionOption(display: '2/5', isCorrect: false),
+            ],
+            observedAt: at,
+          ),
+          TopicSnapshot(
+            topicId: 1621,
+            title: 'Breuken optellen',
+            subjectId: 3,
+            subjectName: 'Wiskunde',
+            bookName: 'Moderne wiskunde',
+            chapterId: 14,
+            chapterTitle: 'H2',
+            lastPracticedAt: DateTime.utc(2026, 8, 24, 9, 15, 5),
+            isDifficult: false,
+            timeEstimateSeconds: 420,
+            exerciseIds: const [11, 12],
+            observedAt: at,
+          ),
+          ProfileSnapshot(
+            userId: 1,
+            streakCount: 13,
+            streakActive: false,
+            formattedGrade: '7,8',
+            observedAt: at,
+          ),
+          PlannedLesson(
+            lessonId: 15,
+            scheduledLessonId: 16,
+            title: 'Wiskunde toets',
+            subjectId: 3,
+            subjectName: 'Wiskunde',
+            startTime: DateTime.utc(2026, 9, 2, 10, 30),
+            isPlanned: false,
+            upcomingCount: 5,
+            observedAt: at,
+          ),
+          PracticeSuggestion(
+            topicId: 1621,
+            title: 'Breuken optellen',
+            subjectId: 3,
+            subjectName: 'Wiskunde',
+            estimateMinutes: 7,
+            remainingMinutes: 7,
+            observedAt: at,
+          ),
+        ];
+
+    /// Both shapes together: what a round trip has to reproduce exactly.
+    List<StudyGoEvent> everyShape(DateTime at) =>
+        [...oneOfEach(at), ...oneOfEachPopulated(at)];
+
     test('every event type survives a round trip through the database',
         () async {
-      expect(oneOfEach(DateTime.utc(2026, 8, 25, 12)), hasLength(6),
+      final sample = DateTime.utc(2026, 8, 25, 12);
+      expect(oneOfEach(sample), hasLength(6),
           reason: 'one per subtype of the sealed StudyGoEvent hierarchy');
+      expect(oneOfEachPopulated(sample), hasLength(6),
+          reason: 'and the populated shape covers the same six');
+
+      // The populated list is worth nothing if it stops being populated.
+      // Named one by one, because these are exactly the fields the sparse
+      // list leaves null and therefore the ones this test exists to reach.
+      final attempt = oneOfEachPopulated(sample).whereType<ExerciseAttempt>().single;
+      expect(attempt.chapterId, isNotNull);
+      expect(attempt.chapterTitle, isNotNull);
+      expect(attempt.targetGrade, isNotNull);
+      final answered = oneOfEachPopulated(sample).whereType<QuestionOutcome>().single;
+      expect(answered.questionBody, isNotNull);
+      expect(answered.options, isNotEmpty);
+      expect(oneOfEachPopulated(sample).whereType<TopicSnapshot>().single.bookName,
+          isNotNull);
+      expect(
+          oneOfEachPopulated(sample).whereType<ProfileSnapshot>().single.formattedGrade,
+          isNotNull);
 
       final id = await record(Endpoints.userData, '{}');
       // The expectation is built from the value the parser was handed, not
@@ -474,13 +588,14 @@ void main() {
         db,
         parserFor: (_) => fake((_, at) {
           handed = at;
-          return ParseResult(events: oneOfEach(at));
+          return ParseResult(events: everyShape(at));
         }),
       );
       await service.parseNew();
 
-      expect(await events.allEvents(), oneOfEach(handed),
-          reason: 'value equality, so this compares every field of every type');
+      expect(await events.allEvents(), everyShape(handed),
+          reason: 'value equality over both shapes, so this compares every '
+              'field of every type with something in it');
       expect(handed.toUtc(), fetchedAt);
       expect(handed.isUtc, isFalse);
       final rows = await db.select(db.parsedEvents).get();
