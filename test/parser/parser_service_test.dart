@@ -377,6 +377,52 @@ void main() {
               'Then set `expected` in this test to:\n  $actual\n');
     });
 
+    // The sibling of the test above, for the other half of the contract.
+    //
+    // That one watches `parsers.dart` and `events.dart` — what a parser
+    // *produces*. This one watches what gets *stored*, which is a separate
+    // decision living in a separate file, and it was not watched at all.
+    //
+    // It matters because `parseNew()` skips a snapshot that already has a row
+    // at the current version. A codec that changes the payload shape without
+    // a bump leaves every existing row in the old shape, readable only for as
+    // long as `decode` keeps a branch for it — which is how the v3 `givenAnswer`
+    // string still needs special handling today.
+    //
+    // The concrete case is already written down: `allEvents`' doc proposes
+    // moving `questionBody` and `options` out of the payload when the store
+    // gets large. That is a change to this file and to no other, and without
+    // this test nothing would ask whether it needs a version.
+    test('is reconsidered whenever the stored shape changes', () {
+      const expected = '9489867741f0a0a60cf1467100cd3df0eec1ba981988095ba8ca88416fd7b6a4';
+
+      // Only the codec, not the whole file. `parser_service.dart` also holds
+      // `ParsedEventStore` and a good deal of prose; firing on a doc edit
+      // there would teach the reader to paste the new hash without reading
+      // it, which is the one failure mode this kind of test has.
+      final text = File('lib/parser/parser_service.dart').readAsStringSync();
+      final start = text.indexOf('abstract final class EventCodec');
+      final end = text.indexOf('class _Totals');
+      expect(start, greaterThanOrEqualTo(0), reason: 'EventCodec was renamed');
+      expect(end, greaterThan(start), reason: '_Totals moved above the codec');
+
+      // `_EventType` sits between them and is included deliberately: its
+      // names are the `type` column's values, so renaming one makes every
+      // stored row of that type unreadable.
+      final source = text.substring(start, end);
+      expect(source, contains('questionBody'),
+          reason: 'the extraction missed the codec body, so this hash would '
+              'be of the wrong text');
+
+      final actual = crypto.sha256.convert(utf8.encode(source)).toString();
+      expect(actual, expected,
+          reason: '\n\nEventCodec or _EventType changed.\n'
+              'If the change alters what a stored payload looks like, bump '
+              'ParserVersion.current (currently ${ParserVersion.current}) so '
+              'the next parseNew() rewrites the rows in the new shape.\n'
+              'Then set `expected` in this test to:\n  $actual\n');
+    });
+
     test('is a positive integer, because zero reads as "unset"', () {
       expect(ParserVersion.current, greaterThan(0));
     });
