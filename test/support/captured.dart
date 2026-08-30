@@ -1,0 +1,56 @@
+/// The one attempt StudyGo really served, as named values.
+///
+/// Five test files build `ExerciseAttempt`s, and each says its defaults come
+/// from the captured fixture. For the counts that was never quite true and
+/// was never meant to be — 10 questions with 5 right is chosen so a reader
+/// can check "50%" by eye, where the real capture is 2 of 3 reported as 66.
+/// That is a good reason to differ.
+///
+/// The *identity* fields had no such reason and had drifted anyway: three of
+/// the five defaulted to `'De afstand van een punt tot een lijn'`, dropping
+/// the `(MW)` the capture actually carries. Nothing failed. The screens under
+/// test rendered, and asserted, a title StudyGo has never sent.
+///
+/// So the identity of the captured attempt lives here once, and
+/// `captured_test.dart` parses `test/fixtures/exercise_results.json` and
+/// proves these values are that file's. A fixture re-capture that changes a
+/// title now fails one test with a name that says so, instead of leaving five
+/// builders quietly describing something that no longer exists.
+///
+/// What is deliberately *not* here: `questionsTotal`, `correctCount`,
+/// `elapsedSeconds` and `observedAt`. Every file picks those to suit the
+/// arithmetic it is checking, they conflict on every axis, and pretending one
+/// set fits all four would only move the lie.
+library;
+
+/// The exercise the capture is of. Its id comes from `topic_detail.json`,
+/// which is where the app learns it before fetching the results.
+const int capturedExerciseId = 409016402;
+
+const int capturedTopicId = 1620;
+
+/// Note the `(MW)` — "Moderne wiskunde", the textbook. This is the suffix
+/// three builders had lost.
+const String capturedTopicTitle = 'De afstand van een punt tot een lijn (MW)';
+
+const int capturedChapterId = 162;
+const String capturedChapterTitle = 'Geodriehoek en passer';
+const int capturedSubjectId = 28;
+const String capturedSubjectName = 'Wiskunde';
+
+/// StudyGo's own numbers for this attempt, kept apart from the identity above
+/// because a test that wants round arithmetic should override them openly
+/// rather than inherit them by accident.
+const int capturedElapsedSeconds = 248;
+const int capturedQuestionsTotal = 3;
+const int capturedCorrectCount = 2;
+const int capturedIncorrectCount = 1;
+
+/// 2 of 3 reported as 66, not 67: StudyGo truncates rather than rounds.
+const int capturedPercentage = 66;
+
+const String capturedLocalizedGrade = '7';
+
+/// `DateTime` has no const constructor, so this is a function rather than the
+/// constant it would otherwise be.
+DateTime capturedFinishedAt() => DateTime.utc(2026, 8, 23, 15, 59, 20);

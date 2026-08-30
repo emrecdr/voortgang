@@ -11,22 +11,28 @@ import 'package:studygo_tracker/parser/events.dart';
 // be asserting against a fake that nobody checks. Importing a test library
 // does not run its `main`; only `EuropeAmsterdam` crosses over.
 import 'time_buckets_test.dart' show EuropeAmsterdam;
+import '../support/captured.dart';
 
 /// An attempt with plausible defaults, so each test states only the fields it
 /// is actually about.
 ///
-/// Defaults are taken from the captured fixture (topic 1620, chapter 162,
-/// subject 28 "Wiskunde") so that a test reading `attempt(finishedAt: ...)`
-/// describes something StudyGo really served.
+/// The identity — topic, chapter, subject, title — comes from
+/// `support/captured.dart`, whose values are asserted against
+/// `exercise_results.json`, so a test reading `attempt(finishedAt: ...)`
+/// names something StudyGo really served.
+///
+/// The counts are chosen, not captured: 10 questions with 5 right makes
+/// "50%" checkable by eye, where the capture is 2 of 3 reported as 66. The
+/// truncation that 66 shows is asserted separately, below.
 ExerciseAttempt attempt({
   required DateTime finishedAt,
   int exerciseId = 1,
-  int topicId = 1620,
-  String topicTitle = 'De afstand van een punt tot een lijn (MW)',
-  int? chapterId = 162,
-  String? chapterTitle = 'Geodriehoek en passer',
-  int subjectId = 28,
-  String subjectName = 'Wiskunde',
+  int topicId = capturedTopicId,
+  String topicTitle = capturedTopicTitle,
+  int? chapterId = capturedChapterId,
+  String? chapterTitle = capturedChapterTitle,
+  int subjectId = capturedSubjectId,
+  String subjectName = capturedSubjectName,
   int elapsedSeconds = 60,
   int questionsTotal = 10,
   int correctCount = 5,
@@ -137,10 +143,10 @@ void main() {
       final events = <StudyGoEvent>[
         profile(observedAt: observedToday),
         PracticeSuggestion(
-          topicId: 1620,
-          title: 'De afstand van een punt tot een lijn (MW)',
-          subjectId: 28,
-          subjectName: 'Wiskunde',
+          topicId: capturedTopicId,
+          title: capturedTopicTitle,
+          subjectId: capturedSubjectId,
+          subjectName: capturedSubjectName,
           estimateMinutes: 10,
           remainingMinutes: 10,
           observedAt: observedToday,
@@ -422,8 +428,8 @@ void main() {
         attempt(
           finishedAt: DateTime.utc(2026, 8, 25, 9),
           exerciseId: 1,
-          subjectName: 'Wiskunde',
-          topicTitle: 'De afstand van een punt tot een lijn (MW)',
+          subjectName: capturedSubjectName,
+          topicTitle: capturedTopicTitle,
         ),
       ];
       expect(utc.accuracyBySubject(renamed).single.subjectName, 'Wiskunde B');
@@ -436,9 +442,9 @@ void main() {
       attempt(
         finishedAt: DateTime.utc(2026, 8, 25, 9),
         exerciseId: 1,
-        subjectId: 28,
-        subjectName: 'Wiskunde',
-        topicId: 1620,
+        subjectId: capturedSubjectId,
+        subjectName: capturedSubjectName,
+        topicId: capturedTopicId,
         questionsTotal: 3,
         correctCount: 2,
       ),
@@ -508,7 +514,7 @@ void main() {
       attempt(
         finishedAt: DateTime.utc(2026, 8, 30, 12),
         exerciseId: 3,
-        topicId: 1620,
+        topicId: capturedTopicId,
         elapsedSeconds: 120,
         questionsTotal: 5,
         correctCount: 5,

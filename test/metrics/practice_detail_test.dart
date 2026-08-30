@@ -5,23 +5,29 @@ import 'package:studygo_tracker/metrics/time_buckets.dart';
 import 'package:studygo_tracker/parser/events.dart';
 
 import 'time_buckets_test.dart' show EuropeAmsterdam;
+import '../support/captured.dart';
 
 /// The drill-down: what was actually done, rather than what it adds up to.
 void main() {
   const engine = MetricsEngine(TimeBuckets(EuropeAmsterdam()));
 
   /// An attempt with plausible defaults, so each test states only what it is
-  /// about. Defaults are the captured fixture's — topic 1620, chapter 162,
-  /// subject 28 "Wiskunde".
+  /// about.
+  ///
+  /// The identity — topic, chapter, subject, title — is the captured
+  /// fixture's, by way of `support/captured.dart`, which is asserted against
+  /// `exercise_results.json`. The counts are not: 10 questions with 5 right
+  /// is chosen so a reader can check "50%" without arithmetic, where the real
+  /// capture is 2 of 3. Overriding a count is the normal case here.
   ExerciseAttempt attempt({
     required DateTime finishedAt,
     int exerciseId = 1,
-    int topicId = 1620,
-    String topicTitle = 'De afstand van een punt tot een lijn',
-    int? chapterId = 162,
-    String? chapterTitle = 'Geodriehoek en passer',
-    int subjectId = 28,
-    String subjectName = 'Wiskunde',
+    int topicId = capturedTopicId,
+    String topicTitle = capturedTopicTitle,
+    int? chapterId = capturedChapterId,
+    String? chapterTitle = capturedChapterTitle,
+    int subjectId = capturedSubjectId,
+    String subjectName = capturedSubjectName,
     int elapsedSeconds = 60,
     int questionsTotal = 10,
     int correctCount = 5,
@@ -70,9 +76,9 @@ void main() {
 
       expect(sessions, hasLength(1));
       expect(sessions.single.exerciseCount, 2);
-      expect(sessions.single.topicTitle, 'De afstand van een punt tot een lijn');
+      expect(sessions.single.topicTitle, capturedTopicTitle);
       expect(sessions.single.subjectName, 'Wiskunde');
-      expect(sessions.single.chapterTitle, 'Geodriehoek en passer');
+      expect(sessions.single.chapterTitle, capturedChapterTitle);
     });
 
     test('different topics are different sessions', () {
@@ -91,7 +97,7 @@ void main() {
 
       expect(sessions, hasLength(2));
       expect(sessions.map((s) => s.topicTitle),
-          containsAll(['De afstand van een punt tot een lijn', 'Persoonsvorm']));
+          containsAll([capturedTopicTitle, 'Persoonsvorm']));
     });
 
     test('topics come back most recently practised first', () {

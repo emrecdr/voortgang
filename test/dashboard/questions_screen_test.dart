@@ -8,6 +8,7 @@ import 'package:studygo_tracker/parser/events.dart';
 
 import '../metrics/time_buckets_test.dart' show EuropeAmsterdam;
 import '../support/screen_text.dart';
+import '../support/captured.dart';
 
 /// The third screen down: which questions, and how each went.
 void main() {
@@ -22,12 +23,12 @@ void main() {
   }) =>
       ExerciseAttempt(
         exerciseId: exerciseId,
-        topicId: 1620,
-        topicTitle: 'De afstand van een punt tot een lijn',
-        chapterId: 162,
-        chapterTitle: 'Geodriehoek en passer',
-        subjectId: 28,
-        subjectName: 'Wiskunde',
+        topicId: capturedTopicId,
+        topicTitle: capturedTopicTitle,
+        chapterId: capturedChapterId,
+        chapterTitle: capturedChapterTitle,
+        subjectId: capturedSubjectId,
+        subjectName: capturedSubjectName,
         finishedAt: finishedAt,
         elapsedSeconds: 240,
         questionsTotal: questionsTotal,

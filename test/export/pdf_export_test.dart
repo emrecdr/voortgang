@@ -12,6 +12,7 @@ import 'package:studygo_tracker/metrics/time_buckets.dart';
 import 'package:studygo_tracker/metrics/trend_types.dart';
 import 'package:studygo_tracker/parser/events.dart';
 import 'package:studygo_tracker/parser/parsers.dart';
+import '../support/captured.dart';
 
 /// What can honestly be asserted about a PDF, and how.
 ///
@@ -108,7 +109,7 @@ void main() {
       // is on the page.
       expect(
         drawnText(bytes),
-        contains('De afstand van een punt tot een lijn (MW)'),
+        contains(capturedTopicTitle),
       );
     });
 
@@ -121,12 +122,12 @@ void main() {
       // cannot know it was cut down from four hours.
       final abandoned = ExerciseAttempt(
         exerciseId: 1,
-        topicId: 1620,
-        topicTitle: 'De afstand van een punt tot een lijn (MW)',
-        chapterId: 162,
-        chapterTitle: 'Geodriehoek en passer',
-        subjectId: 28,
-        subjectName: 'Wiskunde',
+        topicId: capturedTopicId,
+        topicTitle: capturedTopicTitle,
+        chapterId: capturedChapterId,
+        chapterTitle: capturedChapterTitle,
+        subjectId: capturedSubjectId,
+        subjectName: capturedSubjectName,
         finishedAt: DateTime.utc(2026, 8, 23, 15),
         elapsedSeconds: 30000,
         questionsTotal: 10,
@@ -330,12 +331,12 @@ void main() {
     List<StudyGoEvent> attemptScoring(int correct, int wrong) => [
       ExerciseAttempt(
         exerciseId: 1,
-        topicId: 1620,
+        topicId: capturedTopicId,
         topicTitle: 'Aanzichten',
-        chapterId: 162,
-        chapterTitle: 'Geodriehoek en passer',
+        chapterId: capturedChapterId,
+        chapterTitle: capturedChapterTitle,
         subjectId: 3,
-        subjectName: 'Wiskunde',
+        subjectName: capturedSubjectName,
         finishedAt: DateTime.utc(2026, 8, 23, 15, 59, 20),
         elapsedSeconds: 900,
         questionsTotal: correct + wrong,
@@ -418,10 +419,10 @@ void main() {
             exerciseId: 100 + i,
             topicId: 200 + i,
             topicTitle: 'Onderwerp ${i + 1}',
-            chapterId: 162,
-            chapterTitle: 'Geodriehoek en passer',
+            chapterId: capturedChapterId,
+            chapterTitle: capturedChapterTitle,
             subjectId: 3,
-            subjectName: 'Wiskunde',
+            subjectName: capturedSubjectName,
             finishedAt: DateTime.utc(2026, 8, 23, 10 + i),
             elapsedSeconds: 300,
             questionsTotal: 4,
@@ -483,12 +484,12 @@ void main() {
       return [
         ExerciseAttempt(
           exerciseId: 409016402,
-          topicId: 1620,
+          topicId: capturedTopicId,
           topicTitle: 'Aanzichten',
-          chapterId: 162,
-          chapterTitle: 'Geodriehoek en passer',
+          chapterId: capturedChapterId,
+          chapterTitle: capturedChapterTitle,
           subjectId: 3,
-          subjectName: 'Wiskunde',
+          subjectName: capturedSubjectName,
           finishedAt: DateTime.utc(2026, 8, 23, 15, 59, 20),
           elapsedSeconds: 248,
           questionsTotal: 3,

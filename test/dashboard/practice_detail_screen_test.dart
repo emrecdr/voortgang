@@ -15,6 +15,7 @@ import 'package:studygo_tracker/parser/events.dart';
 
 import '../metrics/time_buckets_test.dart' show EuropeAmsterdam;
 import '../support/screen_text.dart';
+import '../support/captured.dart';
 
 /// The drill-down screen.
 ///
@@ -28,10 +29,10 @@ void main() {
   ExerciseAttempt attempt({
     required DateTime finishedAt,
     int exerciseId = 1,
-    int topicId = 1620,
-    String topicTitle = 'De afstand van een punt tot een lijn',
-    String? chapterTitle = 'Geodriehoek en passer',
-    String subjectName = 'Wiskunde',
+    int topicId = capturedTopicId,
+    String topicTitle = capturedTopicTitle,
+    String? chapterTitle = capturedChapterTitle,
+    String subjectName = capturedSubjectName,
     int elapsedSeconds = 240,
     int questionsTotal = 10,
     int correctCount = 8,
@@ -45,7 +46,7 @@ void main() {
         topicTitle: topicTitle,
         chapterId: chapterTitle == null ? null : 162,
         chapterTitle: chapterTitle,
-        subjectId: 28,
+        subjectId: capturedSubjectId,
         subjectName: subjectName,
         finishedAt: finishedAt,
         elapsedSeconds: elapsedSeconds,
@@ -91,7 +92,7 @@ void main() {
           elapsedSeconds: 120),
     ]);
 
-    expect(find.text('De afstand van een punt tot een lijn'), findsOneWidget);
+    expect(find.text(capturedTopicTitle), findsOneWidget);
     expect(find.text('Wiskunde › Geodriehoek en passer'), findsOneWidget);
     // Twice: once in the overview at the top and once on the topic itself.
     // With a single topic those are the same numbers, which is the point —
@@ -268,7 +269,7 @@ void main() {
       expect(find.byType(QuestionsScreen), findsOneWidget);
       // Titled the same as the screen it was opened from, so two screens
       // cannot name one topic two ways.
-      expect(find.text('De afstand van een punt tot een lijn'), findsWidgets);
+      expect(find.text(capturedTopicTitle), findsWidgets);
     });
 
     testWidgets('the count is inert when there is nothing behind it',

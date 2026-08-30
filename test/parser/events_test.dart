@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studygo_tracker/parser/events.dart';
+import '../support/captured.dart';
 
 /// Values are the real ones from `test/fixtures/`, so these tests double as a
 /// readable statement of what StudyGo actually returned on 2026-08-25. When a
@@ -25,13 +26,13 @@ DateTime? _optDate(Object? given, DateTime? fallback) =>
     identical(given, _unset) ? fallback : given as DateTime?;
 
 ExerciseAttempt attempt({
-  int exerciseId = 409016402,
-  int topicId = 1620,
-  String topicTitle = 'De afstand van een punt tot een lijn (MW)',
+  int exerciseId = capturedExerciseId,
+  int topicId = capturedTopicId,
+  String topicTitle = capturedTopicTitle,
   Object? chapterId = _unset,
   Object? chapterTitle = _unset,
-  int subjectId = 28,
-  String subjectName = 'Wiskunde',
+  int subjectId = capturedSubjectId,
+  String subjectName = capturedSubjectName,
   DateTime? finishedAt,
   int elapsedSeconds = 248,
   int questionsTotal = 3,
@@ -47,7 +48,7 @@ ExerciseAttempt attempt({
       topicId: topicId,
       topicTitle: topicTitle,
       chapterId: _optInt(chapterId, 162),
-      chapterTitle: _optString(chapterTitle, 'Geodriehoek en passer'),
+      chapterTitle: _optString(chapterTitle, capturedChapterTitle),
       subjectId: subjectId,
       subjectName: subjectName,
       finishedAt: finishedAt ?? _finishedAt,
@@ -62,7 +63,7 @@ ExerciseAttempt attempt({
     );
 
 QuestionOutcome outcome({
-  int exerciseId = 409016402,
+  int exerciseId = capturedExerciseId,
   int questionId = 446784,
   String questionType = 'Question::OpenQuestionMultipleAnswers',
   String title = 'Bereken de afstand ',
@@ -88,10 +89,10 @@ QuestionOutcome outcome({
     );
 
 TopicSnapshot topic({
-  int topicId = 1620,
-  String title = 'De afstand van een punt tot een lijn (MW)',
-  int subjectId = 28,
-  String subjectName = 'Wiskunde',
+  int topicId = capturedTopicId,
+  String title = capturedTopicTitle,
+  int subjectId = capturedSubjectId,
+  String subjectName = capturedSubjectName,
   Object? bookName = _unset,
   Object? chapterId = _unset,
   Object? chapterTitle = _unset,
@@ -157,8 +158,8 @@ PlannedLesson lesson({
 PracticeSuggestion suggestion({
   int topicId = 1737,
   String title = 'Product, quotiënt, som en verschil',
-  int subjectId = 28,
-  String subjectName = 'Wiskunde',
+  int subjectId = capturedSubjectId,
+  String subjectName = capturedSubjectName,
   Object? estimateMinutes = _unset,
   Object? remainingMinutes = _unset,
   DateTime? observedAt,
@@ -364,7 +365,7 @@ void main() {
         'bookName -> null': topic(bookName: null),
         'chapterId': topic(chapterId: 162),
         'chapterId -> null': topic(chapterId: null),
-        'chapterTitle': topic(chapterTitle: 'Geodriehoek en passer'),
+        'chapterTitle': topic(chapterTitle: capturedChapterTitle),
         'chapterTitle -> null': topic(chapterTitle: null),
         'lastPracticedAt': topic(lastPracticedAt: DateTime.utc(2026, 8, 23)),
         'lastPracticedAt -> null': topic(lastPracticedAt: null),

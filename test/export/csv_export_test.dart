@@ -8,6 +8,7 @@ import 'package:studygo_tracker/metrics/metrics.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
 import 'package:studygo_tracker/parser/events.dart';
 import 'package:studygo_tracker/parser/parsers.dart';
+import '../support/captured.dart';
 
 /// A CSV file is only correct if something else can read it back.
 ///
@@ -388,8 +389,8 @@ void main() {
       expect(_cell(rows, 'date'), '2026-08-23');
       expect(_cell(rows, 'subject'), 'Wiskunde');
       expect(_cell(rows, 'book'), 'Moderne wiskunde');
-      expect(_cell(rows, 'chapter'), 'Geodriehoek en passer');
-      expect(_cell(rows, 'topic'), 'De afstand van een punt tot een lijn (MW)');
+      expect(_cell(rows, 'chapter'), capturedChapterTitle);
+      expect(_cell(rows, 'topic'), capturedTopicTitle);
       expect(_cell(rows, 'questions_attempted'), '3');
       expect(_cell(rows, 'questions_correct'), '2');
       expect(_cell(rows, 'questions_incorrect'), '1');
@@ -592,11 +593,11 @@ void main() {
       expect(rows, hasLength(2));
       expect(_cell(rows, 'date'), '2026-08-23');
       expect(_cell(rows, 'subject'), 'Wiskunde');
-      expect(_cell(rows, 'topic'), 'De afstand van een punt tot een lijn (MW)');
+      expect(_cell(rows, 'topic'), capturedTopicTitle);
       // Chapter 162 from the attempt's own edition (12e), beside the book from
       // the topic snapshot's edition (13e). Both true, and the reason the book
       // column's doc comment says what it says.
-      expect(_cell(rows, 'chapter'), 'Geodriehoek en passer');
+      expect(_cell(rows, 'chapter'), capturedChapterTitle);
       expect(_cell(rows, 'book'), 'Moderne wiskunde');
       expect(_cell(rows, 'questions_attempted'), '3');
       expect(_cell(rows, 'questions_correct'), '2');
@@ -637,7 +638,7 @@ void main() {
       // the period table has no titles in it at all, so its anchor is the
       // attempt's own measured 248 seconds.
       for (final (text, anchor) in [
-        (attemptText, 'De afstand van een punt tot een lijn (MW)'),
+        (attemptText, capturedTopicTitle),
         (periodText, ',248,'),
       ]) {
         final rows = _parseCsv(text, delimiter: ',');
@@ -712,13 +713,13 @@ void main() {
 // ---------------------------------------------------------------------------
 
 ExerciseAttempt _attempt({
-  int exerciseId = 409016402,
-  int topicId = 1620,
-  String topicTitle = 'De afstand van een punt tot een lijn (MW)',
-  int? chapterId = 162,
-  String? chapterTitle = 'Geodriehoek en passer',
-  int subjectId = 28,
-  String subjectName = 'Wiskunde',
+  int exerciseId = capturedExerciseId,
+  int topicId = capturedTopicId,
+  String topicTitle = capturedTopicTitle,
+  int? chapterId = capturedChapterId,
+  String? chapterTitle = capturedChapterTitle,
+  int subjectId = capturedSubjectId,
+  String subjectName = capturedSubjectName,
   DateTime? finishedAt,
   int elapsedSeconds = 248,
   int questionsTotal = 3,
@@ -748,14 +749,14 @@ ExerciseAttempt _attempt({
 );
 
 TopicSnapshot _topicSnapshot({
-  int topicId = 1620,
+  int topicId = capturedTopicId,
   String? bookName = 'Moderne wiskunde',
   DateTime? observedAt,
 }) => TopicSnapshot(
   topicId: topicId,
-  title: 'De afstand van een punt tot een lijn (MW)',
-  subjectId: 28,
-  subjectName: 'Wiskunde',
+  title: capturedTopicTitle,
+  subjectId: capturedSubjectId,
+  subjectName: capturedSubjectName,
   bookName: bookName,
   chapterId: 17881,
   chapterTitle: 'Lijnen en cirkels',
@@ -767,7 +768,7 @@ TopicSnapshot _topicSnapshot({
 );
 
 QuestionOutcome _outcome({
-  int exerciseId = 409016402,
+  int exerciseId = capturedExerciseId,
   int questionId = 446784,
   String? givenAnswer,
   String? expectedAnswer,

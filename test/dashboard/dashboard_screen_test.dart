@@ -5,6 +5,7 @@ import 'package:studygo_tracker/dashboard/dashboard_screen.dart';
 import 'package:studygo_tracker/parser/events.dart';
 import 'package:studygo_tracker/parser/parser_service.dart';
 import 'package:studygo_tracker/store/database.dart';
+import '../support/captured.dart';
 
 /// The assembly, not the panels.
 ///
@@ -22,12 +23,12 @@ Future<AppDatabase> databaseWithOneAttempt(DateTime observedAt) async {
   final database = AppDatabase(NativeDatabase.memory());
   final attempt = ExerciseAttempt(
     exerciseId: 1,
-    topicId: 1620,
-    topicTitle: 'De afstand van een punt tot een lijn (MW)',
-    chapterId: 162,
-    chapterTitle: 'Geodriehoek en passer',
-    subjectId: 28,
-    subjectName: 'Wiskunde',
+    topicId: capturedTopicId,
+    topicTitle: capturedTopicTitle,
+    chapterId: capturedChapterId,
+    chapterTitle: capturedChapterTitle,
+    subjectId: capturedSubjectId,
+    subjectName: capturedSubjectName,
     finishedAt: observedAt,
     elapsedSeconds: 60,
     questionsTotal: 10,

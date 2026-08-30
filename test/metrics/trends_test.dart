@@ -11,6 +11,7 @@ import 'package:studygo_tracker/parser/events.dart';
 // library does not run its `main`.
 import 'metrics_test.dart' show attempt;
 import 'time_buckets_test.dart' show EuropeAmsterdam;
+import '../support/captured.dart';
 
 /// One answered question, joined to its attempt by [exerciseId].
 ///
@@ -59,7 +60,7 @@ List<QuestionOutcome> answers({
 TopicSnapshot topicSnapshot({
   required int topicId,
   bool isDifficult = false,
-  String title = 'De afstand van een punt tot een lijn (MW)',
+  String title = capturedTopicTitle,
   int subjectId = 28,
   String subjectName = 'Wiskunde',
   DateTime? observedAt,
@@ -131,7 +132,7 @@ List<ExerciseAttempt> burst({
   required int count,
   int questionsTotal = 10,
   int correctCount = 5,
-  int topicId = 1620,
+  int topicId = capturedTopicId,
   int subjectId = 28,
   String subjectName = 'Wiskunde',
   int firstExerciseId = 1,
@@ -495,8 +496,8 @@ void main() {
           count: 2,
           questionsTotal: 5,
           firstExerciseId: 1,
-          subjectId: 28,
-          subjectName: 'Wiskunde',
+          subjectId: capturedSubjectId,
+          subjectName: capturedSubjectName,
         ),
         ...burst(
           finishedAt: DateTime.utc(2026, 8, 21, 12),
@@ -1015,7 +1016,7 @@ void main() {
     test('a suggested topic with no attempt is a gap', () {
       final events = <StudyGoEvent>[
         suggestion(topicId: 2125, title: 'Samenleven (Nectar)'),
-        suggestion(topicId: 1620, title: 'Geodriehoek'),
+        suggestion(topicId: capturedTopicId, title: 'Geodriehoek'),
         attempt(finishedAt: DateTime.utc(2026, 8, 23, 15), topicId: 1620),
       ];
       final rows = amsterdam.notStartedTopics(events, reference);
