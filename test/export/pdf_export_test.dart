@@ -13,6 +13,7 @@ import 'package:studygo_tracker/metrics/trend_types.dart';
 import 'package:studygo_tracker/parser/events.dart';
 import 'package:studygo_tracker/parser/parsers.dart';
 import '../support/captured.dart';
+import '../support/win_ansi.dart';
 
 /// What can honestly be asserted about a PDF, and how.
 ///
@@ -659,7 +660,12 @@ void main() {
       // The ligature and the dash survive at their WinAnsi code points, which
       // are 0x9C and 0x97; only the character the encoding cannot hold is
       // replaced, and it is replaced visibly rather than dropped.
-      expect(drawn, contains('Le cur  vocabulaire ?'));
+      // This used to assert the mangled form -- the ligature and the dash
+      // as raw 0x9C and 0x97, because the reader decoded WinAnsi's high
+      // block as Latin-1 and got control characters. That assertion could
+      // not fail: it matched whether the encoder had mapped those two or
+      // deleted them, which is the one thing it existed to tell apart.
+      expect(drawn, contains('Le cœur — vocabulaire ?'));
     });
   });
 }
@@ -678,7 +684,7 @@ void main() {
 String drawnText(Uint8List bytes) {
   final words = <String>[];
   for (final payload in _streamPayloads(bytes)) {
-    words.addAll(_literalStrings(latin1.decode(_inflate(payload))));
+    words.addAll(_literalStrings(fromWinAnsi(latin1.decode(_inflate(payload)))));
   }
   return words.join(' ');
 }

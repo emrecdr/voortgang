@@ -113,7 +113,47 @@ A silent "Exported ✓" that leaves no findable file is worse than an error. Sho
 
 **Verification:**
 - [x] `flutter analyze` clean, 606 tests green, both platforms build
-- [ ] **Manual verification outstanding** — export both formats and open both files
+- [x] **Both formats exported from the real store and read back — 2026-08-30**
+
+  CSV: 128 attempt rows plus header in both dialects, 3 period rows plus
+  header. The `accuracy_delta` cell is empty on the day row and populated on
+  the week and month, which is the documented behaviour for a previous period
+  with no accuracy to compare against — the edge case the tests construct,
+  occurring on its own in real data. The `grade` column carries StudyGo's
+  localized `"8,2"` under the RFC dialect while `accuracy` uses a dot; that is
+  deliberate and tested (`csv_export_test:103`) — the grade is StudyGo's own
+  string, and reformatting it would invent precision.
+
+  PDF: 6 pages, valid, three reports at two pages each once real data fills
+  the weak-spot and lesson lists. Read back, the prose is correct throughout,
+  including the in-progress disclaimer and the streak reconciliation.
+
+  **The privacy boundary was verified against real data for the first time**:
+  200 question outcomes checked, and not one answer he typed appears anywhere
+  in the document. Until now that had only been asserted against fixtures.
+
+  One defect found, in the *reading* rather than the writing — see the note
+  below.
+
+**The reader could not see what the writer wrote.** Verifying the export
+turned up a defect in the test helper rather than in the export. A rendered
+PDF's content streams are WinAnsi bytes, and `drawnText` decoded them as
+Latin-1 — right for every byte except the 0x80-0x9F block, which is exactly
+where the typographic characters live: the curly quotes, the ellipsis, the
+euro sign, the oe ligature, the en and em dashes.
+
+Reading a real report back, "24–30 August 2026" came out as "2430 August
+2026" and every em dash vanished, which looked like a rendering bug and was
+not: the bytes are there, 9 en dashes and 6 em dashes, exactly two per report
+across three reports.
+
+The consequence was in the test suite. `pdf_export_test` had an assertion for
+this very behaviour — a title with an oe ligature and an em dash — written
+against the mangled result. **It matched whether the encoder mapped those
+characters or deleted them**, which is the one thing it existed to tell
+apart. The encoder's high-block table is now public and the reader inverts
+it, so the two directions cannot drift; the assertion reads the real string;
+and removing the em dash from the table now fails it, which was checked.
 
 **The sandbox asymmetry, resolved.** `DebugProfile.entitlements` has
 `app-sandbox` **false** (deliberately — the keychain returns -34018

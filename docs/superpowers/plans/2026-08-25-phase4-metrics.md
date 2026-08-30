@@ -233,7 +233,29 @@ Minimal — Phase 5 builds the real UI.
 
 **Verification:**
 - [x] `flutter build macos --debug` succeeds
-- [ ] **Numbers appear and are plausible — awaiting a live run**
+- [x] **Numbers appear and are plausible — verified 2026-08-30 against the real store**
+
+  981 events, 128 attempts, 684 question outcomes, spanning 2026-06-06 to
+  2026-08-29. Corpus totals: 680 questions, 508 right, **74.7%**, 40.3 hours
+  with the exercise open, across Wiskunde, Biologie and Slim leren. Reports at
+  a reference of the last attempt:
+
+  | period | attempts | questions | accuracy | minutes | capped |
+  |---|---:|---:|---:|---:|---:|
+  | day 2026-08-29 | 2 | 13 | 46.2% | 37 | 0 |
+  | week 08-24..08-30 | 4 | 20 | 55.0% | 40 | 0 |
+  | month 2026-08 | 14 | 54 | 74.1% | 82 | 0 |
+
+  Plausible and internally consistent: the month is 14 of the 128 attempts
+  because June carried the exam run and July–August are the holidays, and the
+  weekly figure sitting below the monthly matches a slow return. The streak
+  reconciliation reads correctly on real data — StudyGo counts 13 days, this
+  app can see 1, and the report says the 12 days of difference is practice
+  outside exercises rather than picking a winner.
+
+  Weak spots came to 49, which is more than a parent can act on; the reports
+  cap the list at 8 and say "Showing the 8 highest-ranked of 49", so the
+  design already anticipated it.
 
 **Provisional judgement recorded 2026-08-25.** `lib/dev/practice_day.dart`
 classifies a day as `none` / `token` / `real`. This is an opinion, not

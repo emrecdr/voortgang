@@ -804,7 +804,7 @@ String _winAnsi(String text) {
       out.writeCharCode(rune);
       continue;
     }
-    final mapped = _winAnsiHighBlock[rune];
+    final mapped = winAnsiHighBlock[rune];
     if (mapped != null) {
       out.writeCharCode(mapped);
       continue;
@@ -817,7 +817,14 @@ String _winAnsi(String text) {
 /// The whole of WinAnsi's 0x80-0x9F block, by the Unicode code point each
 /// entry stands for. Twenty-seven entries; 0x81, 0x8D, 0x8F and 0x90 are
 /// undefined in the encoding and so have none.
-const Map<int, int> _winAnsiHighBlock = {
+///
+/// Public because reading a rendered document back needs the same table in
+/// reverse, and a second copy in the test tree would be free to disagree with
+/// this one. It did, in effect, before: the reader decoded these bytes as
+/// Latin-1, where they are control characters, so an em dash came back as
+/// nothing — and the assertion written against that could not tell a dash
+/// encoded correctly from a dash deleted. See `test/support/win_ansi.dart`.
+const Map<int, int> winAnsiHighBlock = {
   0x20AC: 0x80, // euro sign
   0x201A: 0x82, // single low-9 quotation mark
   0x0192: 0x83, // latin small letter f with hook
