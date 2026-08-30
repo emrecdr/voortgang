@@ -357,7 +357,7 @@ void main() {
       }
       // Which one was given, said in words as well as marked — colour and
       // icon together still do not say which of the two marked rows it was.
-      expect(find.text('given'), findsOneWidget);
+      expect(find.text('· given'), findsOneWidget);
     });
 
     testWidgets('names the disclosure for what is behind it', (tester) async {
@@ -399,6 +399,58 @@ void main() {
       await openAll(tester);
 
       expect(find.textContaining('Sync once'), findsNothing);
+    });
+
+    testWidgets('tells a right answer taken from a right answer missed',
+        (tester) async {
+      // The two states most worth separating, and both are "correct". They
+      // rendered as the same blue tick, distinguished only by a word at the
+      // far right of the row — one mark, a saccade from the icon. Filled
+      // means chosen, outlined means not.
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(
+          questionId: 1,
+          body: '<p>Welke zijn ruimtefiguren?</p>',
+          given: 'balk',
+          expected: 'balk',
+          options: const [
+            QuestionOption(display: 'balk', isCorrect: true),
+            QuestionOption(display: 'kubus', isCorrect: true),
+            QuestionOption(display: 'vierkant', isCorrect: false),
+          ],
+        ),
+      ]);
+      await openAll(tester);
+
+      // Right and taken, right and missed, wrong and ignored — three shapes.
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
+      expect(find.byIcon(Icons.circle_outlined), findsOneWidget);
+      // The word is still there as a third encoding, beside its option.
+      expect(find.text('· given'), findsOneWidget);
+    });
+
+    testWidgets('a wrong option he chose is filled too', (tester) async {
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(
+          questionId: 1,
+          body: '<p>x</p>',
+          given: 'vierkant',
+          expected: 'balk',
+          options: const [
+            QuestionOption(display: 'balk', isCorrect: true),
+            QuestionOption(display: 'vierkant', isCorrect: false),
+          ],
+        ),
+      ]);
+      await openAll(tester);
+
+      expect(find.byIcon(Icons.cancel), findsOneWidget,
+          reason: 'wrong and chosen');
+      expect(find.byIcon(Icons.check_circle_outline), findsOneWidget,
+          reason: 'right and missed');
     });
 
     testWidgets('offers no disclosure when there is nothing behind it',

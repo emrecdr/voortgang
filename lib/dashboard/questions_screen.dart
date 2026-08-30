@@ -399,28 +399,33 @@ class _OptionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colour = option.isCorrect
-        ? theme.colorScheme.primary
-        : chosen
-            ? theme.colorScheme.error
-            : theme.colorScheme.onSurfaceVariant;
+
+    // Four states, and the two that matter most are both "correct": one he
+    // took and one he missed. Rendering them as the same blue tick and
+    // relying on a word at the far right of the row to separate them put the
+    // whole distinction in one mark, at the opposite edge from the icon.
+    //
+    // Filled means he chose it, outlined means he did not; the icon's shape
+    // still says right or wrong, and the word stays as a third encoding. A
+    // right answer he missed is now visibly hollow beside one he took.
+    final (IconData icon, Color colour) = switch ((option.isCorrect, chosen)) {
+      (true, true) => (Icons.check_circle, theme.colorScheme.primary),
+      (true, false) => (Icons.check_circle_outline, theme.colorScheme.primary),
+      (false, true) => (Icons.cancel, theme.colorScheme.error),
+      (false, false) => (
+          Icons.circle_outlined,
+          theme.colorScheme.onSurfaceVariant,
+        ),
+    };
 
     return Padding(
       padding: const EdgeInsets.only(left: Gap.inner, top: 2),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            option.isCorrect
-                ? Icons.check_circle_outline
-                : chosen
-                    ? Icons.cancel_outlined
-                    : Icons.circle_outlined,
-            size: 14,
-            color: colour,
-          ),
+          Icon(icon, size: 14, color: colour),
           const SizedBox(width: Gap.tight),
-          Expanded(
+          Flexible(
             child: HtmlText(
               option.display,
               style: theme.textTheme.bodySmall?.copyWith(
@@ -430,15 +435,14 @@ class _OptionRow extends StatelessWidget {
               ),
             ),
           ),
-          // The word, because colour and icon together still do not say
-          // which of the two marked rows was the one given. Matches the
-          // "Given answer" label below rather than inventing a second way to
-          // say the same thing.
+          // Beside the option rather than at the row's far edge, where it was
+          // a saccade away from the icon it qualifies. Matches the "Given
+          // answer" label below rather than inventing a second word for it.
           if (chosen)
             Padding(
               padding: const EdgeInsets.only(left: Gap.tight),
               child: Text(
-                'given',
+                '· given',
                 style: theme.textTheme.bodySmall?.copyWith(color: colour),
               ),
             ),

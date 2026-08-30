@@ -16,6 +16,7 @@ import 'package:studygo_tracker/dashboard/trends.dart';
 import 'package:studygo_tracker/metrics/metrics.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
 import 'package:studygo_tracker/parser/events.dart';
+import 'package:studygo_tracker/metrics/practice_detail.dart';
 import 'package:studygo_tracker/parser/parsers.dart';
 
 /// Renders the dashboard to PNGs so its layout can actually be looked at.
@@ -214,6 +215,90 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('shots/questions_open.png'),
+    );
+  });
+
+  /// A multiple-choice question, built here rather than captured.
+  ///
+  /// The one shot in this file that is not a real payload, and it says so.
+  /// `test/fixtures/README.md` keeps the captures real on purpose — their job
+  /// is to fail when StudyGo changes a response format, which a hand-written
+  /// approximation cannot do — and every question in them happens to be
+  /// open-ended with a single answer. So the four states an option row can be
+  /// in (right or wrong, crossed with given or not) had never been rendered
+  /// at all: they were asserted by widget tests and never looked at.
+  ///
+  /// This is a layer-6 rendering question rather than a payload question, so
+  /// building the input is the right trade. Nothing here claims to be what
+  /// StudyGo sends.
+  ExerciseRun multipleChoiceRun() => ExerciseRun(
+        exerciseId: 1,
+        finishedAt: DateTime.utc(2026, 8, 23, 15, 59),
+        questionsTotal: 2,
+        questionsCorrect: 0,
+        questionsIncorrect: 2,
+        timeSpent: const Duration(minutes: 4),
+        measuredTime: const Duration(minutes: 4),
+        grade: null,
+        targetGrade: null,
+        questions: const [
+          QuestionResult(
+            questionId: 1,
+            title: 'Kies de juiste antwoorden',
+            wasCorrect: false,
+            wasSkipped: false,
+            body: '<p>Welke van deze figuren zijn <em>ruimtefiguren</em>?</p>',
+            // Two ticked, one of them right: the case the parser used to join
+            // into one string and the screen could never match.
+            givenAnswers: ['balk', 'vierkant'],
+            expectedAnswer: 'balk',
+            options: [
+              QuestionChoice(display: 'balk', isCorrect: true),
+              QuestionChoice(display: 'kubus', isCorrect: true),
+              QuestionChoice(display: 'vierkant', isCorrect: false),
+              QuestionChoice(display: 'driehoek', isCorrect: false),
+            ],
+          ),
+          QuestionResult(
+            questionId: 2,
+            title: 'Kies het juiste antwoord',
+            wasCorrect: false,
+            wasSkipped: true,
+            body: '<p>Hoeveel ribben heeft een balk?</p>',
+            givenAnswers: [],
+            expectedAnswer: '12',
+            options: [
+              QuestionChoice(display: '8', isCorrect: false),
+              QuestionChoice(display: '12', isCorrect: true),
+            ],
+          ),
+        ],
+      );
+
+  testWidgets('questions, multiple choice', (tester) async {
+    tester.view.physicalSize = const Size(780, 1400);
+    tester.view.devicePixelRatio = 2.0;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light(),
+      home: QuestionsScreen(
+        title: 'Rechthoek en uitslag balk',
+        runs: [multipleChoiceRun()],
+        buckets: const TimeBuckets(FixedOffsetZone(Duration(hours: 2))),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    // Opened, because a shut disclosure shows none of what this shot is for.
+    for (final label in ['Show the question', 'Show his answer']) {
+      for (final e in find.text(label).evaluate().toList()) {
+        await tester.tap(find.byWidget(e.widget));
+        await tester.pumpAndSettle();
+      }
+    }
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('shots/questions_multiple_choice.png'),
     );
   });
 
