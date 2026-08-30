@@ -174,6 +174,18 @@ Reviewed and judged non-blocking by the final whole-branch review:
   when Phase 2 first touches the class.
 - The `fetchedAt` test name claims it verifies ordering; it never compares two
   responses. Tighten when snapshots are actually persisted and ordered in Phase 2.
-- Gradle 8.13 is below Flutter's future-required 8.14.0 (a warning today).
+- ~~Gradle 8.13 is below Flutter's future-required 8.14.0 (a warning today).
   Coupled to the AGP pin — revisit both together when `flutter_inappwebview`
-  ships a stable release with working Swift Package Manager support.
+  ships a stable release with working Swift Package Manager support.~~
+
+  **Done 2026-08-31, and the coupling was not real.** Gradle is raised to
+  8.14 and AGP stays at 8.11.1; the Android APK and the macOS app both build,
+  and Flutter's "support will soon be dropped" warning is gone. Verified as
+  an A/B — the warning is present on 8.13 and absent on 8.14, same sources,
+  same AGP.
+
+  The stated coupling should have looked odd on its face: Swift Package
+  Manager is an Apple concern and Gradle is an Android one. Like the
+  `flutter_secure_storage` pin, the reason was asserted rather than recorded,
+  and there was nothing behind it. `flutter_inappwebview` 6.1.5 is unchanged
+  and still pinned — that one is real, and separate.
