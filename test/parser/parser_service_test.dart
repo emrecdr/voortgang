@@ -431,10 +431,25 @@ void main() {
   // ------------------------------------------------------------------ codec
 
   group('event storage', () {
-    /// One of every subtype. `StudyGoEvent` is sealed, so the codec's encode
-    /// side is exhaustive by compiler; this list is the decode side's
-    /// equivalent, and the count assertion below is what makes adding a
-    /// seventh event type fail here rather than silently skip it.
+    /// One of every subtype, with every optional field null and every list
+    /// empty.
+    ///
+    /// `StudyGoEvent` is sealed, so the codec's encode side is exhaustive by
+    /// compiler; this list is the decode side's equivalent, and the count
+    /// assertion below is what makes adding a seventh event type fail here
+    /// rather than silently skip it.
+    ///
+    /// Genuinely sparse, which it was not before. Ten nullable fields carried
+    /// values here and in [oneOfEachPopulated] both — `localizedGrade`,
+    /// `lastPracticedAt`, `timeEstimateSeconds`, `scheduledLessonId`,
+    /// `startTime`, `estimateMinutes`, `remainingMinutes` among them — so
+    /// nothing ever round-tripped a null through them. The encoder is
+    /// null-safe today (`_iso` is `value?.toIso8601String()`), but a later
+    /// `?? 0` in decode, or a `!` in encode, would have passed every test.
+    ///
+    /// The pair is the point: this shape proves a null survives as a null,
+    /// [oneOfEachPopulated] proves a value survives as a value, and neither
+    /// can do the other's job.
     List<StudyGoEvent> oneOfEach(DateTime at) => [
           ExerciseAttempt(
             exerciseId: 1,
@@ -450,7 +465,7 @@ void main() {
             correctCount: 2,
             incorrectCount: 1,
             percentage: 66,
-            localizedGrade: '7',
+            localizedGrade: null,
             targetGrade: null,
             observedAt: at,
           ),
@@ -460,9 +475,11 @@ void main() {
             questionType: 'open',
             title: 'Wat is 2/4 vereenvoudigd?',
             wasCorrect: false,
-            wasSkipped: false,
-            givenAnswers: const ['twee vierde'],
-            expectedAnswer: '1/2',
+            wasSkipped: true,
+            givenAnswers: const [],
+            expectedAnswer: null,
+            questionBody: null,
+            options: const [],
             observedAt: at,
           ),
           TopicSnapshot(
@@ -471,22 +488,22 @@ void main() {
             subjectId: 3,
             subjectName: 'Wiskunde',
             bookName: null,
-            chapterId: 4,
-            chapterTitle: 'H1',
-            lastPracticedAt: DateTime.utc(2026, 8, 23, 15, 59, 20),
+            chapterId: null,
+            chapterTitle: null,
+            lastPracticedAt: null,
             isDifficult: true,
-            timeEstimateSeconds: 600,
-            exerciseIds: const [1, 2, 3],
+            timeEstimateSeconds: null,
+            exerciseIds: const [],
             observedAt: at,
           ),
           profile(12, at),
           PlannedLesson(
             lessonId: 5,
-            scheduledLessonId: 6,
+            scheduledLessonId: null,
             title: 'Bijles',
             subjectId: 3,
             subjectName: 'Wiskunde',
-            startTime: DateTime.utc(2026, 9, 1, 16),
+            startTime: null,
             isPlanned: true,
             upcomingCount: 2,
             observedAt: at,
@@ -496,8 +513,8 @@ void main() {
             title: 'Breuken',
             subjectId: 3,
             subjectName: 'Wiskunde',
-            estimateMinutes: 10,
-            remainingMinutes: 4,
+            estimateMinutes: null,
+            remainingMinutes: null,
             observedAt: at,
           ),
         ];
@@ -604,6 +621,28 @@ void main() {
           reason: 'one per subtype of the sealed StudyGoEvent hierarchy');
       expect(oneOfEachPopulated(sample), hasLength(6),
           reason: 'and the populated shape covers the same six');
+
+      // And the sparse list is worth nothing if it stops being sparse. These
+      // are the ten fields that used to carry a value in both shapes, so
+      // that no null ever reached the codec through them.
+      final bare = oneOfEach(sample);
+      final bareAttempt = bare.whereType<ExerciseAttempt>().single;
+      expect(bareAttempt.localizedGrade, isNull);
+      expect(bareAttempt.chapterId, isNull);
+      final bareOutcome = bare.whereType<QuestionOutcome>().single;
+      expect(bareOutcome.expectedAnswer, isNull);
+      expect(bareOutcome.givenAnswers, isEmpty);
+      expect(bareOutcome.options, isEmpty);
+      final bareTopic = bare.whereType<TopicSnapshot>().single;
+      expect(bareTopic.lastPracticedAt, isNull);
+      expect(bareTopic.timeEstimateSeconds, isNull);
+      expect(bareTopic.exerciseIds, isEmpty);
+      final bareLesson = bare.whereType<PlannedLesson>().single;
+      expect(bareLesson.scheduledLessonId, isNull);
+      expect(bareLesson.startTime, isNull);
+      final bareSuggestion = bare.whereType<PracticeSuggestion>().single;
+      expect(bareSuggestion.estimateMinutes, isNull);
+      expect(bareSuggestion.remainingMinutes, isNull);
 
       // The populated list is worth nothing if it stops being populated.
       // Named one by one, because these are exactly the fields the sparse

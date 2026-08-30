@@ -72,6 +72,24 @@ void main() {
     }
   });
 
+  test('the field list is not missing a declaration form', () {
+    // Everything above is built on one regex for `final X y;`. A field
+    // declared in a shape it does not match — a function type, an inferred
+    // type, `late final` — would be invisible to every assertion here, and
+    // the guard would pass while ignoring the one field somebody just added.
+    //
+    // The constructors name the same set a second way, as `this.y`
+    // parameters, and the two are required to agree. That is the same demand
+    // this file makes of the code it reads, turned back on the way it reads
+    // it: a lone reading cannot notice that it is wrong.
+    for (final entry in classes.entries) {
+      expect(entry.value.fields.toSet(), entry.value.constructed,
+          reason: '${entry.key}: the `final X y;` declarations and the '
+              'constructor disagree about which fields exist, so one of the '
+              'two readings in this test is missing something');
+    }
+  });
+
   test('every declared field appears in ==', () {
     for (final entry in classes.entries) {
       final missing = entry.value.fields
@@ -114,10 +132,23 @@ void main() {
 }
 
 class _EventClass {
-  _EventClass(this.fields, this.equality, this.hash, this.isEvent);
+  _EventClass(this.fields, this.constructed, this.equality, this.hash,
+      this.isEvent);
 
-  /// Fields declared on the class itself.
+  /// Fields declared on the class itself, as `final X y;` lines.
   final List<String> fields;
+
+  /// The same set read a second way, from the constructor: its `this.y`
+  /// parameters plus any field assigned in the initializer list.
+  ///
+  /// Both forms are needed. `TopicSnapshot.exerciseIds` takes a plain
+  /// parameter and assigns `List.unmodifiable(exerciseIds)` so the stored
+  /// list cannot be mutated through the caller's reference — a `this.y`
+  /// parameter could not do that. Reading only `this.y` reported it missing,
+  /// which is how this comment came to be written.
+  ///
+  /// An inherited field arrives as `super.y` and is deliberately not here.
+  final Set<String> constructed;
 
   /// Field names referenced inside `operator ==`.
   final Set<String> equality;
@@ -156,6 +187,14 @@ Map<String, _EventClass> _parse(String source) {
           .allMatches(body)
           .map((m) => m.group(1)!)
           .toList(),
+      {
+        for (final m in RegExp(r'this\.(\w+)').allMatches(body))
+          m.group(1)!,
+        // `}) : field = expr, other = expr;` — the initializer list.
+        for (final list in RegExp(r'\)\s*:\s*([^;]+);').allMatches(body))
+          for (final m in RegExp(r'(\w+)\s*=(?!=)').allMatches(list.group(1)!))
+            m.group(1)!,
+      },
       equality,
       _namesIn(body, 'int get hashCode') ?? const {},
       isEvent,

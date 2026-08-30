@@ -79,6 +79,39 @@ void main() {
     expect(union, contains('SELECTABLE'));
   });
 
+  testWidgets('the paths it covers only incidentally are covered on purpose',
+      (tester) async {
+    // Four ways text reaches a screen that no branch of the union names
+    // directly. All four were probed and all four are seen — but each is seen
+    // through a branch added for a different reason, so without this test one
+    // of them could be removed as redundant and take these with it.
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: Column(children: [
+          // A Tooltip's *rich* message. The Tooltip branch reads `message`,
+          // which is null here; this arrives through Semantics.
+          Tooltip(
+            richMessage: TextSpan(text: 'RICH_TOOLTIP'),
+            child: Icon(Icons.abc),
+          ),
+          // A Text whose spoken label differs from its printed words. Both
+          // must be visible: a leak into either is a leak.
+          Text('PRINTED', semanticsLabel: 'SPOKEN'),
+          // SelectableText.rich takes a span rather than a string, so
+          // `SelectableText.data` is null and only EditableText has it.
+          SelectableText.rich(TextSpan(text: 'SELECTABLE_RICH')),
+        ]),
+      ),
+    ));
+    await tester.pump();
+
+    final text = screenText(tester);
+    expect(text, contains('RICH_TOOLTIP'), reason: 'Tooltip.richMessage');
+    expect(text, contains('PRINTED'), reason: 'the printed words');
+    expect(text, contains('SPOKEN'), reason: 'the spoken label');
+    expect(text, contains('SELECTABLE_RICH'), reason: 'SelectableText.rich');
+  });
+
   testWidgets('an empty screen scrapes to nothing that looks like content',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(home: Scaffold()));
