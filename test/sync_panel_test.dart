@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:studygo_tracker/api/endpoints.dart';
 import 'package:studygo_tracker/api/studygo_client.dart';
-import 'package:studygo_tracker/main.dart';
+import 'package:studygo_tracker/dev/sync_panel.dart';
 import 'package:studygo_tracker/session/session_cookies.dart';
 import 'package:studygo_tracker/store/database.dart';
 import 'package:studygo_tracker/sync/sync_report.dart';
