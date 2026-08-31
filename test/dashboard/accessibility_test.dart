@@ -231,5 +231,37 @@ void main() {
         });
       }
     }
+
+    // Everything above runs at 420 logical pixels, which is one of the two
+    // layouts. The header splits into three columns at `wideLayoutWidth`, and
+    // three columns of prose at double text size is precisely where a row
+    // runs out of room — the case a phone-width viewport can never reach.
+    // `pump` wraps the child in 16 logical pixels of padding a side, so the
+    // header sees 32 fewer than the viewport. A window of exactly
+    // `wideLayoutWidth + 1` therefore reaches it as 809 and takes the *narrow*
+    // path — which is how the first version of this test passed while
+    // exercising the layout it was written to avoid.
+    const wideWindow = Size(wideLayoutWidth + 120, 2400);
+
+    for (final scale in [1.3, 2.0]) {
+      testWidgets('the wide header does not overflow at ${scale}x',
+          (tester) async {
+        await pump(tester, dashboard(), AppTheme.light(),
+            size: wideWindow, textScale: scale);
+
+        // Asserted in the same test rather than beside it, so a future change
+        // to the padding or the breakpoint cannot leave this quietly
+        // measuring the stacked layout again and reporting success.
+        expect(find.byType(IntrinsicHeight), findsWidgets,
+            reason: 'this window must actually take the three-column path');
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('below the breakpoint the header stacks', (tester) async {
+      await pump(tester, dashboard(), AppTheme.light(),
+          size: const Size(wideLayoutWidth - 1, 2400));
+      expect(find.byType(IntrinsicHeight), findsNothing);
+    });
   });
 }

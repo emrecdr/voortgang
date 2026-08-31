@@ -453,7 +453,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // Two columns above roughly a tablet's width. The user asked for phone
       // and laptop; a phone layout stretched across a laptop is not "works on
       // both", it is one layout with more whitespace.
-      final wide = constraints.maxWidth >= 840;
+      final wide = constraints.maxWidth >= wideLayoutWidth;
       final goal = _goal;
       // Derived once and handed to both. The strip renders whether or not an
       // aim exists, and when one does its count is taken from this same week

@@ -226,8 +226,6 @@ class DashboardHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
     // Two panels rather than three text blocks separated by rules. The rules
     // were doing the grouping a container does better: a horizontal line
     // drawn across a reading column reads as an interruption, where a filled
@@ -240,22 +238,29 @@ class DashboardHeader extends StatelessWidget {
         Card(
           child: Padding(
             padding: const EdgeInsets.all(Gap.section),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+            // Three answers to three standing questions — what happened
+            // today, how the run is going, and where the week stands — which
+            // are peers rather than a sequence.
+            //
+            // Stacked, they took roughly 730 of a 1900-pixel window's height
+            // and used about a fifth of its width, while everything below had
+            // already split into two columns. That is not a layout choice, it
+            // is the absence of one: the header simply did not know the window
+            // was wide, because the breakpoint lived as a literal inside
+            // `DashboardScreen`. It is [wideLayoutWidth] now, in one place, so
+            // the header and the body cannot disagree about what "wide" means.
+            child: LayoutBuilder(builder: (context, constraints) {
+              final blocks = [
                 _TodayStatus(report: report, freshness: freshness),
-                const SizedBox(height: Gap.section),
-                Divider(height: 1, color: theme.colorScheme.outlineVariant),
-                const SizedBox(height: Gap.section),
                 _Streaks(
                     streak: report.standing.streak,
                     reference: report.reference),
-                const SizedBox(height: Gap.section),
-                Divider(height: 1, color: theme.colorScheme.outlineVariant),
-                const SizedBox(height: Gap.section),
                 _ThisWeek(week: week, goal: goal),
-              ],
-            ),
+              ];
+              return constraints.maxWidth >= wideLayoutWidth
+                  ? _SideBySide(blocks: blocks)
+                  : _Stacked(blocks: blocks);
+            }),
           ),
         ),
         const SizedBox(height: Gap.inner),
@@ -409,6 +414,70 @@ class _Streaks extends StatelessWidget {
           style: theme.textTheme.bodyMedium?.copyWith(color: muted),
         ),
       ],
+    );
+  }
+}
+
+/// The narrow arrangement: one column, rules between.
+///
+/// A filled card already groups these three; the rules separate them inside
+/// it. Kept as a separate widget from [_SideBySide] rather than a flag,
+/// because the two differ in more than an axis — a horizontal rule has a
+/// height and a vertical one needs to know how tall its neighbours are.
+class _Stacked extends StatelessWidget {
+  const _Stacked({required this.blocks});
+
+  final List<Widget> blocks;
+
+  @override
+  Widget build(BuildContext context) {
+    final rule = Theme.of(context).colorScheme.outlineVariant;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < blocks.length; i++) ...[
+          if (i > 0) ...[
+            const SizedBox(height: Gap.section),
+            Divider(height: 1, color: rule),
+            const SizedBox(height: Gap.section),
+          ],
+          blocks[i],
+        ],
+      ],
+    );
+  }
+}
+
+/// The wide arrangement: three equal columns, rules between.
+///
+/// Equal thirds rather than sized to content. The blocks change length as the
+/// week goes on — a streak divergence note appears, a goal line grows a
+/// clause — and columns that resized with them would move the other two every
+/// time, on a screen somebody reads at a glance every morning.
+///
+/// [IntrinsicHeight] is what lets the rules run the full height of the
+/// tallest column. It is the expensive layout widget and it is affordable
+/// here for the reason it usually is not: three children, once per dashboard
+/// derivation, inside a memoised subtree.
+class _SideBySide extends StatelessWidget {
+  const _SideBySide({required this.blocks});
+
+  final List<Widget> blocks;
+
+  @override
+  Widget build(BuildContext context) {
+    final rule = Theme.of(context).colorScheme.outlineVariant;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < blocks.length; i++) ...[
+            if (i > 0)
+              VerticalDivider(width: Gap.panel * 2, thickness: 1, color: rule),
+            Expanded(child: blocks[i]),
+          ],
+        ],
+      ),
     );
   }
 }

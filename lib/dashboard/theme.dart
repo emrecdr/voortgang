@@ -122,6 +122,23 @@ abstract final class Gap {
 /// 36-pixel target with nothing to say so.
 const double minimumTapTarget = 48;
 
+/// The width at which the dashboard stops being a phone layout.
+///
+/// One definition, because there were two and they were the same number by
+/// luck rather than by agreement. `DashboardScreen._content` used a literal
+/// 840 to decide between one column and two, and the header did not know
+/// about it at all — so the header stayed a single stacked column at every
+/// width, including the one where everything below it had already split.
+///
+/// 840 is Material 3's medium/expanded boundary: below it a window is a
+/// phone or a narrow split view, above it there is room for genuinely
+/// parallel content rather than the same column with wider margins.
+///
+/// Not a [Gap] step for the same reason [minimumTapTarget] is not: it
+/// describes the device, not the rhythm, and it must not move when the
+/// spacing scale does.
+const double wideLayoutWidth = 840;
+
 /// The way into a screen with more detail on it.
 ///
 /// One definition because the app now has three of these and had two
