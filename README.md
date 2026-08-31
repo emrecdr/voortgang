@@ -120,3 +120,9 @@ It runs `tool/check.sh` before each commit, and skips itself entirely when nothi
 `tool/har_report.py` summarises a browser HAR without printing any credential — how the API was mapped in the first place. `tool/scrub_fixture.py` strips identity from a captured response before it becomes a test fixture.
 
 Design notes are in `docs/superpowers/`: the spec, and a plan per phase recording what was decided and why.
+
+## Licence
+
+MIT — see `LICENSE`. The parts most likely to be worth borrowing are the ones with no StudyGo in them: DST-correct local time bucketing, an append-only content-addressed store with a versioned parser and replay, and a metrics layer that refuses to merge two numbers it cannot reconcile.
+
+The licence covers the code and nothing else. It grants no rights over StudyGo's service or data, and running this against an account is still subject to their terms — which the section above states plainly rather than works around. The design's own commitment, in spec §3.2, is to the request volume of one family reading their own data; that is a property of how it is run, and no licence can enforce it.
