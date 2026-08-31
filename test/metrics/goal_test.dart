@@ -204,4 +204,45 @@ void main() {
       expect(goalDetail(over), contains('The week is over.'));
     });
   });
+
+  group('value equality, which the dashboard memo depends on', () {
+    // `DashboardScreen._buildView` caches on `_goal == _cachedGoal`. A
+    // `PracticeGoal` whose `==` ignored `daysPerWeek` would leave the aim
+    // frozen on screen after somebody changed it — the memo would report a
+    // hit and hand back the previous week's fraction. Coverage found this
+    // pair untested; nothing else in the suite constructs two goals and
+    // compares them.
+    test('two goals of the same size are equal and hash alike', () {
+      expect(const PracticeGoal(4), const PracticeGoal(4));
+      expect(const PracticeGoal(4).hashCode, const PracticeGoal(4).hashCode);
+    });
+
+    test('a different size is a different goal', () {
+      expect(const PracticeGoal(4), isNot(const PracticeGoal(5)));
+      expect(const PracticeGoal(4).hashCode,
+          isNot(const PracticeGoal(5).hashCode));
+    });
+
+    test('a goal is not equal to some other value that holds a 4', () {
+      // `==` has to test the type as well as the field. Without the type
+      // check this passes for anything with a matching hash.
+      expect(const PracticeGoal(4), isNot(4));
+    });
+
+    test('progress compares every field it carries', () {
+      GoalProgress p({int target = 4, int practised = 2, int elapsed = 2}) =>
+          GoalProgress(
+            goal: PracticeGoal(target),
+            week: IsoWeek.containing(CalendarDay(2026, 8, 25)),
+            daysPractised: practised,
+            daysElapsed: elapsed,
+          );
+      expect(p(), p());
+      expect(p(), isNot(p(target: 5)));
+      expect(p(), isNot(p(practised: 3)));
+      expect(p(), isNot(p(elapsed: 3)),
+          reason: 'days elapsed changes "5 days left", so it is not '
+              'incidental to the value');
+    });
+  });
 }
