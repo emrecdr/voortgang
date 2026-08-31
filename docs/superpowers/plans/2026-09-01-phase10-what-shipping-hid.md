@@ -118,10 +118,52 @@ its readers to ignore it.
 | ~~The first encrypted launch~~ | **Closed.** Observed against the real store; verified on the file |
 | **The pre-encryption backup** | **Still there, and readable without a key.** Delete it |
 | The streak gap | Unblocked and not done. Needs a signed-in session |
-| Android device verification | Never done. The APK builds and carries the cipher; nobody has watched it run — and Android is where a lost keystore entry is most plausible |
+| ~~Android device verification~~ | **Closed** on an API 35 emulator. See below |
 | Two consecutive syncs, the second cheap | Never done |
 | macOS debug-shell walkthrough | Never done against real synced data |
 | Dutch interface | Still English, mechanism still unchosen: no `intl`, no `flutter_localizations`, no ARB file |
 | School grades | Unchanged. Reopens a terms-of-service question §3.2 settled for StudyGo only |
 | A guard for facts about the outside world | **Narrowed, not closed.** Every exact pin must now say when somebody last checked and what would make checking worthwhile again, and `tool/pins.sh` prints the ages. A test cannot check the world — it has no network, and one that needed a network would fail on a train — so the form is guarded and the staleness is only ever *shown*. Claims in plan docs are still unguarded |
 | ~~A store that cannot be opened~~ | **Closed.** The failure reaches the dashboard now, as a type rather than a message. Found while looking for the encrypted launch, not while looking for defects |
+
+---
+
+## Addendum: Android, actually run
+
+An emulator was available the whole time. "Blocked on a device" was never
+true, which is worth recording as its own mistake: four AVDs were configured,
+and the item sat on a carried list for two phases because nobody ran
+`emulator -list-avds`.
+
+Verified on `Medium_Phone_API_35`, Android 15:
+
+| Path | Result |
+|---|---|
+| A new store, first launch | Born encrypted. Header is random bytes, `-wal`/`-shm` present, no errors |
+| **The key across launches** | Force-stopped and relaunched: the store reads back. This is the Android keystore returning the same key, which was the single risk worth travelling for |
+| Plaintext → encrypted migration | Converted. Marker string gone from the bytes, unreadable without a key, `.plaintext-backup` deleted — and it is only deleted on success |
+| The recovery screen | Rendered on the device, with its button and its explanation |
+
+That last row was an accident and is the most valuable of the four. An earlier
+attempt at the migration failed, and the reason was mine: an `rm` written as
+`sh -c 'cd files && rm …'` silently did nothing, because `run-as`'s `sh -c`
+starts at `/` rather than in the app directory. That left the **encrypted**
+`-wal` from a previous run sitting beside a **plaintext** database.
+
+The app met a genuinely corrupt combination it had never been tested against,
+and did the right thing at every step: took the backup, failed the rekey,
+restored the plaintext file, surfaced the failure as a type, and offered the
+way out. The screenshot of that screen is the closest thing this project has
+to a proof that the recovery path works.
+
+**Two measurement lessons, both self-inflicted, both worth more than the
+result.** `adb shell run-as … cd files` fails silently — use absolute paths.
+And `adb shell … cat` mangles binary, so a `grep` for a marker string reported
+a plaintext leak that was not there; `adb exec-out` is the channel that does
+not. Every conclusion drawn from the first three attempts was wrong.
+
+## Noticed while looking at the device
+
+The app bar says **"Progress"** where the launcher icon says **"Voortgang"**.
+Not a defect, and not changed here — the wording is the user's — but the two
+names sit a centimetre apart on the same screen.
