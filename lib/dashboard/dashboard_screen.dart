@@ -455,12 +455,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // both", it is one layout with more whitespace.
       final wide = constraints.maxWidth >= 840;
       final goal = _goal;
+      // Derived once and handed to both. The strip renders whether or not an
+      // aim exists, and when one does its count is taken from this same week
+      // rather than from a second walk of the stream — so the number under
+      // the marks cannot disagree with the marks.
+      final week = engine.practiceWeek(events, now);
       final header = DashboardHeader(
         report: daily,
         freshness: freshness,
+        week: week,
         goal: goal == null
             ? null
-            : engine.goalProgress(events, now, goal: goal),
+            : engine.goalProgress(events, now, goal: goal, week: week),
       );
       final trends = TrendsSection(
         report: report,

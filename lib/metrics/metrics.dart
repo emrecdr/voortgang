@@ -653,31 +653,57 @@ final class MetricsEngine {
   /// what has happened rather than what the whole week will hold — and a
   /// report about a past week counts all seven. Both fall out of one clamp
   /// rather than out of a branch.
-  GoalProgress goalProgress(
+  /// Which days of [reference]'s week had a finished exercise.
+  ///
+  /// The observation [goalProgress] is a verdict on, and separated from it so
+  /// that it can be shown without one. See [PracticeWeek].
+  ///
+  /// Pure, like everything in this file: [reference] is supplied and no clock
+  /// is read.
+  PracticeWeek practiceWeek(
     Iterable<StudyGoEvent> events,
-    DateTime reference, {
-    required PracticeGoal goal,
-  }) {
+    DateTime reference,
+  ) {
     final referenceDay = buckets.dayOf(reference);
     final week = IsoWeek.containing(referenceDay);
-    final last = referenceDay.compareTo(week.end) < 0 ? referenceDay : week.end;
+    // Clamped so a reference outside the week — which cannot happen here, but
+    // is one refactor away — cannot produce a negative day count or an
+    // eighth day.
+    final through =
+        referenceDay.compareTo(week.end) < 0 ? referenceDay : week.end;
 
     final days = <CalendarDay>{};
     for (final attempt in attemptsOf(events)) {
       final day = buckets.dayOf(attempt.finishedAt);
-      if (day.compareTo(week.start) < 0 || day.compareTo(last) > 0) continue;
+      if (day.compareTo(week.start) < 0 || day.compareTo(through) > 0) continue;
       days.add(day);
     }
 
+    return PracticeWeek(week: week, through: through, practised: days);
+  }
+
+  GoalProgress goalProgress(
+    Iterable<StudyGoEvent> events,
+    DateTime reference, {
+    required PracticeGoal goal,
+
+    /// Supplied when a caller already has the week, which the dashboard does:
+    /// it renders the strip and the aim from one derivation rather than
+    /// walking the event stream twice for the same set of days.
+    ///
+    /// The same trade `_assemble` makes with `standing`, and it buys the same
+    /// correctness property — the number under the strip cannot disagree with
+    /// the marks above it, because it is counted from them.
+    PracticeWeek? week,
+  }) {
+    final observed = week ?? practiceWeek(events, reference);
     return GoalProgress(
       goal: goal,
-      week: week,
-      daysPractised: days.length,
+      week: observed.week,
+      daysPractised: observed.daysPractised,
       // Inclusive of the reference day itself: on Monday one day has
-      // happened, not none. Clamped at both ends so a reference outside the
-      // week -- which cannot happen here, but is one refactor away -- cannot
-      // produce a negative day count or a ninth day.
-      daysElapsed: (week.start.daysUntil(last) + 1).clamp(0, 7),
+      // happened, not none.
+      daysElapsed: observed.daysElapsed,
     );
   }
 

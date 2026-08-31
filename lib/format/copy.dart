@@ -91,6 +91,63 @@ String monthName(int month, [MonthStyle style = MonthStyle.short]) =>
 /// The weekday, spelled out.
 String weekdayName(CalendarDay day) => _weekdays[day.weekday - 1];
 
+/// The single letter under a mark in the week strip.
+///
+/// Not `weekdayName(day)[0]`, which would be the same expression written
+/// twice and is exactly how the month tables drifted apart before
+/// `copy.dart` existed — but also because the letters are not unique.
+/// M T W T F S S has two Ts and two Ss, and a reader resolves them by
+/// position rather than by letter. That is fine for a fixed Monday-first row
+/// and is the reason this is not offered as a general abbreviation: it only
+/// works in a context that supplies the order.
+String weekdayInitial(CalendarDay day) => weekdayName(day).substring(0, 1);
+
+/// The week's practice as a sentence, when no aim has been set.
+///
+/// The strip already shows which days; this says how many, because reading a
+/// count off seven marks is work a sentence can do instead. Phrased as an
+/// observation rather than as progress towards anything — there is no target
+/// here to be short of, and inventing one in the wording would be the nagging
+/// `PracticeGoal` refuses.
+///
+/// Says "so far" only while the week is unfinished. On Sunday night "three
+/// days so far" implies a fourth that is no longer possible.
+String practiceWeekSummary(PracticeWeek week) {
+  final done = week.daysPractised;
+  final over = week.daysElapsed >= 7;
+  if (done == 0) {
+    return over
+        ? 'No finished exercise this week.'
+        : 'No finished exercise yet this week.';
+  }
+  final counted = plural(done, 'day');
+  return over
+      ? 'Practised on $counted.'
+      : 'Practised on $counted so far.';
+}
+
+/// What the strip is showing, for a reader who cannot see it.
+///
+/// One label for the row rather than seven, because a screen reader working
+/// through "Monday, practised. Tuesday, practised. Wednesday, not practised…"
+/// takes seven times as long to deliver what the eye gets at a glance. Names
+/// the days that happened, which is the shorter list on most weeks and the
+/// one the strip is for.
+///
+/// Days that have not arrived are excluded rather than described as unpractised
+/// — the distinction the strip draws visually has to survive into the label,
+/// or a Thursday would be read out as four failures.
+String practiceWeekLabel(PracticeWeek week) {
+  final names = [
+    for (final day in week.days)
+      if (week.practisedOn(day)) weekdayName(day),
+  ];
+  if (names.isEmpty) return 'Practice this week: none yet.';
+  if (names.length == 1) return 'Practised this week on ${names.single}.';
+  final last = names.removeLast();
+  return 'Practised this week on ${names.join(', ')} and $last.';
+}
+
 /// "25 Aug", or "25 Aug 2025" when the year needs saying.
 ///
 /// [relativeTo] suppresses the year when it matches, which is the common case

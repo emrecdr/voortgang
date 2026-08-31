@@ -63,6 +63,10 @@ void main() {
             newest: observedAt.subtract(const Duration(hours: 3)),
             reference: observedAt,
           ),
+          // No goal, so this measures the strip in the state a parent who
+          // never set one sees — which is the majority state and the one
+          // whose contrast and tap targets were never checked before.
+          week: engine.practiceWeek(fixtureEvents(observedAt), observedAt),
         ),
         const SizedBox(height: 8),
         TrendsSection(

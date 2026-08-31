@@ -104,11 +104,30 @@ void main() {
     );
   }
 
+  /// A week whose marks agree with whatever [GoalProgress] a test supplies.
+  ///
+  /// The strip and the count are drawn from one `PracticeWeek` in the app, so
+  /// a fixture that let them disagree would be testing a state the dashboard
+  /// cannot produce. [practised] days are filled from Monday; they are not
+  /// the real days, only the right number of them, which is all the count
+  /// under the strip depends on.
+  PracticeWeek weekOf({int practised = 0, int elapsed = 2}) {
+    final week = IsoWeek.containing(today);
+    return PracticeWeek(
+      week: week,
+      through: week.start.addDays(elapsed - 1),
+      practised: {
+        for (var i = 0; i < practised; i++) week.start.addDays(i),
+      },
+    );
+  }
+
   Future<void> pump(
     WidgetTester tester,
     DailyReport report, {
     SyncFreshness? freshness,
     GoalProgress? goal,
+    PracticeWeek? week,
   }) => tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(useMaterial3: true),
@@ -125,6 +144,11 @@ void main() {
                 SyncFreshness.observed(
                   newest: reference.subtract(const Duration(minutes: 5)),
                   reference: reference,
+                ),
+            week: week ??
+                weekOf(
+                  practised: goal?.daysPractised ?? 0,
+                  elapsed: goal?.daysElapsed ?? 2,
                 ),
             goal: goal,
           ),
@@ -643,13 +667,30 @@ void main() {
           daysElapsed: elapsed,
         );
 
-    testWidgets('no aim renders nothing at all', (tester) async {
-      // Not "no aim set" with a way to fix it. A standing invitation is where
-      // an app of this kind starts nagging, and the way in is the app-bar
-      // control. See PracticeGoal on tone.
-      await pump(tester, reportOf());
-      expect(screenText(tester).toLowerCase(), isNot(contains('aim')));
-      expect(screenText(tester), isNot(contains('days')));
+    testWidgets('no aim still shows the week, and does not ask for one',
+        (tester) async {
+      // The strip is an observation and renders either way; only the target
+      // is absent. What must not appear is an invitation to set one — a
+      // standing "no aim set, tap here" is where an app of this kind starts
+      // nagging, and the way in is the app-bar control. See PracticeGoal.
+      await pump(tester, reportOf(), week: weekOf(practised: 2));
+      final text = screenText(tester);
+      expect(text, contains('THIS WEEK'));
+      expect(text, contains('Practised on 2 days so far.'));
+      expect(text.toLowerCase(), isNot(contains('aim')));
+      expect(text.toLowerCase(), isNot(contains('set a goal')));
+      // No fraction, because there is no denominator anybody chose.
+      expect(text, isNot(contains(' of ')));
+    });
+
+    testWidgets('a week with nothing in it says so without scolding',
+        (tester) async {
+      await pump(tester, reportOf(), week: weekOf());
+      final text = screenText(tester);
+      expect(text, contains('No finished exercise yet this week.'));
+      for (final scold in ['should', 'failed', 'behind', 'only']) {
+        expect(text.toLowerCase(), isNot(contains(scold)));
+      }
     });
 
     testWidgets('an aim gives both numbers and names the unit',
@@ -685,6 +726,110 @@ void main() {
       for (final praise in ['well done', 'great', 'nice', 'congrat', '🎉']) {
         expect(text, isNot(contains(praise)));
       }
+    });
+
+    group('the seven marks', () {
+      /// The decoration of each mark in the strip, Monday first.
+      ///
+      /// Read off the rendered widgets rather than asserted as a golden: a
+      /// golden records that the pixels did not change, where this records
+      /// *why* they are what they are. The three states are the point of the
+      /// widget and a screenshot cannot say which one it is looking at.
+      List<BoxDecoration> marks(WidgetTester tester) => tester
+          .widgetList<Container>(find.descendant(
+            of: find.byType(Row),
+            matching: find.byType(Container),
+          ))
+          .map((c) => c.decoration)
+          .whereType<BoxDecoration>()
+          .where((d) => d.shape == BoxShape.circle)
+          .toList();
+
+      testWidgets('there are seven of them, whatever day it is',
+          (tester) async {
+        await pump(tester, reportOf(), week: weekOf(practised: 1, elapsed: 1));
+        expect(marks(tester), hasLength(7));
+      });
+
+      testWidgets('a practised day is filled and an empty one is not',
+          (tester) async {
+        // Two practised days from Monday, on a Wednesday.
+        await pump(tester, reportOf(), week: weekOf(practised: 2, elapsed: 3));
+        final row = marks(tester);
+
+        expect(row[0].color, isNotNull, reason: 'Monday was practised');
+        expect(row[0].border, isNull, reason: 'a filled disc has no ring');
+        expect(row[1].color, isNotNull, reason: 'Tuesday was practised');
+
+        expect(row[2].color, Colors.transparent,
+            reason: 'Wednesday happened without practice');
+        expect(row[2].border, isNotNull, reason: 'an empty day is a ring');
+      });
+
+      testWidgets('a day still to come is drawn fainter than one that passed',
+          (tester) async {
+        // The distinction the type carries `through` for. On a Wednesday the
+        // last four marks are not four failures, and if they were drawn the
+        // same as Wednesday's they would read as exactly that.
+        await pump(tester, reportOf(), week: weekOf(practised: 0, elapsed: 3));
+        final row = marks(tester);
+
+        final passed = (row[2].border! as Border).top.color;
+        final future = (row[3].border! as Border).top.color;
+        expect(passed, isNot(future),
+            reason: 'a skipped day and a day that has not arrived must not '
+                'look identical');
+      });
+
+      testWidgets('no mark carries a colour that means good or bad',
+          (tester) async {
+        // The tone rule, as a test rather than a comment. Every colour on the
+        // row has to come from the neutral end of the scheme — nothing here
+        // may resolve to error, primary, or any of the subject hues.
+        await pump(tester, reportOf(), week: weekOf(practised: 3, elapsed: 5));
+        final scheme = ThemeData(useMaterial3: true).colorScheme;
+        final neutral = {
+          scheme.onSurface,
+          scheme.outline,
+          scheme.outlineVariant,
+          Colors.transparent,
+        };
+
+        for (final mark in marks(tester)) {
+          final used = [
+            if (mark.color != null) mark.color!,
+            if (mark.border != null) (mark.border! as Border).top.color,
+          ];
+          for (final colour in used) {
+            expect(neutral, contains(colour),
+                reason: '$colour is not one of the neutral roles');
+          }
+        }
+      });
+
+      testWidgets('the row is one label for a screen reader, not seven',
+          (tester) async {
+        final handle = tester.ensureSemantics();
+        await pump(tester, reportOf(), week: weekOf(practised: 2, elapsed: 3));
+
+        expect(
+          find.bySemanticsLabel('Practised this week on Monday and Tuesday.'),
+          findsOneWidget,
+        );
+        // The letters must not also be read out, or the label is delivered
+        // twice in two different forms.
+        expect(find.bySemanticsLabel('M'), findsNothing);
+        handle.dispose();
+      });
+
+      testWidgets('a day not yet reached is not read out as unpractised',
+          (tester) async {
+        final handle = tester.ensureSemantics();
+        await pump(tester, reportOf(), week: weekOf(practised: 1, elapsed: 2));
+        expect(find.bySemanticsLabel('Practised this week on Monday.'),
+            findsOneWidget);
+        handle.dispose();
+      });
     });
 
     testWidgets('a missed aim is not admonished either', (tester) async {

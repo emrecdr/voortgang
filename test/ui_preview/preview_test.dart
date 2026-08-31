@@ -264,8 +264,14 @@ void main() {
           // Shot with an aim set, because the state worth looking at is the
           // one with the row in it. Widget tests own the empty case; a
           // golden of a header that renders nothing proves nothing.
+          //
+          // The week is passed to both, as the dashboard does, so the goldens
+          // show the strip and its count derived from one walk of the stream
+          // rather than two that happen to agree.
+          week: engine.practiceWeek(all, observedAt),
           goal: engine.goalProgress(all, observedAt,
-              goal: const PracticeGoal(4)),
+              goal: const PracticeGoal(4),
+              week: engine.practiceWeek(all, observedAt)),
         ),
         const SizedBox(height: 8),
         TrendsSection(
@@ -296,8 +302,14 @@ void main() {
           // Shot with an aim set, because the state worth looking at is the
           // one with the row in it. Widget tests own the empty case; a
           // golden of a header that renders nothing proves nothing.
+          //
+          // The week is passed to both, as the dashboard does, so the goldens
+          // show the strip and its count derived from one walk of the stream
+          // rather than two that happen to agree.
+          week: engine.practiceWeek(all, observedAt),
           goal: engine.goalProgress(all, observedAt,
-              goal: const PracticeGoal(4)),
+              goal: const PracticeGoal(4),
+              week: engine.practiceWeek(all, observedAt)),
         ),
         const SizedBox(height: 8),
         TrendsSection(
@@ -326,8 +338,14 @@ void main() {
           // Shot with an aim set, because the state worth looking at is the
           // one with the row in it. Widget tests own the empty case; a
           // golden of a header that renders nothing proves nothing.
+          //
+          // The week is passed to both, as the dashboard does, so the goldens
+          // show the strip and its count derived from one walk of the stream
+          // rather than two that happen to agree.
+          week: engine.practiceWeek(all, observedAt),
           goal: engine.goalProgress(all, observedAt,
-              goal: const PracticeGoal(4)),
+              goal: const PracticeGoal(4),
+              week: engine.practiceWeek(all, observedAt)),
         ),
         const SizedBox(height: 8),
         IntrinsicHeight(

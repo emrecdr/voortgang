@@ -58,6 +58,7 @@ import '../dev/practice_day.dart';
 import '../metrics/goal.dart';
 import '../metrics/metric_types.dart';
 import '../metrics/reports.dart';
+import '../metrics/time_buckets.dart';
 
 /// Past this age, the newest observation is old enough that today's numbers
 /// could be wrong, and the header says so.
@@ -183,6 +184,7 @@ class DashboardHeader extends StatelessWidget {
     super.key,
     required this.report,
     required this.freshness,
+    required this.week,
     this.goal,
   });
 
@@ -206,6 +208,21 @@ class DashboardHeader extends StatelessWidget {
   /// questions, and an aim that changed as you browsed backwards would be
   /// answering a different one each time.
   final GoalProgress? goal;
+
+  /// Which days of this week had a finished exercise.
+  ///
+  /// Required and non-null, unlike [goal]. The dashboard derives this from the
+  /// same event list the rest of the header is built from and cannot be
+  /// holding one without the other — the screen returns early when there are
+  /// no events at all. A nullable field here would be a state the app cannot
+  /// reach, described in the signature as though it could.
+  ///
+  /// Separate from [goal] and not derived from it, because it does not depend
+  /// on one: which days he practised is an observation, and a parent who has
+  /// never set an aim should still see the week. When both are present they
+  /// are computed from the same [PracticeWeek], so the count under the strip
+  /// cannot disagree with the marks in it.
+  final PracticeWeek week;
 
   @override
   Widget build(BuildContext context) {
@@ -233,12 +250,10 @@ class DashboardHeader extends StatelessWidget {
                 _Streaks(
                     streak: report.standing.streak,
                     reference: report.reference),
-                if (goal case final progress?) ...[
-                  const SizedBox(height: Gap.section),
-                  Divider(height: 1, color: theme.colorScheme.outlineVariant),
-                  const SizedBox(height: Gap.section),
-                  _Goal(progress),
-                ],
+                const SizedBox(height: Gap.section),
+                Divider(height: 1, color: theme.colorScheme.outlineVariant),
+                const SizedBox(height: Gap.section),
+                _ThisWeek(week: week, goal: goal),
               ],
             ),
           ),
@@ -398,42 +413,155 @@ class _Streaks extends StatelessWidget {
   }
 }
 
-/// This week against the aim, in the same shape as the streak beside it.
+/// This week: seven marks, and the aim if somebody set one.
 ///
-/// Deliberately the plainest thing on the screen. A goal is where a progress
-/// app reaches for a ring, a colour that turns green, or a run of weeks hit in
-/// a row, and each of those turns a report into a scoreboard the child is on
-/// the wrong side of. `PracticeGoal` argues the case; this is what it looks
-/// like: a label, a count, and a sentence.
+/// **The strip came first and the count reads off it.** "0 of 4 days" is a
+/// true sentence that answers a question nobody asked — three days in a week
+/// is a different week depending on whether they were consecutive, and
+/// `PracticeGoal` picked days-per-week precisely because *distribution* is
+/// what the retrieval-practice evidence supports. A count cannot show
+/// distribution. Seven marks can, in less vertical space than the sentence
+/// they sit above.
 ///
-/// Nothing here is coloured by whether the aim was met. The number is the same
-/// weight either way, because the panel's job is to say what happened rather
-/// than how to feel about it.
-class _Goal extends StatelessWidget {
-  const _Goal(this.progress);
+/// **No colour carries meaning here.** `_Goal`, which this replaced, stated
+/// the rule and it still holds: a goal is where a progress app reaches for a
+/// ring or a green that turns on, and each of those turns a report into a
+/// scoreboard the child is on the wrong side of. The marks differ by *fill*,
+/// not by hue — a practised day is solid, an empty one is an outline, and
+/// nothing on the row is red or green in either theme.
+///
+/// **A day that has not happened is drawn differently from one that was
+/// skipped.** On a Wednesday the last four marks are not four failures. This
+/// is the whole reason [PracticeWeek] carries `through` rather than just a
+/// set of days, and getting it wrong would make every week look worst on
+/// Monday.
+class _ThisWeek extends StatelessWidget {
+  const _ThisWeek({required this.week, this.goal});
 
-  final GoalProgress progress;
+  final PracticeWeek week;
+  final GoalProgress? goal;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final muted = theme.colorScheme.onSurfaceVariant;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'THIS WEEK',
           style: theme.textTheme.labelSmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: muted,
             letterSpacing: 0.8,
           ),
         ),
-        const SizedBox(height: Gap.tight),
-        Text(goalHeadline(progress), style: theme.textTheme.headlineMedium),
+        const SizedBox(height: Gap.inner),
+        // One label for the row, not seven. See `practiceWeekLabel`.
+        Semantics(
+          label: practiceWeekLabel(week),
+          // `container: true` so this owns a node rather than merging its
+          // label into whatever ancestor happens to have one; `excludeSemantics`
+          // so the seven letters underneath are not also announced, which would
+          // deliver the same row twice in two forms.
+          container: true,
+          excludeSemantics: true,
+          child: Row(
+            children: [
+              for (final day in week.days)
+                Padding(
+                  padding: const EdgeInsets.only(right: Gap.inner),
+                  child: _DayMark(
+                    day: day,
+                    practised: week.practisedOn(day),
+                    happened: week.hasHappened(day),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: Gap.inner),
+        if (goal case final progress?) ...[
+          // The count stays, below the shape rather than instead of it, and
+          // is counted from the same `PracticeWeek` the marks are drawn from.
+          Text(goalHeadline(progress), style: theme.textTheme.headlineMedium),
+          const SizedBox(height: Gap.tight),
+          Text(
+            goalDetail(progress),
+            style: theme.textTheme.bodySmall?.copyWith(color: muted),
+          ),
+        ] else
+          // Without an aim there is no fraction to state, so the row gets a
+          // plain observation instead of a line inviting one to be set.
+          Text(
+            practiceWeekSummary(week),
+            style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+          ),
+      ],
+    );
+  }
+}
+
+/// One day of the week strip: a mark, and the letter under it.
+///
+/// Three states in two visual properties. A practised day is a filled disc; a
+/// day that has happened without one is a ring; a day still to come is a
+/// fainter ring. Fill separates the first from the other two and weight
+/// separates those from each other, so the row is readable without relying on
+/// colour at all — which is both the tone `PracticeGoal` asks for and what
+/// makes it survive a colour-vision deficiency.
+class _DayMark extends StatelessWidget {
+  const _DayMark({
+    required this.day,
+    required this.practised,
+    required this.happened,
+  });
+
+  final CalendarDay day;
+  final bool practised;
+  final bool happened;
+
+  /// The diameter of a mark.
+  ///
+  /// A literal rather than a [Gap] step, for the reason `Gap` gives: this is
+  /// an optical dimension inside one composite widget, not part of the rhythm
+  /// between elements, and it must not reflow when the spacing scale changes.
+  static const double _size = 14;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: _size,
+          height: _size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: practised ? scheme.onSurface : Colors.transparent,
+            border: practised
+                ? null
+                : Border.all(
+                    // `outline` for a day that passed without practice and
+                    // `outlineVariant` for one still to come: the fainter of
+                    // the two reads as "not yet", which is what it is.
+                    color: happened ? scheme.outline : scheme.outlineVariant,
+                    width: 1.5,
+                  ),
+          ),
+        ),
         const SizedBox(height: Gap.tight),
         Text(
-          goalDetail(progress),
-          style: theme.textTheme.bodySmall
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          weekdayInitial(day),
+          style: theme.textTheme.labelSmall?.copyWith(
+            // The letters are furniture, not data. `onSurfaceVariant` is one
+            // of the pairs `contrast_test.dart` checks, so this stays inside
+            // the palette that has been measured.
+            color: scheme.onSurfaceVariant,
+          ),
         ),
       ],
     );

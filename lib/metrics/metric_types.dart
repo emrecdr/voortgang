@@ -521,3 +521,94 @@ final class StreakStatus {
       'StreakStatus(computed: $computed, '
       'reported: ${reported ?? 'none'}, $divergence)';
 }
+
+/// Which days of one week had a finished exercise, and which have happened.
+///
+/// The shape behind the count. [GoalProgress] already reduced this to
+/// "3 of 4 days" and threw the rest away — it computed exactly this set
+/// internally and returned only its size — which is enough to say whether an
+/// aim was met and not enough to say anything else. Three practice days in a
+/// week is a different week depending on whether they were Monday, Tuesday,
+/// Wednesday or Monday, Thursday, Sunday, and the distributed-practice
+/// argument in [PracticeGoal] is the reason it matters: the same total spread
+/// across the week is worth more than the same total in a block. A count
+/// cannot show that. Seven marks can.
+///
+/// **Independent of any goal, deliberately.** Which days he practised is an
+/// observation; a target is not. `GoalProgress` cannot exist until somebody
+/// has chosen a number, and a parent who never sets one should still be able
+/// to see the week. So this stands on its own and the goal reads from it,
+/// rather than this hanging off the goal.
+///
+/// **[through] is the honest half.** Without it a Wednesday looks identical to
+/// a week in which Thursday through Sunday were skipped, because both have
+/// four days with nothing in them. The days that have not happened yet are not
+/// days without practice, and anything rendering this has to be able to tell
+/// them apart.
+final class PracticeWeek {
+  final IsoWeek week;
+
+  /// The last day of [week] that has happened, inclusive.
+  ///
+  /// The reference day inside the week, or the week's last day once it is
+  /// over. Never outside the week.
+  final CalendarDay through;
+
+  /// The days in [week] with at least one finished exercise, at or before
+  /// [through].
+  ///
+  /// "Finished exercise" and not "practice", the same floor [GoalProgress]
+  /// documents: StudyGo counts word lists, quizzes and live battles that never
+  /// reach the endpoints this app reads.
+  final Set<CalendarDay> practised;
+
+  const PracticeWeek({
+    required this.week,
+    required this.through,
+    required this.practised,
+  });
+
+  /// All seven days, Monday first, whether or not they have happened.
+  ///
+  /// The full week rather than only the elapsed part, because a strip that
+  /// grew from one mark on Monday to seven on Sunday would move every other
+  /// element on the screen as the week went on.
+  List<CalendarDay> get days =>
+      [for (var i = 0; i < 7; i++) week.start.addDays(i)];
+
+  bool practisedOn(CalendarDay day) => practised.contains(day);
+
+  /// Whether [day] has happened, so an empty mark can mean "not yet" rather
+  /// than "no".
+  bool hasHappened(CalendarDay day) => day.compareTo(through) <= 0;
+
+  int get daysPractised => practised.length;
+
+  /// How many of the week's seven days have happened, including [through].
+  int get daysElapsed => (week.start.daysUntil(through) + 1).clamp(0, 7);
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PracticeWeek &&
+          other.week == week &&
+          other.through == through &&
+          // Set equality, not identity: two engines given the same events
+          // must produce equal weeks, and the dashboard's memo compares by
+          // value.
+          other.practised.length == practised.length &&
+          other.practised.containsAll(practised);
+
+  @override
+  int get hashCode => Object.hash(
+        week,
+        through,
+        // Order-independent, so a set that hashes the same is the same week
+        // however it was built.
+        practised.fold<int>(0, (a, d) => a ^ d.hashCode),
+      );
+
+  @override
+  String toString() => 'PracticeWeek($week, through $through, '
+      '$daysPractised of $daysElapsed days practised)';
+}
