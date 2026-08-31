@@ -15,6 +15,7 @@
 Carried forward from Phase 1 — all remain in force:
 
 - `flutter_inappwebview` pinned to **`6.1.5`** exactly, `flutter_secure_storage` to **`10.3.1`**, AGP **8.11.1** / Gradle **8.13**. Every one is a deliberate workaround for a verified upstream incompatibility. Do not "upgrade" them.
+  - **Corrected 2026-08-31.** Two thirds of that sentence did not survive checking. Gradle is now **8.14** — the AGP coupling it was said to have was tested and was not real. `flutter_secure_storage`'s reason was never recorded anywhere; it has since been re-derived (a `compileSdk` mismatch) and written down in spec §8.3. Only `flutter_inappwebview` 6.1.5 rests on a failure anyone actually reproduced. For the live state read `pubspec.yaml`, which now carries the reasoning beside each pin.
 - Never log, persist, or transmit cookie or token **values**. Names, lengths and shapes only. This property holds across the whole branch today and must survive this phase.
 - No endpoint enumeration or spidering. Every endpoint used here was observed being called by StudyGo's own client. Do not probe for new paths.
 - Never attempt a StudyGo login as an agent; never fabricate credentials.

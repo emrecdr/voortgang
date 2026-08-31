@@ -184,5 +184,5 @@ most.
 | Deferred | Why |
 |---|---|
 | Scheduled daily notification | Needs background sync, which spec §4 rules out. Would cost: Android WorkManager, a macOS login item, and on iOS a `BGAppRefreshTask` §4 already documents as unreliable. A deliberate architecture change, not a phase-end checkbox. |
-| `recent_items` pagination | Blocked on observing StudyGo's own client paginate |
+| ~~`recent_items` pagination~~ | **Unblocked afterwards.** The client was observed sending `offset`; the page walk shipped in `SyncService` |
 | Token refresh | Blocked on observing the exchange endpoint; expiry warning shipped instead |

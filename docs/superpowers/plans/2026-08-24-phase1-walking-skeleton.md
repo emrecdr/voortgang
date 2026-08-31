@@ -37,7 +37,7 @@ Creates the Flutter project in the existing repo and applies the two platform fi
 - Consumes: nothing
 - Produces: a buildable Flutter project named `studygo_tracker`
 
-- [ ] **Step 1: Scaffold the project into the existing repo**
+- [x] **Step 1: Scaffold the project into the existing repo**
 
 ```bash
 cd /Users/emrec/Projects/playground/studygo
@@ -45,7 +45,7 @@ export PATH="/Users/emrec/development/flutter/bin:$PATH"
 flutter create --platforms=android,macos --org com.emrec --project-name studygo_tracker .
 ```
 
-- [ ] **Step 2: Pin the WebView dependency exactly**
+- [x] **Step 2: Pin the WebView dependency exactly**
 
 Edit `pubspec.yaml`, in `dependencies:`, add these lines (note: `6.1.5` with **no** caret):
 
@@ -61,7 +61,7 @@ Then run:
 flutter pub get
 ```
 
-- [ ] **Step 3: Verify the pinned version actually resolved**
+- [x] **Step 3: Verify the pinned version actually resolved**
 
 ```bash
 grep -A2 '^  flutter_inappwebview:' pubspec.lock | grep version
@@ -70,7 +70,7 @@ grep -A2 '^  flutter_inappwebview:' pubspec.lock | grep version
 Expected: `version: "6.1.5"`
 If it shows `6.2.0-beta.3`, the caret was not removed — fix `pubspec.yaml` and re-run `flutter pub get`.
 
-- [ ] **Step 4: Add the network entitlement to BOTH macOS files**
+- [x] **Step 4: Add the network entitlement to BOTH macOS files**
 
 ```bash
 for f in macos/Runner/DebugProfile.entitlements macos/Runner/Release.entitlements; do
@@ -81,7 +81,7 @@ plutil -p macos/Runner/Release.entitlements
 
 Expected output includes `"com.apple.security.network.client" => 1`
 
-- [ ] **Step 5: Verify the macOS build succeeds**
+- [x] **Step 5: Verify the macOS build succeeds**
 
 ```bash
 flutter build macos --debug
@@ -90,7 +90,7 @@ flutter build macos --debug
 Expected: `✓ Built build/macos/Build/Products/Debug/studygo_tracker.app`
 If this fails with a CocoaPods ffi error, confirm `which pod` returns `/opt/homebrew/bin/pod`.
 
-- [ ] **Step 6: Verify the Android build succeeds**
+- [x] **Step 6: Verify the Android build succeeds**
 
 ```bash
 flutter build apk --debug
@@ -98,7 +98,7 @@ flutter build apk --debug
 
 Expected: `✓ Built build/app/outputs/flutter-apk/app-debug.apk`
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add -A
@@ -132,7 +132,7 @@ A pure, immutable representation of a captured session. This is the testable sea
   - `factory SessionCookies.fromJson(Map<String, dynamic> json)`
   - `List<String> get names`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `test/session/session_cookies_test.dart`:
 
@@ -183,7 +183,7 @@ void main() {
 }
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 flutter test test/session/session_cookies_test.dart
@@ -191,7 +191,7 @@ flutter test test/session/session_cookies_test.dart
 
 Expected: FAIL — `Error: Couldn't resolve the package 'studygo_tracker'` or `session_cookies.dart` not found.
 
-- [ ] **Step 3: Write the minimal implementation**
+- [x] **Step 3: Write the minimal implementation**
 
 Create `lib/session/session_cookies.dart`:
 
@@ -230,7 +230,7 @@ class SessionCookies {
 }
 ```
 
-- [ ] **Step 4: Run the test to verify it passes**
+- [x] **Step 4: Run the test to verify it passes**
 
 ```bash
 flutter test test/session/session_cookies_test.dart
@@ -238,7 +238,7 @@ flutter test test/session/session_cookies_test.dart
 
 Expected: `All tests passed!` (7 tests)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add lib/session/session_cookies.dart test/session/session_cookies_test.dart
@@ -266,7 +266,7 @@ Stores the captured session between app launches so the user does not log in eve
   - `class InMemorySessionStore implements SessionStore` (tests, and a fallback)
   - `class SecureSessionStore implements SessionStore` (production)
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `test/session/session_store_test.dart`:
 
@@ -306,7 +306,7 @@ void main() {
 }
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 flutter test test/session/session_store_test.dart
@@ -314,7 +314,7 @@ flutter test test/session/session_store_test.dart
 
 Expected: FAIL — `session_store.dart` not found.
 
-- [ ] **Step 3: Write the minimal implementation**
+- [x] **Step 3: Write the minimal implementation**
 
 Create `lib/session/session_store.dart`:
 
@@ -373,7 +373,7 @@ class SecureSessionStore implements SessionStore {
 }
 ```
 
-- [ ] **Step 4: Run the test to verify it passes**
+- [x] **Step 4: Run the test to verify it passes**
 
 ```bash
 flutter test test/session/session_store_test.dart
@@ -381,7 +381,7 @@ flutter test test/session/session_store_test.dart
 
 Expected: `All tests passed!` (4 tests)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add lib/session/session_store.dart test/session/session_store_test.dart
@@ -410,7 +410,7 @@ Replays the captured session as a `Cookie` header against StudyGo's API host and
   - `Future<RawResponse> fetch(String path)`
   - `static const String defaultBaseUrl = 'https://api.studygo.com'`
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 Create `test/api/studygo_client_test.dart`:
 
@@ -500,7 +500,7 @@ void main() {
 }
 ```
 
-- [ ] **Step 2: Run the test to verify it fails**
+- [x] **Step 2: Run the test to verify it fails**
 
 ```bash
 flutter test test/api/studygo_client_test.dart
@@ -508,7 +508,7 @@ flutter test test/api/studygo_client_test.dart
 
 Expected: FAIL — `studygo_client.dart` not found.
 
-- [ ] **Step 3: Write the minimal implementation**
+- [x] **Step 3: Write the minimal implementation**
 
 Create `lib/api/studygo_client.dart`:
 
@@ -579,7 +579,7 @@ class StudyGoClient {
 }
 ```
 
-- [ ] **Step 4: Run the test to verify it passes**
+- [x] **Step 4: Run the test to verify it passes**
 
 ```bash
 flutter test test/api/studygo_client_test.dart
@@ -587,7 +587,7 @@ flutter test test/api/studygo_client_test.dart
 
 Expected: `All tests passed!` (5 tests)
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add lib/api/studygo_client.dart test/api/studygo_client_test.dart
@@ -615,7 +615,7 @@ The layer that cannot be unit-tested — it needs a real browser. Verified manua
   - `const String studyGoLoginUrl = 'https://studygo.com/login'`
   - `const List<String> sessionCookieNames`
 
-- [ ] **Step 1: Create the login page**
+- [x] **Step 1: Create the login page**
 
 Create `lib/session/login_page.dart`:
 
@@ -690,7 +690,7 @@ class _LoginPageState extends State<LoginPage> {
 }
 ```
 
-- [ ] **Step 2: Replace main.dart with the skeleton shell**
+- [x] **Step 2: Replace main.dart with the skeleton shell**
 
 Replace the entire contents of `lib/main.dart`:
 
@@ -809,7 +809,7 @@ class _HomePageState extends State<HomePage> {
 }
 ```
 
-- [ ] **Step 3: Verify the whole suite still passes**
+- [x] **Step 3: Verify the whole suite still passes**
 
 ```bash
 flutter test
@@ -817,7 +817,7 @@ flutter test
 
 Expected: all tests from Tasks 2–4 pass. Delete the generated `test/widget_test.dart` if it still references the counter app.
 
-- [ ] **Step 4: Verify it builds on both platforms**
+- [x] **Step 4: Verify it builds on both platforms**
 
 ```bash
 flutter build macos --debug
@@ -826,7 +826,7 @@ flutter build apk --debug
 
 Expected: both succeed.
 
-- [ ] **Step 5: Manual verification on macOS**
+- [x] **Step 5: Manual verification on macOS**
 
 ```bash
 flutter run -d macos
@@ -840,7 +840,7 @@ Then, in the running app:
 
 Record for Phase 0: which endpoints returned 200, and whether any response contains a dated field such as `created_at`.
 
-- [ ] **Step 6: Manual verification on Android**
+- [x] **Step 6: Manual verification on Android**
 
 ```bash
 flutter devices          # confirm a device or emulator is attached
@@ -849,7 +849,7 @@ flutter run -d <device-id>
 
 Repeat the same four checks. Confirm the session persists across an app restart (kill and relaunch; cookie names should still be listed without signing in again).
 
-- [ ] **Step 7: Commit**
+- [x] **Step 7: Commit**
 
 ```bash
 git add -A

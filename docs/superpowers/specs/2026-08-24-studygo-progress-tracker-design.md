@@ -1,7 +1,7 @@
 # StudyGo Progress Tracker — Design
 
 **Date:** 2026-08-24
-**Status:** Approved design, pending Phase 0 verification
+**Status:** Implemented through Phase 7. §4 was resolved on 2026-08-25; §8 was reconciled against the build on 2026-08-31. Where a plan in `../plans/` contradicts a section here, the plan is the later record — several sections below are the original design and are marked where they no longer describe what was built.
 **Author:** Design session (brainstorming)
 
 ## 1. Purpose
@@ -274,8 +274,9 @@ fire. In that event the **laptop becomes the designated collector**
 (desktop has no background execution restrictions) and phone/laptop
 convergence becomes an unsolved problem requiring its own design round.
 
-**Resolution:** Phase 0, via HAR capture of the user's own browser
-session. Until resolved, everything below is provisional.
+**Resolved** on 2026-08-25, by a HAR capture of the user's own browser
+session: the API does return dated history. Nothing below is provisional any
+longer.
 
 ## 5. Architecture
 
@@ -301,7 +302,7 @@ Six layers, each with one responsibility and a narrow interface.
 
 | # | Unit | Responsibility | Knows nothing about |
 |---|---|---|---|
-| 1 | SessionProvider | Present login, yield valid session, refresh headlessly on expiry | StudyGo's data model |
+| 1 | SessionProvider | Present login, yield valid session, warn before expiry | StudyGo's data model |
 | 2 | StudyGoClient | Given a session, call endpoints, return raw responses | Storage, parsing |
 | 3 | SnapshotStore | Append raw responses with fetch timestamps. Never mutates. | What the JSON means |
 | 4 | Parser | Raw JSON -> typed domain events. Versioned. | Where the data came from |
@@ -330,7 +331,14 @@ with no additional native setup or bundled dependencies.
 
 Drift's JSON1 support expresses the store-raw principle directly, using
 generated columns that are *projections of* the raw JSON rather than
-copies of it:
+copies of it.
+
+The sketch below is kept for the principle, not as a description of what was
+built. The real schema is in `lib/store/database.dart`: six tables at schema
+version 3, with `sha256` and `firstFetchedAt` rather than the `fetchedAt`
+here, and projections of `$.topic.last_practiced_at` and
+`$.exercise.finished_at` rather than a `created_at` that no response the app
+stores actually carries.
 
 ```dart
 class Snapshots extends Table {
@@ -474,6 +482,25 @@ continues. This is a migration to schedule, not an emergency. Revisit
 when `flutter_inappwebview` ships a stable release with working SPM
 support.
 
+### 8.2 Verified environment prerequisites
+
+Established by running the toolchain, not assumed:
+
+| Requirement | State | Action |
+|---|---|---|
+| Flutter 3.44.6 / Dart 3.12.2 | present | — |
+| Android SDK **36** | was 35 — build-blocking | **installed** |
+| CocoaPods | 1.16.2 on Apple's deprecated system Ruby 2.6.10, broken with the ffi/arm64 error | **replaced with Homebrew CocoaPods 1.17.0** (own Ruby 4.0.6) |
+| `dart` on PATH | Homebrew's dart shadowed the Flutter SDK's | put `flutter/bin` first in PATH |
+| Free disk | hit 100% (118 MiB) mid-build; Xcode failed with *"volume out of space"* | keep headroom; Xcode/SPM builds are space-hungry |
+
+Do **not** install CocoaPods with `sudo gem install`. Homebrew's build is
+native arm64 and carries its own Ruby, which is what makes it work.
+
+`fl_chart` chosen over Syncfusion: Syncfusion's free tier is a
+*commercial community licence* with revenue and headcount conditions.
+An MIT licence with no conditions is preferable for a personal tool.
+
 ### 8.3 flutter_secure_storage: pin to 10.3.1
 
 Recorded on 2026-08-31, because it never was. The Phase 1 handover says this
@@ -510,7 +537,8 @@ establishes:
 
 - **The fix is one line, and it works.** With `compileSdk = 37` in
   `android/app/build.gradle.kts`, the warning is gone and the APK builds
-  clean; only the unrelated Gradle 8.13 notice remains. `android-37.0` is
+  clean; the only thing left was the Gradle 8.13 notice, unrelated
+  to this package and since dealt with by raising Gradle to 8.14. `android-37.0` is
   installed on this machine now. `minSdk` needs no change — v11 requires API
   24 and Flutter 3.44 already defaults there.
 
@@ -527,25 +555,6 @@ making. What was worth having is this paragraph: the upgrade is now a
 five-minute job — raise `compileSdk`, bump the pin — for whenever there is a
 reason to do it.
 
-### 8.2 Verified environment prerequisites
-
-Established by running the toolchain, not assumed:
-
-| Requirement | State | Action |
-|---|---|---|
-| Flutter 3.44.6 / Dart 3.12.2 | present | — |
-| Android SDK **36** | was 35 — build-blocking | **installed** |
-| CocoaPods | 1.16.2 on Apple's deprecated system Ruby 2.6.10, broken with the ffi/arm64 error | **replaced with Homebrew CocoaPods 1.17.0** (own Ruby 4.0.6) |
-| `dart` on PATH | Homebrew's dart shadowed the Flutter SDK's | put `flutter/bin` first in PATH |
-| Free disk | hit 100% (118 MiB) mid-build; Xcode failed with *"volume out of space"* | keep headroom; Xcode/SPM builds are space-hungry |
-
-Do **not** install CocoaPods with `sudo gem install`. Homebrew's build is
-native arm64 and carries its own Ruby, which is what makes it work.
-
-`fl_chart` chosen over Syncfusion: Syncfusion's free tier is a
-*commercial community licence* with revenue and headcount conditions.
-An MIT licence with no conditions is preferable for a personal tool.
-
 ## 9. Implementation phases
 
 Sequenced by risk, highest first. The riskiest assumption is proven
@@ -559,7 +568,7 @@ end-to-end before any polish is built.
 | 3 · Parser | Raw -> typed events, versioned; golden-file tests from real snapshots | Medium |
 | 4 · Metrics | All metrics from section 6. Pure, TDD, no I/O. | Low |
 | 5 · UI | Dashboard, trends, weak spots, report views | Low |
-| 6 · Reports | PDF/CSV export, scheduled daily notification | Low |
+| 6 · Reports | PDF/CSV export. *The scheduled daily notification was dropped: it needs background sync, which §4 rules out* | Low |
 | 7 · Packaging | Local release builds both platforms; first-run flows | Medium |
 
 Phase 1 is deliberately crude — console output, no UI, no database. Its
@@ -587,16 +596,18 @@ possible artifact. If Phase 1 fails, phases 2-7 are void.
 |---|---|---|---|
 | API returns no history | Medium | High — forces daily sampling, laptop-as-collector, sync problem | Phase 0 resolves before build |
 | StudyGo changes response format | High over time | Medium | Raw snapshots + versioned parser + golden tests = fix and replay |
-| Session expiry / re-login friction | Medium | Low | Headless WebView refresh; fall back to visible login |
+| Session expiry / re-login friction | Medium | Low | **Shipped:** an expiry warning in the dashboard header, plus visible re-login. Headless refresh was *not* built — the JWT carries a `refresh_token` claim but no capture shows the exchange endpoint, so it was not guessed |
 | Terms-of-service enforcement | Low | High — account action | Minimal request volume; no bot-protection circumvention; GDPR export as independent fallback |
 | iOS signing friction | Certain | Low | Accept weekly re-sign, or pay $99/yr |
 | Windows 10 lacks WebView2 | Medium | Low | Startup check + guided first-run |
 
 ## 12. Open questions
 
-1. **Does the API return dated history?** — Phase 0. Blocking.
-2. What is the modern auth scheme: Rails session cookie, or a bearer
-   token issued to the SPA? Affects SessionProvider only.
+1. ~~**Does the API return dated history?**~~ **Answered 2026-08-25:**
+   yes — see §4.
+2. ~~What is the modern auth scheme: Rails session cookie, or a bearer
+   token issued to the SPA?~~ **Answered:** neither. An `x-auth-token`
+   header carrying the raw cookie value, with no scheme prefix.
 3. Does "chapters finished" map to a distinct content type from
    vocabulary lists? The user's requirements mention chapters, implying
    the textbook/summaries subsystem alongside vocabulary. May mean

@@ -41,7 +41,7 @@ Key facts it must carry, from spec §7.1: a macOS app **built locally is never q
 
 | Open | State |
 |---|---|
-| `recent_items` pagination | 20 of 105 returned; the parameter has never been observed and will not be guessed |
+| ~~`recent_items` pagination~~ | **Closed after Phase 7.** `offset` was observed on StudyGo's own client; the walk shipped as `Endpoints.recentItemsFrom` and the page loop in `SyncService` |
 | Token refresh | The JWT carries a `refresh_token` claim, but no capture shows the exchange endpoint. Expiry warning shipped instead; sessions last ~10 days |
 | iOS | Deferred. Free provisioning needs a weekly re-sign; TestFlight needs the $99/yr programme |
 | Windows | Deferred. No test machine |

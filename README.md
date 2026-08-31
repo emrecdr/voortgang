@@ -42,22 +42,37 @@ Three steps, and only the first time:
 
 After that, **Sync** from the dashboard is the only thing you need. Sessions last about ten days; the app warns before one expires and you sign in again.
 
+The dashboard goes three levels deep. The top level answers *did he practise, and how is it going* — a streak, accuracy over time, and the topics worth sitting down with. Tapping a period opens the **practice detail**: every attempt in it, grouped by topic. Tapping an attempt opens the **questions** view, which is the one place the app shows what he actually typed, next to the answer StudyGo expected. That last screen is deliberately the exception to the rule below about answers; it exists because "he keeps getting this wrong" is not useful without "here is what he wrote".
+
 The **debug shell** (the tool icon) holds the raw responses, parse failures, endpoint discovery and store statistics. It is where anything unexpected gets diagnosed.
 
 ---
 
 ## How it works
 
-Six layers, each ignorant of the ones above it:
+Each layer is ignorant of the ones above it:
 
 ```
-UI            dashboard, charts, exports
-MetricsEngine pure functions, no I/O
-Parser        raw JSON -> typed events, versioned
-SnapshotStore SQLite, append-only, never modified
-StudyGoClient session + endpoint -> raw response
-SessionProvider  WebView login -> cookies
+UI               lib/dashboard  screens and charts
+                 lib/export     CSV and PDF, built from one report
+MetricsEngine    lib/metrics    pure functions, no I/O, no clock
+Parser           lib/parser     raw JSON -> typed events, versioned
+                   |
+                   +-- peer: SyncService  lib/sync  decides what to fetch,
+                       records what failed. Reads the store and the client,
+                       exactly as the parser does; neither knows the other
+SnapshotStore    lib/store      SQLite, append-only, never modified
+StudyGoClient    lib/api        session + endpoint -> raw response
+SessionProvider  lib/session    WebView login -> cookies
 ```
+
+Two directories sit outside that stack on purpose. `lib/dev` is the debug
+shell, which reaches across layers by design because diagnosing a problem is
+exactly when the abstraction is in the way. `lib/format` is **not** a layer:
+`html.dart` imports nothing and sits below the metrics, while `copy.dart`
+imports five metrics files and sits above them. Reading the layering off the
+directory names therefore suggests a cycle between `format` and `metrics`;
+there is none, and the file-level import graph is acyclic.
 
 The store keeps **unmodified** API responses and derives everything else. That is what lets a parser bug be fixed retroactively: bump the parser version, press *Parse now*, and the whole history is rebuilt from bodies that were never touched. It has already earned itself once — a question type the initial samples did not contain was being scored wrongly, and a replay corrected two months of history without re-fetching anything.
 
@@ -67,18 +82,18 @@ The store keeps **unmodified** API responses and derives everything else. That i
 - **No endpoint guessing.** Every path it calls was observed being requested by StudyGo's own client. It does not probe for others.
 - **No bot-detection circumvention**, no CAPTCHA solving, no fingerprint spoofing.
 - **No background sync.** It fetches when opened, and says how stale its numbers are.
-- **No child's answers on screen or in a file.** Answer text is stored and used to rank weak spots, and is redacted everywhere it could be displayed or exported.
+- **No child's answers in any exported file.** Answer text is stored and used to rank weak spots. It reaches exactly one screen — the per-question drill-down, where seeing what he typed is the whole point — and nothing the CSV or PDF writer imports can carry it. This bullet used to say "on screen or in a file"; the screen half was given up deliberately when the drill-down shipped, and `lib/dashboard/questions_screen.dart` records why.
 
 ## Known limits
 
-- `recent_items` returns 20 of 105 topics and the pagination parameter has never been observed, so it is not guessed. Reports say when they are incomplete.
+- `recent_items` is walked page by page with the `offset` parameter StudyGo's own client was observed sending — observed, not guessed. The walk stops at `total_count`, at an empty page, or at a ten-page cap, and a run that fails part-way is reported as incomplete rather than silently short.
 - Session refresh is not implemented: the token carries a `refresh_token` claim but the exchange endpoint has not been observed. Signing in again works.
 - iOS and Windows are not built. iOS needs weekly re-signing or a paid Apple account.
 
 ## Developing
 
 ```bash
-flutter test            # ~610 tests
+flutter test            # the whole suite, ~15s
 flutter analyze
 ./tool/run_macos.sh     # build, kill the old process, relaunch
 ```

@@ -15,6 +15,7 @@
 All Phase 1 and 2 constraints remain in force:
 
 - Pins unchanged: `flutter_inappwebview` 6.1.5, `flutter_secure_storage` 10.3.1, AGP 8.11.1 / Gradle 8.13.
+  - **Corrected 2026-08-31.** Gradle is now 8.14; see the Phase 2 plan's note and spec §8.3. `pubspec.yaml` is the live record.
 - Never log, persist or transmit cookie/token **values**.
 - No endpoint enumeration; only `lib/api/endpoints.dart`.
 - Tests never hit StudyGo's live servers.

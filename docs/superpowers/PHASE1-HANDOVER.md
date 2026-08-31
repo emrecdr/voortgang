@@ -3,8 +3,10 @@
 **Branch:** `phase1-walking-skeleton` (9 commits)
 **State:** all code complete and reviewed. `flutter analyze` clean, 19/19 tests,
 macOS and Android debug builds green.
-**Outstanding:** manual verification. This needs you — it requires signing in
-with real credentials, which no agent did or should do.
+**Outstanding:** nothing. The manual verification this file was written to
+request was carried out on 2026-08-24 (Android) and 2026-08-25 (macOS) — see
+"Confirmed by manual verification" below, which this line spent five phases
+contradicting.
 
 ## What was built
 
@@ -157,23 +159,48 @@ identifiers scrubbed.
   signed Release build; Debug disables signing enforcement so the app builds
   without one. Session storage works either way — outside the sandbox the
   entitlement is not required.
-- **`flutter_inappwebview` pinned to 6.1.5**, AGP 8.11.1 / Gradle 8.13,
-  `flutter_secure_storage` 10.3.1. All three are deliberate workarounds for
-  verified upstream incompatibilities. See design spec §8.1 and §8.2 before
-  changing any of them.
-- **Nobody launched the app for a real keychain round-trip.** With no code
-  signing identities on this machine that was not achievable; the reasoning was
-  verified against the plugin's source instead. Step 5 above is what confirms it.
+- **`flutter_inappwebview` pinned to 6.1.5**, AGP 8.11.1, Gradle **8.14**
+  (raised 2026-08-31), `flutter_secure_storage` 10.3.1.
+
+  This entry used to say all three were "deliberate workarounds for verified
+  upstream incompatibilities. See design spec §8.1 and §8.2." Only the first
+  clause held. §8.2 never mentioned `flutter_secure_storage` at all, so the
+  pointer led nowhere; the Gradle coupling was tested and did not exist (see
+  the deferred-items note below); and the `flutter_secure_storage` reason had
+  to be re-derived from scratch. Read `pubspec.yaml` before changing either
+  remaining pin — the reasoning now lives beside the constraint it explains,
+  and spec §8.1 and §8.3 carry the long form.
+- ~~**Nobody launched the app for a real keychain round-trip.**~~ **Done in
+  Phase 7.** An ad-hoc-signed Release build passed the keychain probe twice,
+  from an empty store each time — see `lib/keystore_probe.dart` and Phase 7
+  Task 1, which also established that the Phase 1 Debug entitlement matrix
+  does **not** generalise to Release.
 
 ## Deferred items, triaged as safe to defer
 
 Reviewed and judged non-blocking by the final whole-branch review:
 
-- `SessionCookies` stores its map by reference with no defensive copy. Proven
+- ~~`SessionCookies` stores its map by reference with no defensive copy. Proven
   non-exploitable today — every construction site was traced. Fix opportunistically
-  when Phase 2 first touches the class.
-- The `fetchedAt` test name claims it verifies ordering; it never compares two
-  responses. Tighten when snapshots are actually persisted and ordered in Phase 2.
+  when Phase 2 first touches the class.~~
+
+  **Done 2026-08-31.** The map is copied on the way in and returned as an
+  `UnmodifiableMapView`. The cost was the `const` constructor — a `const`
+  constructor cannot copy — so fourteen call sites dropped a `const` they did
+  not need, since a `const` map argument was already deeply immutable. Three
+  tests in `session_cookies_test.dart` now hold the property; each was
+  confirmed to fail against the old by-reference version.
+- ~~The `fetchedAt` test name claims it verifies ordering; it never compares two
+  responses. Tighten when snapshots are actually persisted and ordered in Phase 2.~~
+
+  **Done 2026-08-31.** It fetches twice and requires the second stamp to sort
+  after the first. Confirmed by freezing the clock in `StudyGoClient`, which
+  the old single-fetch version could not notice.
+
+  Both of these said "when Phase 2 touches it". Phase 2 did not touch either,
+  and neither did Phases 3 through 7 — a deferral whose trigger is another
+  phase's incidental attention is a deferral with no trigger at all. That is
+  worth more than the two fixes were.
 - ~~Gradle 8.13 is below Flutter's future-required 8.14.0 (a warning today).
   Coupled to the AGP pin — revisit both together when `flutter_inappwebview`
   ships a stable release with working Swift Package Manager support.~~
