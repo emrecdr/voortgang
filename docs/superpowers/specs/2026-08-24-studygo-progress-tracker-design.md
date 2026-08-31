@@ -365,6 +365,26 @@ class Snapshots extends Table {
 Indexed, queryable fields and a lossless archive, with no possibility of
 the two diverging. Changing what is extracted re-projects all history.
 
+**Encrypted at rest, and two pragmas that were missing.** Added Phase 9.
+
+The file is encrypted with SQLite3MultipleCiphers under a 256-bit key held in
+the same keychain as the session token. This section previously described a
+store that held the child's name, his subjects, his timetable and every answer
+he typed, in a plain file — twice over, since `ParsedEvents.payload` carries
+what the parser derived and `Snapshots.raw` still carries the body it came
+from. The threat model is now "can unlock the device" rather than "can read
+the file": it defends against a stolen disk, a backup or a synced folder, and
+not against someone at the unlocked machine. The cost is that a lost keystore
+entry now costs the history as well as the login — see §8.4.
+
+Two things this section implied and the code did not do until Phase 9. The
+four `references(Snapshots, #id)` declarations were **not enforced at
+runtime**: `foreign_keys` is off per connection by default and drift never
+turns it on, so `pragma foreign_keys` read 0 on the live store and an orphan
+row inserted cleanly. And the journal was `delete` rather than WAL, so a
+writer blocked readers — irrelevant at the four-request steady state and not
+during a first backfill. Both are set in `beforeOpen` now.
+
 ## 6. Metrics
 
 Computed by MetricsEngine as pure functions over parsed events.
@@ -591,6 +611,39 @@ A change with verified zero benefit and unverifiable risk is not worth
 making. What was worth having is this paragraph: the upgrade is now a
 five-minute job — raise `compileSdk`, bump the pin — for whenever there is a
 reason to do it.
+
+### 8.4 SQLite3MultipleCiphers, via a build hook rather than a pod
+
+Selected in `pubspec.yaml` with `hooks: user_defines: sqlite3: source:
+sqlite3mc`. **This is the whole cost, and §8's earlier reasoning about it was
+wrong by the time anyone read it.**
+
+Phase 8 deferred encryption because SQLCipher "costs a CocoaPods pod on Apple
+platforms three months before the registry goes read-only". `package:sqlite3`
+3.x builds its native library through Dart build hooks, so the cipher build is
+a compiler input: no pod, no Gradle change, nothing new in
+`.flutter-plugins-dependencies`. drift has documented SQLite3MultipleCiphers
+as the supported route since 2.32.0, and `sqlcipher_flutter_libs` has been
+inert since its own 0.7.0. This project was already on drift 2.34.3 and
+sqlite3 3.5.2 — past both thresholds — with `hooks` and `code_assets` already
+transitive in `pubspec.lock`.
+
+Verified at the pinned versions on 2026-08-31: macOS ships
+`sqlite3mc.framework`, the APK ships `libsqlite3mc.so` for three ABIs, and
+`flutter test` links it on the host too, so the suite exercises the same
+library the app does rather than a plaintext stand-in.
+
+Two costs worth writing down. `libsqlite3mc.so` is ~2.0 MB per ABI against
+~1.2 MB for the plain build. And SQLite itself is public domain where
+SQLite3MultipleCiphers is not — permissive, but a licence this repository now
+depends on, which the MIT `LICENSE` file does not by itself cover.
+
+**The risk this accepts.** There is deliberately no second copy of the key and
+no recovery phrase; either would be a way in weaker than the keystore, which
+is the whole thing being relied on. Losing the keystore entry therefore costs
+the history, and recovery is a re-sync — which recovers most of it, but not
+`Observations`, whose whole content is that a topic was *unchanged* at a given
+moment. No future request can re-establish that.
 
 ## 9. Implementation phases
 

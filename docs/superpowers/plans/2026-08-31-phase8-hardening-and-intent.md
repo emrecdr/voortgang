@@ -337,6 +337,6 @@ what was actually run.
 | Two consecutive syncs, the second cheap | Never done |
 | macOS debug-shell walkthrough | Never done against real synced data |
 | ~~CI~~ | **Closed.** Remote at `github.com/emrecdr/voortgang`; the workflow runs on push. See Task 9 |
-| Encryption at rest | The store holds identity and every answer the child typed, in plaintext. SQLCipher is the only version that protects anything, and it costs a CocoaPods pod on Apple platforms three months before the registry goes read-only. Not taken; the trade is the user's |
+| ~~Encryption at rest~~ | **Closed, and the reasoning here was wrong.** The CocoaPods objection had already dissolved: `package:sqlite3` 3.x builds its cipher through Dart build hooks, and this project was past the threshold when the row above was written. See Phase 9 Task 5 |
 | Dutch interface | The data is Dutch and the interface is English. `lib/format/copy.dart` already centralises the sentences that carry judgement, so the surface is smaller than three dozen literals suggests |
 | School grades | Every metric here measures practice; none measures result. Magister and Somtoday hold the other half. Reopens a terms-of-service question §3.2 settled for StudyGo only |
