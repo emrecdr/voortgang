@@ -255,9 +255,44 @@ class _RunRow extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: Gap.inner),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+      // The whole row is the target, not the sentence inside it.
+      //
+      // It used to be just the counts text, which measured 213 x 20 — a link
+      // one line of `bodyMedium` tall, on a phone, in a list where the rows
+      // above and below it go somewhere else. That was never noticed because
+      // no test looked and the mouse pointer this was developed with is a
+      // single pixel; `test/dashboard/accessibility_test.dart` now looks.
+      //
+      // Widening the target rather than padding the text keeps the affordance
+      // where the design put it — the counts stay coloured, and stay the only
+      // thing that reads as tappable — while the area that answers a thumb is
+      // the row a thumb was aiming at anyway. When there is no question detail
+      // behind it, `_wrapTap` still yields the bare row and nothing is
+      // tappable at all.
+      // Merged so the row announces as one thing.
+      //
+      // Widening the target from the counts text to the row moved the tap
+      // action onto a node whose own label was the first text under it — the
+      // clock. A screen reader would have offered "17:59", and activating it
+      // would have opened a question list: the kind of control that is
+      // technically labelled and practically unusable.
+      // `labeledTapTargetGuideline` cannot catch that — it asks whether a
+      // label exists, not whether it describes what happens.
+      //
+      // Outside the tap wrapper rather than inside it, which was the first
+      // attempt and measured worse: merging *below* the `InkWell` leaves the
+      // tap node with no label of its own and the text in a child it has
+      // absorbed, so the row announced as nothing at all. Outside, the tap
+      // action and every string in the row resolve to one node.
+      child: MergeSemantics(
+        child: _wrapTap(
+          enabled: run.questionDetailKnown,
+          onTap: () => _openQuestions(context, topicTitle, [run], buckets),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: minimumTapTarget),
+            child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
           // No fixed width, and no wrapping. The times align because
           // `clockTime` zero-pads them — every row's first child is five
           // characters of tabular digits and therefore exactly as wide as
@@ -285,30 +320,23 @@ class _RunRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // The counts are the way into the questions behind them, when
-                // there are any. Coloured and underlined rather than left as
-                // plain text a reader would have to discover by pressing:
-                // this is the only tappable thing in the row.
-                // Wrapped only when there is something behind it: a plain
-                // Text otherwise, so nothing looks tappable that is not.
-                _wrapTap(
-                  enabled: run.questionDetailKnown,
-                  onTap: () =>
-                      _openQuestions(context, topicTitle, [run], buckets),
-                  child: Text(
-                    '${run.questionsCorrect} right, '
-                    '${run.questionsIncorrect} wrong'
-                    // Named rather than left as arithmetic the reader has to
-                    // do and then distrust. Only appears when StudyGo's three
-                    // counts do not reconcile.
-                    '${run.questionsUnanswered == 0 ? '' : ', '
-                        '${run.questionsUnanswered} unanswered'}'
-                    '${accuracy == null ? '' : ' · ${percent(accuracy)}'}'
-                    ' · ${describeDuration(run.timeSpent)}',
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: run.questionDetailKnown
-                          ? theme.colorScheme.primary
-                          : null,
-                    ),
+                // there are any. Coloured rather than left as plain text a
+                // reader would have to discover by pressing: this is what
+                // reads as tappable, even though the target is the whole row.
+                Text(
+                  '${run.questionsCorrect} right, '
+                  '${run.questionsIncorrect} wrong'
+                  // Named rather than left as arithmetic the reader has to
+                  // do and then distrust. Only appears when StudyGo's three
+                  // counts do not reconcile.
+                  '${run.questionsUnanswered == 0 ? '' : ', '
+                      '${run.questionsUnanswered} unanswered'}'
+                  '${accuracy == null ? '' : ' · ${percent(accuracy)}'}'
+                  ' · ${describeDuration(run.timeSpent)}',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: run.questionDetailKnown
+                        ? theme.colorScheme.primary
+                        : null,
                   ),
                 ),
                 if (run.grade != null)
@@ -335,7 +363,10 @@ class _RunRow extends StatelessWidget {
               ],
             ),
           ),
-        ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

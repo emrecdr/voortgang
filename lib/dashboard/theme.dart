@@ -105,6 +105,23 @@ abstract final class Gap {
   static const double panel = 20;
 }
 
+/// The smallest a thing you can tap is allowed to be.
+///
+/// 48 is Android's floor and the stricter of the two platform minimums, so
+/// meeting it meets iOS's 44 as well. It is a separate constant from [Gap]
+/// because it is not a rhythm choice — it is the size of a fingertip, and it
+/// does not move when the spacing scale does.
+///
+/// Added 2026-08-31, when `test/dashboard/accessibility_test.dart` measured
+/// the app for the first time and found two controls under it: the counts
+/// link in a practice-detail run row, at 20 logical pixels tall, and
+/// [DrillDownRow] at 36. The second is the more interesting failure — it did
+/// not fail the guideline, because its semantics merge into a larger parent
+/// node and the guideline measures the merged node. Its own size was still
+/// wrong, and the day the surrounding tree changed it would have become a
+/// 36-pixel target with nothing to say so.
+const double minimumTapTarget = 48;
+
 /// The way into a screen with more detail on it.
 ///
 /// One definition because the app now has three of these and had two
@@ -128,20 +145,27 @@ class DrillDownRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: Gap.inner),
-        child: Row(
-          children: [
-            Expanded(
-              child: Text(
-                label,
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(color: theme.colorScheme.primary),
+      child: ConstrainedBox(
+        // The padding below gives 36 against a one-line label, which is under
+        // [minimumTapTarget]. Constrained rather than padded further so a
+        // label that wraps to two lines keeps its own height instead of
+        // gaining dead space it does not need.
+        constraints: const BoxConstraints(minHeight: minimumTapTarget),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: Gap.inner),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  label,
+                  style: theme.textTheme.bodyMedium
+                      ?.copyWith(color: theme.colorScheme.primary),
+                ),
               ),
-            ),
-            Icon(Icons.chevron_right,
-                size: 20, color: theme.colorScheme.primary),
-          ],
+              Icon(Icons.chevron_right,
+                  size: 20, color: theme.colorScheme.primary),
+            ],
+          ),
         ),
       ),
     );
