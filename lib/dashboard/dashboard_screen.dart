@@ -30,6 +30,7 @@ class DashboardScreen extends StatefulWidget {
   const DashboardScreen({
     super.key,
     required this.database,
+    this.databaseError,
     this.onOpenDebugShell,
     this.onSync,
     this.syncing = false,
@@ -49,6 +50,25 @@ class DashboardScreen extends StatefulWidget {
 
   /// Null while the database file is opening, or after opening it failed.
   final AppDatabase? database;
+
+  /// Why the store could not be opened, or null if that has not happened.
+  ///
+  /// **Null and "failed" used to render identically.** Both left [database]
+  /// null, and this screen said "Opening the local database…" to each — so a
+  /// store that could not be opened at all showed a message promising it was
+  /// nearly ready, forever. The explanation existed, in the composition
+  /// root's `_dump`, on a screen a parent has no reason to visit.
+  ///
+  /// That was tolerable while the only causes were a read-only support
+  /// directory or a file from a newer schema, both of which a parent will
+  /// never meet. Encryption added a cause they might: a keystore entry that
+  /// is gone takes the store with it, and "this is loading" is then the least
+  /// useful sentence the app could choose.
+  ///
+  /// A type, never a message — the same rule the refresh error follows. A
+  /// sqlite exception can quote the statement parameter holding a raw
+  /// response body.
+  final String? databaseError;
 
   /// Opens the Phase 1-4 debug shell. Kept rather than deleted: it is how the
   /// next problem gets diagnosed, and a dashboard cannot show what it cannot
@@ -312,6 +332,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// The states with nothing to report, which have no export and no body of
   /// their own to build from a report.
   Widget _placeholder(BuildContext context) {
+    if (widget.databaseError case final failure?) {
+      return _message(failure);
+    }
     if (widget.database == null) {
       return _message('Opening the local database…');
     }

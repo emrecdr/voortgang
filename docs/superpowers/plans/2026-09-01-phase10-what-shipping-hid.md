@@ -1,0 +1,127 @@
+# Voortgang — Phase 10: What shipping hid
+
+Phase 9 ended with 1,066 passing tests, a clean analyzer, both platforms
+building, and an encrypted store. This phase re-read that work and ran it.
+Both were necessary and they found different things.
+
+## Two defects that 1,066 tests did not catch
+
+Neither was a logic error inside a function. Both lived in the space between
+functions, where a test that constructs its own inputs never looks.
+
+### A key that was never stored
+
+`DatabaseKeyStore.loadOrCreate` generated a key, wrote it, and returned it
+without reading it back. Exercised against a keystore whose write completes
+and persists nothing, it returned a valid-looking 64-character key — and a
+**different one on the next call**. A store encrypted with the first would
+have been unreadable forever.
+
+Not a hypothetical platform: `SecureSessionStore.clear` already documents this
+same macOS keychain raising `-34018` where it should quietly succeed. The
+asymmetry decides it — one extra read against the entire history.
+
+The key is now read back, and a mismatch throws. Throwing is the *right*
+failure: it propagates before the migration is handed a key, so the database
+stays unencrypted and intact.
+
+### A crash that made every later launch fail
+
+`beforeOpen` sets WAL. So a store that fails to convert is opened in WAL mode
+by the very next launch — and the second attempt then meets a plaintext
+database with a hot `-wal`, which made `hexrekey` fail with *"file is not a
+database"*. **One failure became permanent.**
+
+Worse, the backup taken beside it copied only the main file. The restore path
+would have handed back a database silently missing its most recent writes.
+
+The log is now checkpointed into the file before the backup is taken. The test
+fixture is the argument: the row it asserts on exists **only in the log** at
+the moment the files are copied, so its survival proves both that the
+checkpoint runs and that the backup is complete.
+
+## The first encrypted launch, observed
+
+Phase 9 listed this as the top carried item, and it was the only way to find
+out that the feature worked. The migration had been exercised against a *copy*
+of the real store; it had never run against the store.
+
+It has now. Verified on the file rather than from a log line:
+
+```
+header      5342 3448 6fb5 b933 …   (not "SQLite format 3")
+sqlite3     Error: file is not a database (26)
+grep        "Wiskunde" no longer present in the bytes
+sidecars    -wal and -shm present, so WAL is live too
+backup      .plaintext-backup removed, as it is only removed on success
+```
+
+The migration's own `_verify` had to pass `integrity_check` before it would
+delete its backup, so that check is what stands behind "nothing was lost".
+`studygo_snapshots.sqlite.pre-encryption-backup` remains as an independent
+safety net and **is readable without a key** — it should be deleted.
+
+### What running it cost, and what that says
+
+Three rebuild-and-run cycles to find that nothing was wrong with the code at
+all. The first run appeared to hang inside `encryptInPlace`; the second
+completed in the same build. The difference was that the first run *wrote* a
+new key and the second *read* an existing one. Against a copy of the real 3 MB
+store, outside the app, the conversion takes **401 ms**.
+
+A separate lesson, self-inflicted: running `security find-generic-password -w`
+to read the key back opened a modal keychain prompt, and every subsequent
+keychain call — including the app's own — blocked behind it. Do not query this
+app's keychain items from the shell. The app is its own witness.
+
+## The header uses the window now
+
+Three peer answers stacked down the left edge of a 1900-pixel window, taking
+~900 pixels of height to use about a fifth of the width, while everything
+below had already split into two columns.
+
+That was not a layout choice but the absence of one: the breakpoint lived as a
+literal `840` inside `DashboardScreen._content`, and the header did not know
+about it. It is `wideLayoutWidth` in `theme.dart` now, beside
+`minimumTapTarget`, for the same reason that constant is there — it describes
+the device, not the rhythm.
+
+The header roughly halves on a laptop, bringing two panels above the fold.
+
+**The first test for this passed while proving nothing.** The accessibility
+harness pads its child by 16 a side, so a viewport of `wideLayoutWidth + 1`
+reaches the header as 809 and takes the *narrow* path — the exact layout the
+test existed to avoid. It now asserts the three-column arrangement in the same
+test as the overflow check.
+
+## What encryption costs — measured, having shipped it unmeasured
+
+| | plaintext | encrypted |
+|---|---|---|
+| 418 snapshot writes | 180–218 ms | 196–282 ms |
+| 20 full reads | 38–46 ms | 35–37 ms |
+| bytes on disk | 5,668,488 | 5,672,536 (+0.1%) |
+
+Across three runs the write column moved between **−10% and +40%** for
+identical code, so the honest answer is that the overhead is below this
+measurement's noise. It is also irrelevant by construction: a sync sleeps
+250 ms per request on purpose, which is more delay in four requests than the
+entire database cost of a full backfill.
+
+No benchmark is committed. One this noisy would fail on a Tuesday and teach
+its readers to ignore it.
+
+## Carried
+
+| Open | State |
+|---|---|
+| ~~The first encrypted launch~~ | **Closed.** Observed against the real store; verified on the file |
+| **The pre-encryption backup** | **Still there, and readable without a key.** Delete it |
+| The streak gap | Unblocked and not done. Needs a signed-in session |
+| Android device verification | Never done. The APK builds and carries the cipher; nobody has watched it run — and Android is where a lost keystore entry is most plausible |
+| Two consecutive syncs, the second cheap | Never done |
+| macOS debug-shell walkthrough | Never done against real synced data |
+| Dutch interface | Still English, mechanism still unchosen: no `intl`, no `flutter_localizations`, no ARB file |
+| School grades | Unchanged. Reopens a terms-of-service question §3.2 settled for StudyGo only |
+| A guard for facts about the outside world | Still nothing. Phase 9 was started by a premise that went stale silently, and the repository still cannot notice one |
+| ~~A store that cannot be opened~~ | **Closed.** The failure reaches the dashboard now, as a type rather than a message. Found while looking for the encrypted launch, not while looking for defects |

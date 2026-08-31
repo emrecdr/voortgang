@@ -70,6 +70,14 @@ class _HomePageState extends State<HomePage> {
   /// a backfill to expose it.
   AppDatabase? _database;
 
+  /// Why the store could not be opened, or null.
+  ///
+  /// Held beside [_database] rather than only in [_dump], because `_dump` is
+  /// rendered by the debug shell and nothing else. Until this existed, a store
+  /// that failed to open was indistinguishable on the dashboard from one still
+  /// opening, and the dashboard said it was loading — permanently.
+  String? _databaseError;
+
   /// Kept beside [_database] because "how big is the store" is a question
   /// about the file, and drift hands out no path once the database is open.
   File? _databaseFile;
@@ -243,7 +251,17 @@ class _HomePageState extends State<HomePage> {
       });
     } catch (e) {
       if (mounted) {
-        setState(() => _dump = 'Failed to open the snapshot store: $e');
+        setState(() {
+          // The shell keeps the full text; the dashboard gets the type only,
+          // for the reason the refresh error gives — a sqlite exception can
+          // quote a statement parameter holding a raw response body.
+          _dump = 'Failed to open the snapshot store: $e';
+          _databaseError = 'The local database could not be opened '
+              '(${e.runtimeType}).\n\n'
+              'Nothing has been lost from StudyGo — this app keeps its own '
+              'copy, and the copy is what could not be read. The debug shell '
+              'says more.';
+        });
       }
     }
   }
@@ -429,6 +447,7 @@ class _HomePageState extends State<HomePage> {
           final startedAt = _refreshStartedAt;
           return DashboardScreen(
             database: _database,
+            databaseError: _databaseError,
             // Any store job, not only a sync: a parse started in the shell
             // holds the same lock, and a button that looked pressable during
             // one would do nothing when pressed.

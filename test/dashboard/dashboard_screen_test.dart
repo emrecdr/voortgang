@@ -7,6 +7,7 @@ import 'package:voortgang/parser/parser_service.dart';
 import 'package:voortgang/store/database.dart';
 import '../support/captured.dart';
 import '../support/seed_snapshot.dart';
+import '../support/screen_text.dart';
 
 /// The assembly, not the panels.
 ///
@@ -60,6 +61,47 @@ void main() {
       (tester) async {
     await pump(tester, const DashboardScreen(database: null));
     expect(find.textContaining('Opening the local database'), findsOneWidget);
+  });
+
+  testWidgets('a store that failed to open is not reported as still opening',
+      (tester) async {
+    // These two states were rendered identically, because both leave
+    // `database` null. "Opening the local database…" is a promise, and for a
+    // store that cannot be opened it is a promise the app will never keep --
+    // it said it forever, with the explanation on a screen a parent has no
+    // reason to visit.
+    //
+    // Encryption is what made this worth fixing rather than noting: a
+    // keystore entry that is gone takes the store with it, which is a cause a
+    // parent can actually meet.
+    await pump(
+      tester,
+      const DashboardScreen(
+        database: null,
+        databaseError: 'The local database could not be opened '
+            '(SqliteException).',
+      ),
+    );
+    expect(find.textContaining('could not be opened'), findsOneWidget);
+    expect(find.textContaining('Opening the local database'), findsNothing);
+  });
+
+  testWidgets('the failure names a type and never a message', (tester) async {
+    // The rule the refresh error already follows. A sqlite exception can
+    // quote the statement parameter it failed on, and that parameter is a raw
+    // StudyGo response body -- which is where the child's answers live.
+    await pump(
+      tester,
+      const DashboardScreen(
+        database: null,
+        databaseError: 'The local database could not be opened '
+            '(SqliteException).\n\nNothing has been lost from StudyGo.',
+      ),
+    );
+    final text = screenText(tester);
+    expect(text, contains('SqliteException'));
+    expect(text, isNot(contains('INSERT')));
+    expect(text, isNot(contains('raw')));
   });
 
   testWidgets('offers the debug shell when there is nothing to show',
