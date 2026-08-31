@@ -74,6 +74,26 @@ abstract final class DatabaseEncryption {
   static void encryptInPlace(File file, String key) {
     if (!needsEncrypting(file)) return;
 
+    // **Fold any write-ahead log into the file before touching it**, and
+    // before taking the backup.
+    //
+    // Two things go wrong otherwise, and the second is worse than the first.
+    // `hexrekey` against a database with a hot `-wal` fails with "file is not
+    // a database"; and the backup taken beside it would be a copy of the main
+    // file only, missing whatever is still in the log — so the restore path
+    // would hand back a database that had silently lost its most recent
+    // writes.
+    //
+    // That combination used to be self-perpetuating. A failed conversion
+    // restores the plaintext file, the app then opens it and sets
+    // `journal_mode = WAL`, and the next launch meets exactly this state
+    // again. One failure became every failure.
+    //
+    // `journal_mode = delete` checkpoints the log into the database and
+    // removes the sidecars, which is precisely the state the rest of this
+    // method assumes: one file, containing everything.
+    _checkpoint(file);
+
     final backup = File('${file.path}$backupSuffix');
     // A backup left by an earlier interrupted run is stale: the file beside
     // it is the one that has been read and written since. Overwrite it rather
@@ -103,6 +123,29 @@ abstract final class DatabaseEncryption {
     // Only now. Up to this line the plaintext copy was the safety net; past
     // it, it is the largest hole in what this feature exists to close.
     if (backup.existsSync()) backup.deleteSync();
+  }
+
+  /// Folds any `-wal` back into [file] and removes the sidecars.
+  ///
+  /// Tolerant of failure on purpose. If the file cannot be opened at all —
+  /// corrupt, or held by another process — that is a problem for the
+  /// conversion below to run into and report, not one to be raised from a
+  /// preparatory step that has not yet touched anything.
+  static void _checkpoint(File file) {
+    try {
+      final db = sqlite3.open(file.path);
+      try {
+        // Switching *out* of WAL is what checkpoints and unlinks the log.
+        // `wal_checkpoint(TRUNCATE)` empties it but leaves the file, and a
+        // zero-length `-wal` is still enough to upset `hexrekey`.
+        db.execute('pragma journal_mode = delete;');
+      } finally {
+        db.close();
+      }
+    } catch (_) {
+      // Deliberately swallowed. Nothing has been modified at this point, and
+      // the conversion will fail loudly a few lines below if this mattered.
+    }
   }
 
   /// Opens [file] under [key] and reads enough to know it worked.

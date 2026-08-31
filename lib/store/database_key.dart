@@ -90,6 +90,35 @@ class DatabaseKeyStore {
       value: generated,
       mOptions: SecureSessionStore.macOptions,
     );
+
+    // **Read it back, and refuse to return a key that did not persist.**
+    //
+    // This is the one failure in the whole feature that destroys data rather
+    // than reporting a problem. If `write` completes without storing — which
+    // is not hypothetical on this platform; `SecureSessionStore.clear`
+    // documents the macOS keychain raising -34018 where it should quietly
+    // succeed — then the caller encrypts the store with a key that no longer
+    // exists anywhere. The next launch generates a *different* key, and the
+    // history is gone with no way back.
+    //
+    // Exercised rather than assumed: against a keystore whose writes silently
+    // do nothing, the previous version of this method returned a valid-looking
+    // 64-character key and a different one on the following call.
+    //
+    // Throwing is the right failure. It propagates to `_openDatabase`, which
+    // reports that the store could not be opened and leaves the database
+    // *unencrypted and intact* — the migration never runs, because it is never
+    // handed a key.
+    final persisted = await _storage.read(
+      key: _storageKey,
+      mOptions: SecureSessionStore.macOptions,
+    );
+    if (persisted != generated) {
+      throw StateError(
+        'the database key did not survive being written to the keystore, so '
+        'encrypting the store with it would make the store unreadable',
+      );
+    }
     return generated;
   }
 

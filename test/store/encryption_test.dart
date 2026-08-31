@@ -209,6 +209,95 @@ void main() {
     });
   });
 
+  group('the two ways this could have destroyed data', () {
+    // Both were found by re-reading the code after it shipped, and both were
+    // confirmed by exercising them before anything was changed. Neither is
+    // hypothetical: the first returned a valid-looking key that had not been
+    // stored, and the second made every subsequent launch fail once one had.
+
+    test('a keystore whose write silently does nothing is refused', () async {
+      // The one failure in this feature that destroys data rather than
+      // reporting a problem. A key that was generated but not stored encrypts
+      // the store into something no later launch can open — the next call
+      // generates a *different* key, and the history is gone.
+      //
+      // Not hypothetical on this platform: `SecureSessionStore.clear`
+      // documents the macOS keychain raising -34018 where it should quietly
+      // succeed, which is the same API behaving unlike its contract.
+      await expectLater(
+        DatabaseKeyStore(storage: _DroppingSecureStorage()).loadOrCreate(),
+        throwsA(isA<StateError>()),
+        reason: 'returning an unstored key is worse than failing to open',
+      );
+    });
+
+    test('refusing a key leaves the store unencrypted and intact', () async {
+      // The consequence that makes throwing the right failure: the migration
+      // is never handed a key, so it never runs, so the data stays readable.
+      final file = databaseFileIn(dir);
+      final db = openAppDatabaseAt(file);
+      await SnapshotStore(db).record(RawResponse(
+        endpoint: '/topics/1',
+        statusCode: 200,
+        body: '{"answer":"$answer"}',
+        fetchedAt: DateTime(2026, 8, 25, 9),
+      ));
+      await db.close();
+
+      await expectLater(
+        DatabaseKeyStore(storage: _DroppingSecureStorage()).loadOrCreate(),
+        throwsA(isA<StateError>()),
+      );
+
+      expect(DatabaseEncryption.needsEncrypting(file), isTrue);
+      final reopened = openAppDatabaseAt(file);
+      expect(await reopened.select(reopened.snapshots).get(), hasLength(1));
+      await reopened.close();
+    });
+
+    test('a crash-left write-ahead log is folded in, not choked on', () async {
+      // Since `beforeOpen` sets WAL, a store that fails to convert is opened
+      // in WAL mode by the very next launch — so the *second* attempt meets a
+      // plaintext database with a hot `-wal`. That combination used to throw
+      // "file is not a database", which made one failure permanent.
+      //
+      // The row below exists ONLY in the log at the moment the copy is taken.
+      // Its survival is the whole assertion: it proves the checkpoint runs
+      // before the backup, and therefore that the backup is complete.
+      final live = Directory.systemTemp.createTempSync('voortgang_wal_live');
+      final source = '${live.path}/s.db';
+      final writer = sqlite3.open(source)
+        ..execute('pragma journal_mode = WAL;')
+        ..execute('create table t(x text)')
+        ..execute("insert into t values ('$answer')");
+
+      // Copied while the writer still holds them, which is what a killed
+      // process leaves behind: a hot log and no lock.
+      for (final name in ['s.db', 's.db-wal', 's.db-shm']) {
+        final from = File('${live.path}/$name');
+        if (from.existsSync()) from.copySync('${dir.path}/$name');
+      }
+      writer.close();
+      live.deleteSync(recursive: true);
+
+      final crashed = File('${dir.path}/s.db');
+      expect(File('${dir.path}/s.db-wal').existsSync(), isTrue,
+          reason: 'the fixture is only meaningful with a hot log present');
+      expect(DatabaseEncryption.needsEncrypting(crashed), isTrue);
+
+      DatabaseEncryption.encryptInPlace(crashed, key);
+
+      expect(DatabaseEncryption.needsEncrypting(crashed), isFalse);
+      expect(leaks(crashed, answer), isFalse);
+
+      final reopened = sqlite3.open(crashed.path);
+      reopened.execute("pragma hexkey = '$key';");
+      expect(reopened.select('select x from t').single['x'], answer,
+          reason: 'this row was never in the main file — only in the log');
+      reopened.close();
+    });
+  });
+
   group('the key itself', () {
     /// A keystore backed by a map, so no platform channel is needed.
     DatabaseKeyStore storeWith(Map<String, String> backing, {int? seed}) =>
@@ -343,6 +432,41 @@ class _FakeSecureStorage implements FlutterSecureStorage {
       _backing[key] = value;
     }
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName} is not faked');
+}
+
+/// A keystore whose writes complete and store nothing.
+///
+/// The failure that matters. A *throwing* write is already safe — the
+/// exception reaches `_openDatabase` before any conversion is attempted — so
+/// the case worth faking is the one that looks like success.
+class _DroppingSecureStorage implements FlutterSecureStorage {
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async =>
+      null;
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
