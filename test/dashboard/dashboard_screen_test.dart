@@ -6,6 +6,7 @@ import 'package:voortgang/parser/events.dart';
 import 'package:voortgang/parser/parser_service.dart';
 import 'package:voortgang/store/database.dart';
 import '../support/captured.dart';
+import '../support/seed_snapshot.dart';
 
 /// The assembly, not the panels.
 ///
@@ -17,8 +18,10 @@ import '../support/captured.dart';
 ///
 /// The screen renders its header only when there is something to age — an
 /// empty store gets `_firstRun` instead — so a banner test needs at least one
-/// event in the table. Foreign keys are off (no `PRAGMA foreign_keys`), so the
-/// snapshot the event claims to come from does not have to exist.
+/// event in the table, descended from a real snapshot row.
+///
+/// The snapshot used to be omitted, on the grounds that foreign keys were not
+/// enforced. They are now, and this is the state the store can actually hold.
 Future<AppDatabase> databaseWithOneAttempt(DateTime observedAt) async {
   final database = AppDatabase(NativeDatabase.memory());
   final attempt = ExerciseAttempt(
@@ -41,7 +44,8 @@ Future<AppDatabase> databaseWithOneAttempt(DateTime observedAt) async {
   );
   await database.into(database.parsedEvents).insert(
         EventCodec.toCompanion(attempt,
-            snapshotId: 1, parserVersion: ParserVersion.current),
+            snapshotId: await seedSnapshot(database),
+            parserVersion: ParserVersion.current),
       );
   return database;
 }

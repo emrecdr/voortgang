@@ -387,8 +387,62 @@ class AppDatabase extends _$AppDatabase {
   /// asserts both that the old rows survived and that the upgraded schema is
   /// identical to a fresh one — including the indexes, which `createTable`
   /// does not create and which a migration is very easy to forget.
+  /// Two pragmas that have to be issued per connection, and were not.
+  ///
+  /// **Foreign keys.** Four tables here declare `references(Snapshots, #id)`.
+  /// sqlite parses those, stores them in the schema, and enforces none of
+  /// them unless `foreign_keys` is on — and it is off by default, per
+  /// connection, every time. drift does not turn it on for you: the only
+  /// occurrences in the whole package are in its migrator, which saves the
+  /// setting, forces it off while tables are recreated, and restores whatever
+  /// it found. Since nothing here ever turned it on, what it restored was off.
+  ///
+  /// Measured on the real store before this existed, then exercised both
+  /// ways rather than reasoned about:
+  ///
+  /// ```
+  /// pragma foreign_keys;                        -> 0
+  /// insert into parsed_events(snapshot_id, …)
+  ///   values (999999999, …);                    -> accepted
+  /// pragma foreign_keys = ON;
+  /// insert … values (888888888, …);             -> FOREIGN KEY constraint failed
+  /// ```
+  ///
+  /// So the constraint was a claim in the schema that was not true at
+  /// runtime, which is the defect class the guards in `test/` exist for. The
+  /// exposure was never large — the store is append-only, has no `update` and
+  /// no `delete`, and `pragma foreign_key_check` on the live file came back
+  /// empty — but "nothing has violated it yet" is not the same property as
+  /// "it cannot be violated", and only one of those is worth having written
+  /// down in the schema.
+  ///
+  /// [beforeOpen] rather than [onUpgrade] because it is per connection, not
+  /// per version: a database that needs no migration still opens with the
+  /// pragma off. It runs after any migration, which is the order drift's own
+  /// documentation asks for — the migrator needs foreign keys down while it
+  /// recreates tables, and would fight anything that turned them on earlier.
+  ///
+  /// **WAL.** The store was in `delete` mode, where a writer blocks readers.
+  /// That costs nothing at the four-request steady state and quite a lot
+  /// during a first backfill: minutes of sustained writing, while the
+  /// dashboard reads `allEvents()` and a parent watches an elapsed counter to
+  /// decide whether the app has hung. WAL also survives a mid-write kill
+  /// better, which matters for the one table this project treats as
+  /// irreplaceable. Its cost is two sidecar files, which
+  /// [databaseBytesOnDisk] already anticipates and sums.
+  ///
+  /// Both are issued through `customStatement` rather than a `setup` callback
+  /// because `setup` runs on the background isolate and has to be
+  /// transferable; these do not need to be, and belong with the migration
+  /// they are ordered against.
   @override
   MigrationStrategy get migration => MigrationStrategy(
+        beforeOpen: (details) async {
+          // Order matters between these two only in that neither may sit
+          // inside a transaction. `customStatement` issues them directly.
+          await customStatement('pragma foreign_keys = ON;');
+          await customStatement('pragma journal_mode = WAL;');
+        },
         onUpgrade: (m, from, to) async {
           if (from < 2) await m.createTable(topicStates);
           if (from < 3) {

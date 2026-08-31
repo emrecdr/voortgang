@@ -11,6 +11,7 @@ import 'package:voortgang/parser/events.dart';
 import 'package:voortgang/parser/parser_service.dart';
 import 'package:voortgang/parser/parsers.dart';
 import 'package:voortgang/store/database.dart';
+import '../support/seed_snapshot.dart';
 
 /// Tests for the layer that turns stored snapshots into stored events, and can
 /// throw all of it away and rebuild it from `raw`.
@@ -324,7 +325,7 @@ void main() {
       // splitting to rescue the multi-select case would corrupt the ordinary
       // one. Readable, not repaired — the replay is what repairs it.
       await db.into(db.parsedEvents).insert(ParsedEventsCompanion.insert(
-            snapshotId: 1,
+            snapshotId: await seedSnapshot(db),
             parserVersion: ParserVersion.current,
             type: 'questionOutcome',
             payload: '{"exerciseId":1,"questionId":2,'
