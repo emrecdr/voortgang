@@ -93,10 +93,19 @@ The store keeps **unmodified** API responses and derives everything else. That i
 ## Developing
 
 ```bash
-flutter test            # the whole suite, ~15s
-flutter analyze
+./tool/check.sh         # analyze + the whole suite, which is what CI runs
 ./tool/run_macos.sh     # build, kill the old process, relaunch
 ```
+
+Turn on the pre-commit hook once, per clone:
+
+```bash
+git config core.hooksPath tool/hooks
+```
+
+It runs `tool/check.sh` before each commit, and skips itself entirely when nothing staged is Dart — a documentation fix should not wait for a suite that cannot have changed. `git commit --no-verify` skips it for one commit. The suite is compilation-bound and takes somewhere between twenty-five seconds and a minute depending on what else the machine is doing, which is the honest reason the skip exists.
+
+`.github/workflows/ci.yml` runs the same script and **has never executed** — there is no remote. The goldens live in their own macOS job there, because font rasterisation differs by platform and the images in `test/ui_preview/shots/` were rendered on macOS.
 
 `tool/har_report.py` summarises a browser HAR without printing any credential — how the API was mapped in the first place. `tool/scrub_fixture.py` strips identity from a captured response before it becomes a test fixture.
 

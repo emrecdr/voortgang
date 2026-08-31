@@ -1,0 +1,61 @@
+# Analyze and test on every push and pull request.
+#
+# **This file has never run.** The repository has no git remote, so nothing
+# here has been executed even once — unlike `tool/hooks/pre-commit`, which
+# calls the same script and is verified on this machine. It is committed
+# because the day a remote is added is the wrong day to start writing it, and
+# because the pinned version below is a fact worth recording either way. Treat
+# the first run as the test of this file, not as a formality.
+#
+# Both jobs call `tool/check.sh`, so the local gate and this one cannot drift
+# into checking different things.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  # Everything except the golden harness. Cheap, and the platform is
+  # irrelevant to it.
+  analyze-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          # Pinned to the version this project is developed against, and
+          # exactly rather than by channel: `stable` moves, and a toolchain
+          # upgrade should be a commit somebody made on purpose rather than a
+          # build that broke on a Tuesday.
+          flutter-version: 3.44.6
+          channel: stable
+      - run: flutter pub get
+      - run: tool/check.sh --exclude-tags preview
+
+  # The goldens, on macOS only.
+  #
+  # They are excluded above rather than merged into one job because font
+  # rasterisation differs between platforms: the images in
+  # `test/ui_preview/shots/` were rendered on macOS, and a Linux runner would
+  # fail them for antialiasing differences that mean nothing. A red build
+  # nobody can act on is worse than no build at all — it is how a team learns
+  # to ignore the light.
+  goldens:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.6
+          channel: stable
+      - run: flutter pub get
+      - run: flutter test --tags preview
+      # So a failure can be looked at rather than guessed at. `matchesGoldenFile`
+      # writes the actual, expected and diff images beside the originals.
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: golden-failures
+          path: test/ui_preview/shots/failures/

@@ -1,0 +1,40 @@
+#!/bin/sh
+#
+# Runs the checks before a commit is written, because nothing else does.
+#
+# This project has 927 tests, source-reading guards, and a golden harness, and
+# until 2026-08-31 every one of them fired only when somebody remembered to
+# type `flutter test`. There is no git remote, so a CI workflow — the ordinary
+# answer — would be a file that has never executed. A hook is the only trigger
+# that exists on this machine.
+#
+# Enable with:
+#     git config core.hooksPath tool/hooks
+# Disable with:
+#     git config --unset core.hooksPath
+# Skip once:
+#     git commit --no-verify
+#
+# **The cost is real and worth stating.** The suite is compilation-bound and
+# takes between 25 and 60 seconds depending on what else the machine is doing.
+# That is why the check below is skipped entirely when nothing that could
+# affect it is staged: this project commits a great deal of prose, and making
+# a documentation fix wait a minute for a suite that cannot have changed would
+# teach anyone to reach for `--no-verify` by reflex — which is how a gate stops
+# being a gate.
+#
+# **It checks the working tree, not what is staged.** With unstaged changes
+# present the suite runs against a state that is not the one being committed,
+# so a commit can pass here and not build on its own. The usual fix is to
+# `git stash --keep-index` first and restore afterwards; it is not done here
+# because a hook that stashes is a hook that can lose work when it is
+# interrupted, and losing work is worse than the gap it closes. Split commits
+# with care, or run `tool/check.sh` against the real thing afterwards.
+
+if git diff --cached --name-only --diff-filter=ACMR \
+        | grep -qE '\.dart$|^pubspec\.(yaml|lock)$|^analysis_options\.yaml$'
+then
+    exec tool/check.sh
+fi
+
+echo "pre-commit: nothing staged that the suite covers, skipping"
