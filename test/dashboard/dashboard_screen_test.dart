@@ -238,4 +238,65 @@ void main() {
       expect(find.textContaining('did not get everything'), findsNothing);
     });
   });
+
+  group('the derived view is computed once per change, not once per frame',
+      () {
+    /// The memoised body, as the screen actually hands it to the scroll view.
+    ///
+    /// Identity is the assertion. `_buildView` caches a `_DashboardView` and
+    /// hands back the same `body` widget until one of its inputs moves, so a
+    /// rebuild that changed nothing the report depends on must yield the very
+    /// same object. Rebuilding it would produce an equal-looking widget that
+    /// is not identical, which is precisely the difference between the cache
+    /// working and the cache being decorative.
+    Widget bodyOf(WidgetTester tester) => tester
+        .widget<RefreshIndicator>(find.byType(RefreshIndicator))
+        .child;
+
+    Future<void> pumpWith(
+      WidgetTester tester,
+      AppDatabase database,
+      Duration elapsed,
+    ) async {
+      await tester.pumpWidget(MaterialApp(
+        home: DashboardScreen(database: database, syncElapsed: elapsed),
+      ));
+      await tester.pump();
+    }
+
+    testWidgets('the sync ticker does not re-derive every metric',
+        (tester) async {
+      // The real case, not a contrived one. `_HomePageState._refresh` runs a
+      // one-second `Timer.periodic` for the whole length of a sync purely to
+      // advance the elapsed counter, and every one of those ticks rebuilds
+      // this screen. Before the memo each tick re-ran `standingAt` — five
+      // passes over the entire event stream — plus two report assemblies, for
+      // a list that had not changed.
+      final database = await databaseWithOneAttempt(DateTime.now());
+      addTearDown(database.close);
+
+      await pumpWith(tester, database, const Duration(seconds: 3));
+      final first = bodyOf(tester);
+
+      await pumpWith(tester, database, const Duration(seconds: 4));
+      expect(bodyOf(tester), same(first),
+          reason: 'a tick of the elapsed counter rebuilt the whole report');
+    });
+
+    testWidgets('moving the cursor does re-derive it', (tester) async {
+      // The other half, and the one that keeps the test honest: a cache that
+      // never invalidates would pass the assertion above by showing stale
+      // numbers forever.
+      final database = await databaseWithOneAttempt(DateTime.now());
+      addTearDown(database.close);
+
+      await pumpWith(tester, database, const Duration(seconds: 3));
+      final onDay = bodyOf(tester);
+
+      await tester.tap(find.text('Week'));
+      await tester.pump();
+      expect(bodyOf(tester), isNot(same(onDay)),
+          reason: 'switching period showed the previous period\'s report');
+    });
+  });
 }

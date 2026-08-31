@@ -250,9 +250,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _firstRun(context);
   }
 
-  /// Everything one frame needs, computed once.
+  /// The view built for the last frame, and the three things it was built
+  /// from. See [_buildView].
+  _DashboardView? _cached;
+  List<StudyGoEvent>? _cachedFrom;
+  PeriodCursor? _cachedCursor;
+  DateTime? _cachedMinute;
+
+  /// Everything one frame needs, computed once — and once per *frame* was the
+  /// problem.
   ///
-  /// Null when there is nothing to report on — see [_placeholder].
+  /// This runs from `build`, and `build` runs far more often than its inputs
+  /// change. The worst case is not a stray `setState`: it is a sync. The
+  /// composition root starts a one-second `Timer.periodic` to advance the
+  /// elapsed counter (`main.dart`, `_HomePageState._refresh`), so for the
+  /// whole duration of a run — minutes, on a first backfill — this method
+  /// re-derived every metric in the app once a second from an `_events` list
+  /// that had not changed. `standingAt` alone is five passes over the stream.
+  ///
+  /// That is also the one moment where it is least affordable. A parent
+  /// watching a counter to decide whether the app has hung is exactly who
+  /// notices dropped frames, and `ParsedEventStore.allEvents` documents ~8,000
+  /// events — on the order of two years out — as where the load crosses 50 ms.
+  /// Fifty milliseconds of wasted work per second on the UI isolate is a
+  /// visible stutter, arriving quietly, years after the code that caused it.
+  ///
+  /// So the result is memoised on everything it actually depends on:
+  ///
+  /// - **the event list, by identity.** `_load` assigns a fresh list; nothing
+  ///   mutates one in place. Identity is therefore both sufficient and the
+  ///   only cheap test — comparing a few thousand events for equality would
+  ///   cost more than the recompute it saved.
+  /// - **the cursor**, which has value equality, so stepping to the same
+  ///   period twice is one computation.
+  /// - **the minute**, not the instant. Every clock-dependent thing on screen
+  ///   is phrased in minutes or coarser — "Synced 3 hours ago", "practised
+  ///   today", a weak-spot decay with a half-life in days — so a finer key
+  ///   would invalidate the cache for a difference nothing renders.
+  ///
+  /// Quantising the clock is the one part with a real cost, and it is bounded
+  /// and named: a report can describe the world as it was up to 59 seconds
+  /// ago. The alternative on offer was describing it 60 times a minute.
   _DashboardView? _buildView() {
     final events = _events;
     if (widget.database == null ||
@@ -268,6 +306,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final now = DateTime.now();
     const engine = MetricsEngine.device();
     final cursor = _cursor ??= PeriodCursor.now(engine.buckets, now);
+
+    // Truncated rather than rounded, so the key only ever moves forward.
+    final minute =
+        DateTime(now.year, now.month, now.day, now.hour, now.minute);
+
+    final cached = _cached;
+    if (cached != null &&
+        identical(events, _cachedFrom) &&
+        cursor == _cachedCursor &&
+        minute == _cachedMinute) {
+      return cached;
+    }
 
     // Computed once and shared by both reports below. `standingAt` is the
     // expensive half — five passes over the stream — and `_assemble` would
@@ -295,7 +345,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ? report as DailyReport
         : engine.dailyReport(events, now, standing: standing);
 
-    return _DashboardView(
+    _cachedFrom = events;
+    _cachedCursor = cursor;
+    _cachedMinute = minute;
+    return _cached = _DashboardView(
       report: report,
       exportButton: ExportButton(
         report: report,
