@@ -293,8 +293,14 @@ the bundle identifiers and the built `.app` still said `studygo_tracker`.
 - [x] Renamed throughout: pubspec, 47 files of `package:` imports, the window
       title, Android `applicationId`, label and Kotlin package, macOS
       `PRODUCT_NAME` and `PRODUCT_BUNDLE_IDENTIFIER`, the Xcode scheme,
-      `tool/run_macos.sh`, every document heading. macOS builds as
-      `voortgang.app`
+      `tool/run_macos.sh`, every document heading
+- [x] **Both platforms rebuilt from a clean tree**, not just analysed. macOS
+      produces `voortgang.app`. Android produces an APK, and `aapt2 dump
+      badging` confirms the identity actually took — `package:
+      name='com.emrec.voortgang'`, `application-label:'Voortgang'` — which a
+      successful build alone would not have proved. Android mattered more
+      here: the Kotlin package and its directory moved, and nothing had
+      compiled that since
 
 **The hazard was the macOS bundle identifier.** `path_provider` resolves
 `getApplicationSupportDirectory` to `~/Library/Application Support/<bundle
