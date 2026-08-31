@@ -31,6 +31,7 @@ class DashboardScreen extends StatefulWidget {
     super.key,
     required this.database,
     this.databaseError,
+    this.onDiscardStore,
     this.onOpenDebugShell,
     this.onSync,
     this.syncing = false,
@@ -69,6 +70,24 @@ class DashboardScreen extends StatefulWidget {
   /// sqlite exception can quote the statement parameter holding a raw
   /// response body.
   final String? databaseError;
+
+  /// Deletes the unreadable store and starts again, or null if there is
+  /// nothing to delete.
+  ///
+  /// **The way out of a bricked app, and it only exists because encryption
+  /// made one possible.** Before the store was encrypted, every reason it
+  /// could fail to open was either transient or a bug. A key that is gone is
+  /// neither: the file is intact, correct, and permanently unreadable, and no
+  /// amount of retrying changes that.
+  ///
+  /// On macOS a user could delete the file themselves. On Android they
+  /// cannot — app-private storage is not reachable without uninstalling,
+  /// which loses the session too. So the app has to offer it or the app is
+  /// the only thing standing between them and their data.
+  ///
+  /// Null when there is no error, so the control cannot appear on a working
+  /// store. It is confirmed before it runs; see [_CannotOpen].
+  final Future<void> Function()? onDiscardStore;
 
   /// Opens the Phase 1-4 debug shell. Kept rather than deleted: it is how the
   /// next problem gets diagnosed, and a dashboard cannot show what it cannot
@@ -333,7 +352,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// their own to build from a report.
   Widget _placeholder(BuildContext context) {
     if (widget.databaseError case final failure?) {
-      return _message(failure);
+      return _CannotOpen(
+        reason: failure,
+        onDiscard: widget.onDiscardStore,
+        onOpenDebugShell: widget.onOpenDebugShell,
+      );
     }
     if (widget.database == null) {
       return _message('Opening the local database…');
@@ -733,4 +756,103 @@ class _SyncProgress extends StatelessWidget {
 /// See `_DashboardScreenState._clearGoal`.
 class _ClearGoal {
   const _ClearGoal();
+}
+
+/// The screen for a store that cannot be read, and the one way out of it.
+///
+/// **Not a dialog and not a snackbar.** This is the whole state of the app,
+/// not an event that happened during it: nothing else can be done until it is
+/// resolved, and there is nothing behind it to return to.
+///
+/// The order is deliberate. What is wrong, then what is *not* wrong, then what
+/// it would cost to start over, and only then the control that does it. A
+/// parent reading this has just been told the app cannot see their child's
+/// practice; the most useful next sentence is that StudyGo still can.
+class _CannotOpen extends StatelessWidget {
+  const _CannotOpen({
+    required this.reason,
+    this.onDiscard,
+    this.onOpenDebugShell,
+  });
+
+  final String reason;
+  final Future<void> Function()? onDiscard;
+  final VoidCallback? onOpenDebugShell;
+
+  /// Asks before deleting, and says what is actually lost.
+  ///
+  /// The two figures are not the same and conflating them would be the
+  /// dishonest version of this dialog. Practice history is *re-fetchable* —
+  /// StudyGo serves dated history, which is the finding this whole app rests
+  /// on. What cannot come back is [Observations]: the record that a topic was
+  /// *unchanged* at a given moment, which is established by having asked at
+  /// that moment and can never be established again.
+  Future<void> _confirm(BuildContext context) async {
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Start the local copy again?'),
+        content: const Text(
+          'This deletes the copy on this device. It does not touch anything '
+          'on StudyGo.\n\n'
+          'A sync afterwards fetches the practice history back — that is '
+          'where it came from. What does not come back is the record of when '
+          'this app checked and found nothing had changed, because that can '
+          'only be established by having asked at the time.\n\n'
+          'There is no undo.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep it'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete and start again'),
+          ),
+        ],
+      ),
+    );
+    if (agreed ?? false) await onDiscard?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.all(24),
+      children: [
+        Text('The local copy cannot be read',
+            style: theme.textTheme.headlineSmall),
+        const SizedBox(height: Gap.inner),
+        Text(reason, style: theme.textTheme.bodyMedium),
+        const SizedBox(height: Gap.section),
+        Text(
+          'Nothing has happened to the StudyGo account. This app keeps its '
+          'own copy of what it has fetched, and it is that copy which cannot '
+          'be opened.',
+          style: theme.textTheme.bodyMedium
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+        ),
+        if (onDiscard != null) ...[
+          const SizedBox(height: Gap.panel),
+          // Outlined rather than filled: this is the way out, not the thing
+          // the screen is inviting. Somebody arriving here should read first.
+          OutlinedButton.icon(
+            onPressed: () => _confirm(context),
+            icon: const Icon(Icons.restart_alt),
+            label: const Text('Delete the local copy and start again'),
+          ),
+        ],
+        if (onOpenDebugShell != null) ...[
+          const SizedBox(height: Gap.inner),
+          TextButton.icon(
+            onPressed: onOpenDebugShell,
+            icon: const Icon(Icons.build_outlined),
+            label: const Text('Open the debug shell'),
+          ),
+        ],
+      ],
+    );
+  }
 }

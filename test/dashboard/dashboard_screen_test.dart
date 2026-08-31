@@ -86,6 +86,102 @@ void main() {
     expect(find.textContaining('Opening the local database'), findsNothing);
   });
 
+  group('the way out of a store that cannot be read', () {
+    // Encryption is what made a permanent failure possible. Before it, every
+    // reason the store could fail to open was transient or a bug; a key that
+    // is gone is neither — the file is intact, correct and unreadable, and
+    // retrying cannot change that.
+
+    testWidgets('offers to start again, and asks first', (tester) async {
+      var discarded = false;
+      await pump(
+        tester,
+        DashboardScreen(
+          database: null,
+          databaseError: 'could not be opened (SqliteException).',
+          onDiscardStore: () async => discarded = true,
+        ),
+      );
+
+      await tester.tap(find.text('Delete the local copy and start again'));
+      await tester.pumpAndSettle();
+
+      expect(discarded, isFalse,
+          reason: 'tapping must open the confirmation, not delete');
+      expect(find.text('Start the local copy again?'), findsOneWidget);
+    });
+
+    testWidgets('declining leaves the store alone', (tester) async {
+      var discarded = false;
+      await pump(
+        tester,
+        DashboardScreen(
+          database: null,
+          databaseError: 'could not be opened.',
+          onDiscardStore: () async => discarded = true,
+        ),
+      );
+      await tester.tap(find.text('Delete the local copy and start again'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Keep it'));
+      await tester.pumpAndSettle();
+
+      expect(discarded, isFalse);
+    });
+
+    testWidgets('confirming runs it', (tester) async {
+      var discarded = false;
+      await pump(
+        tester,
+        DashboardScreen(
+          database: null,
+          databaseError: 'could not be opened.',
+          onDiscardStore: () async => discarded = true,
+        ),
+      );
+      await tester.tap(find.text('Delete the local copy and start again'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete and start again'));
+      await tester.pumpAndSettle();
+
+      expect(discarded, isTrue);
+    });
+
+    testWidgets('the confirmation says what does not come back',
+        (tester) async {
+      // The honest half. Practice history is re-fetchable — StudyGo serves
+      // dated history, which is what this whole app rests on. The record that
+      // a topic was *unchanged* at a given moment is not: it was established
+      // by asking at that moment.
+      await pump(
+        tester,
+        DashboardScreen(
+          database: null,
+          databaseError: 'could not be opened.',
+          onDiscardStore: () async {},
+        ),
+      );
+      await tester.tap(find.text('Delete the local copy and start again'));
+      await tester.pumpAndSettle();
+
+      final text = screenText(tester);
+      expect(text, contains('does not touch anything on StudyGo'));
+      expect(text, contains('does not come back'));
+      expect(text, contains('no undo'));
+    });
+
+    testWidgets('a working store offers no such control', (tester) async {
+      // The guard that matters most. A destructive control on a healthy
+      // screen is worse than no control at all.
+      final database = await databaseWithOneAttempt(DateTime.now());
+      addTearDown(database.close);
+      await pump(tester, DashboardScreen(database: database));
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Delete the local copy'), findsNothing);
+    });
+  });
+
   testWidgets('the failure names a type and never a message', (tester) async {
     // The rule the refresh error already follows. A sqlite exception can
     // quote the statement parameter it failed on, and that parameter is a raw

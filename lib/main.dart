@@ -266,6 +266,49 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  /// Deletes the store that could not be opened, and opens a fresh one.
+  ///
+  /// Only reachable from [DashboardScreen]'s cannot-open screen, and only
+  /// after a confirmation there. The guard below is the same one every other
+  /// destructive path in this file has: an affordance is not an invariant,
+  /// and this one deletes a file.
+  ///
+  /// The sidecars go too; see [deleteAppDatabase] for why that is not
+  /// tidiness.
+  ///
+  /// The key is deliberately *not* deleted. If the store was unreadable
+  /// because the key was lost, there is nothing to delete; if it was
+  /// unreadable for some other reason, keeping the key means the new store is
+  /// encrypted under the same one and nothing else has to change.
+  Future<void> _discardStore() async {
+    if (_databaseError == null) return;
+
+    final file = _databaseFile ?? await appDatabaseFile();
+    // Closed first, though it should never be open here — this path only
+    // exists because opening failed. Cheap, and the alternative is deleting a
+    // file drift's isolate still holds.
+    await _database?.close();
+
+    try {
+      deleteAppDatabase(file);
+    } catch (e) {
+      if (mounted) {
+        setState(() => _databaseError =
+            'The local copy could not be deleted (${e.runtimeType}).');
+      }
+      return;
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _database = null;
+      _databaseFile = null;
+      _databaseError = null;
+      _lastReport = null;
+    });
+    await _openDatabase();
+  }
+
   @override
   void dispose() {
     _httpClient.close();
@@ -448,6 +491,7 @@ class _HomePageState extends State<HomePage> {
           return DashboardScreen(
             database: _database,
             databaseError: _databaseError,
+            onDiscardStore: _databaseError == null ? null : _discardStore,
             // Any store job, not only a sync: a parse started in the shell
             // holds the same lock, and a button that looked pressable during
             // one would do nothing when pressed.

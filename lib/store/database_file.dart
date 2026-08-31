@@ -103,14 +103,49 @@ AppDatabase openAppDatabaseAt(File file, {String? key}) =>
 /// answer before the first write rather than an error.
 Future<int> databaseBytesOnDisk(File file) async {
   var total = 0;
-  for (final path in [
-    file.path,
-    '${file.path}-journal',
-    '${file.path}-wal',
-    '${file.path}-shm',
-  ]) {
-    final candidate = File(path);
-    if (await candidate.exists()) total += await candidate.length();
+  for (final part in databaseParts(file)) {
+    if (await part.exists()) total += await part.length();
   }
   return total;
+}
+
+/// Every file the store occupies: the database and any sqlite sidecar.
+///
+/// One list, because there were two. `databaseBytesOnDisk` enumerated these
+/// to add up their sizes and `_discardStore` enumerated them again to delete
+/// them, which is the shape of defect the guards in `test/` exist for — and
+/// the two had already disagreed, one of them omitting `-journal`.
+///
+/// All four are named whether or not they can coexist. `-journal` belongs to
+/// rollback mode and `-wal`/`-shm` to WAL, and the store has been in both:
+/// it was in `delete` mode until Phase 9 and is in WAL now, so a file left by
+/// the old mode can still be sitting there.
+///
+/// Existence is not checked here. A caller adding up sizes and a caller
+/// deleting want different things from a file that is absent, and both can
+/// say so more clearly than a shared filter could.
+List<File> databaseParts(File file) => [
+      file,
+      File('${file.path}-journal'),
+      File('${file.path}-wal'),
+      File('${file.path}-shm'),
+    ];
+
+/// Deletes the store and everything sqlite keeps beside it.
+///
+/// **Only for a store that cannot be opened.** There is no other reason to
+/// call this: the store is append-only by design, and a working one is never
+/// deleted by anything in this app.
+///
+/// The sidecars are not tidiness. A `-wal` left beside a deleted database is
+/// actively dangerous — sqlite finds it on the next open and tries to replay
+/// it into a file that no longer has the pages it refers to.
+///
+/// Synchronous, and deliberately so. The caller is about to reopen the
+/// database at the same path, and an async delete would let that begin while
+/// the old files were still going away.
+void deleteAppDatabase(File file) {
+  for (final part in databaseParts(file)) {
+    if (part.existsSync()) part.deleteSync();
+  }
 }

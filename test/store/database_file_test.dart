@@ -96,4 +96,79 @@ void main() {
     expect(total, greaterThanOrEqualTo(await file.length()));
     expect(total, greaterThan(0));
   });
+
+  group('deleting a store that cannot be opened', () {
+    test('takes the sidecars with it', () async {
+      // Not tidiness. A `-wal` left beside a deleted database is found by
+      // sqlite on the next open and replayed into a file that no longer has
+      // the pages it refers to.
+      final dir = Directory.systemTemp.createTempSync('voortgang_delete');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = databaseFileIn(dir);
+
+      final db = openAppDatabaseAt(file);
+      await db.customStatement('create table t(x)');
+      await db.customStatement('insert into t values (1)');
+      await db.close();
+
+      // Closing checkpoints the log and unlinks it, so a cleanly-closed store
+      // has no sidecars at all — which is not the state this function is for.
+      // It runs on a store that could not be *opened*, and the interesting
+      // version of that is one a killed process left a log beside.
+      File('${file.path}-wal').writeAsBytesSync(List.filled(64, 0));
+      File('${file.path}-shm').writeAsBytesSync(List.filled(32, 0));
+      expect(
+        databaseParts(file).where((f) => f.existsSync()).length,
+        3,
+        reason: 'the fixture is only meaningful with sidecars present',
+      );
+
+      deleteAppDatabase(file);
+
+      for (final part in databaseParts(file)) {
+        expect(part.existsSync(), isFalse, reason: '${part.path} survived');
+      }
+    });
+
+    test('a store that is already gone is not an error', () {
+      // The path a second tap takes, and the one a crash between the delete
+      // and the reopen leaves behind.
+      final dir = Directory.systemTemp.createTempSync('voortgang_delete');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      expect(() => deleteAppDatabase(databaseFileIn(dir)), returnsNormally);
+    });
+
+    test('the store can be opened again afterwards', () async {
+      final dir = Directory.systemTemp.createTempSync('voortgang_delete');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = databaseFileIn(dir);
+
+      final first = openAppDatabaseAt(file);
+      await first.customStatement('create table t(x)');
+      await first.close();
+      deleteAppDatabase(file);
+
+      // The whole point of offering it: what follows is a working store.
+      final second = openAppDatabaseAt(file);
+      expect(await second.customSelect('select 1').getSingle(), isNotNull);
+      expect(await second.select(second.snapshots).get(), isEmpty);
+      await second.close();
+    });
+
+    test('the size reader and the deleter agree on what the store is', () {
+      // These were two hand-written lists and they had already drifted: the
+      // deleter named `-journal` last, the size reader named it second, and
+      // an earlier draft of the deleter omitted it. One list now.
+      final dir = Directory.systemTemp.createTempSync('voortgang_delete');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = databaseFileIn(dir);
+
+      expect(databaseParts(file).map((f) => f.path), [
+        file.path,
+        '${file.path}-journal',
+        '${file.path}-wal',
+        '${file.path}-shm',
+      ]);
+    });
+  });
 }
