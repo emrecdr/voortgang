@@ -1,7 +1,13 @@
 import 'dart:io';
 
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studygo_tracker/api/endpoints.dart';
+import 'package:studygo_tracker/api/studygo_client.dart';
+import 'package:studygo_tracker/session/session_cookies.dart';
+import 'package:studygo_tracker/sync/sync_service.dart';
 import 'package:studygo_tracker/dev/endpoint_sweep.dart';
 
 /// The sweep that turns the streak gap from an afternoon into a tap.
@@ -121,6 +127,119 @@ void main() {
         reason: 'a path spelled out here is a call the catalogue does not '
             'sanction; name it in Endpoints and reference it',
       );
+    });
+  });
+
+  group('the sweep itself', () {
+    /// A client answering every path with the same body, and recording what
+    /// it was asked for.
+    StudyGoClient clientAnswering(String body, {int status = 200}) {
+      return StudyGoClient(
+        httpClient: MockClient((request) async =>
+            http.Response(body, status, headers: const {})),
+        session: SessionCookies(const {'__Host-token-master': 't'}),
+      );
+    }
+
+    test('probes every unmapped endpoint, in the catalogue order', () async {
+      final asked = <String>[];
+      final client = StudyGoClient(
+        httpClient: MockClient((request) async {
+          asked.add(request.url.path +
+              (request.url.query.isEmpty ? '' : '?${request.url.query}'));
+          return http.Response('{}', 200);
+        }),
+        session: SessionCookies(const {'__Host-token-master': 't'}),
+      );
+
+      final rows = await EndpointSweep.run(client, delay: (_) async {});
+      expect(rows, hasLength(EndpointSweep.unmapped.length));
+      expect(asked, EndpointSweep.unmapped);
+    });
+
+    test('paces every request but the first', () async {
+      // Asserted on what was awaited rather than on a stopwatch: the trade
+      // SyncService makes, and a stronger claim than elapsed time could be.
+      final waits = <Duration>[];
+      await EndpointSweep.run(
+        clientAnswering('{}'),
+        delay: (d) async => waits.add(d),
+      );
+      expect(waits, hasLength(EndpointSweep.unmapped.length - 1));
+      expect(waits, everyElement(SyncService.defaultRequestInterval));
+    });
+
+    test('reports progress as it goes, so a screen can fill in', () async {
+      final seen = <int>[];
+      await EndpointSweep.run(clientAnswering('{}'),
+          delay: (_) async {}, onProgress: (rows) => seen.add(rows.length));
+      expect(seen, [for (var i = 1; i <= EndpointSweep.unmapped.length; i++) i]);
+    });
+
+    test('a request that throws becomes a row rather than ending the sweep',
+        () async {
+      var calls = 0;
+      final client = StudyGoClient(
+        httpClient: MockClient((request) async {
+          if (++calls == 1) throw const SocketException('no route');
+          return http.Response('{}', 200);
+        }),
+        session: SessionCookies(const {'__Host-token-master': 't'}),
+      );
+
+      final rows = await EndpointSweep.run(client, delay: (_) async {});
+      expect(rows, hasLength(EndpointSweep.unmapped.length));
+      expect(rows.first.error, isNotNull);
+      expect(rows.first.toString(), contains('SocketException'));
+    });
+  });
+
+  group('the report', () {
+    /// Real date key names, not generated ones. `ResponseDigest` matches on
+    /// the *name* — `_at$`, `_on$`, `timestamp` and so on — so a first draft
+    /// of this helper emitting `finished_at_0` produced a body with no dated
+    /// fields in it and a test that failed for the wrong reason. The digest
+    /// was right.
+    const dateKeys = ['finished_at', 'created_at', 'updated_at', 'started_at'];
+
+    SweepRow row(String endpoint, {int dates = 0}) => SweepRow.of(
+          endpoint,
+          statusCode: 200,
+          body: dates == 0
+              ? '{"a":1}'
+              : '{${[
+                  for (final key in dateKeys.take(dates))
+                    '"$key":"2026-08-23T15:59:20.000Z"'
+                ].join(',')}}',
+        );
+
+    test('names the endpoints worth reading, above the detail', () async {
+      final text = EndpointSweep.report([
+        row('/a'),
+        row('/b', dates: 2),
+      ]);
+      final lines = text.split('\n');
+      expect(lines.first, 'Swept 2 of ${EndpointSweep.unmapped.length}.');
+      expect(lines[1], 'Carries dated fields, so worth reading properly:');
+      expect(lines[2], '  /b');
+      // The verdict precedes every detail line, which is the whole ordering
+      // claim: after six probes the question is which one to read.
+      expect(text.indexOf('  /b'), lessThan(text.indexOf('/a  ->')));
+    });
+
+    test('a finished sweep with no dates anywhere says so', () {
+      final text = EndpointSweep.report(
+          [for (final e in EndpointSweep.unmapped) row(e)]);
+      expect(text, contains('The streak gap is not in these.'));
+    });
+
+    test('a partial sweep does not claim anything about what it skipped', () {
+      // The endpoints not yet probed could hold the answer, and a verdict
+      // over two of six would be a conclusion drawn from a third of the
+      // evidence.
+      final text = EndpointSweep.report([row('/a'), row('/b')]);
+      expect(text, isNot(contains('The streak gap is not in these.')));
+      expect(text, startsWith('Swept 2 of'));
     });
   });
 }

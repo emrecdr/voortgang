@@ -328,19 +328,9 @@ class _HomePageState extends State<HomePage> {
 
   /// Probes every catalogued-but-unmapped endpoint and reports one line each.
   ///
-  /// The streak gap is the largest hole in this app — StudyGo counts thirteen
-  /// consecutive days where the exercise endpoints show three — and six
-  /// observed endpoints plausibly hold the difference. Each could already be
-  /// probed with one tap; what could not be done was comparing them, because
-  /// each probe replaced the last and judging six walls of JSON meant
-  /// remembering the first by the time you reached the sixth.
-  ///
-  /// Paced at the same interval `SyncService` uses, for the same reason and
-  /// not for this app's benefit: six requests issued as fast as the network
-  /// allows is a burst no human browsing StudyGo could produce.
-  ///
-  /// The output carries no content — see [SweepRow] — so it is safe to copy
-  /// out of this screen and paste into a plan, which is what it is for.
+  /// State plumbing only. The traversal, the pacing and the report format are
+  /// `EndpointSweep`'s — this is the composition root, and the last time it
+  /// grew a traversal of its own the file reached 1,646 lines.
   Future<void> _sweepUnmapped() async {
     final session = _session;
     if (session == null) {
@@ -352,50 +342,18 @@ class _HomePageState extends State<HomePage> {
       _dump = 'Sweeping ${EndpointSweep.unmapped.length} endpoints…';
     });
 
-    final client = StudyGoClient(httpClient: _httpClient, session: session);
-    final rows = <SweepRow>[];
     try {
-      for (final path in EndpointSweep.unmapped) {
-        if (rows.isNotEmpty) {
-          await Future<void>.delayed(SyncService.defaultRequestInterval);
-        }
-        try {
-          final response = await client.fetch(path);
-          rows.add(SweepRow.of(path,
-              statusCode: response.statusCode, body: response.body));
-        } catch (e) {
-          rows.add(SweepRow.of(path, error: '${e.runtimeType}'));
-        }
-        if (!mounted) return;
-        // Rendered as it goes. A sweep takes a couple of seconds and a screen
-        // that fills in is one that is visibly working.
-        setState(() => _dump = _sweepReport(rows));
-      }
+      await EndpointSweep.run(
+        StudyGoClient(httpClient: _httpClient, session: session),
+        // Rendered as it goes: a sweep takes a couple of seconds and one that
+        // appears only at the end looks hung for all of them.
+        onProgress: (rows) {
+          if (mounted) setState(() => _dump = EndpointSweep.report(rows));
+        },
+      );
     } finally {
       if (mounted) setState(() => _sweeping = false);
     }
-  }
-
-  /// The sweep as text, with the endpoints worth reading named at the top.
-  ///
-  /// The verdict line first because it is the answer: after six probes the
-  /// question is "which of these should I read", and putting that under six
-  /// paragraphs of shape would make a reader derive it themselves.
-  String _sweepReport(List<SweepRow> rows) {
-    final worth =
-        rows.where((r) => r.carriesDates).map((r) => r.endpoint).toList();
-    final total = EndpointSweep.unmapped.length;
-    final lines = <String>['Swept ${rows.length} of $total.'];
-    if (worth.isNotEmpty) {
-      lines.add('Carries dated fields, so worth reading properly:');
-      lines.addAll(worth.map((endpoint) => '  $endpoint'));
-    } else if (rows.length == total) {
-      lines.add('None of them carries a dated field. '
-          'The streak gap is not in these.');
-    }
-    lines.add('');
-    lines.addAll(rows.map((row) => row.toString()));
-    return lines.join('\n');
   }
 
   Future<void> _clearSession() async {

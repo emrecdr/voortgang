@@ -91,7 +91,8 @@ described `lib/dev` — which was 334 lines. Two representations of one fact,
 with nothing that fails when they disagree.
 
 - [x] `main.dart` down from 1,646 lines to 580: `runApp`, the theme, and the
-      composition root. Task 6 later put the sweep back into it, at 641
+      composition root. Task 6 briefly put a traversal back into it; Task 8
+      took it out again, at 599
 - [x] Four files in `lib/dev`, mirroring the split the tests already had
 - [x] `store_job.dart` imports nothing: it briefly imported both panels so its
       doc links would resolve, making a three-file cycle to buy hyperlinks
@@ -186,6 +187,38 @@ finished exercise on this day" is the most robust fact in the store.
 **Not gamification**, and there are tests that fail on praise *and* on
 admonishment, because tone is what drifts here and is hardest to notice in
 review.
+
+---
+
+### Task 8: Reviewing the seven tasks above — DONE 2026-08-31
+
+Ten commits and 4,700 lines in a day is enough to be worth re-reading rather
+than trusting. Three things came out of it, and two were mine.
+
+- [x] **The sweep had put a traversal back in the composition root.** Task 3
+      emptied `main.dart` of the debug shell and Task 6 added eighty lines of
+      it straight back, which the first draft of this plan noticed and did not
+      act on. The orchestration, the pacing and the report format are
+      `EndpointSweep`'s now; `main.dart` keeps the state plumbing, which is
+      its job. It also made `report` testable — the verdict line is the most
+      user-facing part of that feature and was private and unreachable
+- [x] **A const sentinel that cannot be unique.** `static const Object
+      _clearGoal = Object()` reads as a private token and is not one: Dart
+      canonicalises const instances by type and field values, and `Object` has
+      no fields, so every `const Object()` in a program is the same instance.
+      `test/sync_panel_test.dart` had one of its own written the same way. The
+      two never met, and nothing would have said so if they had. Both are
+      named types now
+- [x] **An empty body and an unparseable one now read differently.** The row
+      called both "not JSON", which would send a reader looking for a
+      maintenance page when the endpoint simply had nothing to say
+
+One finding was the review's own: the first draft of the sweep's report test
+built its fixture with keys like `finished_at_0`, which `ResponseDigest`
+correctly ignores because it matches on `_at$`. The test failed, and the
+digest was right — the same shape as the timezone assumption in Task 7's
+tests, where `30 Aug 23:00 UTC` turned out to be the following Monday in
+Amsterdam.
 
 ---
 

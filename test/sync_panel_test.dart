@@ -28,7 +28,19 @@ import 'support/screen_text.dart';
 /// than against the report object, because the property the constraint asks
 /// for is about what a person can see.
 /// Distinguishes "not supplied" from an explicit `null`.
-const Object _unset = Object();
+/// "Not supplied", distinct from an explicit null — `withSession: null` is
+/// passed deliberately below to mean signed out.
+///
+/// A named type rather than `const Object()`, which was the original and is a
+/// trap: Dart canonicalises const instances by type and field values, and
+/// `Object` has none, so every `const Object()` in a program is the same
+/// instance. Two sentinels written that way in different files are
+/// indistinguishable, and nothing would say so.
+class _Unset {
+  const _Unset();
+}
+
+const _unset = _Unset();
 
 void main() {
   const token = 'a-secret-session-token-value-that-must-never-be-shown';
@@ -101,7 +113,7 @@ void main() {
       home: Scaffold(
         body: SingleChildScrollView(
           child: SyncPanel(
-            session: withSession == _unset
+            session: withSession is _Unset
                 ? session
                 : withSession as SessionCookies?,
             database: useDatabase ? (withDatabase ?? database) : null,

@@ -1,4 +1,6 @@
 import '../api/endpoints.dart';
+import '../api/studygo_client.dart';
+import '../sync/sync_service.dart';
 import 'response_digest.dart';
 
 /// One line per endpoint, so the streak gap can be investigated in one tap
@@ -96,9 +98,17 @@ class SweepRow {
   @override
   String toString() {
     if (error != null) return '$endpoint  —  failed: $error';
-    final dates = dateFieldCount == null
-        ? 'not JSON'
-        : '$dateFieldCount dated ${dateFieldCount == 1 ? 'field' : 'fields'}';
+    // Three states, not two. An empty body and a body that failed to parse
+    // are different findings — the first is an endpoint with nothing to say,
+    // the second is a maintenance page or a shape nobody expected — and
+    // calling both "not JSON" would send a reader looking for the wrong
+    // problem.
+    final dates = bytes == 0
+        ? 'empty'
+        : dateFieldCount == null
+            ? 'not JSON'
+            : '$dateFieldCount dated '
+                '${dateFieldCount == 1 ? 'field' : 'fields'}';
     return '$endpoint  ->  $statusCode  ${_size(bytes)}  $dates'
         '${shape == null ? '' : '\n    ${shape!}'}';
   }
@@ -148,4 +158,76 @@ abstract final class EndpointSweep {
     Endpoints.exerciseResults(409016402),
     Endpoints.exerciseQuestions(409016402),
   ];
+
+  /// Probes every endpoint in [unmapped] and returns a row for each.
+  ///
+  /// **Here rather than in the composition root, which is where it was
+  /// written.** `main.dart` had just been emptied of the debug shell, and
+  /// putting eighty lines of it back the next day left the app's entry point
+  /// owning a traversal again — and left [report], the most user-facing part
+  /// of the feature, private and therefore untested.
+  ///
+  /// Paced at the interval `SyncService` chose, imported rather than repeated
+  /// so the courtesy is one decision. Six requests issued as fast as the
+  /// network allows is a burst no human browsing StudyGo could produce.
+  ///
+  /// [onProgress] is called after each row so a screen can fill in as it
+  /// goes; a sweep takes a couple of seconds and one that renders at the end
+  /// looks hung for all of them. [delay] exists to be replaced, for the
+  /// reason `SyncService.delay` gives: a test that really waited would be a
+  /// test nobody runs.
+  static Future<List<SweepRow>> run(
+    StudyGoClient client, {
+    Duration interval = SyncService.defaultRequestInterval,
+    Future<void> Function(Duration) delay = _sleep,
+    void Function(List<SweepRow> rows)? onProgress,
+  }) async {
+    final rows = <SweepRow>[];
+    for (final path in unmapped) {
+      if (rows.isNotEmpty) await delay(interval);
+      try {
+        final response = await client.fetch(path);
+        rows.add(SweepRow.of(path,
+            statusCode: response.statusCode, body: response.body));
+      } catch (error) {
+        // The type and nothing else, for the reason every other catch in this
+        // project gives: an exception's message can quote what produced it.
+        rows.add(SweepRow.of(path, error: '${error.runtimeType}'));
+      }
+      onProgress?.call(List.unmodifiable(rows));
+    }
+    return rows;
+  }
+
+  /// The sweep as text, with the endpoints worth reading named at the top.
+  ///
+  /// The verdict first because it is the answer. After six probes the
+  /// question is *which of these should I read*, and putting that under six
+  /// paragraphs of shape would leave a reader to derive it themselves.
+  ///
+  /// The "none of them" line appears only once every endpoint has been tried,
+  /// because a partial sweep has not established anything about the ones it
+  /// has not reached yet.
+  static String report(List<SweepRow> rows) {
+    final worth =
+        rows.where((row) => row.carriesDates).map((row) => row.endpoint);
+    final lines = <String>['Swept ${rows.length} of ${unmapped.length}.'];
+    if (worth.isNotEmpty) {
+      lines.add('Carries dated fields, so worth reading properly:');
+      lines.addAll(worth.map((endpoint) => '  $endpoint'));
+    } else if (rows.length == unmapped.length) {
+      lines.add('None of them carries a dated field. '
+          'The streak gap is not in these.');
+    }
+    lines.add('');
+    lines.addAll(rows.map((row) => row.toString()));
+    return lines.join('\n');
+  }
 }
+
+/// The real pause between probes, and the default for [EndpointSweep.run].
+///
+/// A top-level function because a default value must be a constant
+/// expression and a tear-off is one — the same shape `sync_service.dart`
+/// uses.
+Future<void> _sleep(Duration duration) => Future<void>.delayed(duration);

@@ -255,14 +255,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // to have no aim -- and only the second should overwrite what is stored.
     if (chosen == null) return;
     await PreferencesStore(database)
-        .setPracticeGoal(chosen == _clearGoal ? null : chosen as PracticeGoal);
+        .setPracticeGoal(chosen is _ClearGoal ? null : chosen as PracticeGoal);
     await _load();
   }
 
   /// Sentinel for "no aim", so a dismissed dialog and a deliberate clear are
-  /// distinguishable in one nullable result. The same idiom
-  /// `test/sync_panel_test.dart` uses for a default that means something.
-  static const Object _clearGoal = Object();
+  /// distinguishable in one nullable result.
+  ///
+  /// A private type rather than `const Object()`, which was the first
+  /// version and is a trap: Dart canonicalises const instances by type and
+  /// field values, and `Object` has no fields, so **every** `const Object()`
+  /// in a program is the same instance. `test/sync_panel_test.dart` has one
+  /// of its own; the two never meet, and the day they did the compiler would
+  /// have had nothing to say about it. A type with a name cannot collide
+  /// with anybody else's sentinel.
+  static const _clearGoal = _ClearGoal();
 
   /// Opens the exercise-by-exercise view of the period on screen.
   ///
@@ -691,4 +698,10 @@ class _SyncProgress extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The "no aim" choice, as a type nothing else can produce.
+/// See `_DashboardScreenState._clearGoal`.
+class _ClearGoal {
+  const _ClearGoal();
 }
