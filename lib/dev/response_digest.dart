@@ -22,6 +22,34 @@ class ResponseDigest {
   /// holding a boolean is not reported as history.
   static final RegExp _isoish = RegExp(r'^\d{4}-\d{2}-\d{2}');
 
+  /// The date-carrying paths in [body], keyed by path, or null when the body
+  /// is not JSON at all.
+  ///
+  /// Extracted from [of] so that a caller wanting the *count* — the endpoint
+  /// sweep, which prints one line per endpoint rather than a paragraph — does
+  /// not have to read it back out of a rendered string. One scan, one answer,
+  /// and no second implementation of "does this look like a date".
+  static Map<String, List<String>>? dateFields(String body) {
+    final Object? root;
+    try {
+      root = jsonDecode(body);
+    } on FormatException {
+      return null;
+    }
+    final dates = <String, List<String>>{};
+    _scan(root, '', dates);
+    return dates;
+  }
+
+  /// The top-level shape of [body], or null when it is not JSON.
+  static String? shapeOf(String body) {
+    try {
+      return _sketch(jsonDecode(body), 0);
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// Renders [body] as a digest, or explains why it could not.
   static String of(String body) {
     final Object? root;
@@ -31,8 +59,7 @@ class ResponseDigest {
       return 'not JSON (${body.length} bytes)';
     }
 
-    final dates = <String, List<String>>{};
-    _scan(root, '', dates);
+    final dates = dateFields(body)!;
 
     final buffer = StringBuffer()
       ..writeln('shape: ${_sketch(root, 0)}')

@@ -50,6 +50,8 @@ Tapping a period opens the **practice detail**: every attempt in it, grouped by 
 
 The **debug shell** (the tool icon) holds the raw responses, parse failures, endpoint discovery and store statistics. It is where anything unexpected gets diagnosed.
 
+**Sweep unmapped** is the one button there worth knowing about. StudyGo counts a thirteen-day streak where the exercise endpoints this app reads show three; the difference is word lists, quizzes and live battles it cannot see, and it means every number here is computed over a fraction of what actually happened. Six endpoints were observed being called by StudyGo's own client and catalogued without being understood, and several plausibly hold that practice. The sweep probes all six and prints one line each — status, size, how many dated fields, and the shape — so the question *which of these is worth reading properly* takes one tap instead of six walls of JSON. It reports key names and dates only, never content, so the output is safe to paste anywhere.
+
 ---
 
 ## How it works

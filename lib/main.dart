@@ -8,6 +8,8 @@ import 'package:http/http.dart' as http;
 import 'api/studygo_client.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'dashboard/theme.dart';
+import 'api/endpoints.dart';
+import 'dev/endpoint_sweep.dart';
 import 'dev/metrics_panel.dart';
 import 'dev/parse_panel.dart';
 import 'dev/store_job.dart';
@@ -49,8 +51,10 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final SessionStore _store = SecureSessionStore();
   final http.Client _httpClient = http.Client();
+  /// Seeded from the catalogue rather than from a literal, for the reason
+  /// [EndpointSweep] gives: a path this app can call belongs in `Endpoints`.
   final TextEditingController _pathController =
-      TextEditingController(text: '/api/v3/get_user_data');
+      TextEditingController(text: Endpoints.userData);
   SessionCookies? _session;
   String _dump = 'No session yet.';
 
@@ -319,6 +323,81 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  /// Whether a sweep is running, so its button cannot be pressed twice.
+  bool _sweeping = false;
+
+  /// Probes every catalogued-but-unmapped endpoint and reports one line each.
+  ///
+  /// The streak gap is the largest hole in this app — StudyGo counts thirteen
+  /// consecutive days where the exercise endpoints show three — and six
+  /// observed endpoints plausibly hold the difference. Each could already be
+  /// probed with one tap; what could not be done was comparing them, because
+  /// each probe replaced the last and judging six walls of JSON meant
+  /// remembering the first by the time you reached the sixth.
+  ///
+  /// Paced at the same interval `SyncService` uses, for the same reason and
+  /// not for this app's benefit: six requests issued as fast as the network
+  /// allows is a burst no human browsing StudyGo could produce.
+  ///
+  /// The output carries no content — see [SweepRow] — so it is safe to copy
+  /// out of this screen and paste into a plan, which is what it is for.
+  Future<void> _sweepUnmapped() async {
+    final session = _session;
+    if (session == null) {
+      setState(() => _dump = 'Sign in first.');
+      return;
+    }
+    setState(() {
+      _sweeping = true;
+      _dump = 'Sweeping ${EndpointSweep.unmapped.length} endpoints…';
+    });
+
+    final client = StudyGoClient(httpClient: _httpClient, session: session);
+    final rows = <SweepRow>[];
+    try {
+      for (final path in EndpointSweep.unmapped) {
+        if (rows.isNotEmpty) {
+          await Future<void>.delayed(SyncService.defaultRequestInterval);
+        }
+        try {
+          final response = await client.fetch(path);
+          rows.add(SweepRow.of(path,
+              statusCode: response.statusCode, body: response.body));
+        } catch (e) {
+          rows.add(SweepRow.of(path, error: '${e.runtimeType}'));
+        }
+        if (!mounted) return;
+        // Rendered as it goes. A sweep takes a couple of seconds and a screen
+        // that fills in is one that is visibly working.
+        setState(() => _dump = _sweepReport(rows));
+      }
+    } finally {
+      if (mounted) setState(() => _sweeping = false);
+    }
+  }
+
+  /// The sweep as text, with the endpoints worth reading named at the top.
+  ///
+  /// The verdict line first because it is the answer: after six probes the
+  /// question is "which of these should I read", and putting that under six
+  /// paragraphs of shape would make a reader derive it themselves.
+  String _sweepReport(List<SweepRow> rows) {
+    final worth =
+        rows.where((r) => r.carriesDates).map((r) => r.endpoint).toList();
+    final total = EndpointSweep.unmapped.length;
+    final lines = <String>['Swept ${rows.length} of $total.'];
+    if (worth.isNotEmpty) {
+      lines.add('Carries dated fields, so worth reading properly:');
+      lines.addAll(worth.map((endpoint) => '  $endpoint'));
+    } else if (rows.length == total) {
+      lines.add('None of them carries a dated field. '
+          'The streak gap is not in these.');
+    }
+    lines.add('');
+    lines.addAll(rows.map((row) => row.toString()));
+    return lines.join('\n');
+  }
+
   Future<void> _clearSession() async {
     try {
       await _store.clear();
@@ -464,11 +543,11 @@ class _HomePageState extends State<HomePage> {
             Expanded(
               child: TextField(
                 controller: _pathController,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Endpoint path',
-                  hintText: '/api/v3/get_user_data',
+                  hintText: Endpoints.userData,
                   isDense: true,
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
                 ),
               ),
             ),
@@ -483,39 +562,21 @@ class _HomePageState extends State<HomePage> {
         Wrap(spacing: 8, children: [
           ElevatedButton(
               onPressed: _login, child: const Text('Sign in')),
+          ElevatedButton(
+              onPressed: _sweeping ? null : _sweepUnmapped,
+              child: Text(_sweeping ? 'Sweeping…' : 'Sweep unmapped')),
           // Confirmed to exist by observing StudyGo's own client. The
           // original /results and /lists shortcuts are gone: they came
           // from a 2016 pre-rebrand client and both 404.
-          for (final shortcut in const [
-            '/api/v3/get_user_data',
-            '/api/v3/items_overview',
-            '/api/v3/recent_items',
-            '/api/v3/tutoring/scheduled_lessons',
-            // One specific exercise the account actually opened, taken
-            // from the HAR. A 404 here means that item expired, not that
-            // the endpoint is wrong.
-            '/api/v3/public/exercises/409016402/results',
-            // The last open question: recent_items gives topic ids, the
-            // results endpoint needs exercise ids, and nothing found so
-            // far maps one to the other. Topic detail is the best
-            // candidate — and StudyGo's own client calls it.
-            '/api/v3/public/topics/1620?source=topic_detail',
-            '/api/v3/public/exercises/409016402/questions',
-            '/api/v3/public/topics/1620/qna_questions',
-            // Observed 2026-08-26 and not yet understood. These are here to
-            // be probed: several plausibly hold the practice that makes up
-            // the streak gap — StudyGo counts 13 consecutive days where the
-            // exercise endpoints show 3, and the difference has always been
-            // word lists and quizzes this app cannot see.
-            //
-            // `send_event` was observed in the same session and is
-            // deliberately absent: it is a write. See Endpoints.
-            '/api/v3/user_quizzes/683160',
-            '/api/v3/folders',
-            '/api/v3/get_user_data/added_items',
-            '/api/v3/practiceable_items/created',
-            '/api/v3/subjects/suggested_subjects',
-            '/api/v3/public/subjects/28',
+          // Named from the catalogue rather than spelled out again. These
+          // were fourteen string literals sitting beside the constants that
+          // already defined them — and `Endpoints` exists so that "have we
+          // only ever called what we observed?" is answerable by reading one
+          // file, which a second copy of the list quietly undoes.
+          for (final shortcut in [
+            ...EndpointSweep.mapped,
+            Endpoints.topicQnaQuestions(1620),
+            ...EndpointSweep.unmapped,
           ])
             OutlinedButton(
                 onPressed: () {

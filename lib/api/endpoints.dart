@@ -111,6 +111,20 @@ class Endpoints {
   // endpoint in this file graduated from observed to understood.
   // ---------------------------------------------------------------------
 
+  /// The questions attached to a topic outside an exercise.
+  ///
+  /// Observed in the 2026-08-25 capture and deliberately not used by sync: it
+  /// returns an empty array for this account, which is why the note at the
+  /// top of this file names it as the example of "observation is necessary
+  /// but not sufficient".
+  ///
+  /// It is a constant anyway, because the debug shell offers it as a
+  /// shortcut and was spelling the path out as a literal — the one way this
+  /// catalogue's guarantee can be quietly bypassed. A path the shell can call
+  /// belongs here whether sync calls it or not.
+  static String topicQnaQuestions(int id) =>
+      '/api/v3/public/topics/$id/qna_questions';
+
   /// Word-list folders. A likely home for the practice exercises never show.
   static const folders = '/api/v3/folders';
 
