@@ -10,3 +10,8 @@
 tags:
   preview:
     description: Renders dashboard goldens for visual review.
+  rendered:
+    description: >
+      Samples rendered pixels, so the verdict depends on the platform's font
+      rasteriser. Runs on macOS beside the goldens; excluded on Linux CI,
+      where an antialiased edge pixel reads as the text colour.

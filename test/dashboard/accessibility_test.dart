@@ -149,7 +149,22 @@ void main() {
   ]) {
     group('in ${brightness.$1}', () {
       for (final screen in screens.entries) {
-        testWidgets('${screen.key} has legible text', (tester) async {
+        // Tagged, and the only tests here that are: this one samples rendered
+        // pixels, so its verdict depends on the platform's rasteriser rather
+        // than on the palette. The first CI run failed it on Linux at 2.35
+        // against 4.5 for "Synced 3 hours ago." — while the colours involved
+        // are #44474E on #F9F9FF, which is 8.7:1. The sampled 'text' colour
+        // was #A3A5AB, almost exactly halfway between the two: an antialiased
+        // edge pixel, because no pixel of that short 14px line was fully
+        // covered on that runner.
+        //
+        // So it runs where the goldens run, on the rendering we actually
+        // look at. `contrast_test.dart` does the platform-independent half by
+        // computing the ratio from the palette directly, which is the check
+        // with the real value in it — this one exists to catch a widget using
+        // a pair the palette test does not know about.
+        testWidgets('${screen.key} has legible text', tags: 'rendered',
+            (tester) async {
           final handle = tester.ensureSemantics();
           await pump(tester, screen.value(), brightness.$2,
               scaffold: screen.key == 'the dashboard');

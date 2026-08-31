@@ -1,11 +1,15 @@
 # Analyze and test on every push and pull request.
 #
-# **This file has never run.** The repository has no git remote, so nothing
-# here has been executed even once — unlike `tool/hooks/pre-commit`, which
-# calls the same script and is verified on this machine. It is committed
-# because the day a remote is added is the wrong day to start writing it, and
-# because the pinned version below is a fact worth recording either way. Treat
-# the first run as the test of this file, not as a formality.
+# **The first run failed, and it was right to.** This file was committed
+# before the repository had a remote, so it had never executed; the run that
+# followed the first push found that the split below was drawn on the wrong
+# axis. It separated *goldens* onto macOS because font rasterisation differs
+# by platform — and left `textContrastGuideline` on Linux, where it samples
+# rendered pixels for exactly the same reason. It reported 2.35 against 4.5
+# for text whose real colours are 8.7:1, having sampled an antialiased edge.
+#
+# The category is therefore "tests that read rendered pixels", not "goldens",
+# and both tags now go to the same job.
 #
 # Both jobs call `tool/check.sh`, so the local gate and this one cannot drift
 # into checking different things.
@@ -17,8 +21,9 @@ on:
   pull_request:
 
 jobs:
-  # Everything except the golden harness. Cheap, and the platform is
-  # irrelevant to it.
+  # Everything whose verdict does not depend on a rasteriser. Cheap, and the
+  # platform is irrelevant to it — which is a claim this job's own history
+  # says should be checked rather than assumed.
   analyze-and-test:
     runs-on: ubuntu-latest
     steps:
@@ -32,17 +37,19 @@ jobs:
           flutter-version: 3.44.6
           channel: stable
       - run: flutter pub get
-      - run: tool/check.sh --exclude-tags preview
+      - run: tool/check.sh --exclude-tags "preview || rendered"
 
-  # The goldens, on macOS only.
+  # Everything that reads rendered pixels, on macOS only: the goldens in
+  # `test/ui_preview/shots/`, which were rendered there, and the contrast
+  # guideline, which samples glyph coverage.
   #
-  # They are excluded above rather than merged into one job because font
-  # rasterisation differs between platforms: the images in
-  # `test/ui_preview/shots/` were rendered on macOS, and a Linux runner would
-  # fail them for antialiasing differences that mean nothing. A red build
-  # nobody can act on is worse than no build at all — it is how a team learns
-  # to ignore the light.
-  goldens:
+  # Both are excluded above rather than merged into one job because font
+  # rasterisation differs between platforms, and a red build nobody can act on
+  # is worse than no build at all — it is how a team learns to ignore the
+  # light. `test/dashboard/contrast_test.dart` does the platform-independent
+  # half of the contrast question by computing the ratio from the palette, and
+  # runs in the job above.
+  rendered:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
@@ -51,11 +58,11 @@ jobs:
           flutter-version: 3.44.6
           channel: stable
       - run: flutter pub get
-      - run: flutter test --tags preview
+      - run: flutter test --tags "preview || rendered"
       # So a failure can be looked at rather than guessed at. `matchesGoldenFile`
       # writes the actual, expected and diff images beside the originals.
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: golden-failures
+          name: rendered-failures
           path: test/ui_preview/shots/failures/

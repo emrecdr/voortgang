@@ -222,6 +222,40 @@ Amsterdam.
 
 ---
 
+### Task 9: The first CI run — DONE 2026-08-31
+
+A remote was created and `main` pushed, so `.github/workflows/ci.yml`
+executed for the first time. It failed, and the failure was the point.
+
+**The macOS golden job passed.** The worry that motivated splitting it out —
+that font rasterisation would fail images rendered on a developer's Mac — did
+not materialise on `macos-latest`.
+
+**The Linux job failed one test of 985.** `textContrastGuideline` reported
+2.35 against a required 4.5 for "Synced 3 hours ago.", sampling a text colour
+of `#A3A5AB`. That colour is not in the palette: `onSurfaceVariant` is
+`#44474E` and the surface behind it `#F9F9FF`, which is **8.7:1**. `#A3A5AB`
+is almost exactly halfway between the two — an antialiased edge pixel, because
+no pixel of that short 14px line was fully covered on that runner.
+
+So the split was drawn on the wrong axis. Goldens were separated for being
+platform-dependent; the contrast guideline is platform-dependent for the same
+reason and was left behind.
+
+- [x] A `rendered` tag carries the contrast tests to the macOS job beside the
+      goldens
+- [x] `test/dashboard/contrast_test.dart` answers the contrast question
+      without rendering anything: the WCAG ratio computed from
+      `Color.computeLuminance` over every pair the app actually puts together,
+      both brightnesses. Fifteen pairs, all passing
+- [x] The rendered guideline stays, on macOS, because it sees colours a widget
+      resolved rather than colours somebody declared
+
+The two checks now split the job rather than one standing in for the other,
+which is the arrangement the first run argued for.
+
+---
+
 ## Carried, and honestly
 
 | Open | State |
@@ -230,7 +264,7 @@ Amsterdam.
 | Android device verification | Never done. The APK builds; nobody has watched it run |
 | Two consecutive syncs, the second cheap | Never done |
 | macOS debug-shell walkthrough | Never done against real synced data |
-| CI | The workflow has never executed. There is no remote |
+| ~~CI~~ | **Closed.** Remote at `github.com/emrecdr/voortgang`; the workflow runs on push. See Task 9 |
 | Encryption at rest | The store holds identity and every answer the child typed, in plaintext. SQLCipher is the only version that protects anything, and it costs a CocoaPods pod on Apple platforms three months before the registry goes read-only. Not taken; the trade is the user's |
 | Dutch interface | The data is Dutch and the interface is English. `lib/format/copy.dart` already centralises the sentences that carry judgement, so the surface is smaller than three dozen literals suggests |
 | School grades | Every metric here measures practice; none measures result. Magister and Somtoday hold the other half. Reopens a terms-of-service question §3.2 settled for StudyGo only |

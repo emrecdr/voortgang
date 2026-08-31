@@ -648,10 +648,24 @@ already happened:
   and that moving the period does not, because an unguarded optimisation is
   one refactor from being decorative.
 
-**Nothing ran any of this automatically until 2026-08-31.** There is no git
-remote, so the CI workflow in `.github/workflows/ci.yml` has never executed;
-the gate that does run is the pre-commit hook in `tool/hooks/`, and both call
-`tool/check.sh` so they cannot drift apart.
+**Nothing ran any of this automatically until 2026-08-31**, when a pre-commit
+hook and a CI workflow landed together — both calling `tool/check.sh`, so they
+cannot drift into checking different things.
+
+The workflow's first execution, on the first push, failed and was right to.
+It found that the split between its two jobs was drawn on the wrong axis:
+goldens went to macOS because font rasterisation differs by platform, while
+`textContrastGuideline` stayed on Linux and samples rendered pixels for
+exactly the same reason. It reported 2.35 against a required 4.5 for text
+whose real colours are 8.7:1, having sampled an antialiased edge rather than a
+covered glyph. **The category is "tests that read rendered pixels", not
+"goldens"**, and a `rendered` tag now carries both to the same job.
+
+That left the contrast question with no platform-independent answer, so
+`test/dashboard/contrast_test.dart` computes the ratio from the palette
+directly — every foreground/background pair the app actually puts together, in
+both brightnesses. The rendered guideline still runs on macOS, where it can
+catch a widget using a pair nobody declared.
 
 ## 11. Risks
 
