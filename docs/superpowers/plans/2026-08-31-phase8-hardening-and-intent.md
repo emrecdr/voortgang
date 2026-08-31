@@ -256,6 +256,35 @@ which is the arrangement the first run argued for.
 
 ---
 
+### Task 10: The hook failed open — DONE 2026-08-31
+
+Publishing the repo turned up a bug in Task 1's own work.
+
+The pre-commit hook skipped the suite unless a `.dart`, `pubspec` or
+`analysis_options` file was staged. That is a denylist, and it fails open: the
+suite also reads `test/fixtures/*.json`, the goldens in
+`test/ui_preview/shots/`, and — through `pubspec_matches_spec_test.dart` — the
+**design spec**. A commit editing only the spec would have skipped a suite it
+can break, printed a cheerful line saying so, and been believed.
+
+It went unnoticed because every spec edit so far happened to be staged
+alongside Dart. The licence commit, which touched only `README.md` and
+`LICENSE`, is what prompted looking.
+
+- [x] Inverted to an allowlist, so the default is to run and a new kind of
+      file has to be added deliberately before it can be ignored
+- [x] A source-reading test asserts the allowlist contains nothing the suite
+      reads, and — the other direction — that it has not grown to cover
+      everything and turned the hook into a no-op
+- [x] Verified behaviourally against real staged changes: spec-only and
+      fixture-only now run, README-only still skips
+
+The general shape is worth naming, because it is the third time today: **a
+denylist of what matters fails open, an allowlist of what does not fails
+safe.** The same inversion the CI job split needed in Task 9.
+
+---
+
 ## Carried, and honestly
 
 | Open | State |

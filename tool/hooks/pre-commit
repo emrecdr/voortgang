@@ -31,10 +31,23 @@
 # interrupted, and losing work is worse than the gap it closes. Split commits
 # with care, or run `tool/check.sh` against the real thing afterwards.
 
-if git diff --cached --name-only --diff-filter=ACMR \
-        | grep -qE '\.dart$|^pubspec\.(yaml|lock)$|^analysis_options\.yaml$'
+# **An allowlist of what cannot affect the suite, not a denylist of what can.**
+#
+# The first version ran only when a `.dart`, `pubspec` or `analysis_options`
+# file was staged, which fails open: the suite also reads
+# `test/fixtures/*.json`, the goldens in `test/ui_preview/shots/`, and — via
+# `pubspec_matches_spec_test.dart` — the design spec itself. A commit editing
+# only the spec would have skipped a suite it can break, and a file type
+# nobody thought of would have skipped it silently forever.
+#
+# Inverted, the default is to run, and a new kind of file has to be added here
+# deliberately before it can be ignored. `test/dev/hook_skips_only_inert_test`
+# asserts that this list contains nothing the suite reads.
+INERT='^README\.md$|^LICENSE$|^\.gitignore$|^\.github/|^docs/superpowers/plans/|^docs/superpowers/PHASE1-HANDOVER\.md$'
+
+if git diff --cached --name-only --diff-filter=ACMR | grep -qvE "$INERT"
 then
     exec tool/check.sh
 fi
 
-echo "pre-commit: nothing staged that the suite covers, skipping"
+echo "pre-commit: only files the suite cannot read are staged, skipping"
