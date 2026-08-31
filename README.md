@@ -1,5 +1,7 @@
 # StudyGo Tracker
 
+[![CI](https://github.com/emrecdr/voortgang/actions/workflows/ci.yml/badge.svg)](https://github.com/emrecdr/voortgang/actions/workflows/ci.yml)
+
 A private app for following one child's practice on [studygo.com](https://studygo.com), because StudyGo has no parent-facing progress view.
 
 It signs in as the account holder through StudyGo's own login page, fetches practice history, and turns it into the things a parent actually wants to know: did he practise today, how accurate is he, which topics are worth sitting down with, and what is coming up.
