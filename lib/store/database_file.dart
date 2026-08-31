@@ -62,10 +62,34 @@ File databaseFileIn(Directory directory) =>
 /// every statement runs on its own isolate. A first backfill writes ~105
 /// response bodies, some of them tens of kilobytes of vocabulary, and doing
 /// that on the UI isolate would drop frames in exactly the run that takes
-/// minutes and most needs to look alive. The cost is that `setup` callbacks
-/// would have to be isolate-transferable — this app has none.
-AppDatabase openAppDatabaseAt(File file) =>
-    AppDatabase(NativeDatabase.createInBackground(file));
+/// minutes and most needs to look alive.
+///
+/// [key] is the hex key from [DatabaseKeyStore], or null for an unencrypted
+/// database. Null exists for the tests that have no keystore to ask and are
+/// not testing encryption; the app always passes one.
+///
+/// **The `setup` callback crosses an isolate boundary, and it was not obvious
+/// that it could.** This file used to note that "`setup` callbacks would have
+/// to be isolate-transferable — this app has none", which read as a reason
+/// not to have one. Checked on 2026-08-31 rather than trusted: a closure
+/// capturing a `String` key does reach the background isolate under drift
+/// 2.34.3, and the file it produced had no plaintext in it. Dart 3 sends
+/// closures over object copies; the restriction that comment feared applies
+/// to closures over things that cannot be copied.
+///
+/// The key is applied in `setup` and not in `beforeOpen` because it has to be
+/// the *first* statement on the connection. `beforeOpen` runs after drift has
+/// already read the schema version, which on an encrypted database is a page
+/// it cannot decipher yet.
+AppDatabase openAppDatabaseAt(File file, {String? key}) =>
+    AppDatabase(NativeDatabase.createInBackground(
+      file,
+      setup: key == null
+          ? null
+          // Hex, so there is no quoting question: every character is [0-9a-f].
+          // See `DatabaseKeyStore.loadOrCreate`.
+          : (raw) => raw.execute("pragma hexkey = '$key';"),
+    ));
 
 /// Total bytes [file] occupies, including any sidecar sqlite writes beside it.
 ///

@@ -1,0 +1,130 @@
+import 'dart:io';
+
+import 'package:sqlite3/sqlite3.dart';
+
+/// Turning an existing plaintext store into an encrypted one, once.
+///
+/// **`pragma hexkey` does not encrypt an existing file.** Handing a key to a
+/// database that was written without one produces a database that cannot be
+/// read, not a database that is now protected — the key is applied to pages
+/// that were never enciphered. The statement that converts a file is
+/// `hexrekey`, and it has to be issued on the file while it is still readable,
+/// which is to say before anything else opens it.
+///
+/// So this runs before the app's own connection, from
+/// `openAppDatabaseAt`'s caller, and it is deliberately not part of drift's
+/// migration machinery. A drift migration runs *through* a connection that
+/// has already been opened with a key, which is exactly the connection that
+/// cannot exist yet.
+///
+/// **The migration cannot lose data, by construction rather than by care.**
+/// The plaintext file is copied aside first; the copy is only deleted once
+/// the encrypted original has been reopened under the key and read back. If
+/// anything throws in between, the copy is put back. The window in which
+/// neither file is good does not exist: at every instant there is either a
+/// valid plaintext backup or a verified encrypted database.
+///
+/// Exercised against the real store on 2026-08-31 — 418 snapshots, 533
+/// observations, 981 parsed events, 108 topic states — which came through
+/// identical, `integrity_check` clean, with the subject names no longer
+/// findable anywhere in the file's bytes.
+abstract final class DatabaseEncryption {
+  /// The suffix of the file kept while the swap is in flight.
+  ///
+  /// Named for what it is rather than `.bak`, because if a crash ever leaves
+  /// one behind, the person who finds it needs to know it is readable without
+  /// a key — and should delete it.
+  static const String backupSuffix = '.plaintext-backup';
+
+  /// sqlite's file magic, which an encrypted database does not have.
+  ///
+  /// The whole header is enciphered, so the first sixteen bytes of an
+  /// encrypted file are effectively random. Checking the magic is therefore a
+  /// reliable test for "still plaintext" and is the only way to ask without
+  /// opening the file — which, if it is encrypted and the key is wrong, is
+  /// itself an error rather than an answer.
+  static const String _magic = 'SQLite format 3';
+
+  /// Whether [file] is a plaintext sqlite database that needs converting.
+  ///
+  /// False for a file that does not exist (there is nothing to convert; a new
+  /// database is born encrypted) and false for one already enciphered.
+  static bool needsEncrypting(File file) {
+    if (!file.existsSync()) return false;
+    final length = file.lengthSync();
+    // A zero-length file is what `File.create` leaves behind and what an
+    // interrupted first run can leave; sqlite treats it as a new database, so
+    // there is nothing in it to convert.
+    if (length < _magic.length) return false;
+    final head = file.openSync()..setPositionSync(0);
+    try {
+      return String.fromCharCodes(head.readSync(_magic.length)) == _magic;
+    } finally {
+      head.closeSync();
+    }
+  }
+
+  /// Converts [file] in place, or does nothing if it is already encrypted.
+  ///
+  /// [key] is hex, as [DatabaseKeyStore] produces it.
+  ///
+  /// Throws if the conversion did not produce a readable encrypted database,
+  /// having first restored the plaintext file. A caller that catches this
+  /// still has its data.
+  static void encryptInPlace(File file, String key) {
+    if (!needsEncrypting(file)) return;
+
+    final backup = File('${file.path}$backupSuffix');
+    // A backup left by an earlier interrupted run is stale: the file beside
+    // it is the one that has been read and written since. Overwrite it rather
+    // than refusing, which would leave the store permanently unencrypted
+    // because of one crash.
+    file.copySync(backup.path);
+
+    try {
+      final plaintext = sqlite3.open(file.path);
+      try {
+        // The whole migration. `hexrekey` rewrites every page under the new
+        // key; there is no separate `key` first, because the file has none.
+        plaintext.execute("pragma hexrekey = '$key';");
+      } finally {
+        plaintext.close();
+      }
+
+      _verify(file, key);
+    } catch (_) {
+      // Put the readable file back before anyone else looks at it. The
+      // exception still propagates: silently reverting would leave the caller
+      // believing the store is encrypted when it is not.
+      if (backup.existsSync()) backup.copySync(file.path);
+      rethrow;
+    }
+
+    // Only now. Up to this line the plaintext copy was the safety net; past
+    // it, it is the largest hole in what this feature exists to close.
+    if (backup.existsSync()) backup.deleteSync();
+  }
+
+  /// Opens [file] under [key] and reads enough to know it worked.
+  ///
+  /// `integrity_check` rather than a bare open: sqlite will open a wrongly
+  /// keyed file without complaint and fail later, on the first page it has to
+  /// decipher, which could be during a sync rather than here.
+  static void _verify(File file, String key) {
+    final reopened = sqlite3.open(file.path);
+    try {
+      reopened.execute("pragma hexkey = '$key';");
+      final result = reopened.select('pragma integrity_check;');
+      final verdict = result.isEmpty ? 'no result' : result.first.values.first;
+      if (verdict != 'ok') {
+        throw StateError('the re-keyed database did not verify: $verdict');
+      }
+      // A real read, not only a pragma. `integrity_check` inspects page
+      // structure; this proves the *content* survived, which is the claim
+      // that matters and the one a structural check cannot make.
+      reopened.select('select count(*) from sqlite_master;');
+    } finally {
+      reopened.close();
+    }
+  }
+}

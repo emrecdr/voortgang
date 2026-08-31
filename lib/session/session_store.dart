@@ -73,8 +73,18 @@ class SecureSessionStore implements SessionStore {
   /// `macos/Runner/DebugProfile.entitlements`); Release stays sandboxed and
   /// would need a real team. The legacy keychain is still OS-protected
   /// storage, just the older mechanism.
-  static const _macOptions =
+  /// Shared with [DatabaseKeyStore], which must use the identical
+  /// configuration.
+  ///
+  /// Public because two things now live in this keychain and a second copy of
+  /// these options would be a second representation of a finding that took a
+  /// probe matrix to establish. If they ever disagreed the symptom would be
+  /// the worst kind: one of them silently failing to read back a value that
+  /// is there, which for the database key means an unreadable store.
+  static const macOptions =
       MacOsOptions(usesDataProtectionKeychain: false);
+
+  static const _macOptions = macOptions;
 
   SecureSessionStore([FlutterSecureStorage? storage])
       : _storage = storage ?? const FlutterSecureStorage();

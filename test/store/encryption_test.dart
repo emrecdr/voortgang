@@ -1,0 +1,350 @@
+import 'dart:io';
+import 'dart:math';
+
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:voortgang/api/studygo_client.dart';
+import 'package:voortgang/store/database.dart';
+import 'package:voortgang/store/database_encryption.dart';
+import 'package:voortgang/store/database_file.dart';
+import 'package:voortgang/store/database_key.dart';
+
+/// That the store is actually encrypted, decided by looking at the bytes.
+///
+/// **Every assertion here that matters greps the file.** A pragma that
+/// reports a cipher, a connection that accepts a key, a library that exports
+/// the right symbols — none of those establish that a child's answer is not
+/// sitting in the file in ASCII. Only reading the file back and failing to
+/// find it does. The first probe written for this feature asked
+/// `pragma cipher_version`, got an empty result, and concluded encryption was
+/// not working; the pragma was SQLCipher's rather than SQLite3MultipleCiphers'
+/// and the conclusion was wrong in both directions.
+///
+/// The suite links the same library the app does. `pubspec.yaml` selects
+/// `source: sqlite3mc` through a build hook, and build hooks run for the host
+/// target too, so these tests are not exercising a plaintext stand-in.
+void main() {
+  late Directory dir;
+
+  setUp(() => dir = Directory.systemTemp.createTempSync('voortgang_crypt'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  /// A key that is fixed, so a failure is reproducible.
+  const key =
+      '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
+
+  /// Whether [needle] appears anywhere in the file, as bytes.
+  bool leaks(File file, String needle) =>
+      String.fromCharCodes(file.readAsBytesSync()).contains(needle);
+
+  /// A stand-in for the thing this feature exists to protect.
+  const answer = 'de-afstand-van-een-punt';
+
+  group('the library that is linked', () {
+    test('can encrypt at all', () {
+      // Guards every other test in this file. If the build hook regressed to
+      // plain sqlite3 the rest would fail in ways that look like bugs in the
+      // migration, so this says which it is.
+      final path = '${dir.path}/probe.db';
+      final db = sqlite3.open(path);
+      db.execute("pragma hexkey = '$key';");
+      db.execute('create table t(x text)');
+      db.execute("insert into t values ('$answer')");
+      db.close();
+
+      expect(leaks(File(path), 'SQLite format 3'), isFalse,
+          reason: 'an encrypted database has no plaintext header. If this '
+              'fails, pubspec.yaml has lost `source: sqlite3mc`');
+      expect(leaks(File(path), answer), isFalse);
+    });
+  });
+
+  group('a new store', () {
+    test('is born encrypted, and the answers are not in the file', () async {
+      final file = databaseFileIn(dir);
+      final db = openAppDatabaseAt(file, key: key);
+      await SnapshotStore(db).record(RawResponse(
+        endpoint: '/topics/1',
+        statusCode: 200,
+        body: '{"answer":"$answer"}',
+        fetchedAt: DateTime(2026, 8, 25, 9),
+      ));
+      await db.close();
+
+      expect(leaks(file, answer), isFalse,
+          reason: 'the raw body is the thing most worth protecting: it holds '
+              'what the child typed, verbatim');
+      expect(leaks(file, 'SQLite format 3'), isFalse);
+    });
+
+    test('reads back under the same key and not under another', () async {
+      final file = databaseFileIn(dir);
+      final first = openAppDatabaseAt(file, key: key);
+      await SnapshotStore(first).record(RawResponse(
+        endpoint: '/topics/1',
+        statusCode: 200,
+        body: '{"a":1}',
+        fetchedAt: DateTime(2026, 8, 25, 9),
+      ));
+      await first.close();
+
+      final again = openAppDatabaseAt(file, key: key);
+      expect(await again.select(again.snapshots).get(), hasLength(1));
+      await again.close();
+
+      final wrong = openAppDatabaseAt(file, key: 'ff' * 32);
+      await expectLater(
+        wrong.select(wrong.snapshots).get(),
+        throwsA(isA<Exception>()),
+        reason: 'a wrong key must fail loudly rather than read as empty',
+      );
+      await wrong.close();
+    });
+
+    test('is unreadable without a key at all', () async {
+      final file = databaseFileIn(dir);
+      final db = openAppDatabaseAt(file, key: key);
+      await db.customStatement('create table t(x)');
+      await db.close();
+
+      final none = openAppDatabaseAt(file);
+      await expectLater(
+        none.customSelect('select 1 from sqlite_master').get(),
+        throwsA(isA<Exception>()),
+      );
+      await none.close();
+    });
+  });
+
+  group('converting a store that already exists', () {
+    /// A plaintext database holding one recognisable answer.
+    Future<File> plaintextStore() async {
+      final file = databaseFileIn(dir);
+      final db = openAppDatabaseAt(file);
+      await SnapshotStore(db).record(RawResponse(
+        endpoint: '/topics/1',
+        statusCode: 200,
+        body: '{"answer":"$answer"}',
+        fetchedAt: DateTime(2026, 8, 25, 9),
+      ));
+      await db.close();
+      return file;
+    }
+
+    test('a plaintext file is recognised, an encrypted one is not', () async {
+      final file = await plaintextStore();
+      expect(DatabaseEncryption.needsEncrypting(file), isTrue);
+      expect(leaks(file, answer), isTrue,
+          reason: 'the premise of this whole file: before conversion, the '
+              'answer really is sitting there in the clear');
+
+      DatabaseEncryption.encryptInPlace(file, key);
+      expect(DatabaseEncryption.needsEncrypting(file), isFalse);
+    });
+
+    test('every row survives, and the answer stops being findable', () async {
+      final file = await plaintextStore();
+      DatabaseEncryption.encryptInPlace(file, key);
+
+      expect(leaks(file, answer), isFalse);
+      final db = openAppDatabaseAt(file, key: key);
+      final rows = await db.select(db.snapshots).get();
+      expect(rows, hasLength(1));
+      expect(rows.single.raw, contains(answer),
+          reason: 'encrypted at rest, unchanged when read');
+      await db.close();
+    });
+
+    test('running twice is not an error and does not double-encrypt',
+        () async {
+      final file = await plaintextStore();
+      DatabaseEncryption.encryptInPlace(file, key);
+      // The second call is what happens on every launch after the first.
+      DatabaseEncryption.encryptInPlace(file, key);
+
+      final db = openAppDatabaseAt(file, key: key);
+      expect(await db.select(db.snapshots).get(), hasLength(1));
+      await db.close();
+    });
+
+    test('a file that does not exist is left alone', () {
+      final file = databaseFileIn(dir);
+      expect(file.existsSync(), isFalse);
+      expect(() => DatabaseEncryption.encryptInPlace(file, key),
+          returnsNormally);
+      expect(file.existsSync(), isFalse,
+          reason: 'nothing should be created; the first open does that');
+    });
+
+    test('no plaintext backup is left behind once it worked', () async {
+      final file = await plaintextStore();
+      DatabaseEncryption.encryptInPlace(file, key);
+
+      final backup = File('${file.path}${DatabaseEncryption.backupSuffix}');
+      expect(backup.existsSync(), isFalse,
+          reason: 'a surviving plaintext copy beside the encrypted file is '
+              'the largest hole this feature exists to close');
+    });
+
+    test('a failed conversion leaves the readable file where it was',
+        () async {
+      final file = await plaintextStore();
+      final before = file.lengthSync();
+
+      // An invalid key: `hexrekey` rejects a non-hex string, so this fails
+      // inside the try and takes the restore path.
+      expect(
+        () => DatabaseEncryption.encryptInPlace(file, 'not-hex-at-all'),
+        throwsA(isA<Object>()),
+      );
+
+      // The point of the backup. The store is still plaintext and still
+      // complete, which is the state a caller catching this must be in.
+      expect(DatabaseEncryption.needsEncrypting(file), isTrue);
+      expect(file.lengthSync(), before);
+      final db = openAppDatabaseAt(file);
+      expect(await db.select(db.snapshots).get(), hasLength(1));
+      await db.close();
+    });
+  });
+
+  group('the key itself', () {
+    /// A keystore backed by a map, so no platform channel is needed.
+    DatabaseKeyStore storeWith(Map<String, String> backing, {int? seed}) =>
+        DatabaseKeyStore(
+          storage: _FakeSecureStorage(backing),
+          random: seed == null ? null : Random(seed),
+        );
+
+    test('is 256 bits of hex', () async {
+      final backing = <String, String>{};
+      final generated = await storeWith(backing).loadOrCreate();
+      expect(generated, hasLength(64));
+      expect(RegExp(r'^[0-9a-f]{64}$').hasMatch(generated), isTrue,
+          reason: 'hex only, so it can never need escaping in the pragma');
+    });
+
+    test('the same key comes back on the second call', () async {
+      final backing = <String, String>{};
+      final store = storeWith(backing);
+      expect(await store.loadOrCreate(), await store.loadOrCreate());
+    });
+
+    test('two stores do not generate the same key', () async {
+      // A key drawn from a clock-seeded generator would collide here. This is
+      // the property that makes `Random.secure()` load-bearing rather than
+      // decorative.
+      expect(await storeWith({}).loadOrCreate(),
+          isNot(await storeWith({}).loadOrCreate()));
+    });
+
+    test('a truncated stored value is replaced rather than used', () async {
+      // The failure this guards is silent and total: a short key is still a
+      // valid argument to `pragma hexkey`, so the store would open under a
+      // different key than it was written with and present as empty.
+      final backing = {'voortgang_db_key_v1': 'abcd'};
+      final replaced = await storeWith(backing).loadOrCreate();
+      expect(replaced, hasLength(64));
+      expect(replaced, isNot('abcd'));
+    });
+
+    test('exists() does not create one by asking', () async {
+      // The migration asks this to decide whether it is a first run. If
+      // asking created the key, every run would look like the first.
+      final backing = <String, String>{};
+      final store = storeWith(backing);
+      expect(await store.exists(), isFalse);
+      expect(backing, isEmpty);
+
+      await store.loadOrCreate();
+      expect(await store.exists(), isTrue);
+    });
+  });
+
+  group('the whole sequence, as the app runs it', () {
+    test('key, convert, open — on a store with real history in it', () async {
+      // What `_openDatabase` does, in order, against a database that already
+      // has rows. The order is the part worth testing: converting after
+      // opening would try to re-key a file drift already holds, and opening
+      // before converting would hand a key to a plaintext file.
+      final file = databaseFileIn(dir);
+      final before = openAppDatabaseAt(file);
+      for (var i = 0; i < 5; i++) {
+        await SnapshotStore(before).record(RawResponse(
+          endpoint: '/topics/$i',
+          statusCode: 200,
+          body: '{"answer":"$answer-$i"}',
+          fetchedAt: DateTime(2026, 8, 25, 9, i),
+        ));
+      }
+      await before.close();
+      expect(leaks(file, '$answer-3'), isTrue);
+
+      final generated = await DatabaseKeyStore(
+        storage: _FakeSecureStorage({}),
+      ).loadOrCreate();
+      DatabaseEncryption.encryptInPlace(file, generated);
+      final after = openAppDatabaseAt(file, key: generated);
+
+      expect(await after.select(after.snapshots).get(), hasLength(5));
+      expect(leaks(file, '$answer-3'), isFalse);
+
+      // And the pragmas from the other half of this phase still apply: the
+      // key is set in `setup`, which runs before `beforeOpen`, so neither can
+      // have displaced the other.
+      final fk = await after.customSelect('pragma foreign_keys;').getSingle();
+      expect('${fk.data.values.first}', '1');
+      final journal =
+          await after.customSelect('pragma journal_mode;').getSingle();
+      expect('${journal.data.values.first}', 'wal');
+      await after.close();
+    });
+  });
+}
+
+/// The keystore, as a map.
+///
+/// `flutter_secure_storage` needs a platform channel this suite has no answer
+/// for, and `DatabaseKeyStore` only ever reads and writes one string. Faking
+/// the whole plugin would be testing the plugin; this fakes the two calls the
+/// class actually makes.
+class _FakeSecureStorage implements FlutterSecureStorage {
+  _FakeSecureStorage(this._backing);
+
+  final Map<String, String> _backing;
+
+  @override
+  Future<String?> read({
+    required String key,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async =>
+      _backing[key];
+
+  @override
+  Future<void> write({
+    required String key,
+    required String? value,
+    AppleOptions? iOptions,
+    AndroidOptions? aOptions,
+    LinuxOptions? lOptions,
+    WebOptions? webOptions,
+    AppleOptions? mOptions,
+    WindowsOptions? wOptions,
+  }) async {
+    if (value == null) {
+      _backing.remove(key);
+    } else {
+      _backing[key] = value;
+    }
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      throw UnimplementedError('${invocation.memberName} is not faked');
+}

@@ -157,3 +157,40 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+# Which SQLite `package:sqlite3` links, and therefore whether the store can be
+# encrypted at all.
+#
+# **This is the whole cost of encryption at rest, and it used to be much
+# higher.** The Phase 8 record deferred the question on the grounds that
+# SQLCipher "costs a CocoaPods pod on Apple platforms three months before the
+# registry goes read-only". That was true when it was written and is not true
+# now: `package:sqlite3` 3.x builds its native library through Dart build
+# hooks, so this is a compiler input rather than a platform dependency. There
+# is no pod, no Gradle change, and nothing added to
+# .flutter-plugins-dependencies.
+#
+# Verified rather than assumed, on 2026-08-31, at the pinned versions:
+#
+#   - ~/.pub-cache/.../sqlite3-3.5.2/hook/build.dart exists, and `hooks` and
+#     `code_assets` were already transitive dependencies in pubspec.lock, so
+#     this project was building its SQLite this way before anyone asked it to.
+#   - macOS: voortgang.app ships Contents/Frameworks/sqlite3mc.framework, 12
+#     sqlite3mc_* symbols.
+#   - Android: lib/{arm64-v8a,armeabi-v7a,x86_64}/libsqlite3mc.so, ~2 MB each,
+#     against ~1.2 MB for the plain build. That size is the real cost.
+#   - flutter test on the host links it too, so the suite exercises the same
+#     library the app does rather than a plaintext stand-in.
+#
+# SQLite3MultipleCiphers rather than the `sqlcipher` source the same hook also
+# offers: sqlcipher_flutter_libs has been inert since 0.7.0, drift documents
+# SQLite3MultipleCiphers as the supported route from 2.32.0, and the SQLCipher
+# build links OpenSSL on Android where this one does not.
+#
+# Licence note: SQLite itself is public domain; SQLite3MultipleCiphers is not.
+# It ships under a permissive licence of its own, which is a thing this
+# repository now depends on and did not before.
+hooks:
+  user_defines:
+    sqlite3:
+      source: sqlite3mc
