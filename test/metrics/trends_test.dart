@@ -61,8 +61,8 @@ TopicSnapshot topicSnapshot({
   required int topicId,
   bool isDifficult = false,
   String title = capturedTopicTitle,
-  int subjectId = 28,
-  String subjectName = 'Wiskunde',
+  int subjectId = capturedSubjectId,
+  String subjectName = capturedSubjectName,
   DateTime? observedAt,
 }) {
   return TopicSnapshot(
@@ -133,8 +133,8 @@ List<ExerciseAttempt> burst({
   int questionsTotal = 10,
   int correctCount = 5,
   int topicId = capturedTopicId,
-  int subjectId = 28,
-  String subjectName = 'Wiskunde',
+  int subjectId = capturedSubjectId,
+  String subjectName = capturedSubjectName,
   int firstExerciseId = 1,
 }) => [
   for (var i = 0; i < count; i++)

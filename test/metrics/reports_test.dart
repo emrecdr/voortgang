@@ -1,13 +1,11 @@
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/api/endpoints.dart';
 import 'package:studygo_tracker/metrics/metric_types.dart';
 import 'package:studygo_tracker/metrics/metrics.dart';
 import 'package:studygo_tracker/metrics/reports.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
-import 'package:studygo_tracker/parser/events.dart';
-import 'package:studygo_tracker/parser/parsers.dart';
+
+import '../support/fixture_events.dart';
 
 /// End-to-end demonstration: real captured responses in, a report out.
 ///
@@ -28,32 +26,9 @@ void main() {
   // transition cases against a full Amsterdam implementation.
   const engine = MetricsEngine(TimeBuckets(FixedOffsetZone(Duration(hours: 2))));
 
-  List<StudyGoEvent> fixtureEvents() {
-    final events = <StudyGoEvent>[];
-    for (final entry in {
-      Endpoints.userData: 'get_user_data.json',
-      Endpoints.itemsOverview: 'items_overview.json',
-      Endpoints.scheduledLessons: 'scheduled_lessons.json',
-      Endpoints.topic(1620): 'topic_detail.json',
-      Endpoints.exerciseResults(409016402): 'exercise_results.json',
-      Endpoints.exerciseQuestions(409016402): 'exercise_questions.json',
-    }.entries) {
-      final parser = Parsers.parserFor(entry.key);
-      expect(parser, isNotNull, reason: 'no parser for ${entry.key}');
-      final result = parser!(
-        File('test/fixtures/${entry.value}').readAsStringSync(),
-        observedAt,
-        endpoint: entry.key,
-      );
-      expect(result.failures, isEmpty,
-          reason: '${entry.value} should parse cleanly: ${result.failures}');
-      events.addAll(result.events);
-    }
-    return events;
-  }
 
   test('the fixtures parse into events without a single failure', () {
-    expect(fixtureEvents(), isNotEmpty);
+    expect(fixtureEvents(observedAt), isNotEmpty);
   });
 
   group('the day the sampled attempt happened', () {
@@ -63,7 +38,7 @@ void main() {
     final day = CalendarDay(2026, 8, 23);
 
     test('reports the attempt, its questions and its measured minutes', () {
-      final report = engine.dailyReport(fixtureEvents(), observedAt, day: day);
+      final report = engine.dailyReport(fixtureEvents(observedAt), observedAt, day: day);
 
       expect(report.summary.practised, isTrue);
       expect(report.summary.attemptCount, 1);
@@ -76,7 +51,7 @@ void main() {
     });
 
     test('accuracy is 2 of 3, matching the payload percentage of 66', () {
-      final report = engine.dailyReport(fixtureEvents(), observedAt, day: day);
+      final report = engine.dailyReport(fixtureEvents(observedAt), observedAt, day: day);
       expect(report.summary.accuracy, closeTo(2 / 3, 1e-9));
     });
   });
@@ -84,7 +59,7 @@ void main() {
   group('a day with no practice', () {
     test('says so without inventing a zero-accuracy figure', () {
       final report = engine.dailyReport(
-        fixtureEvents(),
+        fixtureEvents(observedAt),
         observedAt,
         day: CalendarDay(2026, 8, 25),
       );
@@ -101,7 +76,7 @@ void main() {
 
   group('both streak numbers survive the pipeline', () {
     test('StudyGo says 13 and ours is reported separately', () {
-      final report = engine.dailyReport(fixtureEvents(), observedAt);
+      final report = engine.dailyReport(fixtureEvents(observedAt), observedAt);
 
       expect(report.standing.streak.reported?.days, 13);
       expect(report.standing.streak.reported?.isActive, isTrue);
@@ -115,7 +90,7 @@ void main() {
 
   group('upcoming work', () {
     test('carries the two scheduled lessons, both in the future', () {
-      final report = engine.dailyReport(fixtureEvents(), observedAt);
+      final report = engine.dailyReport(fixtureEvents(observedAt), observedAt);
       final upcoming = report.standing.upcoming;
 
       expect(upcoming, hasLength(2));
@@ -129,7 +104,7 @@ void main() {
   group('period comparison', () {
     test('a week with no predecessor reports no baseline, not a fall to zero',
         () {
-      final report = engine.weeklyReport(fixtureEvents(), observedAt);
+      final report = engine.weeklyReport(fixtureEvents(observedAt), observedAt);
       // The record begins with the oldest attempt; nothing precedes it, so a
       // "down 100%" would be an artefact of when we started looking rather
       // than anything about the child.

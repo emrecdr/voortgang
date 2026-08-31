@@ -17,10 +17,15 @@
 /// title now fails one test with a name that says so, instead of leaving five
 /// builders quietly describing something that no longer exists.
 ///
-/// What is deliberately *not* here: `questionsTotal`, `correctCount`,
-/// `elapsedSeconds` and `observedAt`. Every file picks those to suit the
-/// arithmetic it is checking, they conflict on every axis, and pretending one
-/// set fits all four would only move the lie.
+/// `observedAt` is deliberately *not* here: it is when the app fetched the
+/// attempt, not a property of the attempt, and every file picks one to suit
+/// the recency arithmetic it is checking.
+///
+/// The counts below *are* here, but nothing forces a builder to take them.
+/// A test checking round arithmetic should override them openly — 10
+/// questions with 5 right, so a reader can verify "50%" by eye — rather than
+/// inherit 2-of-3-reported-as-66 by accident. Use the constants when you mean
+/// "what StudyGo really sent"; pass your own when you mean "a number I chose".
 library;
 
 /// The exercise the capture is of. Its id comes from `topic_detail.json`,

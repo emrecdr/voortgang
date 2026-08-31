@@ -6,7 +6,7 @@ import '../support/captured.dart';
 /// readable statement of what StudyGo actually returned on 2026-08-25. When a
 /// number here stops matching a fixture, one of the two is wrong and it
 /// matters which.
-final _finishedAt = DateTime.utc(2026, 8, 23, 15, 59, 20);
+final _finishedAt = capturedFinishedAt();
 final _observedAt = DateTime.utc(2026, 8, 25, 9, 0, 0);
 final _otherObservedAt = DateTime.utc(2026, 8, 26, 9, 0, 0);
 
@@ -34,11 +34,11 @@ ExerciseAttempt attempt({
   int subjectId = capturedSubjectId,
   String subjectName = capturedSubjectName,
   DateTime? finishedAt,
-  int elapsedSeconds = 248,
-  int questionsTotal = 3,
-  int correctCount = 2,
-  int incorrectCount = 1,
-  int percentage = 66,
+  int elapsedSeconds = capturedElapsedSeconds,
+  int questionsTotal = capturedQuestionsTotal,
+  int correctCount = capturedCorrectCount,
+  int incorrectCount = capturedIncorrectCount,
+  int percentage = capturedPercentage,
   Object? localizedGrade = _unset,
   Object? targetGrade = _unset,
   DateTime? observedAt,
@@ -47,7 +47,7 @@ ExerciseAttempt attempt({
       exerciseId: exerciseId,
       topicId: topicId,
       topicTitle: topicTitle,
-      chapterId: _optInt(chapterId, 162),
+      chapterId: _optInt(chapterId, capturedChapterId),
       chapterTitle: _optString(chapterTitle, capturedChapterTitle),
       subjectId: subjectId,
       subjectName: subjectName,
@@ -57,7 +57,7 @@ ExerciseAttempt attempt({
       correctCount: correctCount,
       incorrectCount: incorrectCount,
       percentage: percentage,
-      localizedGrade: _optString(localizedGrade, '7'),
+      localizedGrade: _optString(localizedGrade, capturedLocalizedGrade),
       targetGrade: _optString(targetGrade, null),
       observedAt: observedAt ?? _observedAt,
     );

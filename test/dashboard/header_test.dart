@@ -5,6 +5,8 @@ import 'package:studygo_tracker/metrics/metric_types.dart';
 import 'package:studygo_tracker/metrics/reports.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
 
+import '../support/screen_text.dart';
+
 /// The dashboard header, pumped against hand-built reports.
 ///
 /// Everything asserted here is a *sentence*, not a number, because the header
@@ -529,13 +531,6 @@ void main() {
   });
 
   group('tone', () {
-    /// Every string the header put on screen.
-    List<String> renderedText(WidgetTester tester) => tester
-        .widgetList<Text>(find.byType(Text))
-        .map((text) => text.data)
-        .whereType<String>()
-        .toList();
-
     testWidgets('a good day is reported, not celebrated', (tester) async {
       await pump(
         tester,
@@ -555,8 +550,8 @@ void main() {
       // carrying, and the absence of an exclamation mark is the cheapest
       // check that stays true as the copy changes. The emptiness guard keeps
       // the loop from passing by finding nothing to look at.
-      expect(renderedText(tester), isNotEmpty);
-      for (final line in renderedText(tester)) {
+      expect(paintedStrings(tester), isNotEmpty);
+      for (final line in paintedStrings(tester)) {
         expect(line, isNot(contains('!')), reason: 'header must not exclaim');
       }
       expect(find.text('Practised today'), findsOneWidget);
@@ -567,8 +562,8 @@ void main() {
     ) async {
       await pump(tester, reportOf());
 
-      expect(renderedText(tester), isNotEmpty);
-      for (final line in renderedText(tester)) {
+      expect(paintedStrings(tester), isNotEmpty);
+      for (final line in paintedStrings(tester)) {
         expect(line, isNot(contains('!')));
       }
       expect(find.text('No practice today'), findsOneWidget);

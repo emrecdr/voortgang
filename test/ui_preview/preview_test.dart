@@ -6,7 +6,6 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/api/endpoints.dart';
 import 'package:studygo_tracker/dashboard/focus.dart';
 import 'package:studygo_tracker/dashboard/theme.dart';
 import 'package:studygo_tracker/dashboard/header.dart';
@@ -15,9 +14,9 @@ import 'package:studygo_tracker/dashboard/questions_screen.dart';
 import 'package:studygo_tracker/dashboard/trends.dart';
 import 'package:studygo_tracker/metrics/metrics.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
-import 'package:studygo_tracker/parser/events.dart';
 import 'package:studygo_tracker/metrics/practice_detail.dart';
-import 'package:studygo_tracker/parser/parsers.dart';
+
+import '../support/fixture_events.dart';
 
 /// Renders the dashboard to PNGs so its layout can actually be looked at.
 ///
@@ -66,25 +65,6 @@ void main() {
   final observedAt = DateTime.utc(2026, 8, 25, 12);
   const engine = MetricsEngine(TimeBuckets(FixedOffsetZone(Duration(hours: 2))));
 
-  List<StudyGoEvent> events() {
-    final out = <StudyGoEvent>[];
-    for (final entry in {
-      Endpoints.userData: 'get_user_data.json',
-      Endpoints.itemsOverview: 'items_overview.json',
-      Endpoints.scheduledLessons: 'scheduled_lessons.json',
-      Endpoints.topic(1620): 'topic_detail.json',
-      Endpoints.exerciseResults(409016402): 'exercise_results.json',
-      Endpoints.exerciseQuestions(409016402): 'exercise_questions.json',
-    }.entries) {
-      final parser = Parsers.parserFor(entry.key)!;
-      out.addAll(parser(
-        File('test/fixtures/${entry.value}').readAsStringSync(),
-        observedAt,
-        endpoint: entry.key,
-      ).events);
-    }
-    return out;
-  }
 
   Future<void> shoot(
     WidgetTester tester,
@@ -148,7 +128,7 @@ void main() {
   /// exception and passed a widget test that only asked whether the text was
   /// present. An image would have shown it at a glance.
   Widget detailScreen() {
-    final all = events();
+    final all = fixtureEvents(observedAt);
     final day = CalendarDay(2026, 8, 23);
     return PracticeDetailScreen(
       title: '23 Aug',
@@ -173,7 +153,7 @@ void main() {
     // three-way distinction — right, wrong, skipped. Worth an image because
     // that distinction is carried by icon, colour and word together, and only
     // a rendering shows whether the three agree.
-    final all = events();
+    final all = fixtureEvents(observedAt);
     final day = CalendarDay(2026, 8, 23);
     final session = engine.practiceBreakdown(all, from: day, to: day).single;
     await shootScreen(
@@ -191,7 +171,7 @@ void main() {
   testWidgets('questions, opened', (tester) async {
     // The collapsed shot proves the list; this proves what is behind it. A
     // golden of a shut disclosure says nothing about the content inside.
-    final all = events();
+    final all = fixtureEvents(observedAt);
     final day = CalendarDay(2026, 8, 23);
     final session = engine.practiceBreakdown(all, from: day, to: day).single;
 
@@ -303,7 +283,7 @@ void main() {
   });
 
   testWidgets('phone width', (tester) async {
-    final all = events();
+    final all = fixtureEvents(observedAt);
     final daily = engine.dailyReport(all, observedAt,
         day: CalendarDay(2026, 8, 23));
     await shoot(tester, 'phone', const Size(780, 2400), Column(
@@ -330,7 +310,7 @@ void main() {
   testWidgets('phone width, dark', (tester) async {
     // Dark mode was defined and never looked at. A theme that is only ever
     // rendered light is a theme with an untested half.
-    final all = events();
+    final all = fixtureEvents(observedAt);
     final daily = engine.dailyReport(all, observedAt,
         day: CalendarDay(2026, 8, 23));
     await shoot(tester, 'phone_dark', const Size(780, 2400), Column(
@@ -355,7 +335,7 @@ void main() {
   });
 
   testWidgets('laptop width', (tester) async {
-    final all = events();
+    final all = fixtureEvents(observedAt);
     final daily = engine.dailyReport(all, observedAt,
         day: CalendarDay(2026, 8, 23));
     await shoot(tester, 'laptop', const Size(2400, 1900), Column(

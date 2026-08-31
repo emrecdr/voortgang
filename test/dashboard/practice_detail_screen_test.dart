@@ -44,7 +44,7 @@ void main() {
         exerciseId: exerciseId,
         topicId: topicId,
         topicTitle: topicTitle,
-        chapterId: chapterTitle == null ? null : 162,
+        chapterId: chapterTitle == null ? null : capturedChapterId,
         chapterTitle: chapterTitle,
         subjectId: capturedSubjectId,
         subjectName: subjectName,
@@ -93,7 +93,8 @@ void main() {
     ]);
 
     expect(find.text(capturedTopicTitle), findsOneWidget);
-    expect(find.text('Wiskunde › Geodriehoek en passer'), findsOneWidget);
+    expect(find.text('$capturedSubjectName › $capturedChapterTitle'),
+        findsOneWidget);
     // Twice: once in the overview at the top and once on the topic itself.
     // With a single topic those are the same numbers, which is the point —
     // the detail has to add up to the total it was opened from.
