@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/export/export_service.dart';
+import 'package:voortgang/export/export_service.dart';
 
 void main() {
   late Directory temp;

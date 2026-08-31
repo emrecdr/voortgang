@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/session/login_page.dart';
+import 'package:voortgang/session/login_page.dart';
 
 /// The observer is how this project learns StudyGo's API without probing it,
 /// so what it records — and what it refuses to record — is load-bearing.

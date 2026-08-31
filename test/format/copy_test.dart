@@ -1,10 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/format/copy.dart';
-import 'package:studygo_tracker/metrics/metric_types.dart';
-import 'package:studygo_tracker/metrics/practice_detail.dart';
-import 'package:studygo_tracker/metrics/reports.dart';
-import 'package:studygo_tracker/metrics/trend_types.dart';
-import 'package:studygo_tracker/metrics/time_buckets.dart';
+import 'package:voortgang/format/copy.dart';
+import 'package:voortgang/metrics/metric_types.dart';
+import 'package:voortgang/metrics/practice_detail.dart';
+import 'package:voortgang/metrics/reports.dart';
+import 'package:voortgang/metrics/trend_types.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
 
 /// The phrasing four files used to own a copy of each.
 void main() {

@@ -1,10 +1,10 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/dashboard/dashboard_screen.dart';
-import 'package:studygo_tracker/parser/events.dart';
-import 'package:studygo_tracker/parser/parser_service.dart';
-import 'package:studygo_tracker/store/database.dart';
+import 'package:voortgang/dashboard/dashboard_screen.dart';
+import 'package:voortgang/parser/events.dart';
+import 'package:voortgang/parser/parser_service.dart';
+import 'package:voortgang/store/database.dart';
 import '../support/captured.dart';
 
 /// The assembly, not the panels.

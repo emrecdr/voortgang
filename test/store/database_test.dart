@@ -1,8 +1,8 @@
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/api/studygo_client.dart';
-import 'package:studygo_tracker/metrics/goal.dart';
-import 'package:studygo_tracker/store/database.dart';
+import 'package:voortgang/api/studygo_client.dart';
+import 'package:voortgang/metrics/goal.dart';
+import 'package:voortgang/store/database.dart';
 
 void main() {
   late AppDatabase db;

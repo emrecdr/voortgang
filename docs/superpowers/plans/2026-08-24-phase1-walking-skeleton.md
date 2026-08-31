@@ -1,4 +1,4 @@
-# StudyGo Tracker — Phase 1 Walking Skeleton Implementation Plan
+# Voortgang — Phase 1 Walking Skeleton Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -35,6 +35,15 @@ Creates the Flutter project in the existing repo and applies the two platform fi
 
 **Interfaces:**
 - Consumes: nothing
+> **The name below is a record, not the current one.** The project was
+> renamed to `voortgang` on 2026-08-31, along with its Dart package, its
+> bundle identifiers and the built `.app`. The commands and expected output in
+> this file still say `studygo_tracker` because that is what was actually run
+> on 2026-08-24, and a plan that quoted today's name would be describing a
+> session that never happened. `StudyGoClient`, `StudyGoEvent` and the
+> endpoint paths keep the name everywhere, correctly: those name StudyGo the
+> service.
+
 - Produces: a buildable Flutter project named `studygo_tracker`
 
 - [x] **Step 1: Scaffold the project into the existing repo**
@@ -138,7 +147,7 @@ Create `test/session/session_cookies_test.dart`:
 
 ```dart
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/session/session_cookies.dart';
+import 'package:voortgang/session/session_cookies.dart';
 
 void main() {
   group('SessionCookies', () {
@@ -272,8 +281,8 @@ Create `test/session/session_store_test.dart`:
 
 ```dart
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/session/session_cookies.dart';
-import 'package:studygo_tracker/session/session_store.dart';
+import 'package:voortgang/session/session_cookies.dart';
+import 'package:voortgang/session/session_store.dart';
 
 void main() {
   group('InMemorySessionStore', () {
@@ -418,8 +427,8 @@ Create `test/api/studygo_client_test.dart`:
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:studygo_tracker/api/studygo_client.dart';
-import 'package:studygo_tracker/session/session_cookies.dart';
+import 'package:voortgang/api/studygo_client.dart';
+import 'package:voortgang/session/session_cookies.dart';
 
 void main() {
   group('StudyGoClient', () {

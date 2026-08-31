@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/metrics/metrics.dart';
-import 'package:studygo_tracker/metrics/time_buckets.dart';
-import 'package:studygo_tracker/metrics/trend_types.dart';
-import 'package:studygo_tracker/parser/events.dart';
+import 'package:voortgang/metrics/metrics.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
+import 'package:voortgang/metrics/trend_types.dart';
+import 'package:voortgang/parser/events.dart';
 
 // Both borrowed rather than copied, for the reason the Task 2 suite gives:
 // a second Amsterdam rule living here could drift from the one that file

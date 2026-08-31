@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/api/studygo_client.dart';
-import 'package:studygo_tracker/store/database.dart';
-import 'package:studygo_tracker/store/database_file.dart';
+import 'package:voortgang/api/studygo_client.dart';
+import 'package:voortgang/store/database.dart';
+import 'package:voortgang/store/database_file.dart';
 
 /// The on-disk half of the store, which every earlier test avoided.
 ///

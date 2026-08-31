@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/dev/practice_day.dart';
-import 'package:studygo_tracker/metrics/metric_types.dart';
-import 'package:studygo_tracker/metrics/time_buckets.dart';
+import 'package:voortgang/dev/practice_day.dart';
+import 'package:voortgang/metrics/metric_types.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
 
 DailySummary summary({
   int attempts = 1,

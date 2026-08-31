@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/api/endpoints.dart';
-import 'package:studygo_tracker/parser/events.dart';
-import 'package:studygo_tracker/parser/parsers.dart';
+import 'package:voortgang/api/endpoints.dart';
+import 'package:voortgang/parser/events.dart';
+import 'package:voortgang/parser/parsers.dart';
 
 import 'captured.dart';
 

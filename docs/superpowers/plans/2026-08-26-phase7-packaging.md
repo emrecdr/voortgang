@@ -1,4 +1,4 @@
-# StudyGo Tracker — Phase 7: Packaging
+# Voortgang — Phase 7: Packaging
 
 **Goal:** Get the app onto the devices it is for, as something tapped rather than built.
 

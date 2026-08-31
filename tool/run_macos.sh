@@ -24,7 +24,7 @@ flutter build macos --debug 2>&1 \
             -e 'flutter_inappwebview_macos' \
             -e 'contact the plugin maintainers'
 
-APP=build/macos/Build/Products/Debug/studygo_tracker.app
+APP=build/macos/Build/Products/Debug/voortgang.app
 [ -d "$APP" ] || { echo "BUILD FAILED: $APP is not there"; exit 1; }
 
 pkill -f "$APP" 2>/dev/null || true

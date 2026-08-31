@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:studygo_tracker/api/studygo_client.dart';
-import 'package:studygo_tracker/store/database.dart';
+import 'package:voortgang/api/studygo_client.dart';
+import 'package:voortgang/store/database.dart';
 
 /// Standalone probe: does SQLite link and run on this platform?
 ///

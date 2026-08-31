@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/dashboard/focus.dart';
-import 'package:studygo_tracker/metrics/metric_types.dart';
-import 'package:studygo_tracker/metrics/metrics.dart';
-import 'package:studygo_tracker/metrics/reports.dart';
-import 'package:studygo_tracker/metrics/time_buckets.dart';
-import 'package:studygo_tracker/metrics/trend_types.dart';
-import 'package:studygo_tracker/parser/events.dart';
+import 'package:voortgang/dashboard/focus.dart';
+import 'package:voortgang/metrics/metric_types.dart';
+import 'package:voortgang/metrics/metrics.dart';
+import 'package:voortgang/metrics/reports.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
+import 'package:voortgang/metrics/trend_types.dart';
+import 'package:voortgang/parser/events.dart';
 
 import '../support/screen_text.dart';
 

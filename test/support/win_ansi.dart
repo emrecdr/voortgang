@@ -1,4 +1,4 @@
-import 'package:studygo_tracker/export/pdf_export.dart' show winAnsiHighBlock;
+import 'package:voortgang/export/pdf_export.dart' show winAnsiHighBlock;
 
 /// The inverse of the encoder in `pdf_export.dart`, for reading a document
 /// back.

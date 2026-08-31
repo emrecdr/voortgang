@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/api/endpoints.dart';
+import 'package:voortgang/api/endpoints.dart';
 
 /// These assertions are deliberately literal. The catalogue's value is that
 /// every path in it was observed coming from StudyGo's own client, so a typo

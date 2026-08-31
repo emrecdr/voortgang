@@ -1,4 +1,4 @@
-# StudyGo Tracker — Phase 2: Persistence and Incremental Sync
+# Voortgang — Phase 2: Persistence and Incremental Sync
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 

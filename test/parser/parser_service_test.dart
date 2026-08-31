@@ -5,12 +5,12 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/api/endpoints.dart';
-import 'package:studygo_tracker/api/studygo_client.dart';
-import 'package:studygo_tracker/parser/events.dart';
-import 'package:studygo_tracker/parser/parser_service.dart';
-import 'package:studygo_tracker/parser/parsers.dart';
-import 'package:studygo_tracker/store/database.dart';
+import 'package:voortgang/api/endpoints.dart';
+import 'package:voortgang/api/studygo_client.dart';
+import 'package:voortgang/parser/events.dart';
+import 'package:voortgang/parser/parser_service.dart';
+import 'package:voortgang/parser/parsers.dart';
+import 'package:voortgang/store/database.dart';
 
 /// Tests for the layer that turns stored snapshots into stored events, and can
 /// throw all of it away and rebuild it from `raw`.

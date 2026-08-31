@@ -2,8 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/api/studygo_client.dart';
-import 'package:studygo_tracker/store/database.dart';
+import 'package:voortgang/api/studygo_client.dart';
+import 'package:voortgang/store/database.dart';
 
 /// Golden tests over real captured responses.
 ///

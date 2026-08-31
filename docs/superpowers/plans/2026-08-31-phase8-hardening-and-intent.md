@@ -1,4 +1,4 @@
-# StudyGo Tracker — Phase 8: Hardening, and the first thing that is not a measurement
+# Voortgang — Phase 8: Hardening, and the first thing that is not a measurement
 
 **Goal:** Close what an audit found, then add the two metrics the audit said were missing.
 

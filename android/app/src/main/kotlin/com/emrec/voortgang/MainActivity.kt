@@ -1,4 +1,4 @@
-package com.emrec.studygo_tracker
+package com.emrec.voortgang
 
 import io.flutter.embedding.android.FlutterActivity
 

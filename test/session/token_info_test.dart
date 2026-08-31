@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/session/token_info.dart';
+import 'package:voortgang/session/token_info.dart';
 
 /// A JWT with the given payload. The signature is nonsense on purpose:
 /// [TokenInfo] does not verify, and a test that supplied a real one would

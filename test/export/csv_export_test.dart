@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/export/csv_export.dart';
-import 'package:studygo_tracker/metrics/metrics.dart';
-import 'package:studygo_tracker/metrics/time_buckets.dart';
-import 'package:studygo_tracker/parser/events.dart';
+import 'package:voortgang/export/csv_export.dart';
+import 'package:voortgang/metrics/metrics.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
+import 'package:voortgang/parser/events.dart';
 import '../support/fixture_events.dart';
 import '../support/captured.dart';
 

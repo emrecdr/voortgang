@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/dashboard/practice_detail_screen.dart';
-import 'package:studygo_tracker/dashboard/questions_screen.dart';
-import 'package:studygo_tracker/metrics/metrics.dart';
-import 'package:studygo_tracker/metrics/practice_detail.dart';
-import 'package:studygo_tracker/metrics/time_buckets.dart';
-import 'package:studygo_tracker/parser/events.dart';
+import 'package:voortgang/dashboard/practice_detail_screen.dart';
+import 'package:voortgang/dashboard/questions_screen.dart';
+import 'package:voortgang/metrics/metrics.dart';
+import 'package:voortgang/metrics/practice_detail.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
+import 'package:voortgang/parser/events.dart';
 
 /// Every string rendered anywhere in the tree, joined.
 ///

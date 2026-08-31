@@ -5,12 +5,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
-import 'package:studygo_tracker/api/endpoints.dart';
-import 'package:studygo_tracker/api/studygo_client.dart';
-import 'package:studygo_tracker/dev/sync_panel.dart';
-import 'package:studygo_tracker/session/session_cookies.dart';
-import 'package:studygo_tracker/store/database.dart';
-import 'package:studygo_tracker/sync/sync_report.dart';
+import 'package:voortgang/api/endpoints.dart';
+import 'package:voortgang/api/studygo_client.dart';
+import 'package:voortgang/dev/sync_panel.dart';
+import 'package:voortgang/session/session_cookies.dart';
+import 'package:voortgang/store/database.dart';
+import 'package:voortgang/sync/sync_report.dart';
 
 import 'support/screen_text.dart';
 

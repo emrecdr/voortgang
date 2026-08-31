@@ -1,4 +1,4 @@
-# StudyGo Progress Tracker — Design
+# Voortgang — Design
 
 **Date:** 2026-08-24
 **Status:** Implemented through Phase 7, plus the hardening and two metrics recorded in `../plans/2026-08-31-phase8-hardening-and-intent.md`. §4 was resolved on 2026-08-25; §8 was reconciled against the build on 2026-08-31, and §§5.2, 6 and 10 on the same day. Where a plan in `../plans/` contradicts a section here, the plan is the later record — several sections below are the original design and are marked where they no longer describe what was built.

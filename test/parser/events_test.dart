@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/parser/events.dart';
+import 'package:voortgang/parser/events.dart';
 import '../support/captured.dart';
 
 /// Values are the real ones from `test/fixtures/`, so these tests double as a

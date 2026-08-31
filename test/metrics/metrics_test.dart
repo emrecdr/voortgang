@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/metrics/metric_types.dart';
-import 'package:studygo_tracker/metrics/metrics.dart';
-import 'package:studygo_tracker/metrics/time_buckets.dart';
-import 'package:studygo_tracker/parser/events.dart';
+import 'package:voortgang/metrics/metric_types.dart';
+import 'package:voortgang/metrics/metrics.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
+import 'package:voortgang/parser/events.dart';
 
 // The Amsterdam rule is imported from the Task 1 suite rather than copied.
 // A second copy of the EU summer-time rule living here could drift from the

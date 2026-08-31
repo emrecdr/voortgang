@@ -3,16 +3,16 @@ library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/dashboard/focus.dart';
-import 'package:studygo_tracker/dashboard/theme.dart';
-import 'package:studygo_tracker/dashboard/header.dart';
-import 'package:studygo_tracker/dashboard/practice_detail_screen.dart';
-import 'package:studygo_tracker/dashboard/questions_screen.dart';
-import 'package:studygo_tracker/dashboard/trends.dart';
-import 'package:studygo_tracker/metrics/goal.dart';
-import 'package:studygo_tracker/metrics/metrics.dart';
-import 'package:studygo_tracker/metrics/time_buckets.dart';
-import 'package:studygo_tracker/metrics/practice_detail.dart';
+import 'package:voortgang/dashboard/focus.dart';
+import 'package:voortgang/dashboard/theme.dart';
+import 'package:voortgang/dashboard/header.dart';
+import 'package:voortgang/dashboard/practice_detail_screen.dart';
+import 'package:voortgang/dashboard/questions_screen.dart';
+import 'package:voortgang/dashboard/trends.dart';
+import 'package:voortgang/metrics/goal.dart';
+import 'package:voortgang/metrics/metrics.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
+import 'package:voortgang/metrics/practice_detail.dart';
 
 import '../support/fixture_events.dart';
 import '../support/real_fonts.dart';

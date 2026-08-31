@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/dev/response_digest.dart';
+import 'package:voortgang/dev/response_digest.dart';
 
 void main() {
   group('ResponseDigest', () {

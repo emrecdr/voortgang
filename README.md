@@ -1,6 +1,8 @@
-# StudyGo Tracker
+# Voortgang
 
 [![CI](https://github.com/emrecdr/voortgang/actions/workflows/ci.yml/badge.svg)](https://github.com/emrecdr/voortgang/actions/workflows/ci.yml)
+
+*Voortgang* — Dutch for progress, which is both what it reports and the only thing it claims to.
 
 A private app for following one child's practice on [studygo.com](https://studygo.com), because StudyGo has no parent-facing progress view.
 
@@ -19,7 +21,7 @@ flutter build macos --release
 open build/macos/Build/Products/Release/
 ```
 
-Drag `studygo_tracker.app` to Applications and double-click.
+Drag `voortgang.app` to Applications and double-click.
 
 **Build it on the Mac you will run it on.** macOS quarantines apps *downloaded* from the internet and refuses to open them; the quarantine flag is applied by whatever downloaded the file, so a locally built app is never marked and simply opens. Copying the built `.app` to another machine over a network re-introduces the problem. Signing and notarising it properly costs $99/yr and is only needed to give the app to other people.
 

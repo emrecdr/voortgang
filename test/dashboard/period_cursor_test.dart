@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/dashboard/period_cursor.dart';
-import 'package:studygo_tracker/metrics/reports.dart';
-import 'package:studygo_tracker/metrics/time_buckets.dart';
+import 'package:voortgang/dashboard/period_cursor.dart';
+import 'package:voortgang/metrics/reports.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
 
 void main() {
   const buckets = TimeBuckets(FixedOffsetZone(Duration(hours: 2)));

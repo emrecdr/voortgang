@@ -1,9 +1,9 @@
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/metrics/metric_types.dart';
-import 'package:studygo_tracker/metrics/metrics.dart';
-import 'package:studygo_tracker/metrics/reports.dart';
-import 'package:studygo_tracker/metrics/time_buckets.dart';
+import 'package:voortgang/metrics/metric_types.dart';
+import 'package:voortgang/metrics/metrics.dart';
+import 'package:voortgang/metrics/reports.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
 
 import '../support/fixture_events.dart';
 

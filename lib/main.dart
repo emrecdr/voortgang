@@ -33,7 +33,7 @@ class SkeletonApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
-        title: 'StudyGo Tracker',
+        title: 'Voortgang',
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
         home: const HomePage(),

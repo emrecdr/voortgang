@@ -10,7 +10,7 @@ import 'session/session_store.dart';
 ///
 /// Run with:
 ///   flutter build macos --debug -t lib/keystore_probe.dart
-///   ./build/macos/Build/Products/Debug/studygo_tracker.app/Contents/MacOS/studygo_tracker
+///   ./build/macos/Build/Products/Debug/voortgang.app/Contents/MacOS/voortgang
 ///
 /// Exists because the macOS -34018 errSecMissingEntitlement failure
 /// reproduces without any StudyGo credentials — session persistence is

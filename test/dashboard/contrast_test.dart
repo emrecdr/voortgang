@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/dashboard/theme.dart';
+import 'package:voortgang/dashboard/theme.dart';
 
 /// Whether the palette is legible, decided by arithmetic rather than by
 /// looking at pixels.

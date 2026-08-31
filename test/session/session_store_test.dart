@@ -1,8 +1,8 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/session/session_cookies.dart';
-import 'package:studygo_tracker/session/session_store.dart';
+import 'package:voortgang/session/session_cookies.dart';
+import 'package:voortgang/session/session_store.dart';
 
 /// Fakes the platform channel `FlutterSecureStorage` talks to, so
 /// `SecureSessionStore` can be exercised without a real OS keystore.

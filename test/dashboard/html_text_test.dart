@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/dashboard/html_text.dart';
-import 'package:studygo_tracker/format/copy.dart';
+import 'package:voortgang/dashboard/html_text.dart';
+import 'package:voortgang/format/copy.dart';
 
 /// StudyGo's question markup, rendered rather than flattened.
 ///

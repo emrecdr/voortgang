@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/session/session_cookies.dart';
+import 'package:voortgang/session/session_cookies.dart';
 
 void main() {
   group('immutability is a property, not a promise', () {

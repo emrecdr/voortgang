@@ -1,5 +1,5 @@
-name: studygo_tracker
-description: "A new Flutter project."
+name: voortgang
+description: "A parent's view of one child's practice on StudyGo, which offers none."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev

@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/metrics/time_buckets.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
 
 /// Europe/Amsterdam, expressed as the EU summer-time rule rather than as a
 /// table of dates.
