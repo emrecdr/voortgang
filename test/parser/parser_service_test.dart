@@ -91,7 +91,15 @@ void main() {
 
   // ------------------------------------------------------- schema migration
 
-  group('schema v2 -> v3', () {
+  // Named for where it starts, not where it ends: `schemaVersion` has moved
+  // on since, so opening this v2 database now runs every step up to the
+  // current version in one go. That is the case worth keeping — an upgrade
+  // that skips versions is exactly what a database left unopened for a few
+  // releases does — and the schema comparison at the end of the group is what
+  // keeps it honest whatever the latest version happens to be. The v3 -> v4
+  // step has its own group in `test/store/database_test.dart`, because by
+  // then a real database at v3 existed on a real disk.
+  group('schema v2 -> current', () {
     /// Exactly the DDL drift emitted for schema 2, kept verbatim rather than
     /// derived, so this test keeps describing v2 even after v3's definitions
     /// move on. A migration test that built its "old" database from today's
@@ -171,7 +179,7 @@ void main() {
       expect(names, contains('parsed_events_snapshot'));
     });
 
-    test('a fresh v3 database and a migrated one have the same schema',
+    test('a fresh database and a migrated one have the same schema',
         () async {
       final migrated = upgraded();
       addTearDown(migrated.close);

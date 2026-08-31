@@ -9,6 +9,7 @@ import 'package:drift/extensions/json1.dart';
 import 'package:drift/native.dart';
 
 import '../api/studygo_client.dart';
+import '../metrics/goal.dart';
 
 part 'database.g.dart';
 
@@ -258,6 +259,46 @@ class SnapshotParses extends Table {
   Set<Column> get primaryKey => {snapshotId, parserVersion};
 }
 
+/// What the user chose, as opposed to what StudyGo said.
+///
+/// The only table here that is not a record of an observation, and the only
+/// one that is updated in place. Everything else in this file is append-only
+/// because it is evidence and evidence does not change; a preference is a
+/// decision, and a decision that could not be changed would not be one.
+///
+/// **A settings file was the alternative and was not taken.** Preferences are
+/// not relational and a JSON file beside the database would need no
+/// migration, which is the strongest argument for it: a migration touches the
+/// one file in this project that cannot be re-fetched. Against that, a second
+/// persistence mechanism is a second thing to open, a second failure mode on
+/// launch, and a second place to look — and the migration machinery here is
+/// already exercised by a test that builds a real old database and upgrades
+/// it. One mechanism won.
+///
+/// Exactly one row, enforced by a constant primary key rather than by
+/// convention. A settings table that can hold two rows will eventually hold
+/// two rows, and then the question of which one is live has no answer.
+@DataClassName('Preference')
+class Preferences extends Table {
+  /// Always [Preferences.singletonId].
+  IntColumn get id => integer()();
+
+  /// Days per week the child is meant to practise, or null for no goal.
+  ///
+  /// Nullable rather than zero-for-none: zero days is not a goal anybody set,
+  /// and storing the absence of a goal as a number invites arithmetic on it.
+  /// The range is validated on the way out by `PracticeGoal.fromStored`, not
+  /// by a constraint here — a database edited by hand should yield "no goal"
+  /// rather than a crash on launch.
+  IntColumn get practiceDaysPerWeek => integer().nullable()();
+
+  /// The id of the one row.
+  static const int singletonId = 0;
+
+  @override
+  Set<Column> get primaryKey => {id};
+}
+
 /// A [ParsedEvents] row, with a `toString` that will not read a child's
 /// answers out loud.
 ///
@@ -319,6 +360,7 @@ Expression<String> _jsonOrNull(Expression<String> source, String path) =>
   ParsedEvents,
   ParseFailures,
   SnapshotParses,
+  Preferences,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
@@ -328,9 +370,10 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   /// v1 → v2 adds [TopicStates]. v2 → v3 adds the three derived tables.
+  /// v3 → v4 adds [Preferences].
   ///
   /// No v1 database ever reached a disk — every opener up to Task 7 was
   /// `AppDatabase.memory()` — so that step still has nothing to run against.
@@ -356,6 +399,11 @@ class AppDatabase extends _$AppDatabase {
             await m.createIndex(parsedEventsSubject);
             await m.createIndex(parsedEventsSnapshot);
           }
+          // v4 adds one table and touches nothing that exists, so the
+          // irreplaceable half of this file cannot be affected by it. The
+          // step is still covered by the migration test, because "cannot be
+          // affected" is a claim and the test is what makes it one.
+          if (from < 4) await m.createTable(preferences);
         },
       );
 }
@@ -509,6 +557,46 @@ class TopicStateStore {
             topicId: Value(topicId),
             lastTouched: lastTouched,
             lastSyncedAt: at,
+          ),
+        );
+  }
+}
+
+/// Reads and writes the one [Preferences] row.
+///
+/// The only store here with a setter. See the note on [Preferences] for why
+/// that does not contradict the append-only rule the rest of this file holds
+/// to: a preference is a decision rather than evidence.
+class PreferencesStore {
+  final AppDatabase _db;
+
+  PreferencesStore(this._db);
+
+  /// The practice goal, or null when none is set.
+  ///
+  /// Also null when the stored value is out of range, because
+  /// `PracticeGoal.fromStored` validates rather than asserts — asserts do not
+  /// run in release, and a hand-edited database should degrade to "no goal"
+  /// rather than to a crash on launch.
+  Future<PracticeGoal?> practiceGoal() async {
+    final row = await (_db.select(_db.preferences)
+          ..where((p) => p.id.equals(Preferences.singletonId)))
+        .getSingleOrNull();
+    return PracticeGoal.fromStored(row?.practiceDaysPerWeek);
+  }
+
+  /// Sets the practice goal, or clears it when [goal] is null.
+  ///
+  /// Upsert on the constant id, so there is exactly one row however many
+  /// times this is called. Clearing writes a row with a null value rather
+  /// than deleting: "somebody turned the goal off" and "nobody has been to
+  /// this screen" are different states, and only the second should be able to
+  /// show a first-run prompt.
+  Future<void> setPracticeGoal(PracticeGoal? goal) {
+    return _db.into(_db.preferences).insertOnConflictUpdate(
+          PreferencesCompanion.insert(
+            id: Value(Preferences.singletonId),
+            practiceDaysPerWeek: Value(goal?.daysPerWeek),
           ),
         );
   }

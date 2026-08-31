@@ -9,6 +9,7 @@ import 'package:studygo_tracker/dashboard/header.dart';
 import 'package:studygo_tracker/dashboard/practice_detail_screen.dart';
 import 'package:studygo_tracker/dashboard/questions_screen.dart';
 import 'package:studygo_tracker/dashboard/trends.dart';
+import 'package:studygo_tracker/metrics/goal.dart';
 import 'package:studygo_tracker/metrics/metrics.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
 import 'package:studygo_tracker/metrics/practice_detail.dart';
@@ -260,6 +261,11 @@ void main() {
           freshness: SyncFreshness.observed(
               newest: observedAt.subtract(const Duration(hours: 3)),
               reference: observedAt),
+          // Shot with an aim set, because the state worth looking at is the
+          // one with the row in it. Widget tests own the empty case; a
+          // golden of a header that renders nothing proves nothing.
+          goal: engine.goalProgress(all, observedAt,
+              goal: const PracticeGoal(4)),
         ),
         const SizedBox(height: 8),
         TrendsSection(
@@ -287,6 +293,11 @@ void main() {
           freshness: SyncFreshness.observed(
               newest: observedAt.subtract(const Duration(hours: 3)),
               reference: observedAt),
+          // Shot with an aim set, because the state worth looking at is the
+          // one with the row in it. Widget tests own the empty case; a
+          // golden of a header that renders nothing proves nothing.
+          goal: engine.goalProgress(all, observedAt,
+              goal: const PracticeGoal(4)),
         ),
         const SizedBox(height: 8),
         TrendsSection(
@@ -312,6 +323,11 @@ void main() {
           freshness: SyncFreshness.observed(
               newest: observedAt.subtract(const Duration(hours: 3)),
               reference: observedAt),
+          // Shot with an aim set, because the state worth looking at is the
+          // one with the row in it. Widget tests own the empty case; a
+          // golden of a header that renders nothing proves nothing.
+          goal: engine.goalProgress(all, observedAt,
+              goal: const PracticeGoal(4)),
         ),
         const SizedBox(height: 8),
         IntrinsicHeight(

@@ -55,6 +55,7 @@ import '../format/copy.dart';
 import 'theme.dart';
 
 import '../dev/practice_day.dart';
+import '../metrics/goal.dart';
 import '../metrics/metric_types.dart';
 import '../metrics/reports.dart';
 
@@ -182,6 +183,7 @@ class DashboardHeader extends StatelessWidget {
     super.key,
     required this.report,
     required this.freshness,
+    this.goal,
   });
 
   /// The day being reported on. Normally today; the header says which day it
@@ -191,6 +193,19 @@ class DashboardHeader extends StatelessWidget {
 
   /// How current the store behind [report] is.
   final SyncFreshness freshness;
+
+  /// This week against the aim somebody set, or null when none is.
+  ///
+  /// Null is the ordinary state and renders nothing at all. A line saying "no
+  /// aim set" would be a standing invitation to set one, which is the point
+  /// at which an app of this kind starts nagging — see `PracticeGoal` on
+  /// tone. The way in is the app-bar control, not a gap in the header.
+  ///
+  /// About *this* week regardless of which period the cursor is on, for the
+  /// same reason [report] is about today: the header answers standing
+  /// questions, and an aim that changed as you browsed backwards would be
+  /// answering a different one each time.
+  final GoalProgress? goal;
 
   @override
   Widget build(BuildContext context) {
@@ -218,6 +233,12 @@ class DashboardHeader extends StatelessWidget {
                 _Streaks(
                     streak: report.standing.streak,
                     reference: report.reference),
+                if (goal case final progress?) ...[
+                  const SizedBox(height: Gap.section),
+                  Divider(height: 1, color: theme.colorScheme.outlineVariant),
+                  const SizedBox(height: Gap.section),
+                  _Goal(progress),
+                ],
               ],
             ),
           ),
@@ -371,6 +392,48 @@ class _Streaks extends StatelessWidget {
         Text(
           divergenceSentence(streak),
           style: theme.textTheme.bodyMedium?.copyWith(color: muted),
+        ),
+      ],
+    );
+  }
+}
+
+/// This week against the aim, in the same shape as the streak beside it.
+///
+/// Deliberately the plainest thing on the screen. A goal is where a progress
+/// app reaches for a ring, a colour that turns green, or a run of weeks hit in
+/// a row, and each of those turns a report into a scoreboard the child is on
+/// the wrong side of. `PracticeGoal` argues the case; this is what it looks
+/// like: a label, a count, and a sentence.
+///
+/// Nothing here is coloured by whether the aim was met. The number is the same
+/// weight either way, because the panel's job is to say what happened rather
+/// than how to feel about it.
+class _Goal extends StatelessWidget {
+  const _Goal(this.progress);
+
+  final GoalProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'THIS WEEK',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            letterSpacing: 0.8,
+          ),
+        ),
+        const SizedBox(height: Gap.tight),
+        Text(goalHeadline(progress), style: theme.textTheme.headlineMedium),
+        const SizedBox(height: Gap.tight),
+        Text(
+          goalDetail(progress),
+          style: theme.textTheme.bodySmall
+              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
       ],
     );

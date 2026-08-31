@@ -42,6 +42,7 @@ export 'html.dart' show plainText, hasDrawing;
 
 import 'html.dart';
 
+import '../metrics/goal.dart';
 import '../metrics/metric_types.dart';
 import '../metrics/practice_detail.dart';
 import '../metrics/reports.dart';
@@ -329,6 +330,33 @@ String describeDuration(Duration span) {
   if (hours == 0) return plural(minutes, 'minute');
   if (minutes == 0) return plural(hours, 'hour');
   return '${plural(hours, 'hour')} ${plural(minutes, 'minute')}';
+}
+
+/// The goal line's number: what was done, against what was aimed at.
+String goalHeadline(GoalProgress progress) =>
+    '${progress.daysPractised} of ${progress.goal.daysPerWeek} days';
+
+/// The sentence under [goalHeadline]: what is being counted, and what is left.
+///
+/// Names the unit every time rather than only once. "3 of 4 days" is
+/// ambiguous on its own — days practised, days remaining, days in the week —
+/// and the count is a floor rather than a measurement, because StudyGo counts
+/// word lists and quizzes this app never sees. "Days with a finished
+/// exercise" is both the disambiguation and the disclaimer, in five words.
+///
+/// The out-of-reach case is stated as arithmetic and not as a verdict: two
+/// days left cannot reach four, which is a fact a parent can act on Friday
+/// rather than discover on Monday. No praise on the met case and no
+/// admonishment on the missed one — see [PracticeGoal] on tone.
+String goalDetail(GoalProgress progress) {
+  const counted = 'Days this week with a finished exercise';
+  if (progress.met) return '$counted.';
+  if (progress.daysLeft == 0) return '$counted. The week is over.';
+  if (!progress.stillPossible) {
+    return '$counted. ${plural(progress.daysLeft, 'day')} left, '
+        'which cannot reach ${progress.goal.daysPerWeek}.';
+  }
+  return '$counted. ${plural(progress.daysLeft, 'day')} left.';
 }
 
 /// What the time bought, in words, or null when nothing was right.

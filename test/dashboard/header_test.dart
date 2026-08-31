@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studygo_tracker/dashboard/header.dart';
+import 'package:studygo_tracker/metrics/goal.dart';
 import 'package:studygo_tracker/metrics/metric_types.dart';
 import 'package:studygo_tracker/metrics/reports.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
@@ -107,6 +108,7 @@ void main() {
     WidgetTester tester,
     DailyReport report, {
     SyncFreshness? freshness,
+    GoalProgress? goal,
   }) => tester.pumpWidget(
     MaterialApp(
       theme: ThemeData(useMaterial3: true),
@@ -124,6 +126,7 @@ void main() {
                   newest: reference.subtract(const Duration(minutes: 5)),
                   reference: reference,
                 ),
+            goal: goal,
           ),
         ),
       ),
@@ -624,6 +627,73 @@ void main() {
       // An unknown age is not a stale one: "never synced" gets its own
       // sentence rather than borrowing the staleness warning.
       expect(freshness.isStale, isFalse);
+    });
+  });
+
+  group('the weekly aim', () {
+    GoalProgress progress({
+      int target = 4,
+      int practised = 2,
+      int elapsed = 2,
+    }) =>
+        GoalProgress(
+          goal: PracticeGoal(target),
+          week: IsoWeek.containing(today),
+          daysPractised: practised,
+          daysElapsed: elapsed,
+        );
+
+    testWidgets('no aim renders nothing at all', (tester) async {
+      // Not "no aim set" with a way to fix it. A standing invitation is where
+      // an app of this kind starts nagging, and the way in is the app-bar
+      // control. See PracticeGoal on tone.
+      await pump(tester, reportOf());
+      expect(screenText(tester).toLowerCase(), isNot(contains('aim')));
+      expect(screenText(tester), isNot(contains('days')));
+    });
+
+    testWidgets('an aim gives both numbers and names the unit',
+        (tester) async {
+      await pump(tester, reportOf(), goal: progress());
+      expect(find.text('2 of 4 days'), findsOneWidget);
+      expect(
+        screenText(tester),
+        contains('Days this week with a finished exercise'),
+      );
+    });
+
+    testWidgets('it says how many days are left to act in', (tester) async {
+      // The point of the feature: a parent who learns on Tuesday can do
+      // something, one who learns the following Monday cannot.
+      await pump(tester, reportOf(), goal: progress());
+      expect(screenText(tester), contains('5 days left'));
+    });
+
+    testWidgets('an aim already out of reach says so as arithmetic',
+        (tester) async {
+      await pump(tester, reportOf(),
+          goal: progress(target: 7, practised: 0, elapsed: 3));
+      expect(screenText(tester), contains('which cannot reach 7'));
+    });
+
+    testWidgets('a met aim is not congratulated', (tester) async {
+      // The line reads the same either way. A goal is where a progress app
+      // reaches for a colour that turns green, and this one does not.
+      await pump(tester, reportOf(), goal: progress(target: 2, practised: 2));
+      final text = screenText(tester).toLowerCase();
+      expect(text, contains('2 of 2 days'));
+      for (final praise in ['well done', 'great', 'nice', 'congrat', '🎉']) {
+        expect(text, isNot(contains(praise)));
+      }
+    });
+
+    testWidgets('a missed aim is not admonished either', (tester) async {
+      await pump(tester, reportOf(),
+          goal: progress(target: 7, practised: 0, elapsed: 7));
+      final text = screenText(tester).toLowerCase();
+      for (final scold in ['should', 'failed', 'missed', 'only', 'behind']) {
+        expect(text, isNot(contains(scold)));
+      }
     });
   });
 }

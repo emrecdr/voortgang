@@ -50,6 +50,7 @@ library;
 import 'dart:math' as math;
 
 import '../parser/events.dart';
+import 'goal.dart';
 import 'practice_detail.dart';
 import 'metric_types.dart';
 import 'reports.dart';
@@ -641,6 +642,44 @@ final class MetricsEngine {
     return rows;
   }
 
+
+  /// The week containing [reference], measured against [goal].
+  ///
+  /// Counts *days with a finished exercise*, not attempts: four exercises on
+  /// one evening are one day, which is the entire point of a target expressed
+  /// in days. See [PracticeGoal] for why that is the unit.
+  ///
+  /// Days after the reference day are excluded, so a week in progress reports
+  /// what has happened rather than what the whole week will hold — and a
+  /// report about a past week counts all seven. Both fall out of one clamp
+  /// rather than out of a branch.
+  GoalProgress goalProgress(
+    Iterable<StudyGoEvent> events,
+    DateTime reference, {
+    required PracticeGoal goal,
+  }) {
+    final referenceDay = buckets.dayOf(reference);
+    final week = IsoWeek.containing(referenceDay);
+    final last = referenceDay.compareTo(week.end) < 0 ? referenceDay : week.end;
+
+    final days = <CalendarDay>{};
+    for (final attempt in attemptsOf(events)) {
+      final day = buckets.dayOf(attempt.finishedAt);
+      if (day.compareTo(week.start) < 0 || day.compareTo(last) > 0) continue;
+      days.add(day);
+    }
+
+    return GoalProgress(
+      goal: goal,
+      week: week,
+      daysPractised: days.length,
+      // Inclusive of the reference day itself: on Monday one day has
+      // happened, not none. Clamped at both ends so a reference outside the
+      // week -- which cannot happen here, but is one refactor away -- cannot
+      // produce a negative day count or a ninth day.
+      daysElapsed: (week.start.daysUntil(last) + 1).clamp(0, 7),
+    );
+  }
 
   /// Topics he had, and has not been back to.
   ///

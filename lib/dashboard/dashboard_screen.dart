@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../format/copy.dart';
+import '../metrics/goal.dart';
 import '../metrics/metrics.dart';
 import '../metrics/reports.dart';
 import '../parser/events.dart';
@@ -101,6 +102,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   PeriodCursor? _cursor;
 
   List<StudyGoEvent>? _events;
+
+  /// The weekly aim, or null when none is set. Read from the store beside the
+  /// events, so one load answers both and the header cannot render a goal
+  /// against a stale event list.
+  PracticeGoal? _goal;
   Object? _error;
   bool _loading = false;
 
@@ -125,9 +131,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() => _loading = true);
     try {
       final events = await ParsedEventStore(database).allEvents();
+      final goal = await PreferencesStore(database).practiceGoal();
       if (mounted) {
         setState(() {
           _events = events;
+          _goal = goal;
           _error = null;
         });
       }
@@ -170,6 +178,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.sync),
             ),
+          if (widget.database != null)
+            IconButton(
+              // A repeating calendar, because the aim is "how many days a
+              // week" and that is literally what the glyph says. Not a flag
+              // or a target: `theme.dart` argues that an icon carries tone as
+              // readily as copy does, and a finish line is a mood.
+              tooltip: 'Weekly aim',
+              onPressed: _editGoal,
+              icon: const Icon(Icons.event_repeat_outlined),
+            ),
           if (widget.onOpenDebugShell != null)
             IconButton(
               tooltip: 'Debug shell',
@@ -198,6 +216,53 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
+
+  /// Asks how many days a week, and stores the answer.
+  ///
+  /// A plain list of eight choices rather than a slider or a stepper: there
+  /// are seven possible values and "no aim", so a control that makes the user
+  /// aim at a number is doing work a list of eight rows does not need to do.
+  ///
+  /// "No aim" first, and phrased as a choice rather than as an absence. It is
+  /// the state the app ships in, it is a legitimate answer, and burying it at
+  /// the bottom under seven numbers would read as a setting somebody is
+  /// expected to turn on.
+  Future<void> _editGoal() async {
+    final database = widget.database;
+    if (database == null) return;
+
+    final chosen = await showDialog<Object?>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Days a week to aim for'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, _clearGoal),
+            child: const Text('No aim'),
+          ),
+          for (var days = PracticeGoal.minDays;
+              days <= PracticeGoal.maxDays;
+              days++)
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, PracticeGoal(days)),
+              child: Text(plural(days, 'day')),
+            ),
+        ],
+      ),
+    );
+
+    // Null means the dialog was dismissed, which is not the same as choosing
+    // to have no aim -- and only the second should overwrite what is stored.
+    if (chosen == null) return;
+    await PreferencesStore(database)
+        .setPracticeGoal(chosen == _clearGoal ? null : chosen as PracticeGoal);
+    await _load();
+  }
+
+  /// Sentinel for "no aim", so a dismissed dialog and a deliberate clear are
+  /// distinguishable in one nullable result. The same idiom
+  /// `test/sync_panel_test.dart` uses for a default that means something.
+  static const Object _clearGoal = Object();
 
   /// Opens the exercise-by-exercise view of the period on screen.
   ///
@@ -256,6 +321,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   List<StudyGoEvent>? _cachedFrom;
   PeriodCursor? _cachedCursor;
   DateTime? _cachedMinute;
+  PracticeGoal? _cachedGoal;
 
   /// Everything one frame needs, computed once — and once per *frame* was the
   /// problem.
@@ -315,7 +381,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (cached != null &&
         identical(events, _cachedFrom) &&
         cursor == _cachedCursor &&
-        minute == _cachedMinute) {
+        minute == _cachedMinute &&
+        // Value equality, not identity: the goal is a small immutable value
+        // and a reload that produced an equal one has changed nothing worth
+        // re-deriving.
+        _goal == _cachedGoal) {
       return cached;
     }
 
@@ -348,6 +418,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _cachedFrom = events;
     _cachedCursor = cursor;
     _cachedMinute = minute;
+    _cachedGoal = _goal;
     return _cached = _DashboardView(
       report: report,
       exportButton: ExportButton(
@@ -376,7 +447,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // and laptop; a phone layout stretched across a laptop is not "works on
       // both", it is one layout with more whitespace.
       final wide = constraints.maxWidth >= 840;
-      final header = DashboardHeader(report: daily, freshness: freshness);
+      final goal = _goal;
+      final header = DashboardHeader(
+        report: daily,
+        freshness: freshness,
+        goal: goal == null
+            ? null
+            : engine.goalProgress(events, now, goal: goal),
+      );
       final trends = TrendsSection(
         report: report,
         onPeriodChanged: (period) =>
