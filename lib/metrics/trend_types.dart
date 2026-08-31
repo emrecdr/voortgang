@@ -915,3 +915,214 @@ final class UpcomingLesson {
       '($daysUntil days, $minutesUntilStart min), '
       'planned: $isPlanned, upcoming: $upcomingCount)';
 }
+
+/// A topic he had, and has not been back to since.
+///
+/// The gap [TopicWeakSpot] cannot cover, and it is a large one. That metric
+/// ranks by *errors*, so a topic answered well and then left alone scores
+/// nothing and never appears — the child is as likely to have lost it as any
+/// other, and the whole report is silent about it. Weak spots answer "what
+/// went wrong"; this answers "what has probably gone quiet", and the two
+/// together are the difference between a record of the past and a suggestion
+/// about this evening.
+///
+/// **What this is not.** It is not FSRS, and porting FSRS was considered and
+/// rejected rather than skipped. That algorithm's forgetting curve is fitted
+/// to hundreds of millions of reviews and is not in doubt; what it needs is a
+/// per-item *grade* on every review — again / hard / good / easy — from which
+/// it updates a stability. StudyGo reports an accuracy percentage on an
+/// exercise, which is a different measurement, and converting one into the
+/// other would be an invention sitting underneath a number that looked
+/// authoritative because of where the shape came from. This project has spent
+/// its life refusing that trade: `StreakStatus` has no `days` field for
+/// exactly the same reason.
+///
+/// **So the model is small enough to argue with, and only orders the list.**
+/// One session's knowledge is assumed to half-live over
+/// [singleSessionHalfLifeDays]; each further session on a *separate day*
+/// multiplies that half-life by [spacingGain]. That is the spacing effect and
+/// nothing more. Two parameters, both named, both stated as judgements.
+///
+/// **Nothing derived from them reaches the screen.** [score] is the only
+/// field that cannot be said out loud — the same rule [TopicWeakSpot.score]
+/// follows — and it exists to induce the order. What a parent reads is
+/// observation: *"Aanzichten — last practised 29 days ago, 9 of 10 right, one
+/// session."* Every one of those is a fact, and a parent who disagrees with
+/// the ordering can still act on the row.
+final class FadingTopic {
+  /// How long one session's worth of knowledge takes to half-fade, in days.
+  ///
+  /// Three weeks, from this child's own return interval: the captured history
+  /// has bursts on 2 July, 6 July, 3 August, 23 August and 24 August, so the
+  /// gaps between bursts are 28 and 20 days. A topic seen once and not seen
+  /// again by the next burst has had about one half-life to fade in, which is
+  /// the point at which it is worth naming.
+  ///
+  /// **The same number as [TopicWeakSpot.defaultHalfLifeDays] and not the
+  /// same decision.** That one governs how fast *evidence of a struggle*
+  /// loses weight in a ranking; this one is a claim about *memory*. They
+  /// happen to be calibrated against the same practice cadence and would move
+  /// independently — tightening one because the list felt stale must not
+  /// silently retune the other, which is why this is a second constant rather
+  /// than a reference to the first.
+  static const double singleSessionHalfLifeDays = 21;
+
+  /// What each additional practice day multiplies the half-life by.
+  ///
+  /// **The weakest number in this file, and worth saying so.** Doubling is
+  /// the classic expanding-interval assumption — practise a thing twice, a
+  /// week apart, and it lasts roughly twice as long — and it is the one
+  /// parameter here with nothing in this child's own data to pin it to,
+  /// because the captured history has almost no topic practised on three
+  /// separate days. It is a defensible default rather than a measurement, and
+  /// it is the first thing to revisit once a year of history exists.
+  ///
+  /// Counted in *days*, not attempts. Three exercises in one evening are one
+  /// study session however StudyGo files them, and counting them as three
+  /// would award durability to cramming — the precise thing the spacing
+  /// effect says does not work.
+  static const double spacingGain = 2;
+
+  /// Questions a topic needs before it can be called faded.
+  ///
+  /// Three, the shortest exercise StudyGo actually serves in the captured
+  /// data — the same floor and the same reasoning as
+  /// [TopicWeakSpot.recoveryQuestions]. Below it, "he knew this" rests on one
+  /// or two answers, and a list of things to revisit should not be built out
+  /// of things he may never have known.
+  static const int minimumQuestions = 3;
+
+  /// How far retention must have fallen before a topic is worth naming.
+  ///
+  /// Three fifths. Above it there is nothing to do — a topic he saw last week
+  /// does not need revisiting, and a panel that said so every day would be
+  /// noise a reader learns to skip. Below it the row earns its place.
+  ///
+  /// A threshold rather than a top-N truncation, so the panel is empty when
+  /// there is genuinely nothing to revisit. An empty panel that says why is
+  /// an answer; five rows padded out to fill a box is not.
+  static const double refresherBelow = 0.6;
+
+  final int topicId;
+
+  /// The title from the most recent attempt, per `TopicAccuracy.topicTitle`.
+  final String topicTitle;
+
+  final int subjectId;
+  final String subjectName;
+
+  /// The last local day an attempt on this topic finished.
+  final CalendarDay lastPractisedOn;
+
+  /// Whole calendar days from [lastPractisedOn] to the reference day.
+  ///
+  /// Calendar days rather than elapsed hours, for the reason
+  /// `MetricsEngine.weakSpots` gives: the two days a year that are 23 and 25
+  /// hours long must not shift a topic in the ranking.
+  final int daysSince;
+
+  /// Distinct local days this topic was practised on, ever.
+  ///
+  /// The spacing signal, and the input to [halfLifeDays].
+  final int sessionDays;
+
+  /// Lifetime questions on this topic, at or before the reference day.
+  final int questionsAttempted;
+  final int questionsCorrect;
+
+  /// How faded, as `1 - retention`. Higher is more urgent.
+  ///
+  /// Oriented to match [TopicWeakSpot.score] so that "higher is more worth
+  /// your evening" holds across both panels, and a reader of one does not
+  /// have to remember that the other runs the other way.
+  ///
+  /// Not for display. See the class doc.
+  final double score;
+
+  const FadingTopic({
+    required this.topicId,
+    required this.topicTitle,
+    required this.subjectId,
+    required this.subjectName,
+    required this.lastPractisedOn,
+    required this.daysSince,
+    required this.sessionDays,
+    required this.questionsAttempted,
+    required this.questionsCorrect,
+    required this.score,
+  });
+
+  /// How well he had it, over every attempt on record.
+  ///
+  /// Lifetime rather than last-session, because one exercise is three
+  /// questions and a single session's percentage is mostly luck. Never
+  /// divides by zero: a topic with no questions cannot reach this list at all
+  /// — see [minimumQuestions].
+  double get accuracy => questionsCorrect / questionsAttempted;
+
+  /// The whole model, in two functions, living here rather than in
+  /// `MetricsEngine`.
+  ///
+  /// The engine used to compute the half-life itself to derive [score], while
+  /// this class computed it again to expose it — one fact with two
+  /// implementations and nothing that fails when they disagree, which is the
+  /// defect this codebase keeps finding in itself. The constants are here, so
+  /// the arithmetic over them is here too, and the engine asks.
+  static double halfLifeFor(int sessionDays) =>
+      singleSessionHalfLifeDays * math.pow(spacingGain, sessionDays - 1);
+
+  /// `1 - retention`, from the two things retention depends on.
+  ///
+  /// `sessionDays` is at least 1 for any topic that reaches this list, so the
+  /// exponent in [halfLifeFor] is never negative and the half-life is never
+  /// shorter than the base.
+  static double scoreFor({required int daysSince, required int sessionDays}) =>
+      1 - math.pow(0.5, daysSince / halfLifeFor(sessionDays)).toDouble();
+
+  /// This topic's half-life in days, given how many separate days it was
+  /// practised on.
+  double get halfLifeDays => halfLifeFor(sessionDays);
+
+  /// The estimated share still held, between 0 and 1.
+  ///
+  /// The inverse of [score], exposed because a test asserting on the model
+  /// should read the model's own units rather than one minus them. Still not
+  /// for display.
+  double get retention => 1 - score;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FadingTopic &&
+          other.topicId == topicId &&
+          other.topicTitle == topicTitle &&
+          other.subjectId == subjectId &&
+          other.subjectName == subjectName &&
+          other.lastPractisedOn == lastPractisedOn &&
+          other.daysSince == daysSince &&
+          other.sessionDays == sessionDays &&
+          other.questionsAttempted == questionsAttempted &&
+          other.questionsCorrect == questionsCorrect &&
+          other.score == score;
+
+  @override
+  int get hashCode => Object.hash(
+    topicId,
+    topicTitle,
+    subjectId,
+    subjectName,
+    lastPractisedOn,
+    daysSince,
+    sessionDays,
+    questionsAttempted,
+    questionsCorrect,
+    score,
+  );
+
+  @override
+  String toString() =>
+      'FadingTopic($topicId "$topicTitle", $subjectName, '
+      'last $lastPractisedOn ($daysSince days, $sessionDays sessions), '
+      '$questionsCorrect/$questionsAttempted, '
+      'score ${score.toStringAsFixed(4)})';
+}

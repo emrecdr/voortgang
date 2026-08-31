@@ -283,6 +283,11 @@ final class StandingMetrics {
   /// questions; carries nothing a child typed.
   final List<TopicWeakSpot> weakSpots;
 
+  /// Topics practised well and not returned to, most faded first.
+  /// Untruncated, and disjoint from [weakSpots] by construction — see
+  /// `MetricsEngine.fadingTopics`.
+  final List<FadingTopic> fading;
+
   /// Suggested topics with no attempt on record. Untruncated.
   final List<NotStartedTopic> notStarted;
 
@@ -295,6 +300,7 @@ final class StandingMetrics {
     required this.streak,
     required this.accuracyTrends,
     required this.weakSpots,
+    required this.fading,
     required this.notStarted,
     required this.upcoming,
   });
@@ -308,6 +314,7 @@ final class StandingMetrics {
           other.streak == streak &&
           _sameList(other.accuracyTrends, accuracyTrends) &&
           _sameList(other.weakSpots, weakSpots) &&
+          _sameList(other.fading, fading) &&
           _sameList(other.notStarted, notStarted) &&
           _sameList(other.upcoming, upcoming);
 
@@ -318,6 +325,7 @@ final class StandingMetrics {
     streak,
     Object.hashAll(accuracyTrends),
     Object.hashAll(weakSpots),
+    Object.hashAll(fading),
     Object.hashAll(notStarted),
     Object.hashAll(upcoming),
   );
@@ -326,6 +334,7 @@ final class StandingMetrics {
   String toString() =>
       'StandingMetrics(at $referenceDay: $streak, '
       '${accuracyTrends.length} trends, ${weakSpots.length} weak spots, '
+      '${fading.length} fading, '
       '${notStarted.length} not started, ${upcoming.length} upcoming)';
 }
 

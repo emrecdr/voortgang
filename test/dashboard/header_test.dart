@@ -93,6 +93,7 @@ void main() {
         streak: streak ?? streakStatus(),
         accuracyTrends: const [],
         weakSpots: const [],
+        fading: const [],
         notStarted: const [],
         upcoming: const [],
       ),

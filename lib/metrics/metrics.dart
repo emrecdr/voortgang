@@ -641,6 +641,87 @@ final class MetricsEngine {
     return rows;
   }
 
+
+  /// Topics he had, and has not been back to.
+  ///
+  /// The other half of "what is worth an evening". [weakSpots] can only rank
+  /// topics with errors on them, so a topic answered well in July and never
+  /// opened since scores nothing there and is invisible in every panel on the
+  /// dashboard. This finds those.
+  ///
+  /// **[excluding] is required, and is what makes the two lists a partition.**
+  /// A topic cannot be both a weak spot and a fading one: if there are
+  /// un-recovered errors on it, "he is getting this wrong" is the more urgent
+  /// and more actionable framing, and showing one topic in two panels under
+  /// two different reasons would make a parent do the work of reconciling
+  /// them. Passed in rather than recomputed here so the exclusion is visible
+  /// at the call site and so the caller does not pay for [weakSpots] twice —
+  /// the same trade `_assemble` makes with `standing`.
+  ///
+  /// Pure, like everything else in this file: [reference] is supplied and no
+  /// clock is read. The ranking model is [FadingTopic.scoreFor] and lives
+  /// with the constants it is made of.
+  List<FadingTopic> fadingTopics(
+    Iterable<StudyGoEvent> events,
+    DateTime reference, {
+    required List<TopicWeakSpot> excluding,
+    double refresherBelow = FadingTopic.refresherBelow,
+  }) {
+    final referenceDay = buckets.dayOf(reference);
+    final skip = {for (final spot in excluding) spot.topicId};
+
+    final byTopic = <int, _FadingTally>{};
+    for (final attempt in attemptsOf(events)) {
+      if (skip.contains(attempt.topicId)) continue;
+      final day = buckets.dayOf(attempt.finishedAt);
+      // A report about the past must not count practice that had not happened
+      // yet, for the reason `notStartedTopics` gives.
+      if (day.compareTo(referenceDay) > 0) continue;
+      (byTopic[attempt.topicId] ??= _FadingTally()).add(attempt, day);
+    }
+
+    final rows = <FadingTopic>[];
+    for (final entry in byTopic.entries) {
+      final tally = entry.value;
+      if (tally.questions < FadingTopic.minimumQuestions) continue;
+
+      final lastOn = tally.lastPractisedOn!;
+      final daysSince = lastOn.daysUntil(referenceDay);
+      final score = FadingTopic.scoreFor(
+        daysSince: daysSince,
+        sessionDays: tally.days.length,
+      );
+      // Still fresh enough that there is nothing to do about it.
+      if (score <= 1 - refresherBelow) continue;
+
+      rows.add(FadingTopic(
+        topicId: entry.key,
+        topicTitle: tally.title,
+        subjectId: tally.subjectId,
+        subjectName: tally.subjectName,
+        lastPractisedOn: lastOn,
+        daysSince: daysSince,
+        sessionDays: tally.days.length,
+        questionsAttempted: tally.questions,
+        questionsCorrect: tally.correct,
+        score: score,
+      ));
+    }
+
+    // Most faded first. The tiebreak is how much he knew, because two topics
+    // equally far gone are not equally worth an evening — there is more to
+    // recover on the one he had. Topic id last, so the order is total and a
+    // test can name the whole list.
+    rows.sort((a, b) {
+      if (a.score != b.score) return b.score.compareTo(a.score);
+      if (a.questionsCorrect != b.questionsCorrect) {
+        return b.questionsCorrect.compareTo(a.questionsCorrect);
+      }
+      return a.topicId.compareTo(b.topicId);
+    });
+    return rows;
+  }
+
   /// Topics StudyGo suggests that this app has never seen an attempt for.
   ///
   /// Half of "upcoming work and gaps". A suggestion describes no moment of
@@ -926,15 +1007,22 @@ final class MetricsEngine {
   StandingMetrics standingAt(
     Iterable<StudyGoEvent> events,
     DateTime reference,
-  ) => StandingMetrics(
-    reference: reference,
-    referenceDay: buckets.dayOf(reference),
-    streak: streakAt(events, reference),
-    accuracyTrends: accuracyTrendBySubject(events, reference),
-    weakSpots: weakSpots(events, reference),
-    notStarted: notStartedTopics(events, reference),
-    upcoming: upcomingLessons(events, reference),
-  );
+  ) {
+    // Bound once and passed on, because `fadingTopics` excludes what this
+    // list already covers and computing it twice would be both wasteful and
+    // a way for the two lists to disagree about what is in them.
+    final spots = weakSpots(events, reference);
+    return StandingMetrics(
+      reference: reference,
+      referenceDay: buckets.dayOf(reference),
+      streak: streakAt(events, reference),
+      accuracyTrends: accuracyTrendBySubject(events, reference),
+      weakSpots: spots,
+      fading: fadingTopics(events, reference, excluding: spots),
+      notStarted: notStartedTopics(events, reference),
+      upcoming: upcomingLessons(events, reference),
+    );
+  }
 
   /// One period's report, whichever kind of bucket it is.
   ///
@@ -1184,6 +1272,36 @@ final class _Tally {
     questions += attempt.questionsTotal;
     correct += attempt.correctCount;
     label = name;
+  }
+}
+
+/// Accumulator for [MetricsEngine.fadingTopics].
+///
+/// Keeps a *set* of days rather than a count of attempts, because the spacing
+/// effect is about separate sittings: three exercises in one evening are one
+/// session however StudyGo files them. See [FadingTopic.spacingGain].
+final class _FadingTally {
+  final Set<CalendarDay> days = {};
+  int questions = 0;
+  int correct = 0;
+  String title = '';
+  int subjectId = 0;
+  String subjectName = '';
+  CalendarDay? lastPractisedOn;
+
+  void add(ExerciseAttempt attempt, CalendarDay day) {
+    days.add(day);
+    questions += attempt.questionsTotal;
+    correct += attempt.correctCount;
+    // Newest wins, so the row is named as the most recent attempt named it —
+    // the rule `TopicAccuracy.topicTitle` states.
+    final last = lastPractisedOn;
+    if (last == null || day.compareTo(last) >= 0) {
+      lastPractisedOn = day;
+      title = attempt.topicTitle;
+      subjectId = attempt.subjectId;
+      subjectName = attempt.subjectName;
+    }
   }
 }
 

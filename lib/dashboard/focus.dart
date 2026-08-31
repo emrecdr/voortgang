@@ -75,6 +75,7 @@ class FocusPanel extends StatelessWidget {
     super.key,
     required this.standing,
     this.weakSpotLimit = _defaultLimit,
+    this.fadedLimit = _defaultLimit,
     this.lessonLimit = _defaultLimit,
     this.suggestionLimit = _defaultLimit,
   });
@@ -92,6 +93,7 @@ class FocusPanel extends StatelessWidget {
   final StandingMetrics standing;
 
   final int weakSpotLimit;
+  final int fadedLimit;
   final int lessonLimit;
   final int suggestionLimit;
 
@@ -104,6 +106,12 @@ class FocusPanel extends StatelessWidget {
           weakSpots: standing.weakSpots,
           referenceDay: standing.referenceDay,
           limit: weakSpotLimit,
+        ),
+        const SizedBox(height: Gap.section),
+        FadedTopicsSection(
+          topics: standing.fading,
+          referenceDay: standing.referenceDay,
+          limit: fadedLimit,
         ),
         const SizedBox(height: Gap.section),
         UpcomingLessonsSection(
@@ -254,6 +262,125 @@ class WeakSpotTile extends StatelessWidget {
         // it did not put the row here.
         if (spot.flaggedDifficult)
           const _FlagNote('StudyGo also marks this topic as difficult.'),
+      ],
+    );
+  }
+}
+
+/// Topics practised well and not returned to, in layer 5's order.
+///
+/// The panel that answers a question none of the others could. Weak spots
+/// name what went wrong and suggestions name what has never been started;
+/// between them sits everything he *did* learn, which no panel mentioned
+/// until this one, and which is where most of a term's work ends up.
+///
+/// **Every number here is an observation.** The ranking behind the order is a
+/// model with two chosen parameters — see [FadingTopic] — and none of its
+/// output reaches the screen: no percentage, no "likely retention", no bar.
+/// A row says when he last practised it, how much he got right, and over how
+/// many sittings. A parent who thinks the ordering is wrong can still read
+/// every row and decide for themselves, which is a property a predicted
+/// number would take away.
+///
+/// The heading says "worth going back to" rather than "forgotten", because
+/// this app cannot see whether he has forgotten anything. It can see that he
+/// has not practised it, and that is the claim.
+class FadedTopicsSection extends StatelessWidget {
+  const FadedTopicsSection({
+    super.key,
+    required this.topics,
+    required this.referenceDay,
+    this.limit = FocusPanel._defaultLimit,
+  });
+
+  /// Ranked most-faded first by `MetricsEngine.fadingTopics`, and disjoint
+  /// from the weak spots above it by construction. Not re-sorted here.
+  final List<FadingTopic> topics;
+
+  final CalendarDay referenceDay;
+
+  final int limit;
+
+  @override
+  Widget build(BuildContext context) {
+    return _SectionCard(
+      // A clock rather than a fading or warning glyph: the fact on this card
+      // is elapsed time, and nothing here is a fault.
+      icon: Icons.history_outlined,
+      title: 'Worth going back to',
+      subtitle:
+          'Topics he had, and has not practised since. Longest untouched '
+          'relative to how much practice they had, first.',
+      emptyHeadline: topics.isEmpty ? 'Nothing due a revisit.' : null,
+      emptyDetail:
+          'Every topic with three or more questions on record has either '
+          'been practised recently enough, or is already listed as a weak '
+          'spot above.',
+      shownOf: topics.length > limit
+          ? 'Showing the $limit longest untouched of ${topics.length}.'
+          : null,
+      children: [
+        for (final topic in topics.take(limit))
+          FadedTopicTile(
+            key: ValueKey('faded-topic-${topic.topicId}'),
+            topic: topic,
+            referenceDay: referenceDay,
+          ),
+      ],
+    );
+  }
+}
+
+/// One topic and the three facts that put it on the list.
+class FadedTopicTile extends StatelessWidget {
+  const FadedTopicTile({
+    super.key,
+    required this.topic,
+    required this.referenceDay,
+  });
+
+  /// The row. Dates and counts; by the design of the type, nothing the child
+  /// wrote and nothing the model computed.
+  final FadingTopic topic;
+
+  final CalendarDay referenceDay;
+
+  /// How long it has been, and when.
+  ///
+  /// Both, because they answer different questions. "29 days ago" is the one
+  /// that decides whether to act; "6 July" is the one a parent checks against
+  /// their own memory of the term. Printing only the elapsed count would make
+  /// the row unverifiable against anything else on the screen.
+  String get _when =>
+      '${plural(topic.daysSince, 'day')} ago · '
+      '${dayLabel(topic.lastPractisedOn, relativeTo: referenceDay)}';
+
+  /// What he had, and over how many sittings.
+  ///
+  /// The sitting count is on the row rather than buried in the ranking
+  /// because it is the difference between "he did this once in July" and "he
+  /// worked at it three times" — the same elapsed gap means something
+  /// different in each case, and the row should let a reader see that without
+  /// trusting the order.
+  String get _evidence =>
+      '${topic.questionsCorrect} of '
+      '${plural(topic.questionsAttempted, 'question')} right · '
+      '${plural(topic.sessionDays, 'session')}';
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = theme.textTheme.bodySmall
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+
+    return _Row(
+      children: [
+        Text(topic.topicTitle, style: theme.textTheme.titleSmall),
+        const SizedBox(height: Gap.tight),
+        Text(topic.subjectName, style: muted),
+        const SizedBox(height: Gap.tight),
+        Text(_when, style: theme.textTheme.bodyMedium),
+        Text(_evidence, style: muted),
       ],
     );
   }

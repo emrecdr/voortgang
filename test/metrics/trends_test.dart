@@ -1281,4 +1281,158 @@ void main() {
       expect(amsterdam.upcomingLessons(const [], reference), isEmpty);
     });
   });
+
+  group('what he had and has not been back to', () {
+    // 25 Aug is the reference. 6 Jul is 50 days back, 3 Aug is 22, 18 Aug is
+    // 7. At the 21-day single-session half-life those are 0.192, 0.485 and
+    // 0.794 of a session's knowledge left.
+    final inJuly = DateTime.utc(2026, 7, 6, 12);
+    final julyEarlier = DateTime.utc(2026, 7, 2, 12);
+    final lastWeek = DateTime.utc(2026, 8, 18, 12);
+
+    List<FadingTopic> fading(List<StudyGoEvent> events) =>
+        amsterdam.fadingTopics(events, reference, excluding: const []);
+
+    test('a topic he got right in July and never reopened is named', () {
+      final rows = fading([
+        attempt(
+          finishedAt: inJuly,
+          topicId: 100,
+          topicTitle: 'Aanzichten',
+          questionsTotal: 4,
+          correctCount: 4,
+        ),
+      ]);
+      final row = rows.single;
+      expect(row.topicId, 100);
+      expect(row.daysSince, 50);
+      expect(row.sessionDays, 1);
+      expect(row.questionsCorrect, 4);
+      // 0.5 ^ (50 / 21).
+      expect(row.retention, closeTo(0.1920, 1e-4));
+      expect(row.lastPractisedOn, CalendarDay(2026, 7, 6));
+    });
+
+    test('a topic he practised last week is not', () {
+      // 0.794 is above the three-fifths threshold, and there is nothing to do
+      // about a topic he saw on Tuesday. A panel that named it anyway would
+      // be noise a reader learns to skip.
+      expect(fading([attempt(finishedAt: lastWeek, topicId: 100)]), isEmpty);
+    });
+
+    test('two sessions a few days apart outlast one, at the same age', () {
+      // Both topics were last touched on 6 July, so age is held constant and
+      // the only difference is that one was practised on two separate days.
+      // This is the entire spacing claim, isolated.
+      final rows = fading([
+        attempt(finishedAt: inJuly, exerciseId: 1, topicId: 100,
+            questionsTotal: 4, correctCount: 4),
+        attempt(finishedAt: julyEarlier, exerciseId: 2, topicId: 200,
+            questionsTotal: 4, correctCount: 4),
+        attempt(finishedAt: inJuly, exerciseId: 3, topicId: 200,
+            questionsTotal: 4, correctCount: 4),
+      ]);
+      expect(rows.map((r) => r.topicId), [100, 200]);
+      expect(rows[0].sessionDays, 1);
+      expect(rows[1].sessionDays, 2);
+      // 21 days against 42.
+      expect(rows[0].halfLifeDays, 21);
+      expect(rows[1].halfLifeDays, 42);
+      expect(rows[0].retention, closeTo(0.1920, 1e-4));
+      expect(rows[1].retention, closeTo(0.4381, 1e-4));
+    });
+
+    test('three exercises in one evening are one session, not three', () {
+      // The control for the test above, and the reason `_FadingTally` keeps a
+      // set of days rather than a count of attempts. Cramming must not buy
+      // durability — that is the one thing the spacing effect is about.
+      final crammed = fading([
+        for (var i = 0; i < 3; i++)
+          attempt(finishedAt: inJuly, exerciseId: i, topicId: 100,
+              questionsTotal: 4, correctCount: 4),
+      ]).single;
+      final spaced = fading([
+        attempt(finishedAt: julyEarlier, exerciseId: 1, topicId: 100,
+            questionsTotal: 4, correctCount: 4),
+        attempt(finishedAt: inJuly, exerciseId: 2, topicId: 100,
+            questionsTotal: 4, correctCount: 4),
+      ]).single;
+
+      expect(crammed.sessionDays, 1);
+      expect(spaced.sessionDays, 2);
+      expect(crammed.questionsAttempted, greaterThan(spaced.questionsAttempted),
+          reason: 'the crammed topic must have more practice behind it, or '
+              'this proves nothing about how it is counted');
+      expect(crammed.score, greaterThan(spaced.score));
+    });
+
+    test('a topic with fewer than three questions is not evidence', () {
+      // Below one short StudyGo exercise, "he knew this" rests on one or two
+      // answers, and a list of things to revisit should not be built out of
+      // things he may never have known.
+      expect(
+        fading([
+          attempt(finishedAt: inJuly, topicId: 100,
+              questionsTotal: 2, correctCount: 2),
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('practice after the reference day is not counted', () {
+      // A report about the past must not know about the future — the rule
+      // `notStartedTopics` states. Without it, asking about July would find
+      // topics fresh because of August.
+      final rows = amsterdam.fadingTopics(
+        [
+          attempt(finishedAt: julyEarlier, exerciseId: 1, topicId: 100,
+              questionsTotal: 4, correctCount: 4),
+          attempt(finishedAt: lastWeek, exerciseId: 2, topicId: 100,
+              questionsTotal: 4, correctCount: 4),
+        ],
+        DateTime.utc(2026, 7, 20, 12),
+        excluding: const [],
+      );
+      expect(rows.single.lastPractisedOn, CalendarDay(2026, 7, 2));
+      expect(rows.single.sessionDays, 1);
+    });
+
+    test('a weak spot is never also a fading topic', () {
+      // The partition. One topic in two panels under two different reasons
+      // would make a parent reconcile them, and "he is getting this wrong" is
+      // the more urgent framing of the two.
+      final events = [
+        attempt(finishedAt: inJuly, exerciseId: 1, topicId: 100,
+            questionsTotal: 4, correctCount: 1),
+        attempt(finishedAt: inJuly, exerciseId: 2, topicId: 200,
+            questionsTotal: 4, correctCount: 4),
+      ];
+      final spots = amsterdam.weakSpots(events, reference);
+      expect(spots.map((s) => s.topicId), contains(100));
+
+      final rows = amsterdam.fadingTopics(events, reference, excluding: spots);
+      expect(rows.map((r) => r.topicId), [200]);
+    });
+
+    test('the two lists stay disjoint over a whole standing report', () {
+      // Asserted against what the dashboard actually builds, rather than
+      // against a hand-picked exclusion list, because the partition is a
+      // property of `standingAt` wiring the two together correctly.
+      final standing = amsterdam.standingAt([
+        attempt(finishedAt: inJuly, exerciseId: 1, topicId: 100,
+            questionsTotal: 4, correctCount: 1),
+        attempt(finishedAt: inJuly, exerciseId: 2, topicId: 200,
+            questionsTotal: 4, correctCount: 4),
+        attempt(finishedAt: julyEarlier, exerciseId: 3, topicId: 300,
+            questionsTotal: 8, correctCount: 8),
+      ], reference);
+
+      final spots = {for (final s in standing.weakSpots) s.topicId};
+      final faded = {for (final f in standing.fading) f.topicId};
+      expect(spots, isNotEmpty);
+      expect(faded, isNotEmpty);
+      expect(spots.intersection(faded), isEmpty);
+    });
+
+  });
 }

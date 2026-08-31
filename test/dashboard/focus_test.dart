@@ -35,6 +35,7 @@ void main() {
 
   StandingMetrics standing({
     List<TopicWeakSpot> weakSpots = const [],
+    List<FadingTopic> fading = const [],
     List<NotStartedTopic> notStarted = const [],
     List<UpcomingLesson> upcoming = const [],
   }) => StandingMetrics(
@@ -49,6 +50,7 @@ void main() {
     ),
     accuracyTrends: const [],
     weakSpots: weakSpots,
+    fading: fading,
     notStarted: notStarted,
     upcoming: upcoming,
   );
@@ -1123,6 +1125,200 @@ void main() {
       // One occurrence: the topic title. If an answer had leaked there would
       // be more than one, which is the only way this case can be checked.
       expect(find.byType(WeakSpotTile), findsOneWidget);
+    });
+  });
+
+  group('worth going back to', () {
+    /// A faded topic with the fields a row renders, and defaults for the rest.
+    ///
+    /// [score] defaults to a value no row consults. The widget must not read
+    /// it — the model is layer 5's and the panel's whole claim is that it
+    /// shows observations — so a test that let the order depend on it would
+    /// not be able to tell a preserved order from a coincidence.
+    FadingTopic faded({
+      required int topicId,
+      required String title,
+      String subject = 'Wiskunde',
+      int daysSince = 29,
+      CalendarDay? lastOn,
+      int sessionDays = 1,
+      int attempted = 10,
+      int correct = 9,
+      double score = 0.7,
+    }) =>
+        FadingTopic(
+          topicId: topicId,
+          topicTitle: title,
+          subjectId: 3,
+          subjectName: subject,
+          lastPractisedOn: lastOn ?? CalendarDay(2026, 7, 27),
+          daysSince: daysSince,
+          sessionDays: sessionDays,
+          questionsAttempted: attempted,
+          questionsCorrect: correct,
+          score: score,
+        );
+
+    /// A finished attempt, for the one test here that drives the real engine.
+    ///
+    /// Local to this group rather than shared: every other test in it hands
+    /// the widget a list built by hand, which is the right trade for a
+    /// sentence, and a builder at file scope would invite the rest to start
+    /// going through layer 5 for no gain.
+    ExerciseAttempt attemptOn({
+      required int topicId,
+      required String title,
+      required DateTime at,
+      required int total,
+      required int correct,
+    }) =>
+        ExerciseAttempt(
+          exerciseId: topicId,
+          topicId: topicId,
+          topicTitle: title,
+          chapterId: null,
+          chapterTitle: null,
+          subjectId: 3,
+          subjectName: 'Wiskunde',
+          finishedAt: at,
+          elapsedSeconds: 120,
+          questionsTotal: total,
+          correctCount: correct,
+          incorrectCount: total - correct,
+          percentage: total == 0 ? 0 : (correct * 100) ~/ total,
+          localizedGrade: null,
+          targetGrade: null,
+          observedAt: DateTime.utc(2026, 8, 25, 12),
+        );
+
+    testWidgets('an empty section says what was looked at', (tester) async {
+      await pump(tester, FocusPanel(standing: standing()));
+      expect(find.text('Nothing due a revisit.'), findsOneWidget);
+      expect(
+        screenText(tester),
+        contains('has either been practised recently enough'),
+      );
+      expect(find.byType(FadedTopicTile), findsNothing);
+    });
+
+    testWidgets('a row gives the gap, the date and the evidence',
+        (tester) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(fading: [
+            faded(
+              topicId: 1780,
+              title: 'Aanzichten en de bijbehorende bouwwerken',
+              daysSince: 29,
+              lastOn: CalendarDay(2026, 7, 27),
+              sessionDays: 2,
+              attempted: 10,
+              correct: 9,
+            ),
+          ]),
+        ),
+      );
+
+      expect(find.text('Aanzichten en de bijbehorende bouwwerken'),
+          findsOneWidget);
+      // Elapsed and absolute together: one decides whether to act, the other
+      // is what a parent checks against their memory of the term.
+      expect(find.text('29 days ago · 27 Jul'), findsOneWidget);
+      expect(find.text('9 of 10 questions right · 2 sessions'), findsOneWidget);
+    });
+
+    testWidgets('no percentage, no prediction, no score reaches the screen',
+        (tester) async {
+      // The load-bearing test of this panel. The ranking is a model with two
+      // chosen parameters and the panel's claim is that none of its output is
+      // shown -- only when he last practised, and what he got right.
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(fading: [
+            faded(topicId: 1780, title: 'Aanzichten', score: 0.8079),
+          ]),
+        ),
+      );
+
+      final text = screenText(tester);
+      expect(text, isNot(contains('%')));
+      expect(text, isNot(contains('0.8')));
+      expect(text, isNot(contains('81')));
+      expect(text.toLowerCase(), isNot(contains('retention')));
+      expect(text.toLowerCase(), isNot(contains('forgot')));
+    });
+
+    testWidgets('the order is layer 5\'s and is not re-sorted', (tester) async {
+      // Handed in an order the widget could plausibly want to change --
+      // ascending by days, which is the opposite of the ranking -- so a sort
+      // anywhere in the panel would show.
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(fading: [
+            faded(topicId: 1, title: 'First', daysSince: 22, score: 0.9),
+            faded(topicId: 2, title: 'Second', daysSince: 60, score: 0.5),
+          ]),
+        ),
+      );
+
+      final titles = tester
+          .widgetList<FadedTopicTile>(find.byType(FadedTopicTile))
+          .map((tile) => tile.topic.topicTitle);
+      expect(titles, ['First', 'Second']);
+    });
+
+    testWidgets('a truncated section says how many it is hiding',
+        (tester) async {
+      await pump(
+        tester,
+        FocusPanel(
+          fadedLimit: 2,
+          standing: standing(fading: [
+            for (var i = 0; i < 5; i++)
+              faded(topicId: i, title: 'Topic $i'),
+          ]),
+        ),
+      );
+
+      expect(find.byType(FadedTopicTile), findsNWidgets(2));
+      expect(
+        find.text('Showing the 2 longest untouched of 5.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the two lists a parent reads are disjoint', (tester) async {
+      // Driven through the real engine rather than hand-built lists, because
+      // the partition is a property of `standingAt` wiring `fadingTopics` to
+      // the weak spots it already computed.
+      const engine = MetricsEngine(TimeBuckets(FixedOffsetZone(Duration())));
+      final reference = DateTime.utc(2026, 8, 25, 12);
+      final events = <StudyGoEvent>[
+        attemptOn(topicId: 100, title: 'Struggled',
+            at: DateTime.utc(2026, 7, 6, 12), total: 4, correct: 1),
+        attemptOn(topicId: 200, title: 'Left alone',
+            at: DateTime.utc(2026, 7, 6, 12), total: 4, correct: 4),
+      ];
+      final metrics = engine.standingAt(events, reference);
+
+      await pump(tester, FocusPanel(standing: metrics));
+
+      expect(find.text('Struggled'), findsOneWidget);
+      expect(find.text('Left alone'), findsOneWidget);
+      expect(
+        tester
+            .widgetList<WeakSpotTile>(find.byType(WeakSpotTile))
+            .map((t) => t.spot.topicId)
+            .toSet()
+            .intersection(tester
+                .widgetList<FadedTopicTile>(find.byType(FadedTopicTile))
+                .map((t) => t.topic.topicId)
+                .toSet()),
+        isEmpty,
+      );
     });
   });
 }
