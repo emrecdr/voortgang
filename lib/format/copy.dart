@@ -331,6 +331,28 @@ String describeDuration(Duration span) {
   return '${plural(hours, 'hour')} ${plural(minutes, 'minute')}';
 }
 
+/// What the time bought, in words, or null when nothing was right.
+///
+/// Seconds below a minute rather than deferring to [describeDuration], which
+/// flattens everything under sixty seconds to "under a minute". That is the
+/// right call for a session total and useless here: twenty seconds and
+/// fifty-five seconds per answer are the difference between fluent and stuck,
+/// and this metric spends most of its life in that range.
+///
+/// "Per correct answer" is said in full rather than abbreviated to "each",
+/// because the denominator is the whole point — see
+/// `TopicSession.timePerCorrectAnswer` — and a reader who thinks it is per
+/// question has been told the opposite of what the number means.
+String? pacePhrase(Duration spent, int correct) {
+  if (correct <= 0 || spent <= Duration.zero) return null;
+  final each = Duration(milliseconds: spent.inMilliseconds ~/ correct);
+  if (each < const Duration(seconds: 1)) return 'under a second per answer';
+  if (each < const Duration(minutes: 1)) {
+    return '${plural(each.inSeconds, 'second')} per correct answer';
+  }
+  return '${describeDuration(each)} per correct answer';
+}
+
 /// How long ago something was, in words.
 ///
 /// Floors at every step, so an eleven-and-a-half-hour-old observation reads as

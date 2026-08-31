@@ -415,6 +415,34 @@ final class TopicSession {
   double? get accuracy =>
       questionsAttempted == 0 ? null : questionsCorrect / questionsAttempted;
 
+  /// How long one right answer took, on average, or null when there were
+  /// none.
+  ///
+  /// The only number on this screen that relates effort to outcome, and the
+  /// gap it fills is real: twenty minutes for four questions and four minutes
+  /// for twenty are completely different evenings, and until this existed the
+  /// app showed both halves as separate totals — the one presentation that
+  /// hides the relationship between them.
+  ///
+  /// Per *correct* answer rather than per question, deliberately. Pace alone
+  /// says how fast he moved; this says what the time bought, which is the
+  /// thing a parent can act on. A topic where every answer costs three
+  /// minutes is one to sit down with even when the accuracy looks fine.
+  ///
+  /// Built on [timeSpent] rather than the measured figure, so an exercise
+  /// left open over lunch does not read as an hour of struggle. `ExerciseRun`
+  /// already decided where the ceiling is and why; this inherits that
+  /// decision rather than making a second one.
+  ///
+  /// Null rather than zero when nothing was right, as everywhere in this
+  /// layer: an evening that produced no correct answers did not take zero
+  /// seconds per correct answer, and there is no honest number to print.
+  Duration? get timePerCorrectAnswer => questionsCorrect == 0
+      ? null
+      : Duration(
+          milliseconds: timeSpent.inMilliseconds ~/ questionsCorrect,
+        );
+
   /// Every question across every exercise on this topic, in the order they
   /// were served.
   Iterable<QuestionResult> get allQuestions =>

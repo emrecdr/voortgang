@@ -525,4 +525,34 @@ void main() {
       expect(streakRunLine(0), 'No run in the exercises this app can see');
     });
   });
+
+  group('pacePhrase', () {
+    test('says seconds below a minute, where this metric lives', () {
+      // describeDuration flattens all of this to "under a minute", which is
+      // right for a session total and useless here: 20 seconds and 55 seconds
+      // per answer are the difference between fluent and stuck.
+      expect(pacePhrase(const Duration(seconds: 80), 4),
+          '20 seconds per correct answer');
+      expect(pacePhrase(const Duration(seconds: 220), 4),
+          '55 seconds per correct answer');
+    });
+
+    test('says minutes above one, and hours above sixty', () {
+      expect(pacePhrase(const Duration(minutes: 8), 4),
+          '2 minutes per correct answer');
+      expect(pacePhrase(const Duration(hours: 4), 2),
+          '2 hours per correct answer');
+    });
+
+    test('has nothing to say when nothing was right', () {
+      expect(pacePhrase(const Duration(minutes: 8), 0), isNull);
+      expect(pacePhrase(Duration.zero, 4), isNull);
+    });
+
+    test('does not round an implausibly fast answer to zero', () {
+      // "0 seconds per correct answer" is not a fact about a child.
+      expect(pacePhrase(const Duration(milliseconds: 400), 4),
+          'under a second per answer');
+    });
+  });
 }

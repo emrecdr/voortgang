@@ -42,7 +42,11 @@ Three steps, and only the first time:
 
 After that, **Sync** from the dashboard is the only thing you need. Sessions last about ten days; the app warns before one expires and you sign in again.
 
-The dashboard goes three levels deep. The top level answers *did he practise, and how is it going* — a streak, accuracy over time, and the topics worth sitting down with. Tapping a period opens the **practice detail**: every attempt in it, grouped by topic. Tapping an attempt opens the **questions** view, which is the one place the app shows what he actually typed, next to the answer StudyGo expected. That last screen is deliberately the exception to the rule below about answers; it exists because "he keeps getting this wrong" is not useful without "here is what he wrote".
+The dashboard goes three levels deep. The top level answers *did he practise, and how is it going* — a streak, accuracy over time, and the topics worth sitting down with.
+
+Two panels name topics, and they are a partition rather than two views of one list. **Weak spots** are topics with wrong or skipped answers on record. **Worth going back to** are topics he got right and has not opened since — the ones no error-based ranking can find, and where most of a term's work ends up. A topic is never in both: if there are errors on it, that is the more urgent framing. The second panel's ordering uses a small model of forgetting with two chosen parameters, and none of its output reaches the screen; a row says when he last practised, what he got right, and over how many sittings, so a parent who disagrees with the order can still read every row.
+
+Tapping a period opens the **practice detail**: every attempt in it, grouped by topic, each with what the time actually bought — minutes per correct answer, which is the one number that relates effort to outcome. Tapping an attempt opens the **questions** view, which is the one place the app shows what he actually typed, next to the answer StudyGo expected. That last screen is deliberately the exception to the rule below about answers; it exists because "he keeps getting this wrong" is not useful without "here is what he wrote".
 
 The **debug shell** (the tool icon) holds the raw responses, parse failures, endpoint discovery and store statistics. It is where anything unexpected gets diagnosed.
 

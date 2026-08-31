@@ -131,6 +131,17 @@ class _Overview extends StatelessWidget {
           style: theme.textTheme.bodyMedium
               ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
+        // What the time bought, for the period as a whole. Under the counts
+        // rather than folded into them: it is a different kind of statement,
+        // and the sentence above is already three facts long.
+        if (pacePhrase(time, correct) case final pace?) ...[
+          const SizedBox(height: Gap.tight),
+          Text(
+            pace,
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ],
         if (capped > 0) ...[
           const SizedBox(height: Gap.inner),
           _CappedNote(cappedTimeNote(capped, namesThem: true)!),
@@ -199,6 +210,15 @@ class _TopicTile extends StatelessWidget {
                 '${plural(session.exerciseCount, 'exercise')}',
                 style: theme.textTheme.bodyMedium,
               ),
+              if (pacePhrase(session.timeSpent, session.questionsCorrect)
+                  case final pace?) ...[
+                const SizedBox(height: Gap.tight),
+                Text(
+                  pace,
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
             ],
           ),
         ),

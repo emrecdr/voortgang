@@ -678,4 +678,54 @@ void main() {
       expect(sessions.single.runs.single.targetGrade, isNull);
     });
   });
+
+  group('what the time bought', () {
+    test('divides the session total by the answers that were right', () {
+      // 8 minutes, 4 right, so 2 minutes each. Stated in numbers a reader can
+      // check without arithmetic, which is the same trade the `attempt`
+      // builder above makes.
+      final session = breakdown([
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 10),
+          elapsedSeconds: 480,
+          questionsTotal: 10,
+          correctCount: 4,
+        ),
+      ]).single;
+      expect(session.timePerCorrectAnswer, const Duration(minutes: 2));
+    });
+
+    test('an evening that produced nothing right has no pace', () {
+      // Null rather than zero, as everywhere in this layer: it did not take
+      // zero seconds per correct answer, there simply is no number.
+      final session = breakdown([
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 10),
+          elapsedSeconds: 480,
+          questionsTotal: 10,
+          correctCount: 0,
+        ),
+      ]).single;
+      expect(session.timePerCorrectAnswer, isNull);
+    });
+
+    test('it inherits the cap rather than deciding again', () {
+      // An exercise left open over lunch must not read as an hour of struggle
+      // per answer. `ExerciseRun` already ruled on the ceiling; this must use
+      // the capped figure, so a wildly over-long measurement changes nothing.
+      final session = breakdown([
+        attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 10),
+          elapsedSeconds: 60 * 60 * 5,
+          questionsTotal: 10,
+          correctCount: 4,
+        ),
+      ]).single;
+      expect(session.runsWithCappedTime, 1,
+          reason: 'the cap must actually have fired, or this proves nothing');
+      expect(session.timePerCorrectAnswer,
+          Duration(milliseconds: session.timeSpent.inMilliseconds ~/ 4));
+      expect(session.timePerCorrectAnswer!.inHours, lessThan(1));
+    });
+  });
 }

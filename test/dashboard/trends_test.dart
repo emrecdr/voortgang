@@ -985,6 +985,7 @@ PeriodReport<CalendarDay> _report({
       ),
       accuracyTrends: trends,
       weakSpots: const [],
+      fading: const [],
       notStarted: const [],
       upcoming: const [],
     ),
