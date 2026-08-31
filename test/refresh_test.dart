@@ -41,7 +41,7 @@ void main() {
   // that faster; a timeout that survives the worst of it is the whole fix.
   const generous = Timeout(Duration(minutes: 2));
 
-  const session = SessionCookies({StudyGoClient.authCookieName: 'token'});
+  final session = SessionCookies({StudyGoClient.authCookieName: 'token'});
 
   late AppDatabase database;
   setUp(() => database = AppDatabase.memory());

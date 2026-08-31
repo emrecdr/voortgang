@@ -66,7 +66,7 @@ void main() {
       SyncService(
         client: StudyGoClient(
           httpClient: api.client,
-          session: const SessionCookies({
+          session: SessionCookies({
             StudyGoClient.authCookieName: 'tok-fake',
           }),
           baseUrl: baseUrl,

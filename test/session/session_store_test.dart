@@ -59,22 +59,22 @@ void main() {
 
     test('load returns what was saved', () async {
       final store = InMemorySessionStore();
-      await store.save(const SessionCookies({'_session': 'abc'}));
+      await store.save(SessionCookies({'_session': 'abc'}));
       final loaded = await store.load();
       expect(loaded!.toHeaderValue(), '_session=abc');
     });
 
     test('clear removes the stored session', () async {
       final store = InMemorySessionStore();
-      await store.save(const SessionCookies({'_session': 'abc'}));
+      await store.save(SessionCookies({'_session': 'abc'}));
       await store.clear();
       expect(await store.load(), isNull);
     });
 
     test('save overwrites a previous session', () async {
       final store = InMemorySessionStore();
-      await store.save(const SessionCookies({'a': '1'}));
-      await store.save(const SessionCookies({'b': '2'}));
+      await store.save(SessionCookies({'a': '1'}));
+      await store.save(SessionCookies({'b': '2'}));
       expect((await store.load())!.toHeaderValue(), 'b=2');
     });
   });

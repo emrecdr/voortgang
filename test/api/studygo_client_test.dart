@@ -17,7 +17,7 @@ void main() {
 
       final client = StudyGoClient(
         httpClient: mock,
-        session: const SessionCookies({'_session': 'abc', 'x': 'y'}),
+        session: SessionCookies({'_session': 'abc', 'x': 'y'}),
       );
       await client.fetch('/results');
 
@@ -33,7 +33,7 @@ void main() {
 
       final client = StudyGoClient(
         httpClient: mock,
-        session: const SessionCookies({
+        session: SessionCookies({
           StudyGoClient.authCookieName: 'tok-abc',
           'unrelated': 'x',
         }),
@@ -71,7 +71,7 @@ void main() {
 
       final client = StudyGoClient(
         httpClient: mock,
-        session: const SessionCookies({'unrelated': 'x'}),
+        session: SessionCookies({'unrelated': 'x'}),
       );
       await client.fetch('/api/v3/get_user_data');
 
@@ -146,6 +146,10 @@ void main() {
     });
 
     test('stamps fetchedAt so snapshots can be ordered', () async {
+      // This used to fetch once and check the stamp was not before the test
+      // started — true of any clock reading, and silent on the property the
+      // name claims. Ordering is a relation between two snapshots, so it
+      // takes two to test.
       final mock = MockClient((_) async => http.Response('{}', 200));
       final before = DateTime.now();
 
@@ -153,9 +157,19 @@ void main() {
         httpClient: mock,
         session: SessionCookies.empty(),
       );
-      final result = await client.fetch('/user');
 
-      expect(result.fetchedAt.isBefore(before), isFalse);
+      final first = await client.fetch('/user');
+      // Long enough to clear the clock's resolution, so the two stamps are
+      // genuinely distinct rather than accidentally equal.
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+      final second = await client.fetch('/user');
+
+      expect(first.fetchedAt.isBefore(before), isFalse,
+          reason: 'the stamp is taken at fetch time, not from some epoch');
+      expect(second.fetchedAt.isAfter(first.fetchedAt), isTrue,
+          reason: 'the later fetch must sort after the earlier one — this is '
+              'what "so snapshots can be ordered" means, and what the store '
+              'relies on when it picks the most recent response for a topic');
     });
   });
 }

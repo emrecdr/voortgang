@@ -27,9 +27,12 @@ import 'support/screen_text.dart';
 /// value reaches the screen. It is written against the *rendered tree* rather
 /// than against the report object, because the property the constraint asks
 /// for is about what a person can see.
+/// Distinguishes "not supplied" from an explicit `null`.
+const Object _unset = Object();
+
 void main() {
   const token = 'a-secret-session-token-value-that-must-never-be-shown';
-  const session = SessionCookies({StudyGoClient.authCookieName: token});
+  final session = SessionCookies({StudyGoClient.authCookieName: token});
 
   late AppDatabase database;
 
@@ -84,7 +87,12 @@ void main() {
   Future<void> pumpPanel(
     WidgetTester tester, {
     required http.Client client,
-    SessionCookies? withSession = session,
+    // `null` means signed out and is passed deliberately below, so it
+    // cannot double as "not supplied". The sentinel keeps the two apart —
+    // the same trick `events_test.dart` uses for nullable round-tripping,
+    // needed here since `session` stopped being a `const` and a default
+    // parameter value must be one.
+    Object? withSession = _unset,
     AppDatabase? withDatabase,
     bool useDatabase = true,
     ValueChanged<SyncReport>? onReport,
@@ -93,7 +101,9 @@ void main() {
       home: Scaffold(
         body: SingleChildScrollView(
           child: SyncPanel(
-            session: withSession,
+            session: withSession == _unset
+                ? session
+                : withSession as SessionCookies?,
             database: useDatabase ? (withDatabase ?? database) : null,
             httpClient: client,
             onReport: onReport,

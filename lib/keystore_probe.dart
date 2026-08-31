@@ -41,7 +41,7 @@ class _ProbeState extends State<_Probe> {
 
   Future<void> _run() async {
     final store = SecureSessionStore();
-    const probe = SessionCookies({'__Host-token-master': 'probe-value-12345'});
+    final probe = SessionCookies({'__Host-token-master': 'probe-value-12345'});
     var verdict = 'UNKNOWN';
 
     try {

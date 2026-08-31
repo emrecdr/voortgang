@@ -152,7 +152,7 @@ void main() {
         home: Scaffold(
           body: SingleChildScrollView(
             child: SyncPanel(
-              session: const SessionCookies({StudyGoClient.authCookieName: 'x'}),
+              session: SessionCookies({StudyGoClient.authCookieName: 'x'}),
               database: database,
               httpClient: _NeverCalledClient(),
               busy: busy,
