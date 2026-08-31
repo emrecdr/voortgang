@@ -1,10 +1,7 @@
 @Tags(['preview'])
 library;
 
-import 'dart:io';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:studygo_tracker/dashboard/focus.dart';
 import 'package:studygo_tracker/dashboard/theme.dart';
@@ -17,6 +14,7 @@ import 'package:studygo_tracker/metrics/time_buckets.dart';
 import 'package:studygo_tracker/metrics/practice_detail.dart';
 
 import '../support/fixture_events.dart';
+import '../support/real_fonts.dart';
 
 /// Renders the dashboard to PNGs so its layout can actually be looked at.
 ///
@@ -26,38 +24,6 @@ import '../support/fixture_events.dart';
 /// out is deterministic and contains nobody's real data.
 ///
 ///   flutter test test/ui_preview/preview_test.dart --update-goldens
-/// Loads the SDK's own Roboto and the Material icon font.
-///
-/// Without this a widget test draws every glyph as a filled box, which is
-/// enough to judge layout and useless for judging typography — the thing this
-/// harness exists to look at.
-Future<void> loadRealFonts() async {
-  final root = File(Platform.resolvedExecutable).parent.parent.parent.path;
-  const dirs = [
-    '/Users/emrec/development/flutter/bin/cache/artifacts/material_fonts',
-  ];
-  for (final dir in dirs) {
-    if (!Directory(dir).existsSync()) continue;
-    for (final entry in {
-      'Roboto': ['Roboto-Regular.ttf', 'Roboto-Medium.ttf', 'Roboto-Bold.ttf'],
-      'MaterialIcons': ['MaterialIcons-Regular.otf'],
-    }.entries) {
-      final loader = FontLoader(entry.key);
-      var any = false;
-      for (final name in entry.value) {
-        final file = File('$dir/$name');
-        if (!file.existsSync()) continue;
-        any = true;
-        loader.addFont(Future.value(
-            ByteData.view(file.readAsBytesSync().buffer)));
-      }
-      if (any) await loader.load();
-    }
-    return;
-  }
-  // ignore: avoid_print
-  print('PREVIEW|no font directory found, text will render as boxes ($root)');
-}
 
 void main() {
   setUpAll(loadRealFonts);
