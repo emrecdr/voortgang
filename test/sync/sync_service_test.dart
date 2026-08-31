@@ -829,7 +829,7 @@ void main() {
         'topic': {
           'id': 1620,
           'title': 'Topic 1620',
-          'exercises': [],
+          'exercises': <Object?>[],
           'parent_topics': 'not a list at all',
         },
       }));

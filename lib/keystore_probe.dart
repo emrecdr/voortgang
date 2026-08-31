@@ -75,7 +75,7 @@ class _ProbeState extends State<_Probe> {
     _say(verdict);
     _say('PROBE-COMPLETE');
     if (mounted) setState(() => _status = verdict);
-    await Future.delayed(const Duration(milliseconds: 300));
+    await Future<void>.delayed(const Duration(milliseconds: 300));
     exit(verdict.startsWith('PASS') ? 0 : 1);
   }
 

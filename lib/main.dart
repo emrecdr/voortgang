@@ -248,7 +248,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _login() async {
-    await Navigator.of(context).push(MaterialPageRoute(
+    await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LoginPage(
         onSessionCaptured: (cookies) async {
           String? saveError;

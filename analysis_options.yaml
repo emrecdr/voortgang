@@ -9,6 +9,36 @@
 # packages, and plugins designed to encourage good coding practices.
 include: package:flutter_lints/flutter.yaml
 
+# Two of the three stricter language modes, turned on because the codebase
+# already satisfied them rather than to make it satisfy them.
+#
+# Measured before enabling, on a scratch copy of the repository so that
+# nothing here depended on the answer being convenient:
+#
+#   strict-casts      0 violations across 43,835 lines
+#   strict-inference  3 (two `Future.delayed`/`MaterialPageRoute` without a
+#                       type argument, one bare `List` literal in a test)
+#   strict-raw-types  21
+#
+# `strict-casts` is the one that catches bugs: it reports an implicit
+# downcast from `dynamic`, which in this app would mean a value read out of a
+# StudyGo response reaching typed code without anybody having checked it. The
+# parser is written so that cannot happen — `_read<T>` is the seam, and it
+# checks. Zero violations means turning this on costs nothing today and stops
+# the first regression rather than the fiftieth, which is the only moment a
+# ratchet is cheap.
+#
+# `strict-raw-types` is deliberately NOT enabled. Eighteen of its twenty-one
+# hits are in `parsers.dart`, where `_read<Map>` uses a raw `Map` on purpose:
+# the question being asked of an untrusted JSON value is "is this a map at
+# all", and `Map<String, Object?>` would be a claim about the contents that
+# the check does not make. Satisfying the lint there would mean writing a more
+# specific type than the code knows to be true.
+analyzer:
+  language:
+    strict-casts: true
+    strict-inference: true
+
 linter:
   # The lint rules applied to this project can be customized in the
   # section below to disable rules from the `package:flutter_lints/flutter.yaml`
