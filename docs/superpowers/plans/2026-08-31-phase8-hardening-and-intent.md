@@ -285,6 +285,43 @@ safe.** The same inversion the CI job split needed in Task 9.
 
 ---
 
+### Task 11: The rename, and what a grep for it missed — DONE 2026-08-31
+
+The repo was renamed to `voortgang`; the code was not, so the Dart package,
+the bundle identifiers and the built `.app` still said `studygo_tracker`.
+
+- [x] Renamed throughout: pubspec, 47 files of `package:` imports, the window
+      title, Android `applicationId`, label and Kotlin package, macOS
+      `PRODUCT_NAME` and `PRODUCT_BUNDLE_IDENTIFIER`, the Xcode scheme,
+      `tool/run_macos.sh`, every document heading. macOS builds as
+      `voortgang.app`
+
+**The hazard was the macOS bundle identifier.** `path_provider` resolves
+`getApplicationSupportDirectory` to `~/Library/Application Support/<bundle
+id>`, so changing it points the app at an empty directory. The store held 418
+snapshots and 981 events — a backfill that cost about 105 paced requests. It
+was copied to the new address rather than moved, and the copy verified by
+counting rows. It sits at schema 3 against code at 4, so the next launch runs
+the migration written earlier the same day, which is the case that test was
+built for. Android needed no care: it has never been run there.
+
+**What the rename missed, and why.** The grep was for `studygo_tracker`.
+`lib/export/pdf_export.dart` set the PDF's `author` and `creator` to
+`'StudyGo Tracker'` — title-case prose, in a field nothing asserted on, so it
+survived and every PDF exported in between claimed an author that no longer
+existed. It is `appName` now, once, with a test that fails on either half:
+the author must be this app, and the `title` must still say StudyGo, because
+that one describes the content.
+
+Four things keep the old name deliberately: `StudyGoClient`, `StudyGoEvent`
+and everything under `lib/api`, which name the service; `_studygo_session`,
+which is StudyGo's own cookie; `studygo_snapshots.sqlite` and the
+`studygo_session_v1` keychain key, which describe what is stored rather than
+who stores it; and the Phase 1 plan's `flutter create` command, which records
+what was actually run.
+
+---
+
 ## Carried, and honestly
 
 | Open | State |

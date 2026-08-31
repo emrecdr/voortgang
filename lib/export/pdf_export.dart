@@ -76,6 +76,13 @@ import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
 import '../metrics/trend_types.dart';
 
+/// What this app is called, for the one place a file carries the name
+/// outward.
+///
+/// A constant rather than a literal at each use: the two uses below are the
+/// same fact, and they drifted from the project's name once already.
+const String appName = 'Voortgang';
+
 /// Renders [PeriodReport]s as a PDF, one page per report.
 ///
 /// Configured once and reused, because the three things it needs — whose
@@ -137,9 +144,18 @@ final class PdfReportExport {
   /// way to tell that from a bug.
   Future<Uint8List> render(List<PeriodReport<Object>> reports) async {
     final document = pw.Document(
+      // `title` describes the content and keeps StudyGo's name: it is a
+      // report about practice on StudyGo. `author` and `creator` name the
+      // software that produced the file, which is this app — and they still
+      // said "StudyGo Tracker" after the project was renamed, because that
+      // rename grepped for `studygo_tracker` and these are prose. Every PDF
+      // exported in between claims an author that does not exist.
+      //
+      // Visible in any reader's Document Properties, and now guarded, because
+      // nothing here was tested at all.
       title: 'StudyGo practice report',
-      author: 'StudyGo Tracker',
-      creator: 'StudyGo Tracker',
+      author: appName,
+      creator: appName,
       subject: _winAnsi(childName),
     );
 

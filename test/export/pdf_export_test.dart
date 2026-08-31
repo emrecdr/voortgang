@@ -676,6 +676,41 @@ void main() {
     });
   });
 
+
+  group('the file says who made it', () {
+    /// The PDF's Info dictionary, as raw bytes.
+    ///
+    /// Latin-1 rather than UTF-8: a PDF is a byte format with binary streams
+    /// in it, and decoding the whole thing as UTF-8 throws on the first one.
+    /// Latin-1 maps every byte to a character, so the metadata strings — which
+    /// are ASCII — survive and the binary is harmless noise.
+    Future<String> metadataOf() async {
+      final bytes = await export.renderOne(engine.dailyReport(
+        fixtureEvents(reference),
+        reference,
+        day: CalendarDay(2026, 8, 23),
+      ));
+      return latin1.decode(bytes, allowInvalid: true);
+    }
+
+    test('names this app as author and creator', () async {
+      // Visible in any reader's Document Properties, and untested until now —
+      // which is why both fields still read "StudyGo Tracker" for hours after
+      // the project was renamed. The rename grepped for `studygo_tracker`;
+      // these were prose, in a file nothing asserted on.
+      final pdf = await metadataOf();
+      expect(pdf, contains(appName));
+      expect(pdf, isNot(contains('StudyGo Tracker')));
+    });
+
+    test('still says the report is about StudyGo', () async {
+      // The other half, and the reason this is not a blanket find-and-replace.
+      // `title` describes the content: it is a report about practice on
+      // StudyGo, and that name is correct there and always will be.
+      final pdf = await metadataOf();
+      expect(pdf, contains('StudyGo practice report'));
+    });
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -840,4 +875,5 @@ int _indexOf(Uint8List haystack, List<int> needle, int from) {
     return i;
   }
   return -1;
+
 }
