@@ -394,12 +394,25 @@ void main() {
     // gets large. That is a change to this file and to no other, and without
     // this test nothing would ask whether it needs a version.
     test('is reconsidered whenever the stored shape changes', () {
-      const expected = '9489867741f0a0a60cf1467100cd3df0eec1ba981988095ba8ca88416fd7b6a4';
+      const expected = 'bf42856f20660aba7a24ccd14293feabbd4c3bda7ef2bcfa7ade37daa5509ef1';
 
       // Only the codec, not the whole file. `parser_service.dart` also holds
       // `ParsedEventStore` and a good deal of prose; firing on a doc edit
       // there would teach the reader to paste the new hash without reading
       // it, which is the one failure mode this kind of test has.
+      //
+      // Narrowing the window was half the answer — the codec has its own
+      // doc comments inside it, so an edit to those still fired. Whole-line
+      // comments are therefore stripped before hashing, the same way
+      // `time_buckets_test.dart` strips them before sweeping for the clock.
+      // Nothing a comment says can change a stored payload, so this loses no
+      // coverage; it only stops the guard crying wolf at the reader it needs
+      // to keep honest.
+      //
+      // The sibling test above hashes whole files on purpose and is left
+      // alone: it says outright that it "cannot tell a behavioural change
+      // from a reformat, and does not try to". Different intent, different
+      // treatment.
       final text = File('lib/parser/parser_service.dart').readAsStringSync();
       final start = text.indexOf('abstract final class EventCodec');
       final end = text.indexOf('class _Totals');
@@ -409,7 +422,11 @@ void main() {
       // `_EventType` sits between them and is included deliberately: its
       // names are the `type` column's values, so renaming one makes every
       // stored row of that type unreadable.
-      final source = text.substring(start, end);
+      final source = text
+          .substring(start, end)
+          .split('\n')
+          .where((line) => !line.trimLeft().startsWith('//'))
+          .join('\n');
       expect(source, contains('questionBody'),
           reason: 'the extraction missed the codec body, so this hash would '
               'be of the wrong text');

@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/api/endpoints.dart';
 import 'package:studygo_tracker/export/pdf_export.dart';
 import 'package:studygo_tracker/metrics/metric_types.dart';
 import 'package:studygo_tracker/metrics/metrics.dart';
@@ -11,7 +10,7 @@ import 'package:studygo_tracker/metrics/reports.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
 import 'package:studygo_tracker/metrics/trend_types.dart';
 import 'package:studygo_tracker/parser/events.dart';
-import 'package:studygo_tracker/parser/parsers.dart';
+import '../support/fixture_events.dart';
 import '../support/captured.dart';
 import '../support/win_ansi.dart';
 
@@ -64,36 +63,11 @@ void main() {
   /// would stand out.
   final export = PdfReportExport(childName: 'Sem', generatedOn: generatedOn);
 
-  List<StudyGoEvent> fixtureEvents() {
-    final events = <StudyGoEvent>[];
-    for (final entry in {
-      Endpoints.userData: 'get_user_data.json',
-      Endpoints.itemsOverview: 'items_overview.json',
-      Endpoints.scheduledLessons: 'scheduled_lessons.json',
-      Endpoints.topic(1620): 'topic_detail.json',
-      Endpoints.exerciseResults(409016402): 'exercise_results.json',
-      Endpoints.exerciseQuestions(409016402): 'exercise_questions.json',
-    }.entries) {
-      final parser = Parsers.parserFor(entry.key)!;
-      final result = parser(
-        File('test/fixtures/${entry.value}').readAsStringSync(),
-        reference,
-        endpoint: entry.key,
-      );
-      expect(
-        result.failures,
-        isEmpty,
-        reason: '${entry.value} should parse cleanly: ${result.failures}',
-      );
-      events.addAll(result.events);
-    }
-    return events;
-  }
 
   group('a document is produced at all', () {
     test('a populated report renders bytes that begin %PDF', () async {
       final report = engine.dailyReport(
-        fixtureEvents(),
+        fixtureEvents(reference),
         reference,
         day: CalendarDay(2026, 8, 23),
       );
@@ -153,7 +127,7 @@ void main() {
 
     test('and stays quiet when nothing was adjusted', () async {
       final report = engine.dailyReport(
-        fixtureEvents(),
+        fixtureEvents(reference),
         reference,
         day: CalendarDay(2026, 8, 23),
       );
@@ -164,7 +138,7 @@ void main() {
 
     test('the figures the dashboard shows are all on the page', () async {
       final report = engine.dailyReport(
-        fixtureEvents(),
+        fixtureEvents(reference),
         reference,
         day: CalendarDay(2026, 8, 23),
       );
@@ -189,7 +163,7 @@ void main() {
     });
 
     test('both streak numbers appear, with the divergence explained', () async {
-      final report = engine.dailyReport(fixtureEvents(), reference);
+      final report = engine.dailyReport(fixtureEvents(reference), reference);
       final text = drawnText(await export.renderOne(report));
 
       // StudyGo's, this app's, and the reason they differ — never one merged
@@ -206,7 +180,7 @@ void main() {
     });
 
     test('the upcoming lessons are named', () async {
-      final report = engine.dailyReport(fixtureEvents(), reference);
+      final report = engine.dailyReport(fixtureEvents(reference), reference);
       final text = drawnText(await export.renderOne(report));
 
       expect(report.standing.upcoming, hasLength(2));
@@ -217,7 +191,7 @@ void main() {
 
     test('a day, a week and a month go into one document, a page each',
         () async {
-      final events = fixtureEvents();
+      final events = fixtureEvents(reference);
       final bytes = await export.render([
         engine.dailyReport(events, reference),
         engine.weeklyReport(events, reference),
@@ -244,7 +218,7 @@ void main() {
     test('produces a document that says so, not an empty one', () async {
       // 25 August is inside the fixtures' reach and holds no attempt.
       final report = engine.dailyReport(
-        fixtureEvents(),
+        fixtureEvents(reference),
         reference,
         day: CalendarDay(2026, 8, 25),
       );
@@ -270,7 +244,7 @@ void main() {
     test('a period that has not started says so rather than showing its zeros '
         'as facts', () async {
       final report = engine.dailyReport(
-        fixtureEvents(),
+        fixtureEvents(reference),
         reference,
         day: CalendarDay(2026, 9, 30),
       );
@@ -305,7 +279,7 @@ void main() {
   group('a trend with too little behind it', () {
     test('renders the words, never a percentage it does not have', () async {
       final report = engine.dailyReport(
-        fixtureEvents(),
+        fixtureEvents(reference),
         reference,
         day: CalendarDay(2026, 8, 23),
       );
@@ -484,7 +458,7 @@ void main() {
     List<StudyGoEvent> eventsAnswering(String given, String expected) {
       return [
         ExerciseAttempt(
-          exerciseId: 409016402,
+          exerciseId: capturedExerciseId,
           topicId: capturedTopicId,
           topicTitle: 'Aanzichten',
           chapterId: capturedChapterId,
@@ -503,7 +477,7 @@ void main() {
         ),
         for (var i = 0; i < 2; i++)
           QuestionOutcome(
-            exerciseId: 409016402,
+            exerciseId: capturedExerciseId,
             questionId: 446784 + i,
             questionType: 'Question::OpenQuestionMultipleAnswers',
             title: 'Bereken de afstand',
@@ -514,7 +488,7 @@ void main() {
             observedAt: reference,
           ),
         QuestionOutcome(
-          exerciseId: 409016402,
+          exerciseId: capturedExerciseId,
           questionId: 446786,
           questionType: 'Question::InYourMind',
           title: 'Teken het vooraanzicht',
@@ -597,7 +571,7 @@ void main() {
       );
 
       final report = engine.dailyReport(
-        fixtureEvents(),
+        fixtureEvents(reference),
         reference,
         day: CalendarDay(2026, 8, 23),
       );
@@ -668,6 +642,40 @@ void main() {
       expect(drawn, contains('Le cœur — vocabulaire ?'));
     });
   });
+
+  group('the funnel holds', () {
+    test('pw.Text is written in exactly one place', () {
+      // `_text()` is documented as "the only way a string reaches the page",
+      // and the whole WinAnsi story rests on it: every string that reaches
+      // the PDF goes through `_winAnsi` there, and `fromWinAnsi` in this file
+      // reads it back on that assumption.
+      //
+      // A `pw.Text` added straight into a widget builder would ship Unicode
+      // into a WinAnsi content stream, and `drawnText` would decode the
+      // mojibake without complaining — the writer and the reader agreeing on
+      // the wrong thing, which is the defect this suite just finished fixing
+      // in the other direction.
+      //
+      // So the claim is checked rather than asserted, in the idiom
+      // `time_buckets_test.dart` already uses for the no-clock rule: read the
+      // source, drop whole-line comments so the prose above cannot trip it,
+      // and count.
+      final code = File('lib/export/pdf_export.dart')
+          .readAsLinesSync()
+          .where((line) => !line.trimLeft().startsWith('//'))
+          .join('\n');
+
+      expect(code, contains('pw.Text('), reason: 'run from the package root');
+      expect(
+        'pw.Text('.allMatches(code),
+        hasLength(1),
+        reason: 'a second pw.Text bypasses _winAnsi(); route it through '
+            '_text() instead, or this file reads back mojibake and says '
+            'nothing',
+      );
+    });
+  });
+
 }
 
 // ---------------------------------------------------------------------------

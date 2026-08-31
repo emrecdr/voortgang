@@ -69,6 +69,55 @@ void main() {
     }
   });
 
+  test('every exactly-pinned package points at a spec section that '
+      'discusses it', () {
+    // The original defect, in its purest form: the Phase 1 handover said the
+    // pins were "deliberate workarounds ... See design spec §8.1 and §8.2",
+    // and §8.2 does not mention `flutter_secure_storage` anywhere. The
+    // pointer was wrong and nothing could tell, so when the reason was needed
+    // it had to be re-derived from scratch.
+    //
+    // A caret constraint is a decision to float and needs no essay. An exact
+    // pin is a decision to *stop*, and the reason it stopped is the thing
+    // that goes missing. So every exact pin must name a spec section, that
+    // section must exist, and it must actually discuss the package — which is
+    // the clause that would have caught the §8.2 pointer.
+    final pinned = {
+      for (final entry in declared.entries)
+        if (entry.value != 'sdk' && !entry.value.startsWith('^')) entry.key,
+    };
+    expect(pinned, isNotEmpty, reason: 'the two exact pins are the subject');
+
+    final spec = File(specPath).readAsStringSync();
+    for (final package in pinned) {
+      final comment = _commentAbove(File('pubspec.yaml').readAsStringSync(),
+          '  $package:');
+      final sections = RegExp(r'§(\d+\.\d+)')
+          .allMatches(comment)
+          .map((m) => m.group(1)!)
+          .toSet();
+
+      expect(sections, isNotEmpty,
+          reason: '$package is pinned exactly but its comment names no spec '
+              'section. An exact pin without a recorded reason is how the '
+              'last one was lost');
+
+      for (final number in sections) {
+        final heading = RegExp('^### ${RegExp.escape(number)} .*\$',
+            multiLine: true);
+        expect(heading.hasMatch(spec), isTrue,
+            reason: '$package points at §$number, which the spec has no '
+                'heading for');
+
+        final body = _sectionBody(spec, number);
+        expect(body, contains(package),
+            reason: '$package points at §$number, which exists but never '
+                'mentions the package — exactly the dangling pointer that '
+                'lost the reason for this pin the first time');
+      }
+    }
+  });
+
   test('every real dependency appears in one table or the other', () {
     // Flutter itself and the icon font are noise, not decisions.
     const uninteresting = {'flutter', 'cupertino_icons'};
@@ -131,3 +180,29 @@ Map<String, String> _tableVersions(String spec, {required String after}) {
 /// A constraint with its decoration removed, for comparison.
 String _version(String raw) =>
     RegExp(r'\^?\d+\.\d+\.\d+').firstMatch(raw)?.group(0) ?? raw;
+
+/// The contiguous `#` comment block directly above the line starting [key].
+///
+/// Blank lines end it, so an unrelated comment further up is not attributed
+/// to this dependency.
+String _commentAbove(String pubspec, String key) {
+  final lines = pubspec.split('\n');
+  final at = lines.indexWhere((line) => line.startsWith(key));
+  if (at < 0) return '';
+  final block = <String>[];
+  for (var i = at - 1; i >= 0; i--) {
+    if (!lines[i].trimLeft().startsWith('#')) break;
+    block.insert(0, lines[i]);
+  }
+  return block.join('\n');
+}
+
+/// The text of `### <number> ...` up to the next `###` heading or the end.
+String _sectionBody(String spec, String number) {
+  final start = RegExp('^### ${RegExp.escape(number)} .*\$', multiLine: true)
+      .firstMatch(spec);
+  if (start == null) return '';
+  final rest = spec.substring(start.end);
+  final next = RegExp(r'^### ', multiLine: true).firstMatch(rest);
+  return next == null ? rest : rest.substring(0, next.start);
+}

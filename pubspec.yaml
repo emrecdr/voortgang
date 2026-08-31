@@ -55,43 +55,19 @@ dependencies:
   # existing builds keep working, so this is a migration to schedule.
   flutter_inappwebview: 6.1.5
 
-  # `flutter_secure_storage` — 11.0.0 exists (2026-08-06) and the Phase 1
-  # plan originally specified it. It was backed out during Phase 1 as a
-  # "verified upstream incompatibility", and the specific failure was never
-  # written down; the handover points at spec §8.1 and §8.2, and neither
-  # mentions this package. So the *reason* is lost, but the pin is not
-  # arbitrary — someone hit something real.
+  # `flutter_secure_storage` — 11.0.0 exists (2026-08-06) and was backed out
+  # during Phase 1. Re-examined 2026-08-31 and deliberately not taken.
   #
-  # What is known, from re-checking on 2026-08-31:
+  # **The argument lives in design spec §8.3, not here.** It ran to forty
+  # lines in both places, and the two copies had already drifted — this one
+  # claimed a test count that the spec did not, and was wrong by the time
+  # anyone read it. That is the same defect the guards in `test/` were written
+  # to catch, so keeping a second copy of it beside them would be absurd.
   #
-  # - 11.0.0 resolves here, `flutter analyze` is clean and all 891 tests
-  #   pass. Nothing in this app's Dart surface breaks.
-  # - Its breaking changes are Android-native: minSdk raised to API 24,
-  #   compileSdk to 37, and the deprecated `RSA_ECB_PKCS1Padding` and
-  #   `AES_CBC_PKCS7Padding` ciphers removed.
-  # - **Upgrading is one-way for stored data.** Anything encrypted under the
-  #   removed ciphers is unreadable on 11.x; v10 is the migration step that
-  #   rewrites it under `RSA_ECB_OAEPwithSHA_256andMGF1Padding` and
-  #   `AES_GCM_NoPadding`. Running 10.3.1 first is therefore the correct
-  #   order, not an accident.
-  # - The Android build was verified too, and it is where the lost reason
-  #   turns up: against compileSdk 36 — Flutter 3.44's default, inherited
-  #   here — the APK builds but Flutter warns that the plugin needs SDK 37.
-  #   A warning of that shape becomes a runtime NoSuchMethodError, not a
-  #   build failure. In August SDK 36 was the newest platform installed, so
-  #   there was nothing to move to.
-  # - **The fix is one line**: `compileSdk = 37` in
-  #   android/app/build.gradle.kts. Tried it; the warning goes and the APK
-  #   builds clean. minSdk needs nothing — v11 wants API 24 and Flutter
-  #   already defaults there.
-  #
-  # Not taken, deliberately. The one thing that cannot be tested here is a
-  # keystore round-trip on a real Android device, which is the whole job of
-  # this package, and Phase 2's Android verification has never been done.
-  # Against that the gain is nil: no `AndroidOptions` are passed, so 10.3.1
-  # already uses the modern ciphers, and 11.0.0 adds biometric confirmation
-  # and keyring fixes nothing here needs. See spec §8.3 — the upgrade is a
-  # five-minute job whenever there is a reason for it.
+  # What a reader of `pub outdated` needs at this spot, and no more: the pin
+  # is exact rather than caret on purpose; upgrading is one-way for stored
+  # data, so v10 must run before v11; and the one risk that cannot be tested
+  # from here is a keystore round-trip on a real Android device.
   flutter_secure_storage: 10.3.1
   http: ^1.2.0
   drift: ^2.34.3

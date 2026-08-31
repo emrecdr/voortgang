@@ -1,13 +1,11 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:studygo_tracker/api/endpoints.dart';
 import 'package:studygo_tracker/export/csv_export.dart';
 import 'package:studygo_tracker/metrics/metrics.dart';
 import 'package:studygo_tracker/metrics/time_buckets.dart';
 import 'package:studygo_tracker/parser/events.dart';
-import 'package:studygo_tracker/parser/parsers.dart';
+import '../support/fixture_events.dart';
 import '../support/captured.dart';
 
 /// A CSV file is only correct if something else can read it back.
@@ -368,25 +366,77 @@ void main() {
       }
     });
 
-    test('the three columns no other test reads carry the right values', () {
-      // first_day, last_day and questions_unresolved were emitted by the
-      // writer and asserted by nobody. A wrong value in any of them survived
-      // every test in this file.
+    test('every period column carries the right value', () {
+      // This replaced a test that named three columns — first_day, last_day
+      // and questions_unresolved — because they were the ones nobody read.
+      // Naming the gaps by hand is the method that created them: it missed
+      // `questions_correct` and `questions_incorrect`, and swapping those two
+      // in the writer passed all 896 tests. The period export would have told
+      // a parent his son got one right and two wrong.
+      //
+      // So the enumeration is now total. Every column in `periodColumns`
+      // appears below, and a column added without a line here fails the
+      // count assertion at the end rather than slipping in unread.
+      //
+      // The attempt is dated inside the week on purpose. `_attempt()` finished
+      // on the 23rd, which is the *previous* week, so a report built from it
+      // is all zeros — which is exactly why the old test could only assert
+      // three columns, and why a zero row cannot tell `correct` from
+      // `incorrect`.
       final rows = _parseCsv(
         rfc.periodRowsText([
-          engine.weeklyReport([_attempt()], reference),
+          engine.weeklyReport(
+            [_attempt(finishedAt: DateTime.utc(2026, 8, 25, 10))],
+            reference,
+          ),
         ]),
         delimiter: ',',
       );
 
       // The week 2026-W35 runs Monday to Sunday; the reference is a Tuesday.
+      expect(_cell(rows, 'period_type'), 'week');
+      expect(_cell(rows, 'period'), '2026-W35');
       expect(_cell(rows, 'first_day'), '2026-08-24');
       expect(_cell(rows, 'last_day'), '2026-08-30');
+      expect(_cell(rows, 'horizon'), 'in_progress');
+      expect(_cell(rows, 'fully_observed'), 'false');
 
-      // The captured attempt is 2 right and 1 wrong of 3, so nothing is left
-      // over. It is the column that would carry a StudyGo total exceeding the
-      // answers it reported, which has not happened in the real store.
+      expect(_cell(rows, 'attempts'), '1');
+      expect(_cell(rows, 'seconds_spent'), '248');
+      expect(_cell(rows, 'attempts_with_capped_time'), '0');
+
+      // 2 right and 1 wrong of 3. Distinct values, so the two columns cannot
+      // be swapped without this failing — which is the point of the test.
+      expect(_cell(rows, 'questions_attempted'), '3');
+      expect(_cell(rows, 'questions_correct'), '2');
+      expect(_cell(rows, 'questions_incorrect'), '1');
+
+      // Nothing left over: the column that would carry a StudyGo total
+      // exceeding the answers it reported, which the real store has not done.
       expect(_cell(rows, 'questions_unresolved'), '0');
+
+      // 2/3 to four places, not StudyGo's truncated 66. The attempt table's
+      // `studygo_percentage` carries their number; this carries ours, and the
+      // two disagreeing is the whole reason both columns exist.
+      expect(_cell(rows, 'accuracy'), '0.6667');
+
+      expect(_cell(rows, 'topics_practised'), '1');
+      expect(_cell(rows, 'chapters_touched'), '1');
+
+      expect(_cell(rows, 'previous_period'), '2026-W34');
+      expect(_cell(rows, 'comparison'), 'record_begins_later');
+
+      // Empty rather than zero: there is no previous week to compare against,
+      // and a 0 would join a spreadsheet's AVERAGE while an empty cell does
+      // not. Same argument as `accuracy` on a day with no practice.
+      expect(_cell(rows, 'attempts_delta'), '');
+      expect(_cell(rows, 'seconds_spent_delta'), '');
+      expect(_cell(rows, 'questions_attempted_delta'), '');
+      expect(_cell(rows, 'accuracy_delta'), '');
+
+      // The line that makes the enumeration self-maintaining: 22 columns
+      // named above, and adding a 23rd fails here until it is named too.
+      expect(CsvExport.periodColumns, hasLength(22));
     });
   });
 
@@ -626,32 +676,10 @@ void main() {
     // 2026-08-23T15:59:20Z.
     final observedAt = DateTime.utc(2026, 8, 25, 12);
 
-    List<StudyGoEvent> fixtureEvents() {
-      final events = <StudyGoEvent>[];
-      for (final entry in {
-        Endpoints.userData: 'get_user_data.json',
-        Endpoints.itemsOverview: 'items_overview.json',
-        Endpoints.scheduledLessons: 'scheduled_lessons.json',
-        Endpoints.topic(1620): 'topic_detail.json',
-        Endpoints.exerciseResults(409016402): 'exercise_results.json',
-        Endpoints.exerciseQuestions(409016402): 'exercise_questions.json',
-      }.entries) {
-        final parser = Parsers.parserFor(entry.key);
-        expect(parser, isNotNull, reason: 'no parser for ${entry.key}');
-        final result = parser!(
-          File('test/fixtures/${entry.value}').readAsStringSync(),
-          observedAt,
-          endpoint: entry.key,
-        );
-        expect(result.failures, isEmpty, reason: '${result.failures}');
-        events.addAll(result.events);
-      }
-      return events;
-    }
 
     test('the captured attempt exports as one checkable row', () {
       final rows = _parseCsv(
-        rfc.attemptRowsText(fixtureEvents()),
+        rfc.attemptRowsText(fixtureEvents(observedAt)),
         delimiter: ',',
       );
 
@@ -671,7 +699,7 @@ void main() {
     });
 
     test('no answer text reaches the file, in either export', () {
-      final events = fixtureEvents();
+      final events = fixtureEvents(observedAt);
 
       // The negative assertion below is worthless unless the answers were
       // actually handed over, so prove that first.
@@ -747,7 +775,7 @@ void main() {
 
     test('a month with only the one attempt reports it once, honestly', () {
       final rows = _parseCsv(
-        rfc.periodRowsText([engine.monthlyReport(fixtureEvents(), observedAt)]),
+        rfc.periodRowsText([engine.monthlyReport(fixtureEvents(observedAt), observedAt)]),
         delimiter: ',',
       );
 
@@ -786,12 +814,12 @@ ExerciseAttempt _attempt({
   int subjectId = capturedSubjectId,
   String subjectName = capturedSubjectName,
   DateTime? finishedAt,
-  int elapsedSeconds = 248,
-  int questionsTotal = 3,
-  int correctCount = 2,
-  int incorrectCount = 1,
-  int percentage = 66,
-  String? localizedGrade = '7',
+  int elapsedSeconds = capturedElapsedSeconds,
+  int questionsTotal = capturedQuestionsTotal,
+  int correctCount = capturedCorrectCount,
+  int incorrectCount = capturedIncorrectCount,
+  int percentage = capturedPercentage,
+  String? localizedGrade = capturedLocalizedGrade,
   String? targetGrade,
   DateTime? observedAt,
 }) => ExerciseAttempt(
@@ -802,7 +830,7 @@ ExerciseAttempt _attempt({
   chapterTitle: chapterTitle,
   subjectId: subjectId,
   subjectName: subjectName,
-  finishedAt: finishedAt ?? DateTime.utc(2026, 8, 23, 15, 59, 20),
+  finishedAt: finishedAt ?? capturedFinishedAt(),
   elapsedSeconds: elapsedSeconds,
   questionsTotal: questionsTotal,
   correctCount: correctCount,
