@@ -1,7 +1,7 @@
 # StudyGo Progress Tracker — Design
 
 **Date:** 2026-08-24
-**Status:** Implemented through Phase 7. §4 was resolved on 2026-08-25; §8 was reconciled against the build on 2026-08-31. Where a plan in `../plans/` contradicts a section here, the plan is the later record — several sections below are the original design and are marked where they no longer describe what was built.
+**Status:** Implemented through Phase 7, plus the hardening and two metrics recorded in `../plans/2026-08-31-phase8-hardening-and-intent.md`. §4 was resolved on 2026-08-25; §8 was reconciled against the build on 2026-08-31, and §§5.2, 6 and 10 on the same day. Where a plan in `../plans/` contradicts a section here, the plan is the later record — several sections below are the original design and are marked where they no longer describe what was built.
 **Author:** Design session (brainstorming)
 
 ## 1. Purpose
@@ -309,6 +309,16 @@ Six layers, each with one responsibility and a narrow interface.
 | 5 | MetricsEngine | Events -> all derived metrics. Pure functions, no I/O. | Persistence, network, UI |
 | 6 | UI | Render rollups | Anything below layer 5 |
 
+**Layer 3 gained a second job on 2026-08-31 and the row above is not quite
+true any more.** `Preferences` holds what the user chose rather than what
+StudyGo said, it is updated in place, and it is the one table in that file
+with a setter. Two representations of one fact would have been the tidier
+outcome — a settings file beside the database, leaving `SnapshotStore`'s
+promise intact — and it was rejected because a second persistence mechanism
+is a second thing to open, a second failure mode on launch, and a second
+place to look. The append-only rule still holds where it means something: it
+is a rule about evidence, and a preference is a decision.
+
 ### 5.1 Core principle: store raw, derive everything
 
 The SnapshotStore is append-only and holds **unmodified** API responses.
@@ -334,8 +344,9 @@ generated columns that are *projections of* the raw JSON rather than
 copies of it.
 
 The sketch below is kept for the principle, not as a description of what was
-built. The real schema is in `lib/store/database.dart`: six tables at schema
-version 3, with `sha256` and `firstFetchedAt` rather than the `fetchedAt`
+built. The real schema is in `lib/store/database.dart`: **seven tables at
+schema version 4**, with `sha256` and `firstFetchedAt` rather than the
+`fetchedAt`
 here, and projections of `$.topic.last_practiced_at` and
 `$.exercise.finished_at` rather than a `created_at` that no response the app
 stores actually carries.
@@ -372,6 +383,32 @@ Computed by MetricsEngine as pure functions over parsed events.
 
 All bucketing uses the device's local timezone. Day boundaries are
 local midnight.
+
+**Added after Phase 7**, and recorded here because the table above read as
+the whole list:
+
+| Metric | Definition |
+|---|---|
+| Fading topics | Topics answered well and not practised since, ranked by a two-parameter decay. Disjoint from weak spots by construction: errors are the more urgent framing, so a topic is never in both |
+| Time per correct answer | Session time over answers that were right. The only metric relating effort to outcome |
+| Weekly aim | Days this week with a finished exercise, against a target somebody chose |
+
+Two of those need a caveat this section did not previously have to make.
+
+**The streak is a pair, not a number.** `StreakStatus` carries this app's
+count and StudyGo's side by side and has no field that merges them, because
+any merge rule would produce a number a parent could not get an explanation
+for. StudyGo's may legitimately exceed ours — it counts word lists and
+quizzes the exercise endpoints never show — and nothing makes ours
+legitimately exceed theirs, so the two directions are classified rather than
+averaged.
+
+**The weekly aim is the first input to layer 5 that is not an observation.**
+Everything else here is derived from what StudyGo said; a target is what
+somebody wanted, and it arrives from [Preferences] rather than from the event
+stream. The engine method is still pure — the goal is a parameter — but the
+layer is no longer a function of the snapshots alone, and that is a change to
+what §5 claims rather than an addition to it.
 
 ## 7. Platform matrix and packaging
 
@@ -589,6 +626,32 @@ possible artifact. If Phase 1 fails, phases 2-7 are void.
 - **Layers 1-2:** thin by design; verified manually in Phase 1 and by a
   small number of integration tests against recorded responses. No
   automated tests hitting StudyGo's live servers.
+
+Four kinds of test were added after Phase 7 that this list did not
+anticipate, and each exists because something it would have caught had
+already happened:
+
+- **Source-reading guards.** Dart has no reflection in a Flutter test, so
+  several properties are asserted by reading the source: that `lib/metrics/`
+  contains no clock, that `pw.Text` is written in exactly one place, that
+  every exactly-pinned package names a spec section that mentions it, that
+  `endpoint_sweep.dart` spells out no path the catalogue should own.
+- **Accessibility guidelines.** `flutter_test` ships four and this project
+  used none until 2026-08-31, when the first run found two tap targets under
+  the 48dp floor. Contrast and overflow are checked in both brightnesses.
+- **Migration tests.** Each schema step is exercised against a database built
+  from that version's DDL, captured verbatim rather than derived — a
+  migration test built from today's definitions asserts that today equals
+  today.
+- **Guards on optimisations.** The dashboard memoises its derived report; a
+  test asserts that a tick of the sync counter returns the identical widget
+  and that moving the period does not, because an unguarded optimisation is
+  one refactor from being decorative.
+
+**Nothing ran any of this automatically until 2026-08-31.** There is no git
+remote, so the CI workflow in `.github/workflows/ci.yml` has never executed;
+the gate that does run is the pre-commit hook in `tool/hooks/`, and both call
+`tool/check.sh` so they cannot drift apart.
 
 ## 11. Risks
 

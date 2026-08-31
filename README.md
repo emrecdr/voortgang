@@ -82,7 +82,7 @@ imports five metrics files and sits above them. Reading the layering off the
 directory names therefore suggests a cycle between `format` and `metrics`;
 there is none, and the file-level import graph is acyclic.
 
-The store keeps **unmodified** API responses and derives everything else. That is what lets a parser bug be fixed retroactively: bump the parser version, press *Parse now*, and the whole history is rebuilt from bodies that were never touched. It has already earned itself once — a question type the initial samples did not contain was being scored wrongly, and a replay corrected two months of history without re-fetching anything.
+The store keeps **unmodified** API responses and derives everything else. One table is the exception and is not a snapshot: the weekly aim is a decision rather than evidence, so it is the one row in that file that gets updated in place. That is what lets a parser bug be fixed retroactively: bump the parser version, press *Parse now*, and the whole history is rebuilt from bodies that were never touched. It has already earned itself once — a question type the initial samples did not contain was being scored wrongly, and a replay corrected two months of history without re-fetching anything.
 
 ## What it deliberately does not do
 
