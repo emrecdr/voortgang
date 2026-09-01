@@ -167,3 +167,39 @@ not. Every conclusion drawn from the first three attempts was wrong.
 The app bar says **"Progress"** where the launcher icon says **"Voortgang"**.
 Not a defect, and not changed here — the wording is the user's — but the two
 names sit a centimetre apart on the same screen.
+
+---
+
+## Addendum: the Dutch app, run on a device
+
+The translation and the language setting were verified end to end on an
+API 35 emulator, by tapping through them:
+
+| Step | Result |
+|---|---|
+| Fresh install, first launch | Store created, encrypted, app renders |
+| The language control | "Language / Follow the device / English / Dutch" |
+| Choosing Dutch | The whole app switches instantly, app bar included — which now reads **Voortgang**, matching the launcher, where the English bar said "Progress" a centimetre away |
+| Force-stop and relaunch | `locale=nl` — read back through the encrypted store and the new v5 column |
+
+### It found a bug that bricked the app on first launch
+
+Fresh install, and the app sat on the launch image forever. No crash, no
+log line, no database created. `_loadSession` and `_openDatabase` were fired
+as two unawaited futures from `initState`, and **both read the same
+keystore** — overlapping on `flutter_secure_storage`'s platform channel,
+where neither completed.
+
+Instrumenting it printed `before key` and then nothing.
+
+This was latent long before today. Adding the localisation delegates changed
+what else the first frame waits on, which changed the timing enough to make
+the two calls overlap — so it had been one scheduling accident away the whole
+time. The fix is to await them in order, which costs one keystore read of
+latency on launch.
+
+**No test could have caught it and none does now.** The suite fakes the
+keystore, so nothing in it meets the real channel, and every widget test
+passes either way. The only instrument that finds this is a fresh install on
+a device — the same instrument that found the recovery screen working, and
+the same one that had been "blocked" for two phases.
