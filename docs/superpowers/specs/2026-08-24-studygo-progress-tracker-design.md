@@ -677,6 +677,25 @@ English, and silently wrong in every other language — the comparison would
 never match, so every day would have taken the preposition. It reads the day
 count now.
 
+**Completed 2026-09-01.** Every parent-facing string is in the bundle; the
+debug shell stays English on purpose, being a diagnostic surface. Three things
+the conversion exposed that were not translation problems:
+
+- `relativeDayPhrase` decided whether to add a preposition by comparing its own
+  output to the literal `'today'`. Correct in English, silently wrong
+  everywhere else.
+- `lookupAppLocalizations` throws for any locale it does not know. Correct
+  inside the delegate, which only ever sees a matched locale; wrong for the one
+  caller that reads the device's raw one, where it would crash inside the
+  handler whose job is to explain a failure. `lib/l10n/strings.dart` guards it.
+- A `preferences` table created by the v3 → v4 step carries *today's*
+  definition, so the v4 → v5 column add ran twice and failed. Guarded on
+  `from >= 4`; the existing migration test caught it on the first run.
+
+A language setting was added with it (schema v5), because the app can now be in
+a language its owner does not read — following the device is the right default
+and the wrong place to be stuck.
+
 ## 9. Implementation phases
 
 Sequenced by risk, highest first. The riskiest assumption is proven

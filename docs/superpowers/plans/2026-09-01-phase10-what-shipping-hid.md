@@ -121,7 +121,7 @@ its readers to ignore it.
 | ~~Android device verification~~ | **Closed** on an API 35 emulator. See below |
 | Two consecutive syncs, the second cheap | Never done |
 | macOS debug-shell walkthrough | Never done against real synced data |
-| Dutch interface | Still English, mechanism still unchosen: no `intl`, no `flutter_localizations`, no ARB file |
+| ~~Dutch interface~~ | **Closed.** gen-l10n with ARB, English as template and fallback, Dutch complete across all nine parent-facing files. `copy.dart` takes the bundle as a parameter rather than reading a `BuildContext`, because it is pure and the PDF export has no widget tree. A language setting exists because the app can now be in a language its owner does not read. See spec §8.5 |
 | School grades | Unchanged. Reopens a terms-of-service question §3.2 settled for StudyGo only |
 | A guard for facts about the outside world | **Narrowed, not closed.** Every exact pin must now say when somebody last checked and what would make checking worthwhile again, and `tool/pins.sh` prints the ages. A test cannot check the world — it has no network, and one that needed a network would fail on a train — so the form is guarded and the staleness is only ever *shown*. Claims in plan docs are still unguarded |
 | ~~A store that cannot be opened~~ | **Closed.** The failure reaches the dashboard now, as a type rather than a message. Found while looking for the encrypted launch, not while looking for defects |
