@@ -50,6 +50,11 @@ app.*.map.json
 docs/req-*.md
 *.har
 
+# Build output from `gen-l10n`, not a record of anything: it lists the messages
+# missing from a translation at the moment it last ran, and `l10n_test.dart`
+# asserts the same thing in a way that fails.
+lib/l10n/untranslated.json
+
 # Golden-image diff output. Written by `flutter test` whenever a golden fails
 # and rewritten on the next failure — debug output, not a record of anything.
 test/ui_preview/failures/

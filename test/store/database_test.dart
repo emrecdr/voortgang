@@ -403,6 +403,47 @@ void main() {
       expect(await store.practiceGoal(), const PracticeGoal(4));
     });
 
+    test('starts with no language, meaning follow the device', () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      expect(await PreferencesStore(db).languageTag(), isNull);
+    });
+
+    test('round-trips a language, and clearing it means follow again',
+        () async {
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final store = PreferencesStore(db);
+
+      await store.setLanguageTag('nl');
+      expect(await store.languageTag(), 'nl');
+
+      // Null is a choice — "follow the device" — and has to be storable, not
+      // only the absence of a write.
+      await store.setLanguageTag(null);
+      expect(await store.languageTag(), isNull);
+    });
+
+    test('the language and the goal do not overwrite each other', () async {
+      // Both live in the one row, so each setter is an upsert over the same
+      // primary key. A setter that wrote a whole companion rather than one
+      // column would silently clear the other.
+      final db = AppDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      final store = PreferencesStore(db);
+
+      await store.setPracticeGoal(const PracticeGoal(4));
+      await store.setLanguageTag('nl');
+
+      expect(await store.practiceGoal(), const PracticeGoal(4),
+          reason: 'setting the language must not clear the aim');
+      expect(await store.languageTag(), 'nl');
+
+      await store.setPracticeGoal(const PracticeGoal(5));
+      expect(await store.languageTag(), 'nl',
+          reason: 'and setting the aim must not clear the language');
+    });
+
     test('setting it twice leaves one row, not two', () async {
       // The reason the primary key is a constant. A settings table that can
       // hold two rows eventually holds two, and then "which is live" has no
