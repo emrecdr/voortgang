@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'keystore_queue.dart';
 import 'session_cookies.dart';
 
 abstract class SessionStore {
@@ -89,16 +90,21 @@ class SecureSessionStore implements SessionStore {
   SecureSessionStore([FlutterSecureStorage? storage])
       : _storage = storage ?? const FlutterSecureStorage();
 
+  /// Every call here goes through [KeystoreQueue]. See its doc: two
+  /// overlapping keystore operations deadlock on Android, and this store and
+  /// [DatabaseKeyStore] are the two that used to meet.
   @override
-  Future<void> save(SessionCookies cookies) => _storage.write(
+  Future<void> save(SessionCookies cookies) => KeystoreQueue.run(() =>
+      _storage.write(
         key: _key,
         value: jsonEncode(cookies.toJson()),
         mOptions: _macOptions,
-      );
+      ));
 
   @override
   Future<SessionCookies?> load() async {
-    final raw = await _storage.read(key: _key, mOptions: _macOptions);
+    final raw = await KeystoreQueue.run(
+        () => _storage.read(key: _key, mOptions: _macOptions));
     if (raw == null) return null;
     try {
       return SessionCookies.fromJson(
@@ -124,8 +130,10 @@ class SecureSessionStore implements SessionStore {
     // there was nothing to clear. Check first: a no-op clear is a success,
     // not a failure. Verified by lib/keystore_probe.dart, where a pre-clean
     // delete was the only failing call in an otherwise passing round-trip.
-    final existing = await _storage.read(key: _key, mOptions: _macOptions);
+    final existing = await KeystoreQueue.run(
+        () => _storage.read(key: _key, mOptions: _macOptions));
     if (existing == null) return;
-    await _storage.delete(key: _key, mOptions: _macOptions);
+    await KeystoreQueue.run(
+        () => _storage.delete(key: _key, mOptions: _macOptions));
   }
 }

@@ -237,32 +237,8 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
-    _start();
-  }
-
-  /// The two startup reads, in order rather than at once.
-  ///
-  /// **Both touch the same keystore, and issuing them together deadlocks the
-  /// app on Android.** `_loadSession` reads the StudyGo token and
-  /// `_openDatabase` reads (or creates) the database key; fired as two
-  /// unawaited futures from `initState`, they overlap on
-  /// `flutter_secure_storage`'s platform channel and neither completes. The
-  /// app then sits on the launch image forever, having created no database
-  /// and logged nothing — the worst shape a bug can take, because there is no
-  /// error to search for.
-  ///
-  /// Found by running a fresh install on an emulator, not by any test. The
-  /// suite fakes the keystore, so nothing in it can meet the real channel;
-  /// the widget tests pass either way. Sequencing costs one keystore read of
-  /// latency on launch and removes the whole class.
-  ///
-  /// It was latent before the localisation delegates existed. Adding them
-  /// changed what else the first frame is waiting on, which changed the
-  /// timing enough to make the two calls overlap — so this had been one
-  /// scheduling accident away the whole time.
-  Future<void> _start() async {
-    await _loadSession();
-    await _openDatabase();
+    _loadSession();
+    _openDatabase();
   }
 
   Future<void> _loadSession() async {

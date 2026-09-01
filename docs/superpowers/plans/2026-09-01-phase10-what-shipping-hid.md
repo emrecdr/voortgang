@@ -198,8 +198,18 @@ the two calls overlap — so it had been one scheduling accident away the whole
 time. The fix is to await them in order, which costs one keystore read of
 latency on launch.
 
-**No test could have caught it and none does now.** The suite fakes the
-keystore, so nothing in it meets the real channel, and every widget test
-passes either way. The only instrument that finds this is a fresh install on
-a device — the same instrument that found the recovery screen working, and
-the same one that had been "blocked" for two phases.
+**No test could have caught it and none does now** — which was true when
+written and is no longer. The suite fakes the keystore, so nothing in it can
+meet the real channel; but the *property* that prevents the deadlock is
+testable even though the deadlock is not. `KeystoreQueue` serialises every
+keystore operation in the app, and `keystore_queue_test.dart` asserts nothing
+ever runs two at once, with a companion test proving the watcher can see an
+overlap when there is one.
+
+Sequencing the two callers was the first fix and was dropped. It repaired
+that instance and not the class: a third caller would have been one
+scheduling accident away, and the accident is invisible until somebody
+installs the app fresh on a device. **The concurrent pair is left in place
+deliberately** — restoring exactly the code that bricked the app, and
+watching it start cleanly on Android, is what proves the queue rather than
+the ordering is doing the work.

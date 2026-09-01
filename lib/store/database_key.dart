@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import '../session/keystore_queue.dart';
 import '../session/session_store.dart';
 
 /// The key the snapshot store is encrypted with.
@@ -74,10 +75,10 @@ class DatabaseKeyStore {
   /// attacker-influenced, "nothing builds SQL by concatenation" is a cheaper
   /// rule to keep than an argument about which strings are safe.
   Future<String> loadOrCreate() async {
-    final existing = await _storage.read(
-      key: _storageKey,
-      mOptions: SecureSessionStore.macOptions,
-    );
+    final existing = await KeystoreQueue.run(() => _storage.read(
+          key: _storageKey,
+          mOptions: SecureSessionStore.macOptions,
+        ));
     // Length-checked, not just null-checked. A truncated or empty value would
     // otherwise be handed to `pragma hexkey` as a valid-looking short key,
     // and the store would open under a *different* key than it was written
@@ -85,11 +86,11 @@ class DatabaseKeyStore {
     if (existing != null && existing.length == _bytes * 2) return existing;
 
     final generated = _generate();
-    await _storage.write(
-      key: _storageKey,
-      value: generated,
-      mOptions: SecureSessionStore.macOptions,
-    );
+    await KeystoreQueue.run(() => _storage.write(
+          key: _storageKey,
+          value: generated,
+          mOptions: SecureSessionStore.macOptions,
+        ));
 
     // **Read it back, and refuse to return a key that did not persist.**
     //
@@ -109,10 +110,10 @@ class DatabaseKeyStore {
     // reports that the store could not be opened and leaves the database
     // *unencrypted and intact* — the migration never runs, because it is never
     // handed a key.
-    final persisted = await _storage.read(
-      key: _storageKey,
-      mOptions: SecureSessionStore.macOptions,
-    );
+    final persisted = await KeystoreQueue.run(() => _storage.read(
+          key: _storageKey,
+          mOptions: SecureSessionStore.macOptions,
+        ));
     if (persisted != generated) {
       throw StateError(
         'the database key did not survive being written to the keystore, so '
@@ -128,10 +129,10 @@ class DatabaseKeyStore {
   /// this is a first run without causing one: asking "is there a key" must
   /// not be the act that creates it.
   Future<bool> exists() async {
-    final existing = await _storage.read(
-      key: _storageKey,
-      mOptions: SecureSessionStore.macOptions,
-    );
+    final existing = await KeystoreQueue.run(() => _storage.read(
+          key: _storageKey,
+          mOptions: SecureSessionStore.macOptions,
+        ));
     return existing != null && existing.length == _bytes * 2;
   }
 
