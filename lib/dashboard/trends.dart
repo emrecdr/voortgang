@@ -262,13 +262,12 @@ class PeriodTotals extends StatelessWidget {
                   value: _minutesValue(summary.timeSpent),
                   unit: 'minutes',
                   comparison: switch (comparison) {
-                    PeriodChange<Object>(:final previous) => comparisonPhrase(
-                      // Minutes as printed, not `timeSpentDelta` — see
+                    PeriodChange<Object>(:final previous) => comparisonPhrase(l, // Minutes as printed, not `timeSpentDelta` — see
                       // [comparisonPhrase] for why the rounded figures are
                       // the ones that pick the word.
                       now: summary.timeSpent.inMinutes,
                       before: previous.timeSpent.inMinutes,
-                      beforePhrase: minutesPhrase(previous.timeSpent),
+                      beforePhrase: minutesPhrase(l, previous.timeSpent),
                     ),
                     NoBaseline<Object>() => null,
                   },
@@ -280,12 +279,12 @@ class PeriodTotals extends StatelessWidget {
                   value: '${summary.questionsAttempted}',
                   unit: 'questions',
                   comparison: switch (comparison) {
-                    PeriodChange<Object>(:final previous) => comparisonPhrase(
-                      now: summary.questionsAttempted,
+                    PeriodChange<Object>(:final previous) => comparisonPhrase(l, now: summary.questionsAttempted,
                       before: previous.questionsAttempted,
-                      beforePhrase: plural(
+                      beforePhrase: counted(
+                        l,
                         previous.questionsAttempted,
-                        'question',
+                        CountedNoun.question,
                       ),
                     ),
                     NoBaseline<Object>() => null,
@@ -302,7 +301,7 @@ class PeriodTotals extends StatelessWidget {
           if (summary.attemptsWithCappedTime > 0) ...[
             const SizedBox(height: Gap.inner),
             Text(
-              cappedTimeNote(summary.attemptsWithCappedTime)!,
+              cappedTimeNote(l, summary.attemptsWithCappedTime)!,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
@@ -314,8 +313,7 @@ class PeriodTotals extends StatelessWidget {
               PeriodChange<Object>() =>
                 'Compared with '
                     '${dayRange(l, comparison.previousFirstDay, comparison.previousLastDay, relativeTo: report.referenceDay)}.',
-              NoBaseline<Object>(:final gap) => noBaselineReason(
-                gap,
+              NoBaseline<Object>(:final gap) => noBaselineReason(l, gap,
                 dayRange(
                   l,
                   comparison.previousFirstDay,
@@ -346,8 +344,8 @@ class PeriodTotals extends StatelessWidget {
             DrillDownRow(
               onTap: onSeeDetail!,
               label: 'What he practised — '
-                  '${plural(summary.attemptCount, 'exercise')} across '
-                  '${plural(summary.topicsPractised, 'topic')}',
+                  '${counted(l, summary.attemptCount, CountedNoun.exercise)} across '
+                  '${counted(l, summary.topicsPractised, CountedNoun.topic)}',
             ),
           ],
         ],
@@ -586,7 +584,7 @@ class _TrendRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(trend.subjectName, style: theme.textTheme.titleSmall),
-                Text(trendHeadline(trend), style: theme.textTheme.bodyMedium),
+                Text(trendHeadline(l, trend), style: theme.textTheme.bodyMedium),
                 if (detail != null)
                   Text(
                     detail,

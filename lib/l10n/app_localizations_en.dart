@@ -213,4 +213,264 @@ class AppLocalizationsEn extends AppLocalizations {
   String rangeAcrossMonths(String first, String last) {
     return '$first – $last';
   }
+
+  @override
+  String countAttempts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count attempts',
+      one: '1 attempt',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countExercises(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count exercises',
+      one: '1 exercise',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count hours',
+      one: '1 hour',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minutes',
+      one: '1 minute',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countQuestions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count questions',
+      one: '1 question',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countSeconds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count seconds',
+      one: '1 second',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countSessions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sessions',
+      one: '1 session',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countTopics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count topics',
+      one: '1 topic',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get noMinutes => 'no minutes';
+
+  @override
+  String get underAMinute => 'under a minute';
+
+  @override
+  String get noTime => 'no time';
+
+  @override
+  String hoursAndMinutes(String hours, String minutes) {
+    return '$hours $minutes';
+  }
+
+  @override
+  String upFrom(String before) {
+    return 'up from $before';
+  }
+
+  @override
+  String downFrom(String before) {
+    return 'down from $before';
+  }
+
+  @override
+  String sameAs(String before) {
+    return 'the same as $before';
+  }
+
+  @override
+  String get against => 'against';
+
+  @override
+  String get noBaselineNoRecord =>
+      'Nothing has been synced yet, so there is nothing to compare with.';
+
+  @override
+  String noBaselineStillRunning(String range) {
+    return '$range has not happened yet, so there is nothing to compare with.';
+  }
+
+  @override
+  String noBaselineRecordBeginsLater(String range) {
+    return 'This app has no record reaching back to $range, so there is nothing to compare with.';
+  }
+
+  @override
+  String get cappedTimeOne =>
+      'One exercise was left open far longer than it was worked on; its time is counted at a plausible maximum.';
+
+  @override
+  String cappedTimeMany(int count) {
+    return '$count exercises were left open far longer than they were worked on; their time is counted at a plausible maximum.';
+  }
+
+  @override
+  String get cappedTimeNamesOne =>
+      ' What StudyGo reported is shown beside it below.';
+
+  @override
+  String get cappedTimeNamesMany =>
+      ' What StudyGo reported is shown beside each below.';
+
+  @override
+  String questionNumbered(int id) {
+    return 'Question $id';
+  }
+
+  @override
+  String get underASecondPerAnswer => 'under a second per answer';
+
+  @override
+  String perCorrectAnswer(String time) {
+    return '$time per correct answer';
+  }
+
+  @override
+  String get justNow => 'just now';
+
+  @override
+  String ago(String span) {
+    return '$span ago';
+  }
+
+  @override
+  String get noQuestionsAttempted => 'no questions attempted';
+
+  @override
+  String percentOfQuestions(String percent, String questions) {
+    return '$percent of $questions';
+  }
+
+  @override
+  String trendPair(String recent, String direction, String previous) {
+    return '$recent, $direction $previous';
+  }
+
+  @override
+  String get notEnoughPractice => 'Not enough practice to say.';
+
+  @override
+  String get noClearDirection => 'No clear direction at this much practice.';
+
+  @override
+  String noPracticeToCompare(String range) {
+    return 'No practice at all in $range to compare with.';
+  }
+
+  @override
+  String tooLittlePracticeToCompare(String range) {
+    return 'Too little practice in $range to compare with.';
+  }
+
+  @override
+  String noPracticeInWindow(int days, String end) {
+    return 'No practice in the $days days to $end.';
+  }
+
+  @override
+  String attemptsOverQuestions(
+    String attempts,
+    String questions,
+    int days,
+    String end,
+  ) {
+    return '$attempts over $questions in the $days days to $end.';
+  }
+
+  @override
+  String get streakNoRun => 'No run in the exercises this app can see';
+
+  @override
+  String streakRun(String days) {
+    return '$days in the exercises this app can see';
+  }
+
+  @override
+  String get divergenceUnknown =>
+      'StudyGo\'s own count has not been synced, so there is nothing to compare this with.';
+
+  @override
+  String get divergenceAgreeNoRun => 'StudyGo agrees there is no run going.';
+
+  @override
+  String get divergenceAgree => 'StudyGo\'s count agrees with this one.';
+
+  @override
+  String divergenceUnseen(String days) {
+    return 'The $days of difference is practice outside exercises — word lists, live battles — which this app cannot see.';
+  }
+
+  @override
+  String get divergenceUnexplained =>
+      'This app counts more days than StudyGo does, which practice it cannot see does not explain. StudyGo\'s count may be out of date, or their day may end at a different hour.';
+
+  @override
+  String get directionUp => 'up from';
+
+  @override
+  String get directionDown => 'down from';
 }

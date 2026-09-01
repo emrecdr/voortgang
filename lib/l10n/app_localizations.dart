@@ -409,6 +409,293 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{first} – {last}'**
   String rangeAcrossMonths(String first, String last);
+
+  /// Dutch forms differ per noun (poging/pogingen, vraag/vragen), so each noun is its own message rather than a shared helper that adds a letter.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 attempt} other{{count} attempts}}'**
+  String countAttempts(int count);
+
+  /// No description provided for @countDays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String countDays(int count);
+
+  /// No description provided for @countExercises.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 exercise} other{{count} exercises}}'**
+  String countExercises(int count);
+
+  /// Dutch does not pluralise 'uur' after a numeral: 2 uur, not 2 uren.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 hour} other{{count} hours}}'**
+  String countHours(int count);
+
+  /// No description provided for @countMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 minute} other{{count} minutes}}'**
+  String countMinutes(int count);
+
+  /// No description provided for @countQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 question} other{{count} questions}}'**
+  String countQuestions(int count);
+
+  /// No description provided for @countSeconds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 second} other{{count} seconds}}'**
+  String countSeconds(int count);
+
+  /// No description provided for @countSessions.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 session} other{{count} sessions}}'**
+  String countSessions(int count);
+
+  /// No description provided for @countTopics.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 topic} other{{count} topics}}'**
+  String countTopics(int count);
+
+  /// No description provided for @noMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'no minutes'**
+  String get noMinutes;
+
+  /// No description provided for @underAMinute.
+  ///
+  /// In en, this message translates to:
+  /// **'under a minute'**
+  String get underAMinute;
+
+  /// No description provided for @noTime.
+  ///
+  /// In en, this message translates to:
+  /// **'no time'**
+  String get noTime;
+
+  /// No description provided for @hoursAndMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours} {minutes}'**
+  String hoursAndMinutes(String hours, String minutes);
+
+  /// '18 minutes, up from 12 minutes'. Dutch has no idiomatic 'omhoog van'; 'meer dan' states the same relation and reads as a person wrote it.
+  ///
+  /// In en, this message translates to:
+  /// **'up from {before}'**
+  String upFrom(String before);
+
+  /// No description provided for @downFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'down from {before}'**
+  String downFrom(String before);
+
+  /// No description provided for @sameAs.
+  ///
+  /// In en, this message translates to:
+  /// **'the same as {before}'**
+  String sameAs(String before);
+
+  /// Used where the direction is inside the noise band: states both numbers and asserts nothing about the gap.
+  ///
+  /// In en, this message translates to:
+  /// **'against'**
+  String get against;
+
+  /// No description provided for @noBaselineNoRecord.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has been synced yet, so there is nothing to compare with.'**
+  String get noBaselineNoRecord;
+
+  /// No description provided for @noBaselineStillRunning.
+  ///
+  /// In en, this message translates to:
+  /// **'{range} has not happened yet, so there is nothing to compare with.'**
+  String noBaselineStillRunning(String range);
+
+  /// No description provided for @noBaselineRecordBeginsLater.
+  ///
+  /// In en, this message translates to:
+  /// **'This app has no record reaching back to {range}, so there is nothing to compare with.'**
+  String noBaselineRecordBeginsLater(String range);
+
+  /// No description provided for @cappedTimeOne.
+  ///
+  /// In en, this message translates to:
+  /// **'One exercise was left open far longer than it was worked on; its time is counted at a plausible maximum.'**
+  String get cappedTimeOne;
+
+  /// No description provided for @cappedTimeMany.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} exercises were left open far longer than they were worked on; their time is counted at a plausible maximum.'**
+  String cappedTimeMany(int count);
+
+  /// No description provided for @cappedTimeNamesOne.
+  ///
+  /// In en, this message translates to:
+  /// **' What StudyGo reported is shown beside it below.'**
+  String get cappedTimeNamesOne;
+
+  /// No description provided for @cappedTimeNamesMany.
+  ///
+  /// In en, this message translates to:
+  /// **' What StudyGo reported is shown beside each below.'**
+  String get cappedTimeNamesMany;
+
+  /// The fallback when a question has neither a body nor a title, so a row is never blank.
+  ///
+  /// In en, this message translates to:
+  /// **'Question {id}'**
+  String questionNumbered(int id);
+
+  /// No description provided for @underASecondPerAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'under a second per answer'**
+  String get underASecondPerAnswer;
+
+  /// 'Per correct answer' in full rather than 'each': the denominator is the whole point.
+  ///
+  /// In en, this message translates to:
+  /// **'{time} per correct answer'**
+  String perCorrectAnswer(String time);
+
+  /// No description provided for @justNow.
+  ///
+  /// In en, this message translates to:
+  /// **'just now'**
+  String get justNow;
+
+  /// No description provided for @ago.
+  ///
+  /// In en, this message translates to:
+  /// **'{span} ago'**
+  String ago(String span);
+
+  /// No description provided for @noQuestionsAttempted.
+  ///
+  /// In en, this message translates to:
+  /// **'no questions attempted'**
+  String get noQuestionsAttempted;
+
+  /// No description provided for @percentOfQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent} of {questions}'**
+  String percentOfQuestions(String percent, String questions);
+
+  /// No description provided for @trendPair.
+  ///
+  /// In en, this message translates to:
+  /// **'{recent}, {direction} {previous}'**
+  String trendPair(String recent, String direction, String previous);
+
+  /// No description provided for @notEnoughPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough practice to say.'**
+  String get notEnoughPractice;
+
+  /// No description provided for @noClearDirection.
+  ///
+  /// In en, this message translates to:
+  /// **'No clear direction at this much practice.'**
+  String get noClearDirection;
+
+  /// No description provided for @noPracticeToCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'No practice at all in {range} to compare with.'**
+  String noPracticeToCompare(String range);
+
+  /// No description provided for @tooLittlePracticeToCompare.
+  ///
+  /// In en, this message translates to:
+  /// **'Too little practice in {range} to compare with.'**
+  String tooLittlePracticeToCompare(String range);
+
+  /// No description provided for @noPracticeInWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'No practice in the {days} days to {end}.'**
+  String noPracticeInWindow(int days, String end);
+
+  /// No description provided for @attemptsOverQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'{attempts} over {questions} in the {days} days to {end}.'**
+  String attemptsOverQuestions(
+    String attempts,
+    String questions,
+    int days,
+    String end,
+  );
+
+  /// No full stop: the screen renders this as a heading and the export appends to it.
+  ///
+  /// In en, this message translates to:
+  /// **'No run in the exercises this app can see'**
+  String get streakNoRun;
+
+  /// No description provided for @streakRun.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} in the exercises this app can see'**
+  String streakRun(String days);
+
+  /// No description provided for @divergenceUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo\'s own count has not been synced, so there is nothing to compare this with.'**
+  String get divergenceUnknown;
+
+  /// No description provided for @divergenceAgreeNoRun.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo agrees there is no run going.'**
+  String get divergenceAgreeNoRun;
+
+  /// No description provided for @divergenceAgree.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo\'s count agrees with this one.'**
+  String get divergenceAgree;
+
+  /// No description provided for @divergenceUnseen.
+  ///
+  /// In en, this message translates to:
+  /// **'The {days} of difference is practice outside exercises — word lists, live battles — which this app cannot see.'**
+  String divergenceUnseen(String days);
+
+  /// No description provided for @divergenceUnexplained.
+  ///
+  /// In en, this message translates to:
+  /// **'This app counts more days than StudyGo does, which practice it cannot see does not explain. StudyGo\'s count may be out of date, or their day may end at a different hour.'**
+  String get divergenceUnexplained;
+
+  /// The bare direction word between two samples in a trend headline. Distinct from `upFrom`, which is a complete phrase ending in the previous value — reusing that one with an empty placeholder left a double space.
+  ///
+  /// In en, this message translates to:
+  /// **'up from'**
+  String get directionUp;
+
+  /// No description provided for @directionDown.
+  ///
+  /// In en, this message translates to:
+  /// **'down from'**
+  String get directionDown;
 }
 
 class _AppLocalizationsDelegate

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../format/copy.dart';
+import '../l10n/app_localizations.dart';
 import '../metrics/practice_detail.dart';
 import '../metrics/time_buckets.dart';
 import 'html_text.dart';
@@ -43,6 +44,7 @@ class QuestionsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final known = runs.where((run) => run.questionDetailKnown).toList();
     final questions = known.expand((run) => run.questions).toList();
@@ -61,7 +63,7 @@ class QuestionsScreen extends StatelessWidget {
               ),
               children: [
                 Text(
-                  '${plural(questions.length, 'question')} · $right right, '
+                  '${counted(l, questions.length, CountedNoun.question)} · $right right, '
                   '$wrong wrong'
                   '${skipped == 0 ? '' : ', $skipped skipped'}',
                   style: theme.textTheme.titleMedium,
@@ -121,6 +123,7 @@ class _ExerciseHead extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final at = buckets.clockAt(run.finishedAt);
     return Padding(
@@ -128,7 +131,7 @@ class _ExerciseHead extends StatelessWidget {
       child: Text(
         'Finished ${clockTime(at.hour, at.minute)} · '
         '${run.questionsCorrect} of '
-        '${plural(run.questionsTotal, 'question')} right',
+        '${counted(l, run.questionsTotal, CountedNoun.question)} right',
         style: theme.textTheme.titleSmall,
       ),
     );
@@ -150,9 +153,10 @@ class _QuestionRowState extends State<_QuestionRow> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final question = widget.question;
-    final label = questionLabel(question);
+    final label = questionLabel(l, question);
 
     // Shape as well as colour. Three states told apart by hue alone are three
     // states a colourblind reader cannot tell apart at all, and this is the

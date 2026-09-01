@@ -271,6 +271,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final database = widget.database;
     if (database == null) return;
 
+    // Read from the screen's own context before the dialog opens. The
+    // builder's context belongs to the dialog route, and reading it there
+    // would tie the dialog's language to the route rather than the app.
+    final l = AppLocalizations.of(context)!;
+
     final chosen = await showDialog<Object?>(
       context: context,
       builder: (context) => SimpleDialog(
@@ -285,7 +290,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
               days++)
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, PracticeGoal(days)),
-              child: Text(plural(days, 'day')),
+              child: Text(counted(l, days, CountedNoun.day)),
             ),
         ],
       ),

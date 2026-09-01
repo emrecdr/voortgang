@@ -215,5 +215,279 @@
         "type": "String"
       }
     }
-  }
+  },
+  "countAttempts": "{count, plural, =1{1 attempt} other{{count} attempts}}",
+  "@countAttempts": {
+    "description": "Dutch forms differ per noun (poging/pogingen, vraag/vragen), so each noun is its own message rather than a shared helper that adds a letter.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countDays": "{count, plural, =1{1 day} other{{count} days}}",
+  "@countDays": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countExercises": "{count, plural, =1{1 exercise} other{{count} exercises}}",
+  "@countExercises": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countHours": "{count, plural, =1{1 hour} other{{count} hours}}",
+  "@countHours": {
+    "description": "Dutch does not pluralise 'uur' after a numeral: 2 uur, not 2 uren.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countMinutes": "{count, plural, =1{1 minute} other{{count} minutes}}",
+  "@countMinutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countQuestions": "{count, plural, =1{1 question} other{{count} questions}}",
+  "@countQuestions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countSeconds": "{count, plural, =1{1 second} other{{count} seconds}}",
+  "@countSeconds": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countSessions": "{count, plural, =1{1 session} other{{count} sessions}}",
+  "@countSessions": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "countTopics": "{count, plural, =1{1 topic} other{{count} topics}}",
+  "@countTopics": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noMinutes": "no minutes",
+  "underAMinute": "under a minute",
+  "noTime": "no time",
+  "hoursAndMinutes": "{hours} {minutes}",
+  "@hoursAndMinutes": {
+    "placeholders": {
+      "hours": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "String"
+      }
+    }
+  },
+  "upFrom": "up from {before}",
+  "@upFrom": {
+    "description": "'18 minutes, up from 12 minutes'. Dutch has no idiomatic 'omhoog van'; 'meer dan' states the same relation and reads as a person wrote it.",
+    "placeholders": {
+      "before": {
+        "type": "String"
+      }
+    }
+  },
+  "downFrom": "down from {before}",
+  "@downFrom": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      }
+    }
+  },
+  "sameAs": "the same as {before}",
+  "@sameAs": {
+    "placeholders": {
+      "before": {
+        "type": "String"
+      }
+    }
+  },
+  "against": "against",
+  "@against": {
+    "description": "Used where the direction is inside the noise band: states both numbers and asserts nothing about the gap."
+  },
+  "noBaselineNoRecord": "Nothing has been synced yet, so there is nothing to compare with.",
+  "noBaselineStillRunning": "{range} has not happened yet, so there is nothing to compare with.",
+  "@noBaselineStillRunning": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "noBaselineRecordBeginsLater": "This app has no record reaching back to {range}, so there is nothing to compare with.",
+  "@noBaselineRecordBeginsLater": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "cappedTimeOne": "One exercise was left open far longer than it was worked on; its time is counted at a plausible maximum.",
+  "cappedTimeMany": "{count} exercises were left open far longer than they were worked on; their time is counted at a plausible maximum.",
+  "@cappedTimeMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "cappedTimeNamesOne": " What StudyGo reported is shown beside it below.",
+  "cappedTimeNamesMany": " What StudyGo reported is shown beside each below.",
+  "questionNumbered": "Question {id}",
+  "@questionNumbered": {
+    "description": "The fallback when a question has neither a body nor a title, so a row is never blank.",
+    "placeholders": {
+      "id": {
+        "type": "int"
+      }
+    }
+  },
+  "underASecondPerAnswer": "under a second per answer",
+  "perCorrectAnswer": "{time} per correct answer",
+  "@perCorrectAnswer": {
+    "description": "'Per correct answer' in full rather than 'each': the denominator is the whole point.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "justNow": "just now",
+  "ago": "{span} ago",
+  "@ago": {
+    "placeholders": {
+      "span": {
+        "type": "String"
+      }
+    }
+  },
+  "noQuestionsAttempted": "no questions attempted",
+  "percentOfQuestions": "{percent} of {questions}",
+  "@percentOfQuestions": {
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "questions": {
+        "type": "String"
+      }
+    }
+  },
+  "trendPair": "{recent}, {direction} {previous}",
+  "@trendPair": {
+    "placeholders": {
+      "recent": {
+        "type": "String"
+      },
+      "direction": {
+        "type": "String"
+      },
+      "previous": {
+        "type": "String"
+      }
+    }
+  },
+  "notEnoughPractice": "Not enough practice to say.",
+  "noClearDirection": "No clear direction at this much practice.",
+  "noPracticeToCompare": "No practice at all in {range} to compare with.",
+  "@noPracticeToCompare": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "tooLittlePracticeToCompare": "Too little practice in {range} to compare with.",
+  "@tooLittlePracticeToCompare": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "noPracticeInWindow": "No practice in the {days} days to {end}.",
+  "@noPracticeInWindow": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "attemptsOverQuestions": "{attempts} over {questions} in the {days} days to {end}.",
+  "@attemptsOverQuestions": {
+    "placeholders": {
+      "attempts": {
+        "type": "String"
+      },
+      "questions": {
+        "type": "String"
+      },
+      "days": {
+        "type": "int"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "streakNoRun": "No run in the exercises this app can see",
+  "@streakNoRun": {
+    "description": "No full stop: the screen renders this as a heading and the export appends to it."
+  },
+  "streakRun": "{days} in the exercises this app can see",
+  "@streakRun": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "divergenceUnknown": "StudyGo's own count has not been synced, so there is nothing to compare this with.",
+  "divergenceAgreeNoRun": "StudyGo agrees there is no run going.",
+  "divergenceAgree": "StudyGo's count agrees with this one.",
+  "divergenceUnseen": "The {days} of difference is practice outside exercises — word lists, live battles — which this app cannot see.",
+  "@divergenceUnseen": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "divergenceUnexplained": "This app counts more days than StudyGo does, which practice it cannot see does not explain. StudyGo's count may be out of date, or their day may end at a different hour.",
+  "directionUp": "up from",
+  "@directionUp": {
+    "description": "The bare direction word between two samples in a trend headline. Distinct from `upFrom`, which is a complete phrase ending in the previous value — reusing that one with an empty placeholder left a double space."
+  },
+  "directionDown": "down from"
 }

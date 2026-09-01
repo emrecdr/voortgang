@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../format/copy.dart';
+import '../l10n/app_localizations.dart';
 import '../metrics/practice_detail.dart';
 import '../metrics/time_buckets.dart';
 import 'questions_screen.dart';
@@ -99,6 +100,7 @@ class _Overview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     // One pass. This is built inside a `ListView.itemBuilder`, so five folds
     // here were five walks per rebuild — and `TopicSession`'s own doc defends
@@ -120,21 +122,21 @@ class _Overview extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${describeDuration(time)} · $correct of '
-          '${plural(attempted, 'question')} right',
+          '${describeDuration(l, time)} · $correct of '
+          '${counted(l, attempted, CountedNoun.question)} right',
           style: theme.textTheme.titleMedium,
         ),
         const SizedBox(height: Gap.tight),
         Text(
-          '${plural(exercises, 'exercise')} across '
-          '${plural(sessions.length, 'topic')}',
+          '${counted(l, exercises, CountedNoun.exercise)} across '
+          '${counted(l, sessions.length, CountedNoun.topic)}',
           style: theme.textTheme.bodyMedium
               ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
         // What the time bought, for the period as a whole. Under the counts
         // rather than folded into them: it is a different kind of statement,
         // and the sentence above is already three facts long.
-        if (pacePhrase(time, correct) case final pace?) ...[
+        if (pacePhrase(l, time, correct) case final pace?) ...[
           const SizedBox(height: Gap.tight),
           Text(
             pace,
@@ -144,7 +146,7 @@ class _Overview extends StatelessWidget {
         ],
         if (capped > 0) ...[
           const SizedBox(height: Gap.inner),
-          _CappedNote(cappedTimeNote(capped, namesThem: true)!),
+          _CappedNote(cappedTimeNote(l, capped, namesThem: true)!),
         ],
       ],
     );
@@ -165,6 +167,7 @@ class _TopicTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final accuracy = session.accuracy;
 
@@ -204,13 +207,13 @@ class _TopicTile extends StatelessWidget {
                 // count beside it already says; printing "0%" there would be
                 // a claim about the child rather than about the data.
                 '${session.questionsCorrect} of '
-                '${plural(session.questionsAttempted, 'question')} right'
+                '${counted(l, session.questionsAttempted, CountedNoun.question)} right'
                 '${accuracy == null ? '' : ' (${percent(accuracy)})'} · '
-                '${describeDuration(session.timeSpent)} · '
-                '${plural(session.exerciseCount, 'exercise')}',
+                '${describeDuration(l, session.timeSpent)} · '
+                '${counted(l, session.exerciseCount, CountedNoun.exercise)}',
                 style: theme.textTheme.bodyMedium,
               ),
-              if (pacePhrase(session.timeSpent, session.questionsCorrect)
+              if (pacePhrase(l, session.timeSpent, session.questionsCorrect)
                   case final pace?) ...[
                 const SizedBox(height: Gap.tight),
                 Text(
@@ -241,7 +244,7 @@ class _TopicTile extends StatelessWidget {
                 buckets,
               ),
               label: 'All '
-                  '${plural(session.allQuestions.length, 'question')} '
+                  '${counted(l, session.allQuestions.length, CountedNoun.question)} '
                   'on this topic',
             ),
         ],
@@ -268,6 +271,7 @@ class _RunRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l = AppLocalizations.of(context)!;
     final muted =
         theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final at = buckets.clockAt(run.finishedAt);
@@ -352,7 +356,7 @@ class _RunRow extends StatelessWidget {
                   '${run.questionsUnanswered == 0 ? '' : ', '
                       '${run.questionsUnanswered} unanswered'}'
                   '${accuracy == null ? '' : ' · ${percent(accuracy)}'}'
-                  ' · ${describeDuration(run.timeSpent)}',
+                  ' · ${describeDuration(l, run.timeSpent)}',
                   style: theme.textTheme.bodyMedium?.copyWith(
                     color: run.questionDetailKnown
                         ? theme.colorScheme.primary
@@ -369,8 +373,8 @@ class _RunRow extends StatelessWidget {
                   ),
                 if (run.timeWasCapped)
                   Text(
-                    'Left open for ${describeDuration(run.measuredTime)}, '
-                    'counted as ${describeDuration(run.timeSpent)}',
+                    'Left open for ${describeDuration(l, run.measuredTime)}, '
+                    'counted as ${describeDuration(l, run.timeSpent)}',
                     style: muted,
                   ),
                 // The questions themselves are one tap away and are shown

@@ -232,16 +232,16 @@ class WeakSpotTile extends StatelessWidget {
   String get evidence {
     final seen = spot.questionsSeen;
     if (spot.questionsWrong > 0 && spot.questionsSkipped > 0) {
-      return '${spot.questionsWrong} of ${plural(seen, 'question')} wrong, '
+      return '${spot.questionsWrong} of ${counted(strings, seen, CountedNoun.question)} wrong, '
           '${spot.questionsSkipped} skipped';
     }
     if (spot.questionsWrong > 0) {
-      return '${spot.questionsWrong} of ${plural(seen, 'question')} wrong';
+      return '${spot.questionsWrong} of ${counted(strings, seen, CountedNoun.question)} wrong';
     }
     if (spot.questionsSkipped > 0) {
-      return '${spot.questionsSkipped} of ${plural(seen, 'question')} skipped';
+      return '${spot.questionsSkipped} of ${counted(strings, seen, CountedNoun.question)} skipped';
     }
-    return '${plural(seen, 'question')} on record, none wrong or skipped';
+    return '${counted(strings, seen, CountedNoun.question)} on record, none wrong or skipped';
   }
 
   /// When the misses were, and whether he has been back since.
@@ -379,7 +379,7 @@ class FadedTopicTile extends StatelessWidget {
   /// their own memory of the term. Printing only the elapsed count would make
   /// the row unverifiable against anything else on the screen.
   String get _when =>
-      '${plural(topic.daysSince, 'day')} ago · '
+      '${counted(strings, topic.daysSince, CountedNoun.day)} ago · '
       '${dayLabel(strings, topic.lastPractisedOn, relativeTo: referenceDay)}';
 
   /// What he had, and over how many sittings.
@@ -391,8 +391,8 @@ class FadedTopicTile extends StatelessWidget {
   /// trusting the order.
   String get _evidence =>
       '${topic.questionsCorrect} of '
-      '${plural(topic.questionsAttempted, 'question')} right · '
-      '${plural(topic.sessionDays, 'session')}';
+      '${counted(strings, topic.questionsAttempted, CountedNoun.question)} right · '
+      '${counted(strings, topic.sessionDays, CountedNoun.session)}';
 
   @override
   Widget build(BuildContext context) {

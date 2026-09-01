@@ -312,10 +312,10 @@ class _TodayStatus extends StatelessWidget {
           // little enough to be worth saying so. "Short" states the same fact
           // without the sneer that "barely" would carry.
           headline = 'A short session $when';
-          detail = _effortLine(summary);
+          detail = _effortLine(l, summary);
         case PracticeDay.real:
           headline = 'Practised $when';
-          detail = _effortLine(summary);
+          detail = _effortLine(l, summary);
       }
     }
 
@@ -337,9 +337,9 @@ class _TodayStatus extends StatelessWidget {
   }
 
   /// "18 minutes · 24 questions" — the two numbers the user asked for first.
-  String _effortLine(DailySummary summary) =>
-      '${describeDuration(summary.timeSpent)} · '
-      '${plural(summary.questionsAttempted, 'question')}';
+  String _effortLine(AppLocalizations l, DailySummary summary) =>
+      '${describeDuration(l, summary.timeSpent)} · '
+      '${counted(l, summary.questionsAttempted, CountedNoun.question)}';
 
   /// What to say on a day with nothing in it.
   ///
@@ -366,6 +366,7 @@ class _Streaks extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final reported = streak.reported;
@@ -389,7 +390,7 @@ class _Streaks extends StatelessWidget {
           )
         else ...[
           Text(
-            reported.days == 0 ? 'No streak' : plural(reported.days, 'day'),
+            reported.days == 0 ? 'No streak' : counted(l, reported.days, CountedNoun.day),
             style: theme.textTheme.headlineMedium,
           ),
           const SizedBox(height: 2),
@@ -397,7 +398,7 @@ class _Streaks extends StatelessWidget {
           // written: 13 heard last Tuesday is not 13 today.
           Text(
             "StudyGo's count, as of "
-            '${describeAge(reference.difference(reported.observedAt))}.',
+            '${describeAge(l, reference.difference(reported.observedAt))}.',
             style: theme.textTheme.bodySmall?.copyWith(color: muted),
           ),
           if (!reported.isActive)
@@ -409,12 +410,12 @@ class _Streaks extends StatelessWidget {
         ],
         const SizedBox(height: 10),
         Text(
-          streakRunLine(ours),
+          streakRunLine(l, ours),
           style: theme.textTheme.titleMedium,
         ),
         const SizedBox(height: 6),
         Text(
-          divergenceSentence(streak),
+          divergenceSentence(l, streak),
           style: theme.textTheme.bodyMedium?.copyWith(color: muted),
         ),
       ],
@@ -657,6 +658,7 @@ class _LastSynced extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final age = freshness.age;
@@ -665,7 +667,7 @@ class _LastSynced extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          age == null ? 'Never synced.' : 'Synced ${describeAge(age)}.',
+          age == null ? 'Never synced.' : 'Synced ${describeAge(l, age)}.',
           style: theme.textTheme.bodyMedium?.copyWith(color: muted),
         ),
         if (freshness.isStale) ...[

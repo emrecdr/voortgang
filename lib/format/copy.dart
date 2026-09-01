@@ -259,12 +259,38 @@ String dayRange(
   );
 }
 
-/// "1 question" / "12 questions".
+/// The nouns this app ever counts.
 ///
-/// English only. The app has no locale yet and inventing one here would be a
-/// decision made in the wrong file.
-String plural(int count, String noun) =>
-    count == 1 ? '1 $noun' : '$count ${noun}s';
+/// An enum rather than the string the old `counted(l, count, CountedNoun.day)` took, for two
+/// reasons. A typo in that string produced "dayss" and nothing could catch it;
+/// and the English rule it applied — append an s — is an English rule.
+/// Dutch pluralises per noun (dag/dagen, vraag/vragen) and does not pluralise
+/// `uur` after a numeral at all, so each noun is now its own message.
+enum CountedNoun {
+  attempt,
+  day,
+  exercise,
+  hour,
+  minute,
+  question,
+  second,
+  session,
+  topic,
+}
+
+/// "1 question" / "12 questions", in [l]'s language.
+String counted(AppLocalizations l, int count, CountedNoun noun) =>
+    switch (noun) {
+      CountedNoun.attempt => l.countAttempts(count),
+      CountedNoun.day => l.countDays(count),
+      CountedNoun.exercise => l.countExercises(count),
+      CountedNoun.hour => l.countHours(count),
+      CountedNoun.minute => l.countMinutes(count),
+      CountedNoun.question => l.countQuestions(count),
+      CountedNoun.second => l.countSeconds(count),
+      CountedNoun.session => l.countSessions(count),
+      CountedNoun.topic => l.countTopics(count),
+    };
 
 /// A fraction as whole percent.
 ///
@@ -278,10 +304,10 @@ String percent(double fraction) => '${(fraction * 100).round()}%';
 /// `timeSpent` exact to the second precisely so this layer can decide, and a
 /// forty-second session arriving as a zero would answer the app's first
 /// question wrongly.
-String minutesPhrase(Duration spent) {
-  if (spent == Duration.zero) return 'no minutes';
-  if (spent.inMinutes == 0) return 'under a minute';
-  return plural(spent.inMinutes, 'minute');
+String minutesPhrase(AppLocalizations l, Duration spent) {
+  if (spent == Duration.zero) return l.noMinutes;
+  if (spent.inMinutes == 0) return l.underAMinute;
+  return counted(l, spent.inMinutes, CountedNoun.minute);
 }
 
 /// "up from no minutes", "down from 12 questions", "the same as 4 questions".
@@ -292,14 +318,15 @@ String minutesPhrase(Duration spent) {
 /// ten is a positive delta and renders as "18, up from 18", reading as a bug
 /// in the app rather than as rounding. The word and the numbers beside it
 /// have to agree on screen.
-String comparisonPhrase({
+String comparisonPhrase(
+  AppLocalizations l, {
   required int now,
   required int before,
   required String beforePhrase,
 }) {
-  if (now > before) return 'up from $beforePhrase';
-  if (now < before) return 'down from $beforePhrase';
-  return 'the same as $beforePhrase';
+  if (now > before) return l.upFrom(beforePhrase);
+  if (now < before) return l.downFrom(beforePhrase);
+  return l.sameAs(beforePhrase);
 }
 
 /// Why there is no comparison, in the parent's terms rather than the type's.
@@ -310,16 +337,17 @@ String comparisonPhrase({
 /// [previousRange] names the period instead of leaving it at "no comparison
 /// available". `PeriodComparison` carries the previous period's days on the
 /// base class rather than only on `PeriodChange` for exactly this sentence.
-String noBaselineReason(BaselineGap gap, String previousRange) => switch (gap) {
-  BaselineGap.noRecord =>
-    'Nothing has been synced yet, so there is nothing to compare with.',
-  BaselineGap.stillRunning =>
-    '$previousRange has not happened yet, so there is nothing to compare '
-        'with.',
-  BaselineGap.recordBeginsLater =>
-    'This app has no record reaching back to $previousRange, so there is '
-        'nothing to compare with.',
-};
+String noBaselineReason(
+  AppLocalizations l,
+  BaselineGap gap,
+  String previousRange,
+) =>
+    switch (gap) {
+      BaselineGap.noRecord => l.noBaselineNoRecord,
+      BaselineGap.stillRunning => l.noBaselineStillRunning(previousRange),
+      BaselineGap.recordBeginsLater =>
+        l.noBaselineRecordBeginsLater(previousRange),
+    };
 
 /// A time of day, zero-padded: "09:14".
 ///
@@ -347,15 +375,16 @@ String clockTime(int hour, int minute) =>
 ///
 /// Returns null when nothing was capped, so a caller renders no widget at all
 /// rather than an empty line.
-String? cappedTimeNote(int count, {bool namesThem = false}) => switch (count) {
-  <= 0 => null,
-  1 => 'One exercise was left open far longer than it was worked on; its '
-      'time is counted at a plausible maximum.'
-      '${namesThem ? ' What StudyGo reported is shown beside it below.' : ''}',
-  _ => '$count exercises were left open far longer than they were worked on; '
-      'their time is counted at a plausible maximum.'
-      '${namesThem ? ' What StudyGo reported is shown beside each below.' : ''}',
-};
+String? cappedTimeNote(
+  AppLocalizations l,
+  int count, {
+  bool namesThem = false,
+}) =>
+    switch (count) {
+      <= 0 => null,
+      1 => l.cappedTimeOne + (namesThem ? l.cappedTimeNamesOne : ''),
+      _ => l.cappedTimeMany(count) + (namesThem ? l.cappedTimeNamesMany : ''),
+    };
 
 /// What to call a question in a list.
 ///
@@ -372,7 +401,8 @@ String? cappedTimeNote(int count, {bool namesThem = false}) => switch (count) {
 ///
 /// [limit] keeps a list scannable. The whole question is one tap away and is
 /// shown in full there; this is the line you run your eye down.
-String questionLabel(QuestionResult question, {int limit = 80}) {
+String questionLabel(AppLocalizations l, QuestionResult question,
+    {int limit = 80}) {
   String? firstLine(String? html) {
     if (html == null) return null;
     final line = plainText(html).split('\n').first.trim();
@@ -380,7 +410,7 @@ String questionLabel(QuestionResult question, {int limit = 80}) {
   }
 
   final label = firstLine(question.body) ?? firstLine(question.title);
-  if (label == null) return 'Question ${question.questionId}';
+  if (label == null) return l.questionNumbered(question.questionId);
   if (label.length <= limit) return label;
 
   // Cut at a word, so the tail is not half a word and an ellipsis — unless
@@ -413,14 +443,17 @@ String elapsedPhrase(Duration elapsed) => elapsed.inMinutes < 1
 ///
 /// Never rounds a real session down to "no time": `metric_types.dart` keeps
 /// `PeriodSummary.timeSpent` exact to the second for exactly this reason.
-String describeDuration(Duration span) {
-  if (span <= Duration.zero) return 'no time';
-  if (span < const Duration(minutes: 1)) return 'under a minute';
+String describeDuration(AppLocalizations l, Duration span) {
+  if (span <= Duration.zero) return l.noTime;
+  if (span < const Duration(minutes: 1)) return l.underAMinute;
   final hours = span.inHours;
   final minutes = span.inMinutes % 60;
-  if (hours == 0) return plural(minutes, 'minute');
-  if (minutes == 0) return plural(hours, 'hour');
-  return '${plural(hours, 'hour')} ${plural(minutes, 'minute')}';
+  if (hours == 0) return counted(l, minutes, CountedNoun.minute);
+  if (minutes == 0) return counted(l, hours, CountedNoun.hour);
+  return l.hoursAndMinutes(
+    counted(l, hours, CountedNoun.hour),
+    counted(l, minutes, CountedNoun.minute),
+  );
 }
 
 /// The goal line's number: what was done, against what was aimed at.
@@ -462,14 +495,14 @@ String goalDetail(AppLocalizations l, GoalProgress progress) {
 /// because the denominator is the whole point — see
 /// `TopicSession.timePerCorrectAnswer` — and a reader who thinks it is per
 /// question has been told the opposite of what the number means.
-String? pacePhrase(Duration spent, int correct) {
+String? pacePhrase(AppLocalizations l, Duration spent, int correct) {
   if (correct <= 0 || spent <= Duration.zero) return null;
   final each = Duration(milliseconds: spent.inMilliseconds ~/ correct);
-  if (each < const Duration(seconds: 1)) return 'under a second per answer';
+  if (each < const Duration(seconds: 1)) return l.underASecondPerAnswer;
   if (each < const Duration(minutes: 1)) {
-    return '${plural(each.inSeconds, 'second')} per correct answer';
+    return l.perCorrectAnswer(counted(l, each.inSeconds, CountedNoun.second));
   }
-  return '${describeDuration(each)} per correct answer';
+  return l.perCorrectAnswer(describeDuration(l, each));
 }
 
 /// How long ago something was, in words.
@@ -479,47 +512,53 @@ String? pacePhrase(Duration spent, int correct) {
 /// while staying under it in `SyncFreshness.isStale`. A negative age — a clock
 /// that moved backwards, or an observation stamped in the future — reads as
 /// "just now", which is the honest reading of "no time has passed".
-String describeAge(Duration age) {
-  if (age < const Duration(minutes: 1)) return 'just now';
+String describeAge(AppLocalizations l, Duration age) {
+  if (age < const Duration(minutes: 1)) return l.justNow;
   if (age < const Duration(hours: 1)) {
-    return '${plural(age.inMinutes, 'minute')} ago';
+    return l.ago(counted(l, age.inMinutes, CountedNoun.minute));
   }
   if (age < const Duration(days: 1)) {
-    return '${plural(age.inHours, 'hour')} ago';
+    return l.ago(counted(l, age.inHours, CountedNoun.hour));
   }
-  return '${plural(age.inDays, 'day')} ago';
+  return l.ago(counted(l, age.inDays, CountedNoun.day));
 }
 
 /// "67% of 24 questions", or that no questions were attempted.
-String sampleSentence(TrendSample sample) {
+String sampleSentence(AppLocalizations l, TrendSample sample) {
   final accuracy = sample.accuracy;
-  if (accuracy == null) return 'no questions attempted';
-  return '${percent(accuracy)} of '
-      '${plural(sample.questionsAttempted, 'question')}';
+  if (accuracy == null) return l.noQuestionsAttempted;
+  return l.percentOfQuestions(percent(accuracy),
+      counted(l, sample.questionsAttempted, CountedNoun.question));
 }
 
 /// The one line a subject's trend gets.
-String trendHeadline(SubjectTrend trend) => switch (trend) {
-  TrendComparison() =>
-    '${sampleSentence(trend.recent)}, '
-        '${switch (trend.direction) {
-          TrendDirection.improving => 'up from',
-          TrendDirection.declining => 'down from',
+String trendHeadline(AppLocalizations l, SubjectTrend trend) => switch (trend) {
+  TrendComparison() => l.trendPair(
+      sampleSentence(l, trend.recent),
+      switch (trend.direction) {
+          // The bare direction word; `trendPair` supplies the two samples
+          // around it, so a language that orders them differently can. Not
+          // `upFrom('')`, which is a complete phrase ending in the previous
+          // value and left a double space when emptied.
+          TrendDirection.improving => l.directionUp,
+          TrendDirection.declining => l.directionDown,
           // Not "the same as". `TrendComparison.direction` answers steady when
           // the move is inside the noise band its own sample sizes imply,
           // which is a statement about how much evidence there is and not a
           // claim that nothing moved. "Against" states both numbers and
           // asserts nothing about the gap between them; [trendDetail] explains
           // why no direction is given.
-          TrendDirection.steady => 'against',
-        }} '
-        '${sampleSentence(trend.previous)}',
-  TrendBaseline() =>
-    '${percent(trend.accuracy)} of '
-        '${plural(trend.recent.questionsAttempted, 'question')}',
+          TrendDirection.steady => l.against,
+        },
+      sampleSentence(l, trend.previous),
+    ),
+  TrendBaseline() => l.percentOfQuestions(
+      percent(trend.accuracy),
+      counted(l, trend.recent.questionsAttempted, CountedNoun.question),
+    ),
   // The words the plan asks for, verbatim. There is no accuracy on this type
   // to print instead, by design.
-  TrendNotEnoughData() => 'Not enough practice to say.',
+  TrendNotEnoughData() => l.notEnoughPractice,
 };
 
 /// The second line, when the headline needs one, or null when it does not.
@@ -555,22 +594,22 @@ String? trendDetail(
   );
 
   return switch (trend) {
-    TrendComparison(direction: TrendDirection.steady) =>
-      'No clear direction at this much practice.',
+    TrendComparison(direction: TrendDirection.steady) => l.noClearDirection,
     TrendComparison() => null,
-    TrendBaseline() =>
-      trend.noPreviousPractice
-          ? 'No practice at all in ${previousStretch()} to compare with.'
-          : 'Too little practice in ${previousStretch()} to compare with.',
+    TrendBaseline() => trend.noPreviousPractice
+        ? l.noPracticeToCompare(previousStretch())
+        : l.tooLittlePracticeToCompare(previousStretch()),
     // Counts only — never a percentage, and never the minimums the engine was
     // called with, which the trend does not carry and this layer must not
     // guess.
-    TrendNotEnoughData() =>
-      trend.noRecentPractice
-          ? 'No practice in the ${trend.windowDays} days to ${recentEnd()}.'
-          : '${plural(trend.recent.attemptCount, 'attempt')} over '
-                '${plural(trend.recent.questionsAttempted, 'question')} '
-                'in the ${trend.windowDays} days to ${recentEnd()}.',
+    TrendNotEnoughData() => trend.noRecentPractice
+        ? l.noPracticeInWindow(trend.windowDays, recentEnd())
+        : l.attemptsOverQuestions(
+            counted(l, trend.recent.attemptCount, CountedNoun.attempt),
+            counted(l, trend.recent.questionsAttempted, CountedNoun.question),
+            trend.windowDays,
+            recentEnd(),
+          ),
   };
 }
 
@@ -584,9 +623,9 @@ String? trendDetail(
 /// "This app" for the reason [divergenceSentence] gives, and because that
 /// sentence sits directly beneath this line on the header. Two voices in
 /// adjacent lines is worse than either one of them.
-String streakRunLine(int days) => days == 0
-    ? 'No run in the exercises this app can see'
-    : '${plural(days, 'day')} in the exercises this app can see';
+String streakRunLine(AppLocalizations l, int days) => days == 0
+    ? l.streakNoRun
+    : l.streakRun(counted(l, days, CountedNoun.day));
 
 /// One sentence explaining the gap between the two streak numbers.
 ///
@@ -602,21 +641,14 @@ String streakRunLine(int days) => days == 0
 /// export said "this app" — two answers to "who is counting?" for one number.
 /// There is no "we" in a single-user app on one device, and the export's
 /// phrasing is the one that survives being read by a teacher.
-String divergenceSentence(StreakStatus streak) => switch (streak.divergence) {
-  StreakDivergence.unknown =>
-    "StudyGo's own count has not been synced, so there is nothing to compare "
-        'this with.',
-  StreakDivergence.agree =>
-    streak.computed.days == 0
-        ? 'StudyGo agrees there is no run going.'
-        : "StudyGo's count agrees with this one.",
+String divergenceSentence(AppLocalizations l, StreakStatus streak) =>
+    switch (streak.divergence) {
+  StreakDivergence.unknown => l.divergenceUnknown,
+  StreakDivergence.agree => streak.computed.days == 0
+      ? l.divergenceAgreeNoRun
+      : l.divergenceAgree,
   // difference is non-null and positive in this case by construction.
   StreakDivergence.unseenActivity =>
-    'The ${plural(streak.difference!, 'day')} of difference is practice '
-        'outside exercises — word lists, live battles — which this app '
-        'cannot see.',
-  StreakDivergence.unexplained =>
-    'This app counts more days than StudyGo does, which practice it cannot '
-        "see does not explain. StudyGo's count may be out of date, or their "
-        'day may end at a different hour.',
+    l.divergenceUnseen(counted(l, streak.difference!, CountedNoun.day)),
+  StreakDivergence.unexplained => l.divergenceUnexplained,
 };

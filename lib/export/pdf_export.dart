@@ -320,7 +320,7 @@ final class PdfReportExport {
       _sectionTitle('Practice'),
       _text(_practiceHeadline(report), style: _headlineStyle),
       pw.SizedBox(height: 6),
-      _figure('Time practised', minutesPhrase(summary.timeSpent)),
+      _figure('Time practised', minutesPhrase(strings, summary.timeSpent)),
       // The disclaimer the dashboard prints beside this number, which this
       // document was printing without. `csv_export.dart` argues that a
       // spreadsheet strips every disclaimer the screen would have put beside a
@@ -328,12 +328,12 @@ final class PdfReportExport {
       // The same is true of a PDF, and more so: it is the one artefact that
       // leaves the device, and a teacher reading "18 minutes" has no way to
       // know it was adjusted down from four hours.
-      if (cappedTimeNote(summary.attemptsWithCappedTime) case final note?)
+      if (cappedTimeNote(strings, summary.attemptsWithCappedTime) case final note?)
         _paragraph(note),
-      _figure('Exercises finished', plural(summary.attemptCount, 'exercise')),
+      _figure('Exercises finished', counted(strings, summary.attemptCount, CountedNoun.exercise)),
       _figure(
         'Questions attempted',
-        plural(summary.questionsAttempted, 'question'),
+        counted(strings, summary.questionsAttempted, CountedNoun.question),
       ),
       // The unresolved count is normally zero and normally silent. When it is
       // not, correct plus incorrect does not reach the total and a reader
@@ -369,29 +369,28 @@ final class PdfReportExport {
 
     switch (comparison) {
       case NoBaseline(:final gap):
-        return [_paragraph(noBaselineReason(gap, range))];
+        return [_paragraph(noBaselineReason(strings, gap, range))];
       case PeriodChange(:final previous, :final current):
         return [
           _text('Compared with $range', style: _subheadStyle),
           pw.SizedBox(height: 4),
           _figure(
             'Time practised',
-            '${minutesPhrase(current.timeSpent)}, '
-            '${comparisonPhrase(
-              now: current.timeSpent.inMinutes,
+            '${minutesPhrase(strings, current.timeSpent)}, '
+            '${comparisonPhrase(strings, now: current.timeSpent.inMinutes,
               before: previous.timeSpent.inMinutes,
-              beforePhrase: minutesPhrase(previous.timeSpent),
+              beforePhrase: minutesPhrase(strings, previous.timeSpent),
             )}',
           ),
           _figure(
             'Questions attempted',
-            '${plural(current.questionsAttempted, 'question')}, '
-            '${comparisonPhrase(
-              now: current.questionsAttempted,
+            '${counted(strings, current.questionsAttempted, CountedNoun.question)}, '
+            '${comparisonPhrase(strings, now: current.questionsAttempted,
               before: previous.questionsAttempted,
-              beforePhrase: plural(
+              beforePhrase: counted(
+                strings,
                 previous.questionsAttempted,
-                'question',
+                CountedNoun.question,
               ),
             )}',
           ),
@@ -421,7 +420,7 @@ final class PdfReportExport {
         _text(
           reported.days == 0
               ? "StudyGo counts no streak."
-              : "StudyGo counts ${plural(reported.days, 'day')}.",
+              : "StudyGo counts ${counted(strings, reported.days, CountedNoun.day)}.",
           style: _headlineStyle,
         ),
         pw.SizedBox(height: 3),
@@ -443,7 +442,7 @@ final class PdfReportExport {
       ],
       pw.SizedBox(height: 6),
       _text(
-        '${streakRunLine(ours.days)}.',
+        '${streakRunLine(strings, ours.days)}.',
         style: _subheadStyle,
       ),
       if (ours.lastPractisedDay != null)
@@ -451,7 +450,7 @@ final class PdfReportExport {
           'Last practised on ${dayLabel(strings, ours.lastPractisedDay!, style: MonthStyle.full, alwaysYear: true)}.',
           style: _mutedStyle,
         ),
-      _paragraph(divergenceSentence(streak)),
+      _paragraph(divergenceSentence(strings, streak)),
     ];
   }
 
@@ -467,8 +466,8 @@ final class PdfReportExport {
           _figure(
             subject.subjectName,
             '${_accuracyPhrase(subject.accuracy)} of '
-            '${plural(subject.questionsAttempted, 'question')}, over '
-            '${plural(subject.attemptCount, 'exercise')}',
+            '${counted(strings, subject.questionsAttempted, CountedNoun.question)}, over '
+            '${counted(strings, subject.attemptCount, CountedNoun.exercise)}',
           ),
     ];
   }
@@ -509,7 +508,7 @@ final class PdfReportExport {
         _entry(
           title: trend.subjectName,
           lines: [
-            trendHeadline(trend),
+            trendHeadline(strings, trend),
             ?trendDetail(strings, trend, style: MonthStyle.full, alwaysYear: true),
           ],
         ),
@@ -544,7 +543,7 @@ final class PdfReportExport {
           _entry(
             title: spot.topicTitle,
             lines: [
-              '${spot.subjectName} - ${_evidence(spot)}',
+              '${spot.subjectName} - ${_evidence(strings, spot)}',
               _history(strings, spot),
               // "also", because layer 5 never lists a topic on this flag
               // alone. The flag broke a near-tie in StudyGo's favour; it did
@@ -777,8 +776,8 @@ String _when(AppLocalizations strings, UpcomingLesson lesson) {
 /// silently rendered no evidence would be a row that looked like an
 /// accusation, and on a page that may go to a school that matters more than
 /// it does on a screen.
-String _evidence(TopicWeakSpot spot) {
-  final seen = plural(spot.questionsSeen, 'question');
+String _evidence(AppLocalizations strings, TopicWeakSpot spot) {
+  final seen = counted(strings, spot.questionsSeen, CountedNoun.question);
   if (spot.questionsWrong > 0 && spot.questionsSkipped > 0) {
     return '${spot.questionsWrong} of $seen wrong, '
         '${spot.questionsSkipped} skipped';

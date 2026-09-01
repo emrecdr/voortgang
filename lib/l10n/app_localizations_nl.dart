@@ -213,4 +213,266 @@ class AppLocalizationsNl extends AppLocalizations {
   String rangeAcrossMonths(String first, String last) {
     return '$first – $last';
   }
+
+  @override
+  String countAttempts(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pogingen',
+      one: '1 poging',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count dagen',
+      one: '1 dag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countExercises(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count oefeningen',
+      one: '1 oefening',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countHours(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count uur',
+      one: '1 uur',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countMinutes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count minuten',
+      one: '1 minuut',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countQuestions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count vragen',
+      one: '1 vraag',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countSeconds(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count seconden',
+      one: '1 seconde',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countSessions(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sessies',
+      one: '1 sessie',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String countTopics(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count onderwerpen',
+      one: '1 onderwerp',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get noMinutes => 'geen minuten';
+
+  @override
+  String get underAMinute => 'minder dan een minuut';
+
+  @override
+  String get noTime => 'geen tijd';
+
+  @override
+  String hoursAndMinutes(String hours, String minutes) {
+    return '$hours $minutes';
+  }
+
+  @override
+  String upFrom(String before) {
+    return 'meer dan $before';
+  }
+
+  @override
+  String downFrom(String before) {
+    return 'minder dan $before';
+  }
+
+  @override
+  String sameAs(String before) {
+    return 'hetzelfde als $before';
+  }
+
+  @override
+  String get against => 'tegenover';
+
+  @override
+  String get noBaselineNoRecord =>
+      'Er is nog niets opgehaald, dus er valt niets te vergelijken.';
+
+  @override
+  String noBaselineStillRunning(String range) {
+    return '$range is nog niet geweest, dus er valt niets te vergelijken.';
+  }
+
+  @override
+  String noBaselineRecordBeginsLater(String range) {
+    return 'Deze app heeft geen gegevens die tot $range teruggaan, dus er valt niets te vergelijken.';
+  }
+
+  @override
+  String get cappedTimeOne =>
+      'Eén oefening stond veel langer open dan eraan gewerkt is; die tijd is op een aannemelijk maximum gezet.';
+
+  @override
+  String cappedTimeMany(int count) {
+    return '$count oefeningen stonden veel langer open dan eraan gewerkt is; die tijd is op een aannemelijk maximum gezet.';
+  }
+
+  @override
+  String get cappedTimeNamesOne =>
+      ' Wat StudyGo meldde staat er hieronder naast.';
+
+  @override
+  String get cappedTimeNamesMany =>
+      ' Wat StudyGo meldde staat hieronder bij elk ervan.';
+
+  @override
+  String questionNumbered(int id) {
+    return 'Vraag $id';
+  }
+
+  @override
+  String get underASecondPerAnswer => 'minder dan een seconde per antwoord';
+
+  @override
+  String perCorrectAnswer(String time) {
+    return '$time per goed antwoord';
+  }
+
+  @override
+  String get justNow => 'zojuist';
+
+  @override
+  String ago(String span) {
+    return '$span geleden';
+  }
+
+  @override
+  String get noQuestionsAttempted => 'geen vragen gemaakt';
+
+  @override
+  String percentOfQuestions(String percent, String questions) {
+    return '$percent van $questions';
+  }
+
+  @override
+  String trendPair(String recent, String direction, String previous) {
+    return '$recent, $direction $previous';
+  }
+
+  @override
+  String get notEnoughPractice => 'Te weinig geoefend om iets te zeggen.';
+
+  @override
+  String get noClearDirection =>
+      'Geen duidelijke richting bij deze hoeveelheid oefening.';
+
+  @override
+  String noPracticeToCompare(String range) {
+    return 'In $range is helemaal niet geoefend, dus er valt niets te vergelijken.';
+  }
+
+  @override
+  String tooLittlePracticeToCompare(String range) {
+    return 'In $range is te weinig geoefend om mee te vergelijken.';
+  }
+
+  @override
+  String noPracticeInWindow(int days, String end) {
+    return 'Niet geoefend in de $days dagen tot $end.';
+  }
+
+  @override
+  String attemptsOverQuestions(
+    String attempts,
+    String questions,
+    int days,
+    String end,
+  ) {
+    return '$attempts over $questions in de $days dagen tot $end.';
+  }
+
+  @override
+  String get streakNoRun => 'Geen reeks in de oefeningen die deze app ziet';
+
+  @override
+  String streakRun(String days) {
+    return '$days in de oefeningen die deze app ziet';
+  }
+
+  @override
+  String get divergenceUnknown =>
+      'De telling van StudyGo is nog niet opgehaald, dus er valt niets mee te vergelijken.';
+
+  @override
+  String get divergenceAgreeNoRun =>
+      'StudyGo is het ermee eens dat er geen reeks loopt.';
+
+  @override
+  String get divergenceAgree => 'De telling van StudyGo komt hiermee overeen.';
+
+  @override
+  String divergenceUnseen(String days) {
+    return 'Het verschil van $days is oefenen buiten de oefeningen om — woordenlijsten, live battles — dat deze app niet ziet.';
+  }
+
+  @override
+  String get divergenceUnexplained =>
+      'Deze app telt meer dagen dan StudyGo, en oefenen dat de app niet ziet verklaart dat niet. Misschien is de telling van StudyGo verouderd, of eindigt hun dag op een ander tijdstip.';
+
+  @override
+  String get directionUp => 'meer dan';
+
+  @override
+  String get directionDown => 'minder dan';
 }
