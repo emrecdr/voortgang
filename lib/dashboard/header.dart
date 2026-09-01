@@ -52,6 +52,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../format/copy.dart';
+import '../l10n/app_localizations.dart';
 import 'theme.dart';
 
 import '../dev/practice_day.dart';
@@ -286,8 +287,10 @@ class _TodayStatus extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l = AppLocalizations.of(context)!;
     final summary = report.summary;
-    final when = relativeDayPhrase(report.bucket, relativeTo: report.referenceDay);
+    final when =
+        relativeDayPhrase(l, report.bucket, relativeTo: report.referenceDay);
 
     final String headline;
     final String? detail;
@@ -303,7 +306,7 @@ class _TodayStatus extends StatelessWidget {
       switch (classifyDay(summary)) {
         case PracticeDay.none:
           headline = 'No practice $when';
-          detail = _lastPractisedLine(report);
+          detail = _lastPractisedLine(l, report);
         case PracticeDay.token:
           // classifyDay's own word for this is "token": something happened,
           // little enough to be worth saying so. "Short" states the same fact
@@ -344,10 +347,11 @@ class _TodayStatus extends StatelessWidget {
   /// headline, but when the last non-empty day was. Null when the record holds
   /// no practice at or before the reference day, in which case there is
   /// genuinely nothing to add and the header adds nothing.
-  String? _lastPractisedLine(DailyReport report) {
+  String? _lastPractisedLine(AppLocalizations l, DailyReport report) {
     final last = report.standing.streak.computed.lastPractisedDay;
     if (last == null) return null;
-    return 'Last practised ${relativeDayName(last, relativeTo: report.referenceDay)}.';
+    return 'Last practised '
+        '${relativeDayName(l, last, relativeTo: report.referenceDay)}.';
   }
 }
 
@@ -514,12 +518,13 @@ class _ThisWeek extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
+    final l = AppLocalizations.of(context)!;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'THIS WEEK',
+          l.thisWeek,
           style: theme.textTheme.labelSmall?.copyWith(
             color: muted,
             letterSpacing: 0.8,
@@ -528,7 +533,7 @@ class _ThisWeek extends StatelessWidget {
         const SizedBox(height: Gap.inner),
         // One label for the row, not seven. See `practiceWeekLabel`.
         Semantics(
-          label: practiceWeekLabel(week),
+          label: practiceWeekLabel(l, week),
           // `container: true` so this owns a node rather than merging its
           // label into whatever ancestor happens to have one; `excludeSemantics`
           // so the seven letters underneath are not also announced, which would
@@ -542,6 +547,7 @@ class _ThisWeek extends StatelessWidget {
                   padding: const EdgeInsets.only(right: Gap.inner),
                   child: _DayMark(
                     day: day,
+                    strings: l,
                     practised: week.practisedOn(day),
                     happened: week.hasHappened(day),
                   ),
@@ -553,17 +559,18 @@ class _ThisWeek extends StatelessWidget {
         if (goal case final progress?) ...[
           // The count stays, below the shape rather than instead of it, and
           // is counted from the same `PracticeWeek` the marks are drawn from.
-          Text(goalHeadline(progress), style: theme.textTheme.headlineMedium),
+          Text(goalHeadline(l, progress),
+              style: theme.textTheme.headlineMedium),
           const SizedBox(height: Gap.tight),
           Text(
-            goalDetail(progress),
+            goalDetail(l, progress),
             style: theme.textTheme.bodySmall?.copyWith(color: muted),
           ),
         ] else
           // Without an aim there is no fraction to state, so the row gets a
           // plain observation instead of a line inviting one to be set.
           Text(
-            practiceWeekSummary(week),
+            practiceWeekSummary(l, week),
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
       ],
@@ -582,11 +589,16 @@ class _ThisWeek extends StatelessWidget {
 class _DayMark extends StatelessWidget {
   const _DayMark({
     required this.day,
+    required this.strings,
     required this.practised,
     required this.happened,
   });
 
   final CalendarDay day;
+
+  /// Passed rather than read from context, so the letter under a mark cannot
+  /// come from a different locale than the label above the row.
+  final AppLocalizations strings;
   final bool practised;
   final bool happened;
 
@@ -624,7 +636,7 @@ class _DayMark extends StatelessWidget {
         ),
         const SizedBox(height: Gap.tight),
         Text(
-          weekdayInitial(day),
+          weekdayInitial(strings, day),
           style: theme.textTheme.labelSmall?.copyWith(
             // The letters are furniture, not data. `onSurfaceVariant` is one
             // of the pairs `contrast_test.dart` checks, so this stays inside

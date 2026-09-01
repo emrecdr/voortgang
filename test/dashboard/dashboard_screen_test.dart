@@ -8,6 +8,7 @@ import 'package:voortgang/store/database.dart';
 import '../support/captured.dart';
 import '../support/seed_snapshot.dart';
 import '../support/screen_text.dart';
+import '../support/localised.dart';
 
 /// The assembly, not the panels.
 ///
@@ -53,7 +54,7 @@ Future<AppDatabase> databaseWithOneAttempt(DateTime observedAt) async {
 
 void main() {
   Future<void> pump(WidgetTester tester, Widget child) async {
-    await tester.pumpWidget(MaterialApp(home: child));
+    await tester.pumpWidget(localisedApp(home: child));
     await tester.pump();
   }
 
@@ -337,7 +338,7 @@ void main() {
       bool sessionExpired = false,
       bool syncIncomplete = false,
     }) async {
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(localisedApp(
         home: DashboardScreen(
           database: database,
           sessionExpired: sessionExpired,
@@ -400,7 +401,7 @@ void main() {
       AppDatabase database,
       Duration elapsed,
     ) async {
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(localisedApp(
         home: DashboardScreen(database: database, syncElapsed: elapsed),
       ));
       await tester.pump();

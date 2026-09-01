@@ -9,6 +9,7 @@ import 'package:voortgang/parser/events.dart';
 import '../metrics/time_buckets_test.dart' show EuropeAmsterdam;
 import '../support/screen_text.dart';
 import '../support/captured.dart';
+import '../support/localised.dart';
 
 /// The third screen down: which questions, and how each went.
 void main() {
@@ -83,7 +84,7 @@ void main() {
 
   Future<void> pump(WidgetTester tester, List<StudyGoEvent> events) {
     final session = sessionsOf(events).single;
-    return tester.pumpWidget(MaterialApp(
+    return tester.pumpWidget(localisedApp(
       home: QuestionsScreen(
         title: session.topicTitle,
         runs: session.runs,

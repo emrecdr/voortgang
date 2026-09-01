@@ -40,6 +40,7 @@ library;
 /// is `html.dart`, which is shared with the widget that renders spans.
 export 'html.dart' show plainText, hasDrawing;
 
+import '../l10n/app_localizations.dart';
 import 'html.dart';
 
 import '../metrics/goal.dart';
@@ -64,32 +65,52 @@ enum MonthStyle {
   full,
 }
 
-const _shortMonths = <String>[
-  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-];
-
-const _fullMonths = <String>[
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-
-const _weekdays = <String>[
-  'Monday', 'Tuesday', 'Wednesday', 'Thursday',
-  'Friday', 'Saturday', 'Sunday',
-];
-
 /// English month names, hand-written rather than taken from `intl`.
 ///
 /// A month name is not worth a dependency, and the app's own copy is English
 /// throughout while the topic and subject titles it renders are Dutch — those
 /// are StudyGo's. A Dutch month inside an English sentence would read worse
 /// than either language used consistently.
-String monthName(int month, [MonthStyle style = MonthStyle.short]) =>
-    (style == MonthStyle.full ? _fullMonths : _shortMonths)[month - 1];
+String monthName(AppLocalizations l, int month,
+        [MonthStyle style = MonthStyle.short]) =>
+    style == MonthStyle.full ? _fullMonth(l, month) : _shortMonth(l, month);
 
-/// The weekday, spelled out.
-String weekdayName(CalendarDay day) => _weekdays[day.weekday - 1];
+String _shortMonth(AppLocalizations l, int m) => switch (m) {
+      1 => l.monthShort1, 2 => l.monthShort2, 3 => l.monthShort3,
+      4 => l.monthShort4, 5 => l.monthShort5, 6 => l.monthShort6,
+      7 => l.monthShort7, 8 => l.monthShort8, 9 => l.monthShort9,
+      10 => l.monthShort10, 11 => l.monthShort11, _ => l.monthShort12,
+    };
+
+String _fullMonth(AppLocalizations l, int m) => switch (m) {
+      1 => l.monthFull1, 2 => l.monthFull2, 3 => l.monthFull3,
+      4 => l.monthFull4, 5 => l.monthFull5, 6 => l.monthFull6,
+      7 => l.monthFull7, 8 => l.monthFull8, 9 => l.monthFull9,
+      10 => l.monthFull10, 11 => l.monthFull11, _ => l.monthFull12,
+    };
+
+/// The weekday, spelled out, in [l]'s language.
+///
+/// **Not `intl`'s `DateFormat.EEEE`, which was tried first and reverted.**
+/// `DateFormat` resolves its names from a global table that
+/// `initializeDateFormatting` populates, so it throws `LocaleDataException`
+/// until something has done that — and the something is normally
+/// `GlobalMaterialLocalizations`, which needs a widget tree. This file is
+/// documented as pure, and `pdf_export.dart` calls it with no widget tree at
+/// all. Ambient global state is exactly what the rest of this layer refuses:
+/// the clock is passed in, the locale is passed in, and now so are the names.
+///
+/// Seven strings in the bundle beside every other string is also simply
+/// where a reader would look for them.
+String weekdayName(AppLocalizations l, CalendarDay day) => switch (day.weekday) {
+      DateTime.monday => l.weekday1,
+      DateTime.tuesday => l.weekday2,
+      DateTime.wednesday => l.weekday3,
+      DateTime.thursday => l.weekday4,
+      DateTime.friday => l.weekday5,
+      DateTime.saturday => l.weekday6,
+      _ => l.weekday7,
+    };
 
 /// The single letter under a mark in the week strip.
 ///
@@ -100,7 +121,8 @@ String weekdayName(CalendarDay day) => _weekdays[day.weekday - 1];
 /// position rather than by letter. That is fine for a fixed Monday-first row
 /// and is the reason this is not offered as a general abbreviation: it only
 /// works in a context that supplies the order.
-String weekdayInitial(CalendarDay day) => weekdayName(day).substring(0, 1);
+String weekdayInitial(AppLocalizations l, CalendarDay day) =>
+    weekdayName(l, day).substring(0, 1);
 
 /// The week's practice as a sentence, when no aim has been set.
 ///
@@ -111,20 +133,13 @@ String weekdayInitial(CalendarDay day) => weekdayName(day).substring(0, 1);
 /// `PracticeGoal` refuses.
 ///
 /// Says "so far" only while the week is unfinished. On Sunday night "three
-/// days so far" implies a fourth that is no longer possible.
-String practiceWeekSummary(PracticeWeek week) {
-  final done = week.daysPractised;
-  final over = week.daysElapsed >= 7;
-  if (done == 0) {
-    return over
-        ? 'No finished exercise this week.'
-        : 'No finished exercise yet this week.';
-  }
-  final counted = plural(done, 'day');
-  return over
-      ? 'Practised on $counted.'
-      : 'Practised on $counted so far.';
-}
+/// days so far" implies a fourth that is no longer possible — which is why
+/// the two cases are separate messages rather than one with a suffix: Dutch
+/// does not attach that idea in the same place English does.
+String practiceWeekSummary(AppLocalizations l, PracticeWeek week) =>
+    week.daysElapsed >= 7
+        ? l.practiceWeekSummaryOver(week.daysPractised)
+        : l.practiceWeekSummary(week.daysPractised);
 
 /// What the strip is showing, for a reader who cannot see it.
 ///
@@ -137,15 +152,15 @@ String practiceWeekSummary(PracticeWeek week) {
 /// Days that have not arrived are excluded rather than described as unpractised
 /// — the distinction the strip draws visually has to survive into the label,
 /// or a Thursday would be read out as four failures.
-String practiceWeekLabel(PracticeWeek week) {
+String practiceWeekLabel(AppLocalizations l, PracticeWeek week) {
   final names = [
     for (final day in week.days)
-      if (week.practisedOn(day)) weekdayName(day),
+      if (week.practisedOn(day)) weekdayName(l, day),
   ];
-  if (names.isEmpty) return 'Practice this week: none yet.';
-  if (names.length == 1) return 'Practised this week on ${names.single}.';
+  if (names.isEmpty) return l.practiceWeekLabelNone;
+  if (names.length == 1) return l.practiceWeekLabelOne(names.single);
   final last = names.removeLast();
-  return 'Practised this week on ${names.join(', ')} and $last.';
+  return l.practiceWeekLabelMany(names.join(', '), last);
 }
 
 /// "25 Aug", or "25 Aug 2025" when the year needs saying.
@@ -154,14 +169,17 @@ String practiceWeekLabel(PracticeWeek week) {
 /// and the one where printing it is noise. Pass null — or [alwaysYear] — to
 /// force it, which is what a document wants.
 String dayLabel(
+  AppLocalizations l,
   CalendarDay day, {
   CalendarDay? relativeTo,
   MonthStyle style = MonthStyle.short,
   bool alwaysYear = false,
 }) {
-  final label = '${day.day} ${monthName(day.month, style)}';
+  final month = monthName(l, day.month, style);
   final sameYear = relativeTo != null && day.year == relativeTo.year;
-  return alwaysYear || !sameYear ? '$label ${day.year}' : label;
+  return alwaysYear || !sameYear
+      ? l.dayMonthYear(day.day, month, day.year)
+      : l.dayMonth(day.day, month);
 }
 
 /// How someone would say the day out loud: "today", "yesterday", "Sunday",
@@ -169,18 +187,25 @@ String dayLabel(
 ///
 /// A weekday is only unambiguous inside a week. On the eighth day "Sunday"
 /// means two different Sundays, so it becomes a date.
-String relativeDayName(CalendarDay day, {required CalendarDay relativeTo}) {
+String relativeDayName(AppLocalizations l, CalendarDay day,
+    {required CalendarDay relativeTo}) {
   final ago = day.daysUntil(relativeTo);
-  if (ago == 0) return 'today';
-  if (ago == 1) return 'yesterday';
-  if (ago >= 2 && ago <= 6) return weekdayName(day);
-  return dayLabel(day, relativeTo: relativeTo);
+  if (ago == 0) return l.today;
+  if (ago == 1) return l.yesterday;
+  if (ago >= 2 && ago <= 6) return weekdayName(l, day);
+  return dayLabel(l, day, relativeTo: relativeTo);
 }
 
 /// The same, in a form that can end a sentence: "today", "on Sunday".
-String relativeDayPhrase(CalendarDay day, {required CalendarDay relativeTo}) {
-  final name = relativeDayName(day, relativeTo: relativeTo);
-  return name == 'today' ? name : 'on $name';
+String relativeDayPhrase(AppLocalizations l, CalendarDay day,
+    {required CalendarDay relativeTo}) {
+  // The day-count decides, not the rendered string. This used to compare the
+  // result to the literal 'today' — correct in English and silently wrong in
+  // every other language, where the check would never match and every day
+  // would get the preposition.
+  final ago = day.daysUntil(relativeTo);
+  final name = relativeDayName(l, day, relativeTo: relativeTo);
+  return ago == 0 ? name : l.onDay(name);
 }
 
 /// "25 Aug", "1–28 Jul", "29 Jul – 25 Aug", "29 Dec 2025 – 4 Jan 2026".
@@ -193,6 +218,7 @@ String relativeDayPhrase(CalendarDay day, {required CalendarDay relativeTo}) {
 /// does, and the year is always printed: a PDF read next April has nothing
 /// beside it to supply one from.
 String dayRange(
+  AppLocalizations l,
   CalendarDay first,
   CalendarDay last, {
   CalendarDay? relativeTo,
@@ -204,25 +230,33 @@ String dayRange(
   // `dayLabel` prints the year whenever it has no reference to compare
   // against — the right default for a lone date, and the wrong one for the
   // second half of a range whose first half already said the year.
-  final withYear = !sameYear ||
-      relativeTo == null ||
-      first.year != relativeTo.year;
+  final withYear =
+      !sameYear || relativeTo == null || first.year != relativeTo.year;
 
-  String label(CalendarDay day) =>
-      '${day.day} ${monthName(day.month, style)}${withYear ? ' ${day.year}' : ''}';
+  String label(CalendarDay day) {
+    final month = monthName(l, day.month, style);
+    return withYear
+        ? l.dayMonthYear(day.day, month, day.year)
+        : l.dayMonth(day.day, month);
+  }
 
   if (first == last) return label(first);
 
   if (!sameYear) {
     // Both years, because they differ and neither can be inferred.
-    return '${first.day} ${monthName(first.month, style)} ${first.year} – '
-        '${label(last)}';
+    return l.rangeAcrossMonths(
+      l.dayMonthYear(first.day, monthName(l, first.month, style), first.year),
+      label(last),
+    );
   }
   if (first.month == last.month) {
     // "1–28 Jul": the month is said once, so only the leading number varies.
-    return '${first.day}–${label(last)}';
+    return l.rangeSameMonth(first.day, label(last));
   }
-  return '${first.day} ${monthName(first.month, style)} – ${label(last)}';
+  return l.rangeAcrossMonths(
+    l.dayMonth(first.day, monthName(l, first.month, style)),
+    label(last),
+  );
 }
 
 /// "1 question" / "12 questions".
@@ -390,8 +424,8 @@ String describeDuration(Duration span) {
 }
 
 /// The goal line's number: what was done, against what was aimed at.
-String goalHeadline(GoalProgress progress) =>
-    '${progress.daysPractised} of ${progress.goal.daysPerWeek} days';
+String goalHeadline(AppLocalizations l, GoalProgress progress) =>
+    l.goalHeadline(progress.daysPractised, progress.goal.daysPerWeek);
 
 /// The sentence under [goalHeadline]: what is being counted, and what is left.
 ///
@@ -405,15 +439,15 @@ String goalHeadline(GoalProgress progress) =>
 /// days left cannot reach four, which is a fact a parent can act on Friday
 /// rather than discover on Monday. No praise on the met case and no
 /// admonishment on the missed one — see [PracticeGoal] on tone.
-String goalDetail(GoalProgress progress) {
-  const counted = 'Days this week with a finished exercise';
-  if (progress.met) return '$counted.';
-  if (progress.daysLeft == 0) return '$counted. The week is over.';
+String goalDetail(AppLocalizations l, GoalProgress progress) {
+  final counted = l.goalCounted;
+  if (progress.met) return l.goalMet(counted);
+  if (progress.daysLeft == 0) return l.goalWeekOver(counted);
+  final left = l.days(progress.daysLeft);
   if (!progress.stillPossible) {
-    return '$counted. ${plural(progress.daysLeft, 'day')} left, '
-        'which cannot reach ${progress.goal.daysPerWeek}.';
+    return l.goalOutOfReach(counted, left, progress.goal.daysPerWeek);
   }
-  return '$counted. ${plural(progress.daysLeft, 'day')} left.';
+  return l.goalDaysLeft(counted, left);
 }
 
 /// What the time bought, in words, or null when nothing was right.
@@ -499,18 +533,21 @@ String trendHeadline(SubjectTrend trend) => switch (trend) {
 /// date is always written out in full". A report read next April cannot
 /// resolve "the stretch before" against anything.
 String? trendDetail(
+  AppLocalizations l,
   SubjectTrend trend, {
   CalendarDay? relativeTo,
   MonthStyle style = MonthStyle.short,
   bool alwaysYear = false,
 }) {
   String previousStretch() => dayRange(
+    l,
     trend.window.previousStart,
     trend.window.previousEnd,
     relativeTo: relativeTo,
     style: style,
   );
   String recentEnd() => dayLabel(
+    l,
     trend.window.recentEnd,
     relativeTo: relativeTo,
     style: style,

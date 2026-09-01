@@ -71,6 +71,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
 import '../format/copy.dart';
+import '../l10n/app_localizations.dart';
 import '../metrics/metric_types.dart';
 import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
@@ -95,9 +96,24 @@ final class PdfReportExport {
   const PdfReportExport({
     required this.childName,
     required this.generatedOn,
+    required this.strings,
     this.weakSpotLimit = defaultRowLimit,
     this.upcomingLimit = defaultRowLimit,
   });
+
+  /// The words, in the reader's language.
+  ///
+  /// **Required, and the reason `copy.dart` takes a bundle instead of reading
+  /// one from a `BuildContext`.** This class has no widget tree: it is handed
+  /// a report and returns bytes, and it is called from a button's `onPressed`
+  /// where the context belongs to the button rather than to the document. A
+  /// `BuildContext`-based lookup would either not compile here or would tie a
+  /// PDF's language to whichever widget happened to trigger it.
+  ///
+  /// Supplied by the caller for the same reason [generatedOn] is: this class
+  /// reads no ambient state, so two exports of the same report produce the
+  /// same bytes.
+  final AppLocalizations strings;
 
   /// How many rows a list may show before it says how many it is holding back.
   ///
@@ -204,12 +220,12 @@ final class PdfReportExport {
     _nameBlock(),
     _text(
       '${_periodTitle(report.period)}, '
-      '${dayRange(report.firstDay, report.lastDay, style: MonthStyle.full)}',
+      '${dayRange(strings, report.firstDay, report.lastDay, style: MonthStyle.full)}',
       style: _subtitleStyle,
     ),
     pw.SizedBox(height: 3),
     _text(
-      'Generated on ${dayLabel(generatedOn, style: MonthStyle.full, alwaysYear: true)}.',
+      'Generated on ${dayLabel(strings, generatedOn, style: MonthStyle.full, alwaysYear: true)}.',
       style: _mutedStyle,
     ),
     ..._reachNotes(report),
@@ -232,7 +248,7 @@ final class PdfReportExport {
   pw.Widget _footer(pw.Context context, PeriodReport<Object>? report) {
     final where = report == null
         ? childName
-        : '$childName - ${dayRange(report.firstDay, report.lastDay, style: MonthStyle.full)}';
+        : '$childName - ${dayRange(strings, report.firstDay, report.lastDay, style: MonthStyle.full)}';
     return pw.Padding(
       padding: const pw.EdgeInsets.only(top: 12),
       child: pw.Row(
@@ -278,7 +294,7 @@ final class PdfReportExport {
         return [
           _paragraph(
             'This $period is not over. The figures below are a running count '
-            'as at ${dayLabel(report.referenceDay, style: MonthStyle.full, alwaysYear: true)}, not a final one.',
+            'as at ${dayLabel(strings, report.referenceDay, style: MonthStyle.full, alwaysYear: true)}, not a final one.',
           ),
         ];
       case ReportHorizon.past:
@@ -287,7 +303,7 @@ final class PdfReportExport {
           _paragraph(
             'This app has no record reaching back to the start of this '
             '$period, so the figures below are a floor rather than a count: '
-            'the record begins on ${dayLabel(report.recordStartsOn!, style: MonthStyle.full, alwaysYear: true)}.',
+            'the record begins on ${dayLabel(strings, report.recordStartsOn!, style: MonthStyle.full, alwaysYear: true)}.',
           ),
         ];
     }
@@ -346,8 +362,7 @@ final class PdfReportExport {
   /// The period before this one, or why there is nothing to compare with.
   List<pw.Widget> _comparison(PeriodReport<Object> report) {
     final comparison = report.comparison;
-    final range = dayRange(
-      comparison.previousFirstDay,
+    final range = dayRange(strings, comparison.previousFirstDay,
       comparison.previousLastDay,
       style: MonthStyle.full,
     );
@@ -433,7 +448,7 @@ final class PdfReportExport {
       ),
       if (ours.lastPractisedDay != null)
         _text(
-          'Last practised on ${dayLabel(ours.lastPractisedDay!, style: MonthStyle.full, alwaysYear: true)}.',
+          'Last practised on ${dayLabel(strings, ours.lastPractisedDay!, style: MonthStyle.full, alwaysYear: true)}.',
           style: _mutedStyle,
         ),
       _paragraph(divergenceSentence(streak)),
@@ -484,7 +499,7 @@ final class PdfReportExport {
       _sectionTitle('Accuracy trend'),
       _text(
         '${trends.first.windowDays} days to '
-        '${dayLabel(window.recentEnd, style: MonthStyle.full, alwaysYear: true)}, against the '
+        '${dayLabel(strings, window.recentEnd, style: MonthStyle.full, alwaysYear: true)}, against the '
         '${trends.first.windowDays} before. Measured from the day this '
         'report was taken, not from the period above.',
         style: _mutedStyle,
@@ -495,7 +510,7 @@ final class PdfReportExport {
           title: trend.subjectName,
           lines: [
             trendHeadline(trend),
-            ?trendDetail(trend, style: MonthStyle.full, alwaysYear: true),
+            ?trendDetail(strings, trend, style: MonthStyle.full, alwaysYear: true),
           ],
         ),
     ];
@@ -530,7 +545,7 @@ final class PdfReportExport {
             title: spot.topicTitle,
             lines: [
               '${spot.subjectName} - ${_evidence(spot)}',
-              _history(spot),
+              _history(strings, spot),
               // "also", because layer 5 never lists a topic on this flag
               // alone. The flag broke a near-tie in StudyGo's favour; it did
               // not put the row here.
@@ -568,7 +583,7 @@ final class PdfReportExport {
           _entry(
             title: lesson.title,
             lines: [
-              '${lesson.subjectName} - ${_when(lesson)}',
+              '${lesson.subjectName} - ${_when(strings, lesson)}',
               // A recommendation with a time on it but no booking behind it.
               // Worth separating from a booked lesson, because only one of the
               // two is something the child has committed to.
@@ -741,8 +756,8 @@ String _accuracyPhrase(double? accuracy) => accuracy == null
 /// later on the day the report was taken, and the `<= 0` guard covers a
 /// document read after its own reference instant has been overtaken, where
 /// naming only the date is the least misleading thing to do.
-String _when(UpcomingLesson lesson) {
-  final date = dayLabel(lesson.startsOn, style: MonthStyle.full, alwaysYear: true);
+String _when(AppLocalizations strings, UpcomingLesson lesson) {
+  final date = dayLabel(strings, lesson.startsOn, style: MonthStyle.full, alwaysYear: true);
   final days = lesson.daysUntil;
   if (days <= 0) return date;
   if (days == 1) return 'the next day, $date';
@@ -781,12 +796,12 @@ String _evidence(TopicWeakSpot spot) {
 /// `lastStruggledOn` is what the ranking decayed; `lastPractisedOn` being
 /// later means he was asked again and the topic still did not clear. Saying
 /// only the first would let a reader think he has not looked at it since.
-String _history(TopicWeakSpot spot) {
-  final missed = 'Last missed a question on ${dayLabel(spot.lastStruggledOn, style: MonthStyle.full, alwaysYear: true)}';
+String _history(AppLocalizations strings, TopicWeakSpot spot) {
+  final missed = 'Last missed a question on ${dayLabel(strings, spot.lastStruggledOn, style: MonthStyle.full, alwaysYear: true)}';
   if (spot.lastPractisedOn.compareTo(spot.lastStruggledOn) <= 0) {
     return '$missed.';
   }
-  return '$missed, practised again on ${dayLabel(spot.lastPractisedOn, style: MonthStyle.full, alwaysYear: true)}.';
+  return '$missed, practised again on ${dayLabel(strings, spot.lastPractisedOn, style: MonthStyle.full, alwaysYear: true)}.';
 }
 
 

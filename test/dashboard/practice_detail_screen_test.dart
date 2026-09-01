@@ -16,6 +16,7 @@ import 'package:voortgang/parser/events.dart';
 import '../metrics/time_buckets_test.dart' show EuropeAmsterdam;
 import '../support/screen_text.dart';
 import '../support/captured.dart';
+import '../support/localised.dart';
 
 /// The drill-down screen.
 ///
@@ -61,7 +62,7 @@ void main() {
       );
 
   Future<void> pump(WidgetTester tester, List<StudyGoEvent> events) =>
-      tester.pumpWidget(MaterialApp(
+      tester.pumpWidget(localisedApp(
         home: PracticeDetailScreen(
           title: '25 Aug',
           sessions:
@@ -341,7 +342,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
 
-      await tester.pumpWidget(MaterialApp(
+      await tester.pumpWidget(localisedApp(
         home: MediaQuery(
           data: const MediaQueryData(textScaler: TextScaler.linear(1.5)),
           child: PracticeDetailScreen(

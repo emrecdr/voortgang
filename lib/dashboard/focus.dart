@@ -55,6 +55,7 @@ library;
 import 'package:flutter/material.dart';
 
 import '../format/copy.dart';
+import '../l10n/app_localizations.dart';
 
 import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
@@ -99,24 +100,28 @@ class FocusPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         WeakSpotsSection(
           weakSpots: standing.weakSpots,
           referenceDay: standing.referenceDay,
+          strings: l,
           limit: weakSpotLimit,
         ),
         const SizedBox(height: Gap.section),
         FadedTopicsSection(
           topics: standing.fading,
           referenceDay: standing.referenceDay,
+          strings: l,
           limit: fadedLimit,
         ),
         const SizedBox(height: Gap.section),
         UpcomingLessonsSection(
           lessons: standing.upcoming,
           referenceDay: standing.referenceDay,
+          strings: l,
           limit: lessonLimit,
         ),
         const SizedBox(height: Gap.section),
@@ -139,6 +144,7 @@ class WeakSpotsSection extends StatelessWidget {
     super.key,
     required this.weakSpots,
     required this.referenceDay,
+    required this.strings,
     this.limit = FocusPanel._defaultLimit,
   });
 
@@ -148,6 +154,10 @@ class WeakSpotsSection extends StatelessWidget {
   /// The day the report was taken on, used only to decide whether a date
   /// needs its year printed.
   final CalendarDay referenceDay;
+
+  /// The words, threaded exactly as [referenceDay] is: supplied by the
+  /// caller, never read from ambient state.
+  final AppLocalizations strings;
 
   final int limit;
 
@@ -178,6 +188,7 @@ class WeakSpotsSection extends StatelessWidget {
             key: ValueKey('weak-spot-${spot.topicId}'),
             spot: spot,
             referenceDay: referenceDay,
+            strings: strings,
           ),
       ],
     );
@@ -190,6 +201,7 @@ class WeakSpotTile extends StatelessWidget {
     super.key,
     required this.spot,
     required this.referenceDay,
+    required this.strings,
   });
 
   /// The row. Carries counts and dates and — by the design of the type —
@@ -197,6 +209,10 @@ class WeakSpotTile extends StatelessWidget {
   final TopicWeakSpot spot;
 
   final CalendarDay referenceDay;
+
+  /// The words, threaded exactly as [referenceDay] is: supplied by the
+  /// caller, never read from ambient state.
+  final AppLocalizations strings;
 
   /// What was got wrong, in the units the child was actually asked in.
   ///
@@ -239,12 +255,12 @@ class WeakSpotTile extends StatelessWidget {
   String get history {
     final missed =
         'Last missed a question on '
-        '${dayLabel(spot.lastStruggledOn, relativeTo: referenceDay)}';
+        '${dayLabel(strings, spot.lastStruggledOn, relativeTo: referenceDay)}';
     if (spot.lastPractisedOn.compareTo(spot.lastStruggledOn) <= 0) {
       return '$missed.';
     }
     return '$missed, practised again on '
-        '${dayLabel(spot.lastPractisedOn, relativeTo: referenceDay)}.';
+        '${dayLabel(strings, spot.lastPractisedOn, relativeTo: referenceDay)}.';
   }
 
   @override
@@ -290,6 +306,7 @@ class FadedTopicsSection extends StatelessWidget {
     super.key,
     required this.topics,
     required this.referenceDay,
+    required this.strings,
     this.limit = FocusPanel._defaultLimit,
   });
 
@@ -298,6 +315,10 @@ class FadedTopicsSection extends StatelessWidget {
   final List<FadingTopic> topics;
 
   final CalendarDay referenceDay;
+
+  /// The words, threaded exactly as [referenceDay] is: supplied by the
+  /// caller, never read from ambient state.
+  final AppLocalizations strings;
 
   final int limit;
 
@@ -325,6 +346,7 @@ class FadedTopicsSection extends StatelessWidget {
             key: ValueKey('faded-topic-${topic.topicId}'),
             topic: topic,
             referenceDay: referenceDay,
+            strings: strings,
           ),
       ],
     );
@@ -337,6 +359,7 @@ class FadedTopicTile extends StatelessWidget {
     super.key,
     required this.topic,
     required this.referenceDay,
+    required this.strings,
   });
 
   /// The row. Dates and counts; by the design of the type, nothing the child
@@ -344,6 +367,10 @@ class FadedTopicTile extends StatelessWidget {
   final FadingTopic topic;
 
   final CalendarDay referenceDay;
+
+  /// The words, threaded exactly as [referenceDay] is: supplied by the
+  /// caller, never read from ambient state.
+  final AppLocalizations strings;
 
   /// How long it has been, and when.
   ///
@@ -353,7 +380,7 @@ class FadedTopicTile extends StatelessWidget {
   /// the row unverifiable against anything else on the screen.
   String get _when =>
       '${plural(topic.daysSince, 'day')} ago · '
-      '${dayLabel(topic.lastPractisedOn, relativeTo: referenceDay)}';
+      '${dayLabel(strings, topic.lastPractisedOn, relativeTo: referenceDay)}';
 
   /// What he had, and over how many sittings.
   ///
@@ -392,6 +419,7 @@ class UpcomingLessonsSection extends StatelessWidget {
     super.key,
     required this.lessons,
     required this.referenceDay,
+    required this.strings,
     this.limit = FocusPanel._defaultLimit,
   });
 
@@ -399,6 +427,10 @@ class UpcomingLessonsSection extends StatelessWidget {
   final List<UpcomingLesson> lessons;
 
   final CalendarDay referenceDay;
+
+  /// The words, threaded exactly as [referenceDay] is: supplied by the
+  /// caller, never read from ambient state.
+  final AppLocalizations strings;
   final int limit;
 
   @override
@@ -439,6 +471,7 @@ class UpcomingLessonsSection extends StatelessWidget {
                 ),
                 lesson: lesson,
                 referenceDay: referenceDay,
+                strings: strings,
               ),
           ],
         ),
@@ -464,6 +497,7 @@ class UpcomingLessonsSection extends StatelessWidget {
                   ),
                   lesson: lesson,
                   referenceDay: referenceDay,
+                  strings: strings,
                 ),
             ],
           ),
@@ -479,10 +513,15 @@ class UpcomingLessonTile extends StatelessWidget {
     super.key,
     required this.lesson,
     required this.referenceDay,
+    required this.strings,
   });
 
   final UpcomingLesson lesson;
   final CalendarDay referenceDay;
+
+  /// The words, threaded exactly as [referenceDay] is: supplied by the
+  /// caller, never read from ambient state.
+  final AppLocalizations strings;
 
   /// "Tomorrow, 26 August" — the relative phrase and the date together.
   ///
@@ -497,7 +536,7 @@ class UpcomingLessonTile extends StatelessWidget {
   /// report whose reference has been overtaken, where "later today" is the
   /// least misleading thing to say.
   String get when {
-    final date = dayLabel(lesson.startsOn, relativeTo: referenceDay);
+    final date = dayLabel(strings, lesson.startsOn, relativeTo: referenceDay);
 
     // Layer 5 keeps a lesson for `MetricsEngine.inProgressGrace` — 45
     // minutes, the length of a StudyGo lesson — after it begins, so a row can

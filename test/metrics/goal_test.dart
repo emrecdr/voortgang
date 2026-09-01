@@ -7,6 +7,7 @@ import 'package:voortgang/parser/events.dart';
 
 import 'time_buckets_test.dart' show EuropeAmsterdam;
 import '../support/captured.dart';
+import '../support/localised.dart';
 
 /// The first number in this app that is not an observation.
 ///
@@ -15,6 +16,7 @@ import '../support/captured.dart';
 /// otherwise, and the two-days-elapsed arithmetic that follows is why: on
 /// Tuesday, two of the week's seven days have happened.
 void main() {
+  final l = stringsFor();
   const engine = MetricsEngine(TimeBuckets(EuropeAmsterdam()));
   final tuesday = DateTime.utc(2026, 8, 25, 12);
 
@@ -167,7 +169,7 @@ void main() {
 
   group('what the line says', () {
     test('the headline names both numbers', () {
-      expect(goalHeadline(progress([on(DateTime.utc(2026, 8, 25, 15))])),
+      expect(goalHeadline(l, progress([on(DateTime.utc(2026, 8, 25, 15))])),
           '1 of 4 days');
     });
 
@@ -175,16 +177,16 @@ void main() {
       // "3 of 4 days" is ambiguous alone -- practised, remaining, in the week
       // -- and the count is a floor rather than a measurement, since StudyGo
       // counts word lists this app never sees. One phrase does both jobs.
-      expect(goalDetail(progress([])),
+      expect(goalDetail(l, progress([])),
           startsWith('Days this week with a finished exercise'));
     });
 
     test('it says how long is left while there is time', () {
-      expect(goalDetail(progress([])), contains('5 days left'));
+      expect(goalDetail(l, progress([])), contains('5 days left'));
     });
 
     test('it says so plainly when the days left cannot reach the aim', () {
-      expect(goalDetail(progress([], days: 7)),
+      expect(goalDetail(l, progress([], days: 7)),
           contains('5 days left, which cannot reach 7'));
     });
 
@@ -193,7 +195,7 @@ void main() {
         on(DateTime.utc(2026, 8, 24, 15), exerciseId: 1),
         on(DateTime.utc(2026, 8, 25, 15), exerciseId: 2),
       ], days: 2);
-      expect(goalDetail(met), 'Days this week with a finished exercise.');
+      expect(goalDetail(l, met), 'Days this week with a finished exercise.');
     });
 
     test('a finished week says so rather than counting down to nothing', () {
@@ -201,7 +203,7 @@ void main() {
         [on(DateTime.utc(2026, 8, 24, 15))],
         reference: DateTime.utc(2026, 8, 30, 12),
       );
-      expect(goalDetail(over), contains('The week is over.'));
+      expect(goalDetail(l, over), contains('The week is over.'));
     });
   });
 

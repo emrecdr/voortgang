@@ -5,87 +5,89 @@ import 'package:voortgang/metrics/practice_detail.dart';
 import 'package:voortgang/metrics/reports.dart';
 import 'package:voortgang/metrics/trend_types.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
+import '../support/localised.dart';
 
 /// The phrasing four files used to own a copy of each.
 void main() {
+  final l = stringsFor();
   final aug25 = CalendarDay(2026, 8, 25);
 
   group('month names', () {
     test('short and full are the same month', () {
-      expect(monthName(8), 'Aug');
-      expect(monthName(8, MonthStyle.full), 'August');
+      expect(monthName(l, 8), 'Aug');
+      expect(monthName(l, 8, MonthStyle.full), 'August');
     });
 
     test('every month resolves in both styles', () {
       for (var m = 1; m <= 12; m++) {
-        expect(monthName(m), isNotEmpty);
-        expect(monthName(m, MonthStyle.full), startsWith(monthName(m)));
+        expect(monthName(l, m), isNotEmpty);
+        expect(monthName(l, m, MonthStyle.full), startsWith(monthName(l, m)));
       }
     });
   });
 
   group('dayLabel', () {
     test('drops the year when it matches the reference', () {
-      expect(dayLabel(aug25, relativeTo: aug25), '25 Aug');
+      expect(dayLabel(l, aug25, relativeTo: aug25), '25 Aug');
     });
 
     test('keeps the year when it does not', () {
-      expect(dayLabel(CalendarDay(2025, 12, 29), relativeTo: aug25),
+      expect(dayLabel(l, CalendarDay(2025, 12, 29), relativeTo: aug25),
           '29 Dec 2025');
     });
 
     test('keeps the year when there is nothing to compare against', () {
       // What a document wants: a PDF read next April cannot supply the year.
-      expect(dayLabel(aug25), '25 Aug 2026');
+      expect(dayLabel(l, aug25), '25 Aug 2026');
     });
 
     test('alwaysYear overrides a matching reference', () {
-      expect(dayLabel(aug25, relativeTo: aug25, alwaysYear: true),
+      expect(dayLabel(l, aug25, relativeTo: aug25, alwaysYear: true),
           '25 Aug 2026');
     });
   });
 
   group('relativeDayName', () {
     test('names today and yesterday', () {
-      expect(relativeDayName(aug25, relativeTo: aug25), 'today');
-      expect(relativeDayName(CalendarDay(2026, 8, 24), relativeTo: aug25),
+      expect(relativeDayName(l, aug25, relativeTo: aug25), 'today');
+      expect(relativeDayName(l, CalendarDay(2026, 8, 24), relativeTo: aug25),
           'yesterday');
     });
 
     test('uses a weekday inside the last week', () {
-      expect(relativeDayName(CalendarDay(2026, 8, 23), relativeTo: aug25),
+      expect(relativeDayName(l, CalendarDay(2026, 8, 23), relativeTo: aug25),
           'Sunday');
     });
 
     test('falls back to a date once a weekday would be ambiguous', () {
       // On the eighth day "Sunday" means two different Sundays.
-      expect(relativeDayName(CalendarDay(2026, 8, 18), relativeTo: aug25),
+      expect(relativeDayName(l, CalendarDay(2026, 8, 18), relativeTo: aug25),
           '18 Aug');
     });
 
     test('the phrase form can end a sentence', () {
-      expect(relativeDayPhrase(aug25, relativeTo: aug25), 'today');
-      expect(relativeDayPhrase(CalendarDay(2026, 8, 23), relativeTo: aug25),
+      expect(relativeDayPhrase(l, aug25, relativeTo: aug25), 'today');
+      expect(relativeDayPhrase(l, CalendarDay(2026, 8, 23), relativeTo: aug25),
           'on Sunday');
     });
   });
 
   group('dayRange', () {
     test('one day is just that day', () {
-      expect(dayRange(aug25, aug25), '25 Aug 2026');
+      expect(dayRange(l, aug25, aug25), '25 Aug 2026');
     });
 
     test('within a month, the month is said once', () {
-      expect(dayRange(CalendarDay(2026, 7, 1), CalendarDay(2026, 7, 28)),
+      expect(dayRange(l, CalendarDay(2026, 7, 1), CalendarDay(2026, 7, 28)),
           '1–28 Jul 2026');
     });
 
     test('across months, both are named', () {
-      expect(dayRange(CalendarDay(2026, 7, 29), aug25), '29 Jul – 25 Aug 2026');
+      expect(dayRange(l, CalendarDay(2026, 7, 29), aug25), '29 Jul – 25 Aug 2026');
     });
 
     test('across years, the year is said twice', () {
-      expect(dayRange(CalendarDay(2025, 12, 29), CalendarDay(2026, 1, 4)),
+      expect(dayRange(l, CalendarDay(2025, 12, 29), CalendarDay(2026, 1, 4)),
           '29 Dec 2025 – 4 Jan 2026');
     });
 
@@ -93,21 +95,21 @@ void main() {
       // "17–23 Aug 2026" in a panel title spends four characters telling a
       // parent what month they are in.
       final aug23 = CalendarDay(2026, 8, 23);
-      expect(dayRange(CalendarDay(2026, 8, 17), aug23, relativeTo: aug25),
+      expect(dayRange(l, CalendarDay(2026, 8, 17), aug23, relativeTo: aug25),
           '17–23 Aug');
-      expect(dayRange(CalendarDay(2026, 7, 1), CalendarDay(2026, 7, 28),
+      expect(dayRange(l, CalendarDay(2026, 7, 1), CalendarDay(2026, 7, 28),
               relativeTo: aug25),
           '1–28 Jul');
     });
 
     test('a range from another year keeps its year despite a reference', () {
-      expect(dayRange(CalendarDay(2025, 8, 17), CalendarDay(2025, 8, 23),
+      expect(dayRange(l, CalendarDay(2025, 8, 17), CalendarDay(2025, 8, 23),
               relativeTo: aug25),
           '17–23 Aug 2025');
     });
 
     test('the full style spells the months out', () {
-      expect(dayRange(CalendarDay(2026, 7, 29), aug25, style: MonthStyle.full),
+      expect(dayRange(l, CalendarDay(2026, 7, 29), aug25, style: MonthStyle.full),
           '29 July – 25 August 2026');
     });
   });
@@ -426,8 +428,7 @@ void main() {
       // "No practice at all in the stretch before to compare with", against
       // its own rule that a date is always written out in full — and a report
       // read next April has nothing to resolve "the stretch before" against.
-      final detail = trendDetail(
-        baseline(previousAttempts: 0),
+      final detail = trendDetail(l, baseline(previousAttempts: 0),
         style: MonthStyle.full,
         alwaysYear: true,
       );
@@ -438,8 +439,7 @@ void main() {
     });
 
     test('the screen abbreviates and drops the year it can infer', () {
-      final detail = trendDetail(
-        baseline(previousAttempts: 0),
+      final detail = trendDetail(l, baseline(previousAttempts: 0),
         relativeTo: window.recentEnd,
       );
       expect(detail, contains('Jul'));
@@ -448,9 +448,9 @@ void main() {
     });
 
     test('too little practice is told apart from none at all', () {
-      expect(trendDetail(baseline(previousAttempts: 0), relativeTo: window.recentEnd),
+      expect(trendDetail(l, baseline(previousAttempts: 0), relativeTo: window.recentEnd),
           startsWith('No practice at all in'));
-      expect(trendDetail(baseline(previousAttempts: 1), relativeTo: window.recentEnd),
+      expect(trendDetail(l, baseline(previousAttempts: 1), relativeTo: window.recentEnd),
           startsWith('Too little practice in'));
     });
 

@@ -82,10 +82,7 @@ void main() {
     // that goes missing. So every exact pin must name a spec section, that
     // section must exist, and it must actually discuss the package — which is
     // the clause that would have caught the §8.2 pointer.
-    final pinned = {
-      for (final entry in declared.entries)
-        if (entry.value != 'sdk' && !entry.value.startsWith('^')) entry.key,
-    };
+    final pinned = _exactPins(declared);
     expect(pinned, isNotEmpty, reason: 'the two exact pins are the subject');
 
     final spec = File(specPath).readAsStringSync();
@@ -135,10 +132,7 @@ void main() {
     // The date is required and its accuracy is not checkable. That is the
     // honest limit of this guard, and it is still worth having: an undated
     // claim cannot even be *suspected*.
-    final pinned = {
-      for (final entry in declared.entries)
-        if (entry.value != 'sdk' && !entry.value.startsWith('^')) entry.key,
-    };
+    final pinned = _exactPins(declared);
 
     final pubspec = File('pubspec.yaml').readAsStringSync();
     for (final package in pinned) {
@@ -243,8 +237,14 @@ Map<String, String> _tableVersions(String spec, {required String after}) {
     final cells = line.split('|').map((c) => c.trim()).toList();
     final name = RegExp(r'`([a-z0-9_]+)`').firstMatch(line)?.group(1);
     if (name == null) continue;
+    // `sdk` and `any` are the two constraints pub allows that carry no
+    // number. Neither had appeared before `flutter_localizations`, so this
+    // extracted nothing for them and the comparison below failed against a
+    // table that was in fact correct.
     final version = cells.length > 3
-        ? RegExp(r'\^?\d+\.\d+\.\d+').firstMatch(cells[3])?.group(0)
+        ? RegExp(r'\^?\d+\.\d+\.\d+|\b(?:sdk|any)\b')
+            .firstMatch(cells[3])
+            ?.group(0)
         : null;
     out[name] = version ?? '';
   }
@@ -253,7 +253,8 @@ Map<String, String> _tableVersions(String spec, {required String after}) {
 
 /// A constraint with its decoration removed, for comparison.
 String _version(String raw) =>
-    RegExp(r'\^?\d+\.\d+\.\d+').firstMatch(raw)?.group(0) ?? raw;
+    RegExp(r'\^?\d+\.\d+\.\d+|\b(?:sdk|any)\b').firstMatch(raw)?.group(0) ??
+    raw;
 
 /// The contiguous `#` comment block directly above the line starting [key].
 ///
@@ -296,3 +297,19 @@ bool _isRealDay(String text) {
   String two(int n) => n.toString().padLeft(2, '0');
   return '${parsed.year}-${two(parsed.month)}-${two(parsed.day)}' == text;
 }
+
+/// The dependencies that name one version and refuse every other.
+///
+/// A caret constraint is a decision to float. `sdk` is not a version at all —
+/// the SDK decides. And `any` is the *loosest* constraint pub has, which is
+/// why it belongs here as an exclusion rather than as a pin: the first draft
+/// of this predicate said "not sdk and does not start with ^", which swept
+/// `any` in and then demanded that a package with no constraint justify the
+/// newer version it was supposedly refusing.
+Set<String> _exactPins(Map<String, String> declared) => {
+      for (final entry in declared.entries)
+        if (entry.value != 'sdk' &&
+            entry.value != 'any' &&
+            !entry.value.startsWith('^'))
+          entry.key,
+    };

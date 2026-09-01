@@ -7,6 +7,7 @@ import 'package:voortgang/metrics/reports.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
 
 import '../support/screen_text.dart';
+import '../support/localised.dart';
 
 /// The dashboard header, pumped against hand-built reports.
 ///
@@ -129,7 +130,7 @@ void main() {
     GoalProgress? goal,
     PracticeWeek? week,
   }) => tester.pumpWidget(
-    MaterialApp(
+    localisedApp(
       theme: ThemeData(useMaterial3: true),
       home: Scaffold(
         // Scrolled so a tall header on a small test surface is a layout

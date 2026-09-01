@@ -1,0 +1,219 @@
+{
+  "@@locale": "en",
+  "thisWeek": "THIS WEEK",
+  "@thisWeek": {
+    "description": "Label above the seven-day practice strip in the dashboard header."
+  },
+  "streak": "STREAK",
+  "@streak": {
+    "description": "Label above the streak figure in the dashboard header."
+  },
+  "goalHeadline": "{practised} of {target} days",
+  "@goalHeadline": {
+    "description": "Days practised this week against the target somebody set.",
+    "placeholders": {
+      "practised": {
+        "type": "int"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "goalCounted": "Days this week with a finished exercise",
+  "@goalCounted": {
+    "description": "Names the unit under goalHeadline. Always said, because '3 of 4 days' is ambiguous alone and the count is a floor rather than a measurement."
+  },
+  "goalWeekOver": "{counted}. The week is over.",
+  "@goalWeekOver": {
+    "placeholders": {
+      "counted": {
+        "type": "String"
+      }
+    }
+  },
+  "goalOutOfReach": "{counted}. {left} left, which cannot reach {target}.",
+  "@goalOutOfReach": {
+    "description": "Stated as arithmetic, never as a verdict.",
+    "placeholders": {
+      "counted": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      },
+      "target": {
+        "type": "int"
+      }
+    }
+  },
+  "goalDaysLeft": "{counted}. {left} left.",
+  "@goalDaysLeft": {
+    "placeholders": {
+      "counted": {
+        "type": "String"
+      },
+      "left": {
+        "type": "String"
+      }
+    }
+  },
+  "goalMet": "{counted}.",
+  "@goalMet": {
+    "placeholders": {
+      "counted": {
+        "type": "String"
+      }
+    }
+  },
+  "practiceWeekSummary": "{count, plural, =0{No finished exercise yet this week.} =1{Practised on 1 day so far.} other{Practised on {count} days so far.}}",
+  "@practiceWeekSummary": {
+    "description": "The week as a sentence when no aim has been set, while the week is still running.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "practiceWeekSummaryOver": "{count, plural, =0{No finished exercise this week.} =1{Practised on 1 day.} other{Practised on {count} days.}}",
+  "@practiceWeekSummaryOver": {
+    "description": "The same, once the week has finished. Drops 'so far', which on Sunday night implies a day that is no longer possible.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "practiceWeekLabelNone": "Practice this week: none yet.",
+  "@practiceWeekLabelNone": {
+    "description": "Screen-reader label for the strip when nothing has been practised."
+  },
+  "practiceWeekLabelOne": "Practised this week on {day}.",
+  "@practiceWeekLabelOne": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "practiceWeekLabelMany": "Practised this week on {days} and {last}.",
+  "@practiceWeekLabelMany": {
+    "description": "Screen-reader label listing only the days that were practised, never the ones that have not arrived.",
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "days": "{count, plural, =1{1 day} other{{count} days}}",
+  "@days": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "weekday1": "Monday",
+  "weekday2": "Tuesday",
+  "weekday3": "Wednesday",
+  "weekday4": "Thursday",
+  "weekday5": "Friday",
+  "weekday6": "Saturday",
+  "weekday7": "Sunday",
+  "@weekday1": {
+    "description": "Monday. Weekday names are held here rather than taken from intl's DateFormat, which needs initializeDateFormatting and therefore ambient global state — copy.dart is documented as pure and the PDF export has no widget tree to have loaded it."
+  },
+  "monthShort1": "Jan",
+  "monthShort2": "Feb",
+  "monthShort3": "Mar",
+  "monthShort4": "Apr",
+  "monthShort5": "May",
+  "monthShort6": "Jun",
+  "monthShort7": "Jul",
+  "monthShort8": "Aug",
+  "monthShort9": "Sep",
+  "monthShort10": "Oct",
+  "monthShort11": "Nov",
+  "monthShort12": "Dec",
+  "monthFull1": "January",
+  "monthFull2": "February",
+  "monthFull3": "March",
+  "monthFull4": "April",
+  "monthFull5": "May",
+  "monthFull6": "June",
+  "monthFull7": "July",
+  "monthFull8": "August",
+  "monthFull9": "September",
+  "monthFull10": "October",
+  "monthFull11": "November",
+  "monthFull12": "December",
+  "@monthShort1": {
+    "description": "Abbreviated January, for the dashboard where a spelled-out month pushes the figure off a phone."
+  },
+  "@monthFull1": {
+    "description": "January spelled out, for exports — a PDF read next April has no context to resolve 'Jan'."
+  },
+  "today": "today",
+  "yesterday": "yesterday",
+  "dayMonth": "{day} {month}",
+  "dayMonthYear": "{day} {month} {year}",
+  "onDay": "on {day}",
+  "rangeSameMonth": "{firstDay}–{last}",
+  "rangeAcrossMonths": "{first} – {last}",
+  "@dayMonth": {
+    "description": "A date without a year. Ordered here rather than built by concatenation so a locale that puts the month first can say so.",
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "month": {
+        "type": "String"
+      }
+    }
+  },
+  "@dayMonthYear": {
+    "placeholders": {
+      "day": {
+        "type": "int"
+      },
+      "month": {
+        "type": "String"
+      },
+      "year": {
+        "type": "int"
+      }
+    }
+  },
+  "@onDay": {
+    "description": "relativeDayName in a form that can end a sentence. A separate message rather than a prefix, because the old code compared the result to the literal 'today' to decide whether to add 'on' — a test that silently fails in every other language.",
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "@rangeSameMonth": {
+    "description": "'1–28 Jul': the month is said once.",
+    "placeholders": {
+      "firstDay": {
+        "type": "int"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  },
+  "@rangeAcrossMonths": {
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "last": {
+        "type": "String"
+      }
+    }
+  }
+}

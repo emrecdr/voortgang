@@ -30,6 +30,18 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # Arrives with flutter_localizations and is named here because it is
+  # imported directly: `copy.dart` uses `DateFormat` for locale-aware weekday
+  # and month names, which replaced two hand-written English tables. Those
+  # tables carried the note "a month name is not worth a dependency", which
+  # was true while intl would have been a dependency added for the purpose.
+  # It is not one now, and §8.5 records why the tables went. Checked
+  # 2026-09-01; revisit if flutter_localizations
+  # ever stops carrying it.
+  intl: any
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
@@ -121,6 +133,9 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  # Runs `gen-l10n` as part of `flutter pub get` and every build, so the
+  # generated accessors cannot lag the .arb files they come from.
+  generate: true
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../export/csv_export.dart';
 import '../export/export_service.dart';
 import '../export/pdf_export.dart';
+import '../l10n/app_localizations.dart';
 import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
 import '../parser/events.dart';
@@ -78,6 +79,7 @@ class _ExportButtonState extends State<ExportButton> {
               // timestamp would read as yesterday for anyone who exported
               // before 02:00 in summer.
               generatedOn: widget.buckets.dayOf(widget.now),
+              strings: AppLocalizations.of(context)!,
             ).renderOne(widget.report),
             'pdf',
             widget.report.period.label,

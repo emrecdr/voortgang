@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'api/studygo_client.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'dashboard/theme.dart';
+import 'l10n/app_localizations.dart';
 import 'api/endpoints.dart';
 import 'dev/endpoint_sweep.dart';
 import 'dev/metrics_panel.dart';
@@ -38,6 +39,14 @@ class SkeletonApp extends StatelessWidget {
         title: 'Voortgang',
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
+        // English is the template and the fallback; Dutch is added beside it.
+        // No `locale:` override, so the device decides — which on the machine
+        // this is for means Dutch, and on a test means English unless the test
+        // says otherwise. A message missing from `app_nl.arb` falls back to
+        // the English one rather than to a blank, so a partial translation
+        // degrades to a mixed screen instead of an empty one.
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: const HomePage(),
       );
 }

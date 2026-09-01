@@ -11,6 +11,7 @@ import 'package:voortgang/metrics/time_buckets.dart';
 
 import '../support/fixture_events.dart';
 import '../support/real_fonts.dart';
+import '../support/localised.dart';
 
 /// The one surface this project never measured.
 ///
@@ -124,7 +125,7 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(localisedApp(
       theme: theme,
       home: MediaQuery(
         data: MediaQueryData(textScaler: TextScaler.linear(textScale)),

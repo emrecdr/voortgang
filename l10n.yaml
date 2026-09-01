@@ -1,0 +1,13 @@
+# Localisation, generated rather than hand-written.
+#
+# `synthetic-package: false` puts the generated code in `lib/l10n/` where it
+# can be read, imported by path, and seen in a diff. The synthetic package is
+# invisible to every tool this project uses to check itself.
+arb-dir: lib/l10n
+template-arb-file: app_en.arb
+output-localization-file: app_localizations.dart
+output-dir: lib/l10n
+# English is the template and the fallback. Dutch is added beside it; nothing
+# is replaced, so a missing Dutch string degrades to English rather than to a
+# blank.
+untranslated-messages-file: lib/l10n/untranslated.json

@@ -6,6 +6,7 @@ import 'package:voortgang/metrics/metric_types.dart';
 import 'package:voortgang/metrics/reports.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
 import 'package:voortgang/metrics/trend_types.dart';
+import '../support/localised.dart';
 
 /// The trends panel, driven from hand-built reports.
 ///
@@ -888,7 +889,7 @@ LineChartData _chart(WidgetTester tester) =>
 CalendarDay _day(int year, int month, int day) => CalendarDay(year, month, day);
 
 Future<void> _pump(WidgetTester tester, Widget child) => tester.pumpWidget(
-  MaterialApp(
+  localisedApp(
     home: Scaffold(
       body: SingleChildScrollView(
         child: Padding(padding: const EdgeInsets.all(16), child: child),

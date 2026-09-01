@@ -16,6 +16,7 @@ import 'package:voortgang/metrics/practice_detail.dart';
 
 import '../support/fixture_events.dart';
 import '../support/real_fonts.dart';
+import '../support/localised.dart';
 
 /// Renders the dashboard to PNGs so its layout can actually be looked at.
 ///
@@ -44,7 +45,7 @@ void main() {
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(localisedApp(
       theme: theme ?? AppTheme.light(),
       home: Scaffold(
         body: SingleChildScrollView(
@@ -78,7 +79,7 @@ void main() {
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(
-      MaterialApp(theme: theme ?? AppTheme.light(), home: screen),
+      localisedApp(theme: theme ?? AppTheme.light(), home: screen),
     );
     await tester.pumpAndSettle();
     await expectLater(
@@ -146,7 +147,7 @@ void main() {
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(localisedApp(
       theme: AppTheme.light(),
       home: QuestionsScreen(
         title: session.topicTitle,
@@ -227,7 +228,7 @@ void main() {
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(MaterialApp(
+    await tester.pumpWidget(localisedApp(
       theme: AppTheme.light(),
       home: QuestionsScreen(
         title: 'Rechthoek en uitslag balk',

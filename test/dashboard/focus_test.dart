@@ -9,6 +9,7 @@ import 'package:voortgang/metrics/trend_types.dart';
 import 'package:voortgang/parser/events.dart';
 
 import '../support/screen_text.dart';
+import '../support/localised.dart';
 
 /// The focus panel: weak spots, upcoming lessons and suggested practice.
 ///
@@ -136,7 +137,7 @@ void main() {
   );
 
   Future<void> pump(WidgetTester tester, Widget child) => tester.pumpWidget(
-    MaterialApp(
+    localisedApp(
       home: Scaffold(
         // Scrolled, because the panel is deliberately taller than a phone and
         // an overflow banner would be a test failure about layout dressed up

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../format/copy.dart';
+import '../l10n/app_localizations.dart';
 import '../metrics/goal.dart';
 import '../metrics/metrics.dart';
 import '../metrics/reports.dart';
@@ -337,6 +338,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // The same words the panel it was opened from used, so the two
           // screens cannot name one period two ways.
           title: dayRange(
+            AppLocalizations.of(context)!,
             report.firstDay,
             report.lastDay,
             relativeTo: report.referenceDay,

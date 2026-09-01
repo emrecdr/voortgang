@@ -57,6 +57,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 
 import '../format/copy.dart';
+import '../l10n/app_localizations.dart';
 import 'theme.dart';
 
 import '../metrics/reports.dart';
@@ -218,7 +219,9 @@ class PeriodTotals extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final range = dayRange(report.firstDay, report.lastDay, relativeTo: report.referenceDay);
+    final l = AppLocalizations.of(context)!;
+    final range =
+        dayRange(l, report.firstDay, report.lastDay, relativeTo: report.referenceDay);
 
     if (report.horizon == ReportHorizon.future) {
       return _Panel(
@@ -310,10 +313,11 @@ class PeriodTotals extends StatelessWidget {
             switch (comparison) {
               PeriodChange<Object>() =>
                 'Compared with '
-                    '${dayRange(comparison.previousFirstDay, comparison.previousLastDay, relativeTo: report.referenceDay)}.',
+                    '${dayRange(l, comparison.previousFirstDay, comparison.previousLastDay, relativeTo: report.referenceDay)}.',
               NoBaseline<Object>(:final gap) => noBaselineReason(
                 gap,
                 dayRange(
+                  l,
                   comparison.previousFirstDay,
                   comparison.previousLastDay,
                   relativeTo: report.referenceDay,
@@ -372,6 +376,7 @@ class SubjectAccuracyTrends extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l = AppLocalizations.of(context)!;
 
     if (trends.isEmpty) {
       return _Panel(
@@ -416,7 +421,7 @@ class SubjectAccuracyTrends extends StatelessWidget {
       title: 'Accuracy by subject',
       subtitle:
           '${trends.first.windowDays} days to '
-          '${dayLabel(window.recentEnd, relativeTo: window.recentEnd)}, against the '
+          '${dayLabel(l, window.recentEnd, relativeTo: window.recentEnd)}, against the '
           '${trends.first.windowDays} before',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -452,6 +457,7 @@ class SubjectAccuracyTrends extends StatelessWidget {
     TrendWindow window,
   ) {
     final theme = Theme.of(context);
+    final l = AppLocalizations.of(context)!;
     final gridColour = theme.colorScheme.outlineVariant;
     final labelStyle = theme.textTheme.labelSmall;
 
@@ -500,11 +506,13 @@ class SubjectAccuracyTrends extends StatelessWidget {
               // apart, which reads as four stretches rather than two.
               final label = switch (value) {
                 _ when (value - 0).abs() < 0.001 => dayRange(
+                    l,
                   window.previousStart,
                   window.previousEnd,
                   relativeTo: window.recentEnd,
                 ),
                 _ when (value - 1).abs() < 0.001 => dayRange(
+                    l,
                   window.recentStart,
                   window.recentEnd,
                   relativeTo: window.recentEnd,
@@ -561,7 +569,8 @@ class _TrendRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final detail = trendDetail(trend, relativeTo: trend.window.recentEnd);
+    final l = AppLocalizations.of(context)!;
+    final detail = trendDetail(l, trend, relativeTo: trend.window.recentEnd);
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),

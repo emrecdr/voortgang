@@ -13,6 +13,7 @@ import 'package:voortgang/parser/events.dart';
 import '../support/fixture_events.dart';
 import '../support/captured.dart';
 import '../support/win_ansi.dart';
+import '../support/localised.dart';
 
 /// What can honestly be asserted about a PDF, and how.
 ///
@@ -61,7 +62,8 @@ void main() {
 
   /// The export under test. One fixed name, so anything else on the page
   /// would stand out.
-  final export = PdfReportExport(childName: 'Sem', generatedOn: generatedOn);
+  final export = PdfReportExport(
+      childName: 'Sem', generatedOn: generatedOn, strings: stringsFor());
 
 
   group('a document is produced at all', () {
