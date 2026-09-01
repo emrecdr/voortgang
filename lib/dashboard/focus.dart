@@ -167,20 +167,15 @@ class WeakSpotsSection extends StatelessWidget {
       // Questions, which is what the ranking is built from. Not a warning
       // triangle: these are topics to look at, not faults to be alarmed by.
       icon: Icons.quiz_outlined,
-      title: 'Weak spots',
-      subtitle:
-          'Topics with wrong or skipped answers, most recent and most '
-          'frequent first.',
+      title: strings.weakSpots,
+      subtitle: strings.weakSpotsSubtitle,
       // The empty case is the good one and should read like it, without
       // turning into congratulation: a flat statement of what was looked at
       // and what was found.
-      emptyHeadline: weakSpots.isEmpty ? 'Nothing flagged.' : null,
-      emptyDetail:
-          'No topic has a wrong or skipped answer on record that a '
-          'later clean attempt has not already cleared.',
+      emptyHeadline: weakSpots.isEmpty ? strings.nothingFlagged : null,
+      emptyDetail: strings.nothingFlaggedDetail,
       shownOf: weakSpots.length > limit
-          ? 'Showing the $limit highest-ranked of '
-                '${weakSpots.length}.'
+          ? strings.showingHighestRanked(limit, weakSpots.length)
           : null,
       children: [
         for (final spot in weakSpots.take(limit))
@@ -253,14 +248,13 @@ class WeakSpotTile extends StatelessWidget {
   /// it was shorter than `TopicWeakSpot.recoveryQuestions`. Saying only the
   /// first would let a parent think he has not looked at it since.
   String get history {
-    final missed =
-        'Last missed a question on '
-        '${dayLabel(strings, spot.lastStruggledOn, relativeTo: referenceDay)}';
+    final missed = strings.lastMissedOn(
+        dayLabel(strings, spot.lastStruggledOn, relativeTo: referenceDay));
     if (spot.lastPractisedOn.compareTo(spot.lastStruggledOn) <= 0) {
       return '$missed.';
     }
-    return '$missed, practised again on '
-        '${dayLabel(strings, spot.lastPractisedOn, relativeTo: referenceDay)}.';
+    return strings.lastMissedThenPractised(missed,
+        dayLabel(strings, spot.lastPractisedOn, relativeTo: referenceDay));
   }
 
   @override
@@ -277,7 +271,7 @@ class WeakSpotTile extends StatelessWidget {
         // see the library doc. The flag broke a near-tie in StudyGo's favour;
         // it did not put the row here.
         if (spot.flaggedDifficult)
-          const _FlagNote('StudyGo also marks this topic as difficult.'),
+          _FlagNote(strings.flagDifficultAlso),
       ],
     );
   }
@@ -328,17 +322,12 @@ class FadedTopicsSection extends StatelessWidget {
       // A clock rather than a fading or warning glyph: the fact on this card
       // is elapsed time, and nothing here is a fault.
       icon: Icons.history_outlined,
-      title: 'Worth going back to',
-      subtitle:
-          'Topics he had, and has not practised since. Longest untouched '
-          'relative to how much practice they had, first.',
-      emptyHeadline: topics.isEmpty ? 'Nothing due a revisit.' : null,
-      emptyDetail:
-          'Every topic with three or more questions on record has either '
-          'been practised recently enough, or is already listed as a weak '
-          'spot above.',
+      title: strings.worthGoingBackTo,
+      subtitle: strings.worthGoingBackToSubtitle,
+      emptyHeadline: topics.isEmpty ? strings.nothingDueRevisit : null,
+      emptyDetail: strings.nothingDueRevisitDetail,
       shownOf: topics.length > limit
-          ? 'Showing the $limit longest untouched of ${topics.length}.'
+          ? strings.showingLongestUntouched(limit, topics.length)
           : null,
       children: [
         for (final topic in topics.take(limit))
@@ -379,8 +368,10 @@ class FadedTopicTile extends StatelessWidget {
   /// their own memory of the term. Printing only the elapsed count would make
   /// the row unverifiable against anything else on the screen.
   String get _when =>
-      '${counted(strings, topic.daysSince, CountedNoun.day)} ago · '
-      '${dayLabel(strings, topic.lastPractisedOn, relativeTo: referenceDay)}';
+      strings.daysAgoAndDate(
+        counted(strings, topic.daysSince, CountedNoun.day),
+        dayLabel(strings, topic.lastPractisedOn, relativeTo: referenceDay),
+      );
 
   /// What he had, and over how many sittings.
   ///
@@ -453,15 +444,15 @@ class UpcomingLessonsSection extends StatelessWidget {
         _SectionCard(
           // A diary entry, because that is literally what these are.
           icon: Icons.event_available_outlined,
-          title: 'Booked lessons',
-          subtitle: 'Signed up for. These are commitments.',
-          emptyHeadline: booked.isEmpty ? 'Nothing booked.' : null,
+          title: strings.bookedLessons,
+          subtitle: strings.bookedLessonsSubtitle,
+          emptyHeadline: booked.isEmpty ? strings.nothingBooked : null,
           // Names the reach of the claim rather than making a bare one: the
           // app only knows about lessons a sync fetched, so "nothing booked"
           // is a statement about the last sync and should read as one.
-          emptyDetail: 'The last sync found no lesson signed up for after now.',
+          emptyDetail: strings.nothingBookedDetail,
           shownOf: booked.length > limit
-              ? 'Showing the $limit soonest of ${booked.length}.'
+              ? strings.showingSoonest(limit, booked.length)
               : null,
           children: [
             for (final lesson in booked.take(limit))
@@ -482,12 +473,12 @@ class UpcomingLessonsSection extends StatelessWidget {
           const SizedBox(height: Gap.inner),
           _SectionCard(
             icon: Icons.event_outlined,
-            title: 'Recommended, not booked',
-            subtitle: 'StudyGo suggests these. Nobody has signed up.',
+            title: strings.recommendedNotBooked,
+            subtitle: strings.recommendedNotBookedSubtitle,
             emptyHeadline: null,
             emptyDetail: '',
             shownOf: suggested.length > limit
-                ? 'Showing the $limit soonest of ${suggested.length}.'
+                ? strings.showingSoonest(limit, suggested.length)
                 : null,
             children: [
               for (final lesson in suggested.take(limit))
@@ -544,8 +535,9 @@ class UpcomingLessonTile extends StatelessWidget {
     // straight answer about, and the one this list used to drop.
     if (lesson.isInProgress) {
       final ago = -lesson.minutesUntilStart;
-      if (ago < 1) return 'Starting now, $date';
-      return 'Started $ago ${ago == 1 ? 'minute' : 'minutes'} ago, $date';
+      if (ago < 1) return strings.startingNow(date);
+      return strings.startedAgo(
+          counted(strings, ago, CountedNoun.minute), date);
     }
 
     final days = lesson.daysUntil;
@@ -554,12 +546,13 @@ class UpcomingLessonTile extends StatelessWidget {
       // to someone deciding whether to interrupt.
       final until = lesson.minutesUntilStart;
       if (until <= 60) {
-        return 'In $until ${until == 1 ? 'minute' : 'minutes'}, $date';
+        return strings.inMinutes(
+            counted(strings, until, CountedNoun.minute), date);
       }
-      return 'Later today, $date';
+      return strings.laterToday(date);
     }
-    if (days == 1) return 'Tomorrow, $date';
-    return 'In $days days, $date';
+    if (days == 1) return strings.tomorrowAt(date);
+    return strings.inDays(days, date);
   }
 
   @override
@@ -583,7 +576,7 @@ class UpcomingLessonTile extends StatelessWidget {
                   borderRadius: BorderRadius.circular(4),
                 ),
                 child: Text(
-                  'Now',
+                  strings.now,
                   style: text.labelSmall?.copyWith(
                     color: theme.colorScheme.onPrimaryContainer,
                     fontWeight: FontWeight.w600,
@@ -601,13 +594,12 @@ class UpcomingLessonTile extends StatelessWidget {
         // separating from a booked lesson, because only one of the two is
         // something the child has actually committed to.
         if (!lesson.isPlanned)
-          Text('Recommended by StudyGo, not booked.', style: text.bodySmall),
+          Text(strings.recommendedByStudyGo, style: text.bodySmall),
         // A gap the app knows it has, named rather than hidden: StudyGo says
         // the series has more occurrences and does not say when they are.
         if (lesson.hasUnlistedOccurrences)
           Text(
-            'StudyGo counts ${lesson.upcomingCount} upcoming in this series; '
-            'only this one has a time.',
+            strings.upcomingInSeries(lesson.upcomingCount),
             style: text.bodySmall,
           ),
       ],
@@ -631,23 +623,20 @@ class SuggestedPracticeSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final strings = AppLocalizations.of(context)!;
     return _SectionCard(
       // Material to work through. Not a lightbulb, which would make StudyGo's
       // suggestion sound like an insight of the app's own.
       icon: Icons.menu_book_outlined,
-      title: 'Suggested practice',
-      subtitle:
-          'Topics StudyGo suggests with no attempt on record. The ones '
-          'it marks difficult come first.',
-      emptyHeadline: topics.isEmpty ? 'Nothing waiting.' : null,
+      title: strings.suggestedPractice,
+      subtitle: strings.suggestedPracticeSubtitle,
+      emptyHeadline: topics.isEmpty ? strings.nothingWaiting : null,
       // "on record" twice on purpose. Sync only sees exercises a topic
       // snapshot lists, so an untouched suggestion is the strongest claim the
       // data supports — see NotStartedTopic's own doc on the same blind spot.
-      emptyDetail:
-          'Every topic StudyGo suggests has an attempt on record, or '
-          'it has suggested none.',
+      emptyDetail: strings.nothingWaitingDetail,
       shownOf: topics.length > limit
-          ? 'Showing $limit of ${topics.length}.'
+          ? strings.showingOf(limit, topics.length)
           : null,
       children: [
         for (final topic in topics.take(limit))
@@ -676,28 +665,32 @@ class NotStartedTile extends StatelessWidget {
   ///
   /// Nothing is derived here — [NotStartedTopic.isPartlyDone] is the type's
   /// own comparison, and the two figures are printed as given.
-  String get effort {
+  String effort(AppLocalizations strings) {
     final estimate = topic.estimateMinutes;
     final remaining = topic.remainingMinutes;
-    if (topic.isPartlyDone) return '$remaining of $estimate min left';
-    if (estimate != null) return 'about $estimate min';
-    if (remaining != null) return 'about $remaining min left';
-    return 'no time estimate';
+    if (topic.isPartlyDone) {
+      return strings.minutesLeftOf(remaining!, estimate!);
+    }
+    if (estimate != null) return strings.aboutMinutes(estimate);
+    if (remaining != null) return strings.aboutMinutesLeft(remaining);
+    return strings.noTimeEstimate;
   }
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final strings = AppLocalizations.of(context)!;
     return _Row(
       children: [
         Text(topic.title, style: text.titleSmall),
         const SizedBox(height: 2),
-        Text('${topic.subjectName} · $effort', style: text.bodyMedium),
+        Text('${topic.subjectName} · ${effort(strings)}',
+            style: text.bodyMedium),
         // No "also" here, unlike the weak-spot tile. On a topic with no
         // attempt on record the flag is the whole of what is known about it,
         // and it is the most actionable line the report has.
         if (topic.flaggedDifficult)
-          const _FlagNote('StudyGo marks this topic as difficult.'),
+          _FlagNote(strings.flagDifficult),
       ],
     );
   }

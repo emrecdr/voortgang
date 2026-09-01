@@ -169,7 +169,7 @@ final class PdfReportExport {
       //
       // Visible in any reader's Document Properties, and now guarded, because
       // nothing here was tested at all.
-      title: 'StudyGo practice report',
+      title: strings.pdfDocumentTitle,
       author: appName,
       creator: appName,
       subject: _winAnsi(childName),
@@ -184,8 +184,7 @@ final class PdfReportExport {
           build: (context) => [
             _nameBlock(),
             _paragraph(
-              'No period was selected for this export, so there is nothing '
-              'here to report.',
+              strings.reportNoPeriod,
             ),
           ],
         ),
@@ -219,13 +218,14 @@ final class PdfReportExport {
   List<pw.Widget> _reportBody(PeriodReport<Object> report) => [
     _nameBlock(),
     _text(
-      '${_periodTitle(report.period)}, '
+      '${_periodTitle(strings, report.period)}, '
       '${dayRange(strings, report.firstDay, report.lastDay, style: MonthStyle.full)}',
       style: _subtitleStyle,
     ),
     pw.SizedBox(height: 3),
     _text(
-      'Generated on ${dayLabel(strings, generatedOn, style: MonthStyle.full, alwaysYear: true)}.',
+      strings.generatedOn(dayLabel(strings, generatedOn,
+          style: MonthStyle.full, alwaysYear: true)),
       style: _mutedStyle,
     ),
     ..._reachNotes(report),
@@ -255,7 +255,7 @@ final class PdfReportExport {
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [
           _text(where, style: _footerStyle),
-          _text('Page ${context.pageNumber}', style: _footerStyle),
+          _text(strings.pageNumber(context.pageNumber), style: _footerStyle),
         ],
       ),
     );
@@ -275,9 +275,7 @@ final class PdfReportExport {
     if (report.recordStartsOn == null) {
       return [
         _paragraph(
-          'Nothing has been synced from StudyGo yet, so this page reports '
-          'what this app has seen, which is nothing. It is not a statement '
-          'about practice.',
+          strings.reportNothingSynced,
         ),
       ];
     }
@@ -286,15 +284,16 @@ final class PdfReportExport {
       case ReportHorizon.future:
         return [
           _paragraph(
-            'This $period has not started yet. Every figure below is zero '
-            'because nothing has had the chance to happen.',
+            strings.reportPeriodNotStarted(period),
           ),
         ];
       case ReportHorizon.inProgress:
         return [
           _paragraph(
-            'This $period is not over. The figures below are a running count '
-            'as at ${dayLabel(strings, report.referenceDay, style: MonthStyle.full, alwaysYear: true)}, not a final one.',
+            strings.reportPeriodNotOver(
+                period,
+                dayLabel(strings, report.referenceDay,
+                    style: MonthStyle.full, alwaysYear: true)),
           ),
         ];
       case ReportHorizon.past:
@@ -317,10 +316,11 @@ final class PdfReportExport {
   List<pw.Widget> _practiceSection(PeriodReport<Object> report) {
     final summary = report.summary;
     return [
-      _sectionTitle('Practice'),
-      _text(_practiceHeadline(report), style: _headlineStyle),
+      _sectionTitle(strings.sectionPractice),
+      _text(_practiceHeadline(strings, report), style: _headlineStyle),
       pw.SizedBox(height: 6),
-      _figure('Time practised', minutesPhrase(strings, summary.timeSpent)),
+      _figure(strings.figureTimePractised,
+          minutesPhrase(strings, summary.timeSpent)),
       // The disclaimer the dashboard prints beside this number, which this
       // document was printing without. `csv_export.dart` argues that a
       // spreadsheet strips every disclaimer the screen would have put beside a
@@ -330,9 +330,10 @@ final class PdfReportExport {
       // know it was adjusted down from four hours.
       if (cappedTimeNote(strings, summary.attemptsWithCappedTime) case final note?)
         _paragraph(note),
-      _figure('Exercises finished', counted(strings, summary.attemptCount, CountedNoun.exercise)),
+      _figure(strings.figureExercisesFinished,
+          counted(strings, summary.attemptCount, CountedNoun.exercise)),
       _figure(
-        'Questions attempted',
+        strings.figureQuestionsAttempted,
         counted(strings, summary.questionsAttempted, CountedNoun.question),
       ),
       // The unresolved count is normally zero and normally silent. When it is
@@ -341,19 +342,19 @@ final class PdfReportExport {
       // `PeriodSummary.questionsUnresolved` exists so the hole has a name;
       // printing it beside the two it sits between is the other half of that.
       _figure(
-        'Of those',
+        strings.figureOfThose,
         '${summary.questionsCorrect} right, '
             '${summary.questionsIncorrect} wrong'
             '${summary.questionsUnresolved == 0 ? '' : ', '
                 '${summary.questionsUnresolved} neither right nor wrong'}',
       ),
-      _figure('Accuracy', _accuracyPhrase(summary.accuracy)),
-      _figure('Topics practised', '${summary.topicsPractised}'),
+      _figure(strings.figureAccuracy, _accuracyPhrase(strings, summary.accuracy)),
+      _figure(strings.figureTopicsPractised, '${summary.topicsPractised}'),
       // "Touched", never "finished". An attempt proves a chapter was worked
       // on and says nothing about whether it is done — see
       // `PeriodSummary.chaptersTouched`, which asks in as many words not to be
       // relabelled.
-      _figure('Chapters touched', '${summary.chaptersTouched}'),
+      _figure(strings.figureChaptersTouched, '${summary.chaptersTouched}'),
       pw.SizedBox(height: 6),
       ..._comparison(report),
     ];
@@ -372,10 +373,10 @@ final class PdfReportExport {
         return [_paragraph(noBaselineReason(strings, gap, range))];
       case PeriodChange(:final previous, :final current):
         return [
-          _text('Compared with $range', style: _subheadStyle),
+          _text(strings.comparedWithRange(range), style: _subheadStyle),
           pw.SizedBox(height: 4),
           _figure(
-            'Time practised',
+            strings.figureTimePractised,
             '${minutesPhrase(strings, current.timeSpent)}, '
             '${comparisonPhrase(strings, now: current.timeSpent.inMinutes,
               before: previous.timeSpent.inMinutes,
@@ -383,7 +384,7 @@ final class PdfReportExport {
             )}',
           ),
           _figure(
-            'Questions attempted',
+            strings.figureQuestionsAttempted,
             '${counted(strings, current.questionsAttempted, CountedNoun.question)}, '
             '${comparisonPhrase(strings, now: current.questionsAttempted,
               before: previous.questionsAttempted,
@@ -395,9 +396,9 @@ final class PdfReportExport {
             )}',
           ),
           _figure(
-            'Accuracy',
-            '${_accuracyPhrase(current.accuracy)}, against '
-            '${_accuracyPhrase(previous.accuracy)}',
+            strings.figureAccuracy,
+            '${_accuracyPhrase(strings, current.accuracy)}, against '
+            '${_accuracyPhrase(strings, previous.accuracy)}',
           ),
         ];
     }
@@ -410,7 +411,7 @@ final class PdfReportExport {
     final ours = streak.computed;
 
     return [
-      _sectionTitle('Streak'),
+      _sectionTitle(strings.sectionStreak),
       if (reported == null)
         _text(
           "StudyGo's own count has not been synced.",
@@ -436,8 +437,7 @@ final class PdfReportExport {
         ),
         if (!reported.isActive)
           _paragraph(
-            'StudyGo reports this streak as lapsed, so it is a number about '
-            'the past.',
+            strings.streakLapsed,
           ),
       ],
       pw.SizedBox(height: 6),
@@ -447,7 +447,8 @@ final class PdfReportExport {
       ),
       if (ours.lastPractisedDay != null)
         _text(
-          'Last practised on ${dayLabel(strings, ours.lastPractisedDay!, style: MonthStyle.full, alwaysYear: true)}.',
+          strings.lastPractisedOn(dayLabel(strings, ours.lastPractisedDay!,
+              style: MonthStyle.full, alwaysYear: true)),
           style: _mutedStyle,
         ),
       _paragraph(divergenceSentence(strings, streak)),
@@ -458,14 +459,14 @@ final class PdfReportExport {
   List<pw.Widget> _subjectSection(PeriodReport<Object> report) {
     final subjects = report.subjects;
     return [
-      _sectionTitle('Accuracy by subject, in this period'),
+      _sectionTitle(strings.sectionAccuracyBySubjectPeriod),
       if (subjects.isEmpty)
-        _paragraph('No subject has practice on record in this period.')
+        _paragraph(strings.noSubjectInPeriod)
       else
         for (final subject in subjects)
           _figure(
             subject.subjectName,
-            '${_accuracyPhrase(subject.accuracy)} of '
+            '${_accuracyPhrase(strings, subject.accuracy)} of '
             '${counted(strings, subject.questionsAttempted, CountedNoun.question)}, over '
             '${counted(strings, subject.attemptCount, CountedNoun.exercise)}',
           ),
@@ -488,14 +489,14 @@ final class PdfReportExport {
     final trends = report.standing.accuracyTrends;
     if (trends.isEmpty) {
       return [
-        _sectionTitle('Accuracy trend'),
-        _paragraph('No subject has any practice on record yet.'),
+        _sectionTitle(strings.sectionAccuracyTrend),
+        _paragraph(strings.noSubjectPractice),
       ];
     }
 
     final window = trends.first.window;
     return [
-      _sectionTitle('Accuracy trend'),
+      _sectionTitle(strings.sectionAccuracyTrend),
       _text(
         '${trends.first.windowDays} days to '
         '${dayLabel(strings, window.recentEnd, style: MonthStyle.full, alwaysYear: true)}, against the '
@@ -526,17 +527,15 @@ final class PdfReportExport {
     final spots = report.standing.weakSpots;
 
     return [
-      _sectionTitle('Weak spots'),
+      _sectionTitle(strings.sectionWeakSpots),
       _text(
-        'Topics with wrong or skipped answers, most recent and most '
-        'frequent first.',
+        strings.weakSpotsSubtitle,
         style: _mutedStyle,
       ),
       pw.SizedBox(height: 4),
       if (spots.isEmpty)
         _paragraph(
-          'Nothing flagged. No topic has a wrong or skipped answer on record '
-          'that a later clean attempt has not already cleared.',
+          strings.nothingFlaggedFull,
         )
       else ...[
         for (final spot in spots.take(weakSpotLimit))
@@ -549,12 +548,12 @@ final class PdfReportExport {
               // alone. The flag broke a near-tie in StudyGo's favour; it did
               // not put the row here.
               if (spot.flaggedDifficult)
-                'StudyGo also marks this topic as difficult.',
+                strings.flagDifficultAlso,
             ],
           ),
         if (spots.length > weakSpotLimit)
           _text(
-            'Showing the $weakSpotLimit highest-ranked of ${spots.length}.',
+            strings.showingHighestRanked(weakSpotLimit, spots.length),
             style: _mutedStyle,
           ),
       ],
@@ -566,16 +565,15 @@ final class PdfReportExport {
     final lessons = report.standing.upcoming;
 
     return [
-      _sectionTitle('Upcoming lessons'),
+      _sectionTitle(strings.sectionUpcomingLessons),
       _text(
-        'What StudyGo had on the calendar when this report was taken.',
+        strings.upcomingLessonsSubtitle,
         style: _mutedStyle,
       ),
       pw.SizedBox(height: 4),
       if (lessons.isEmpty)
         _paragraph(
-          'No lessons scheduled. The last sync found nothing booked or '
-          'recommended after that point.',
+          strings.noLessonsScheduled,
         )
       else ...[
         for (final lesson in lessons.take(upcomingLimit))
@@ -586,17 +584,16 @@ final class PdfReportExport {
               // A recommendation with a time on it but no booking behind it.
               // Worth separating from a booked lesson, because only one of the
               // two is something the child has committed to.
-              if (!lesson.isPlanned) 'Recommended by StudyGo, not booked.',
+              if (!lesson.isPlanned) strings.recommendedByStudyGo,
               // A gap the app knows it has, named rather than hidden: StudyGo
               // says the series has more occurrences and does not say when.
               if (lesson.hasUnlistedOccurrences)
-                'StudyGo counts ${lesson.upcomingCount} upcoming in this '
-                    'series; only this one has a time.',
+                strings.upcomingInSeries(lesson.upcomingCount),
             ],
           ),
         if (lessons.length > upcomingLimit)
           _text(
-            'Showing the $upcomingLimit soonest of ${lessons.length}.',
+            strings.showingSoonest(upcomingLimit, lessons.length),
             style: _mutedStyle,
           ),
       ],
@@ -707,27 +704,31 @@ final class PdfReportExport {
 /// practice today" — is the shape to hold. The two branches are deliberately
 /// the same length and the same grammar: a page that visibly changes register
 /// on a bad week is a page that has started arguing.
-String _practiceHeadline(PeriodReport<Object> report) =>
+String _practiceHeadline(
+  AppLocalizations strings,
+  PeriodReport<Object> report,
+) =>
     switch (report.period) {
       ReportPeriod.day => report.practised
-          ? 'Practised on this day.'
-          : 'No practice on this day.',
+          ? strings.practisedOnThisDay
+          : strings.noPracticeOnThisDay,
       ReportPeriod.week => report.practised
-          ? 'Practised in this week.'
-          : 'No practice in this week.',
+          ? strings.practisedInThisWeek
+          : strings.noPracticeInThisWeek,
       ReportPeriod.month => report.practised
-          ? 'Practised in this month.'
-          : 'No practice in this month.',
+          ? strings.practisedInThisMonth
+          : strings.noPracticeInThisMonth,
     };
 
 /// "Daily report", "Weekly report", "Monthly report".
 ///
 /// `ReportPeriod.label` is a debug word ("day") and says so; this is the
 /// document's own heading, which needs to read as a title.
-String _periodTitle(ReportPeriod period) => switch (period) {
-  ReportPeriod.day => 'Daily report',
-  ReportPeriod.week => 'Weekly report',
-  ReportPeriod.month => 'Monthly report',
+String _periodTitle(AppLocalizations strings, ReportPeriod period) =>
+    switch (period) {
+  ReportPeriod.day => strings.reportTitleDaily,
+  ReportPeriod.week => strings.reportTitleWeekly,
+  ReportPeriod.month => strings.reportTitleMonthly,
 };
 
 /// An instant, as an ISO 8601 string.
@@ -744,8 +745,9 @@ String _instant(DateTime instant) => instant.toIso8601String();
 /// `PeriodSummary.accuracy` is nullable: a period with no questions in it did
 /// not score 0%, and "0% accuracy" is a statement about a child that a parent
 /// would act on. A dash would be read as zero by half the people who saw it.
-String _accuracyPhrase(double? accuracy) => accuracy == null
-    ? 'not measured, no questions answered'
+String _accuracyPhrase(AppLocalizations strings, double? accuracy) =>
+    accuracy == null
+    ? strings.notMeasured
     : percent(accuracy);
 /// "Tomorrow, 27 August 2026" - the relative phrase and the date together.
 ///
@@ -759,8 +761,8 @@ String _when(AppLocalizations strings, UpcomingLesson lesson) {
   final date = dayLabel(strings, lesson.startsOn, style: MonthStyle.full, alwaysYear: true);
   final days = lesson.daysUntil;
   if (days <= 0) return date;
-  if (days == 1) return 'the next day, $date';
-  return 'in $days days, $date';
+  if (days == 1) return strings.theNextDay(date);
+  return strings.inDaysLower(days, date);
 }
 
 /// What was got wrong on a weak spot, in the units the child was asked in.
@@ -796,7 +798,8 @@ String _evidence(AppLocalizations strings, TopicWeakSpot spot) {
 /// later means he was asked again and the topic still did not clear. Saying
 /// only the first would let a reader think he has not looked at it since.
 String _history(AppLocalizations strings, TopicWeakSpot spot) {
-  final missed = 'Last missed a question on ${dayLabel(strings, spot.lastStruggledOn, style: MonthStyle.full, alwaysYear: true)}';
+  final missed = strings.lastMissedOn(dayLabel(strings, spot.lastStruggledOn,
+      style: MonthStyle.full, alwaysYear: true));
   if (spot.lastPractisedOn.compareTo(spot.lastStruggledOn) <= 0) {
     return '$missed.';
   }

@@ -696,6 +696,1002 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'down from'**
   String get directionDown;
+
+  /// No description provided for @headlinePractised.
+  ///
+  /// In en, this message translates to:
+  /// **'Practised {when}'**
+  String headlinePractised(String when);
+
+  /// classifyDay's 'token' case: something happened, little enough to be worth saying so — without the sneer 'barely' would carry.
+  ///
+  /// In en, this message translates to:
+  /// **'A short session {when}'**
+  String headlineShortSession(String when);
+
+  /// No description provided for @headlineNoPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'No practice {when}'**
+  String headlineNoPractice(String when);
+
+  /// A day the app was not yet watching. Never 'No practice today', which would assert something the store cannot support.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing on record yet'**
+  String get headlineNothingOnRecord;
+
+  /// No description provided for @nothingSyncedYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has been synced from StudyGo yet.'**
+  String get nothingSyncedYet;
+
+  /// No description provided for @noCompletedExercises.
+  ///
+  /// In en, this message translates to:
+  /// **'No completed exercises in what has been synced so far.'**
+  String get noCompletedExercises;
+
+  /// No description provided for @lastPractised.
+  ///
+  /// In en, this message translates to:
+  /// **'Last practised {day}.'**
+  String lastPractised(String day);
+
+  /// No description provided for @notSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Not synced'**
+  String get notSynced;
+
+  /// No description provided for @noStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'No streak'**
+  String get noStreak;
+
+  /// The age is said because the number is StudyGo's and was heard at a moment: 13 heard last Tuesday is not 13 today.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo\'s count, as of {age}.'**
+  String studyGoCountAsOf(String age);
+
+  /// No description provided for @streakLapsed.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo reports this streak as lapsed, so it is a number about the past.'**
+  String get streakLapsed;
+
+  /// No description provided for @neverSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Never synced.'**
+  String get neverSynced;
+
+  /// No description provided for @syncedAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'Synced {age}.'**
+  String syncedAgo(String age);
+
+  /// No description provided for @staleWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Anything practised since then is not on this screen.'**
+  String get staleWarning;
+
+  /// No description provided for @sessionExpired.
+  ///
+  /// In en, this message translates to:
+  /// **'The StudyGo session has expired. Sign in again to sync.'**
+  String get sessionExpired;
+
+  /// No description provided for @syncIncomplete.
+  ///
+  /// In en, this message translates to:
+  /// **'The last sync did not get everything, so these numbers may be low.'**
+  String get syncIncomplete;
+
+  /// The period as a noun inside a sentence. `ReportPeriod.label` keeps its English value for export filenames, which should not change with the reader's language.
+  ///
+  /// In en, this message translates to:
+  /// **'day'**
+  String get periodDay;
+
+  /// No description provided for @periodWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'week'**
+  String get periodWeek;
+
+  /// No description provided for @periodMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'month'**
+  String get periodMonth;
+
+  /// No description provided for @tabDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get tabDay;
+
+  /// No description provided for @tabWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get tabWeek;
+
+  /// No description provided for @tabMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get tabMonth;
+
+  /// No description provided for @previousPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous {period}'**
+  String previousPeriod(String period);
+
+  /// No description provided for @nextPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Next {period}'**
+  String nextPeriod(String period);
+
+  /// No description provided for @backToThisPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Back to this {period}'**
+  String backToThisPeriod(String period);
+
+  /// No description provided for @periodNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'This {period} has not started yet.'**
+  String periodNotStarted(String period);
+
+  /// No description provided for @nothingToReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has been synced yet, so there is nothing to report.'**
+  String get nothingToReport;
+
+  /// No description provided for @comparedWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Compared with {range}.'**
+  String comparedWith(String range);
+
+  /// No description provided for @periodNotOver.
+  ///
+  /// In en, this message translates to:
+  /// **'So far — this {period} is not over.'**
+  String periodNotOver(String period);
+
+  /// No description provided for @whatHePractised.
+  ///
+  /// In en, this message translates to:
+  /// **'What he practised — {exercises} across {topics}'**
+  String whatHePractised(String exercises, String topics);
+
+  /// No description provided for @accuracyBySubject.
+  ///
+  /// In en, this message translates to:
+  /// **'Accuracy by subject'**
+  String get accuracyBySubject;
+
+  /// No description provided for @noSubjectPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'No subject has any practice on record yet.'**
+  String get noSubjectPractice;
+
+  /// No description provided for @weakSpots.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak spots'**
+  String get weakSpots;
+
+  /// No description provided for @weakSpotsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Topics with wrong or skipped answers, most recent and most frequent first.'**
+  String get weakSpotsSubtitle;
+
+  /// The empty case is the good one and should read like it, without turning into congratulation.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing flagged.'**
+  String get nothingFlagged;
+
+  /// No description provided for @nothingFlaggedDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'No topic has a wrong or skipped answer on record that a later clean attempt has not already cleared.'**
+  String get nothingFlaggedDetail;
+
+  /// No description provided for @showingHighestRanked.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the {limit} highest-ranked of {total}.'**
+  String showingHighestRanked(int limit, int total);
+
+  /// No description provided for @lastMissedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Last missed a question on {day}'**
+  String lastMissedOn(String day);
+
+  /// No description provided for @lastMissedThenPractised.
+  ///
+  /// In en, this message translates to:
+  /// **'{missed}, practised again on {day}.'**
+  String lastMissedThenPractised(String missed, String day);
+
+  /// No description provided for @flagDifficultAlso.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo also marks this topic as difficult.'**
+  String get flagDifficultAlso;
+
+  /// No description provided for @flagDifficult.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo marks this topic as difficult.'**
+  String get flagDifficult;
+
+  /// No description provided for @worthGoingBackTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Worth going back to'**
+  String get worthGoingBackTo;
+
+  /// No description provided for @worthGoingBackToSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Topics he had, and has not practised since. Longest untouched relative to how much practice they had, first.'**
+  String get worthGoingBackToSubtitle;
+
+  /// No description provided for @nothingDueRevisit.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing due a revisit.'**
+  String get nothingDueRevisit;
+
+  /// No description provided for @nothingDueRevisitDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Every topic with three or more questions on record has either been practised recently enough, or is already listed as a weak spot above.'**
+  String get nothingDueRevisitDetail;
+
+  /// No description provided for @showingLongestUntouched.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the {limit} longest untouched of {total}.'**
+  String showingLongestUntouched(int limit, int total);
+
+  /// No description provided for @daysAgoAndDate.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} ago · {date}'**
+  String daysAgoAndDate(String days, String date);
+
+  /// No description provided for @bookedLessons.
+  ///
+  /// In en, this message translates to:
+  /// **'Booked lessons'**
+  String get bookedLessons;
+
+  /// No description provided for @bookedLessonsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed up for. These are commitments.'**
+  String get bookedLessonsSubtitle;
+
+  /// No description provided for @nothingBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing booked.'**
+  String get nothingBooked;
+
+  /// Names the reach of the claim rather than making a bare one: the app only knows about lessons a sync fetched.
+  ///
+  /// In en, this message translates to:
+  /// **'The last sync found no lesson signed up for after now.'**
+  String get nothingBookedDetail;
+
+  /// No description provided for @showingSoonest.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing the {limit} soonest of {total}.'**
+  String showingSoonest(int limit, int total);
+
+  /// No description provided for @recommendedNotBooked.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended, not booked'**
+  String get recommendedNotBooked;
+
+  /// No description provided for @recommendedNotBookedSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo suggests these. Nobody has signed up.'**
+  String get recommendedNotBookedSubtitle;
+
+  /// No description provided for @recommendedByStudyGo.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended by StudyGo, not booked.'**
+  String get recommendedByStudyGo;
+
+  /// No description provided for @upcomingInSeries.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo counts {count} upcoming in this series; only this one has a time.'**
+  String upcomingInSeries(int count);
+
+  /// No description provided for @suggestedPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested practice'**
+  String get suggestedPractice;
+
+  /// No description provided for @suggestedPracticeSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Topics StudyGo suggests with no attempt on record. The ones it marks difficult come first.'**
+  String get suggestedPracticeSubtitle;
+
+  /// No description provided for @nothingWaiting.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing waiting.'**
+  String get nothingWaiting;
+
+  /// No description provided for @nothingWaitingDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Every topic StudyGo suggests has an attempt on record, or it has suggested none.'**
+  String get nothingWaitingDetail;
+
+  /// No description provided for @showingOf.
+  ///
+  /// In en, this message translates to:
+  /// **'Showing {limit} of {total}.'**
+  String showingOf(int limit, int total);
+
+  /// No description provided for @startingNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Starting now, {date}'**
+  String startingNow(String date);
+
+  /// No description provided for @startedAgo.
+  ///
+  /// In en, this message translates to:
+  /// **'Started {minutes} ago, {date}'**
+  String startedAgo(String minutes, String date);
+
+  /// No description provided for @inMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'In {minutes}, {date}'**
+  String inMinutes(String minutes, String date);
+
+  /// No description provided for @laterToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Later today, {date}'**
+  String laterToday(String date);
+
+  /// No description provided for @tomorrowAt.
+  ///
+  /// In en, this message translates to:
+  /// **'Tomorrow, {date}'**
+  String tomorrowAt(String date);
+
+  /// No description provided for @inDays.
+  ///
+  /// In en, this message translates to:
+  /// **'In {days} days, {date}'**
+  String inDays(int days, String date);
+
+  /// No description provided for @now.
+  ///
+  /// In en, this message translates to:
+  /// **'Now'**
+  String get now;
+
+  /// No description provided for @minutesLeftOf.
+  ///
+  /// In en, this message translates to:
+  /// **'{remaining} of {estimate} min left'**
+  String minutesLeftOf(int remaining, int estimate);
+
+  /// No description provided for @aboutMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'about {estimate} min'**
+  String aboutMinutes(int estimate);
+
+  /// No description provided for @aboutMinutesLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'about {remaining} min left'**
+  String aboutMinutesLeft(int remaining);
+
+  /// No description provided for @noTimeEstimate.
+  ///
+  /// In en, this message translates to:
+  /// **'no time estimate'**
+  String get noTimeEstimate;
+
+  /// The app bar. The launcher already says Voortgang, so the English bar said something different a centimetre away.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress'**
+  String get appTitle;
+
+  /// No description provided for @syncing.
+  ///
+  /// In en, this message translates to:
+  /// **'Syncing…'**
+  String get syncing;
+
+  /// No description provided for @syncNow.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync now'**
+  String get syncNow;
+
+  /// No description provided for @weeklyAim.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly aim'**
+  String get weeklyAim;
+
+  /// No description provided for @debugShell.
+  ///
+  /// In en, this message translates to:
+  /// **'Debug shell'**
+  String get debugShell;
+
+  /// No description provided for @daysAWeekToAimFor.
+  ///
+  /// In en, this message translates to:
+  /// **'Days a week to aim for'**
+  String get daysAWeekToAimFor;
+
+  /// No description provided for @noAim.
+  ///
+  /// In en, this message translates to:
+  /// **'No aim'**
+  String get noAim;
+
+  /// No description provided for @openingDatabase.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening the local database…'**
+  String get openingDatabase;
+
+  /// No description provided for @couldNotReadEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read stored events.'**
+  String get couldNotReadEvents;
+
+  /// No description provided for @loading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get loading;
+
+  /// No description provided for @practiceReport.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice report'**
+  String get practiceReport;
+
+  /// No description provided for @nothingToShowYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing to show yet'**
+  String get nothingToShowYet;
+
+  /// No description provided for @firstRunIntro.
+  ///
+  /// In en, this message translates to:
+  /// **'This screen reads practice that has already been fetched and parsed. There are three steps, and they only need doing in order the first time:'**
+  String get firstRunIntro;
+
+  /// No description provided for @stepSignIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in'**
+  String get stepSignIn;
+
+  /// No description provided for @stepSignInDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens StudyGo\'s own login page. The app never sees the password — it reads the session afterwards.'**
+  String get stepSignInDetail;
+
+  /// No description provided for @stepSync.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync'**
+  String get stepSync;
+
+  /// No description provided for @stepSyncDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetches practice history. The first run takes a few minutes and is paced deliberately; later runs are seconds.'**
+  String get stepSyncDetail;
+
+  /// No description provided for @stepParse.
+  ///
+  /// In en, this message translates to:
+  /// **'Parse'**
+  String get stepParse;
+
+  /// No description provided for @stepParseDetail.
+  ///
+  /// In en, this message translates to:
+  /// **'Turns the stored responses into the numbers on this screen.'**
+  String get stepParseDetail;
+
+  /// No description provided for @openDebugShell.
+  ///
+  /// In en, this message translates to:
+  /// **'Open the debug shell'**
+  String get openDebugShell;
+
+  /// No description provided for @fetchingFromStudyGo.
+  ///
+  /// In en, this message translates to:
+  /// **'Fetching practice from StudyGo — {elapsed}'**
+  String fetchingFromStudyGo(String elapsed);
+
+  /// No description provided for @startAgainTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Start the local copy again?'**
+  String get startAgainTitle;
+
+  /// No description provided for @startAgainBody.
+  ///
+  /// In en, this message translates to:
+  /// **'This deletes the copy on this device. It does not touch anything on StudyGo.\n\nA sync afterwards fetches the practice history back — that is where it came from. What does not come back is the record of when this app checked and found nothing had changed, because that can only be established by having asked at the time.\n\nThere is no undo.'**
+  String get startAgainBody;
+
+  /// No description provided for @keepIt.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get keepIt;
+
+  /// No description provided for @deleteAndStartAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete and start again'**
+  String get deleteAndStartAgain;
+
+  /// No description provided for @cannotBeReadTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'The local copy cannot be read'**
+  String get cannotBeReadTitle;
+
+  /// No description provided for @cannotBeReadBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has happened to the StudyGo account. This app keeps its own copy of what it has fetched, and it is that copy which cannot be opened.'**
+  String get cannotBeReadBody;
+
+  /// No description provided for @deleteLocalCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete the local copy and start again'**
+  String get deleteLocalCopy;
+
+  /// The exception TYPE, never its message: a sqlite exception can quote the statement parameter holding a raw response body.
+  ///
+  /// In en, this message translates to:
+  /// **'The local database could not be opened ({type}).\n\nNothing has been lost from StudyGo — this app keeps its own copy, and the copy is what could not be read. The debug shell says more.'**
+  String databaseOpenFailed(String type);
+
+  /// No description provided for @finishedAtRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Finished {time} · {correct} of {total} right'**
+  String finishedAtRight(String time, String correct, String total);
+
+  /// No description provided for @answerSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped'**
+  String get answerSkipped;
+
+  /// No description provided for @answerRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Right'**
+  String get answerRight;
+
+  /// No description provided for @answerWrong.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrong'**
+  String get answerWrong;
+
+  /// No description provided for @theOptions.
+  ///
+  /// In en, this message translates to:
+  /// **'The options:'**
+  String get theOptions;
+
+  /// No description provided for @correctAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Correct answer'**
+  String get correctAnswer;
+
+  /// No description provided for @givenAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Given answer'**
+  String get givenAnswer;
+
+  /// No description provided for @allQuestionsOnTopic.
+  ///
+  /// In en, this message translates to:
+  /// **'All {questions} on this topic'**
+  String allQuestionsOnTopic(String questions);
+
+  /// No description provided for @studyGoGraded.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo graded it {grade}'**
+  String studyGoGraded(String grade);
+
+  /// No description provided for @studyGoGradedTarget.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo graded it {grade}, against a target of {target}'**
+  String studyGoGradedTarget(String grade, String target);
+
+  /// No description provided for @leftOpenCountedAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Left open for {measured}, counted as {counted}'**
+  String leftOpenCountedAs(String measured, String counted);
+
+  /// No description provided for @savedFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved {name}'**
+  String savedFile(String name);
+
+  /// No description provided for @share.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get share;
+
+  /// No description provided for @shareSubject.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo practice'**
+  String get shareSubject;
+
+  /// No description provided for @exportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed: {error}'**
+  String exportFailed(String error);
+
+  /// No description provided for @export.
+  ///
+  /// In en, this message translates to:
+  /// **'Export'**
+  String get export;
+
+  /// No description provided for @thisPeriodAsPdf.
+  ///
+  /// In en, this message translates to:
+  /// **'This {period} as a PDF'**
+  String thisPeriodAsPdf(String period);
+
+  /// No description provided for @thisPeriodAsSpreadsheet.
+  ///
+  /// In en, this message translates to:
+  /// **'This {period} as a spreadsheet'**
+  String thisPeriodAsSpreadsheet(String period);
+
+  /// No description provided for @everyAttemptAsSpreadsheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Every attempt as a spreadsheet'**
+  String get everyAttemptAsSpreadsheet;
+
+  /// No description provided for @reportNoPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'No period was selected for this export, so there is nothing here to report.'**
+  String get reportNoPeriod;
+
+  /// No description provided for @generatedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Generated on {date}.'**
+  String generatedOn(String date);
+
+  /// No description provided for @pageNumber.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {n}'**
+  String pageNumber(int n);
+
+  /// No description provided for @reportNothingSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing has been synced from StudyGo yet, so this page reports what this app has seen, which is nothing. It is not a statement about practice.'**
+  String get reportNothingSynced;
+
+  /// No description provided for @reportPeriodNotStarted.
+  ///
+  /// In en, this message translates to:
+  /// **'This {period} has not started yet. Every figure below is zero because nothing has had the chance to happen.'**
+  String reportPeriodNotStarted(String period);
+
+  /// No description provided for @reportPeriodNotOver.
+  ///
+  /// In en, this message translates to:
+  /// **'This {period} is not over. The figures below are a running count as at {date}, not a final one.'**
+  String reportPeriodNotOver(String period, String date);
+
+  /// No description provided for @reportRecordBeginsLater.
+  ///
+  /// In en, this message translates to:
+  /// **'This app has no record reaching back to the start of this {period}; the record begins on {date}.'**
+  String reportRecordBeginsLater(String period, String date);
+
+  /// No description provided for @sectionPractice.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice'**
+  String get sectionPractice;
+
+  /// No description provided for @figureTimePractised.
+  ///
+  /// In en, this message translates to:
+  /// **'Time practised'**
+  String get figureTimePractised;
+
+  /// No description provided for @figureExercisesFinished.
+  ///
+  /// In en, this message translates to:
+  /// **'Exercises finished'**
+  String get figureExercisesFinished;
+
+  /// No description provided for @figureQuestionsAttempted.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions attempted'**
+  String get figureQuestionsAttempted;
+
+  /// No description provided for @figureOfThose.
+  ///
+  /// In en, this message translates to:
+  /// **'Of those'**
+  String get figureOfThose;
+
+  /// No description provided for @figureAccuracy.
+  ///
+  /// In en, this message translates to:
+  /// **'Accuracy'**
+  String get figureAccuracy;
+
+  /// No description provided for @figureTopicsPractised.
+  ///
+  /// In en, this message translates to:
+  /// **'Topics practised'**
+  String get figureTopicsPractised;
+
+  /// No description provided for @figureChaptersTouched.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapters touched'**
+  String get figureChaptersTouched;
+
+  /// No description provided for @comparedWithRange.
+  ///
+  /// In en, this message translates to:
+  /// **'Compared with {range}'**
+  String comparedWithRange(String range);
+
+  /// No description provided for @sectionStreak.
+  ///
+  /// In en, this message translates to:
+  /// **'Streak'**
+  String get sectionStreak;
+
+  /// No description provided for @lastPractisedOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Last practised on {date}.'**
+  String lastPractisedOn(String date);
+
+  /// No description provided for @sectionAccuracyBySubjectPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'Accuracy by subject, in this period'**
+  String get sectionAccuracyBySubjectPeriod;
+
+  /// No description provided for @noSubjectInPeriod.
+  ///
+  /// In en, this message translates to:
+  /// **'No subject has practice on record in this period.'**
+  String get noSubjectInPeriod;
+
+  /// No description provided for @sectionAccuracyTrend.
+  ///
+  /// In en, this message translates to:
+  /// **'Accuracy trend'**
+  String get sectionAccuracyTrend;
+
+  /// No description provided for @sectionWeakSpots.
+  ///
+  /// In en, this message translates to:
+  /// **'Weak spots'**
+  String get sectionWeakSpots;
+
+  /// No description provided for @nothingFlaggedFull.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing flagged. No topic has a wrong or skipped answer on record that a later clean attempt has not already cleared.'**
+  String get nothingFlaggedFull;
+
+  /// No description provided for @sectionUpcomingLessons.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming lessons'**
+  String get sectionUpcomingLessons;
+
+  /// No description provided for @upcomingLessonsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'What StudyGo had on the calendar when this report was taken.'**
+  String get upcomingLessonsSubtitle;
+
+  /// No description provided for @noLessonsScheduled.
+  ///
+  /// In en, this message translates to:
+  /// **'No lessons scheduled. The last sync found nothing booked or recommended after that point.'**
+  String get noLessonsScheduled;
+
+  /// No description provided for @practisedOnThisDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Practised on this day.'**
+  String get practisedOnThisDay;
+
+  /// No description provided for @noPracticeOnThisDay.
+  ///
+  /// In en, this message translates to:
+  /// **'No practice on this day.'**
+  String get noPracticeOnThisDay;
+
+  /// No description provided for @practisedInThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'Practised in this week.'**
+  String get practisedInThisWeek;
+
+  /// No description provided for @noPracticeInThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'No practice in this week.'**
+  String get noPracticeInThisWeek;
+
+  /// No description provided for @practisedInThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'Practised in this month.'**
+  String get practisedInThisMonth;
+
+  /// No description provided for @noPracticeInThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'No practice in this month.'**
+  String get noPracticeInThisMonth;
+
+  /// No description provided for @reportTitleDaily.
+  ///
+  /// In en, this message translates to:
+  /// **'Daily report'**
+  String get reportTitleDaily;
+
+  /// No description provided for @reportTitleWeekly.
+  ///
+  /// In en, this message translates to:
+  /// **'Weekly report'**
+  String get reportTitleWeekly;
+
+  /// No description provided for @reportTitleMonthly.
+  ///
+  /// In en, this message translates to:
+  /// **'Monthly report'**
+  String get reportTitleMonthly;
+
+  /// No description provided for @notMeasured.
+  ///
+  /// In en, this message translates to:
+  /// **'not measured, no questions answered'**
+  String get notMeasured;
+
+  /// No description provided for @theNextDay.
+  ///
+  /// In en, this message translates to:
+  /// **'the next day, {date}'**
+  String theNextDay(String date);
+
+  /// No description provided for @inDaysLower.
+  ///
+  /// In en, this message translates to:
+  /// **'in {days} days, {date}'**
+  String inDaysLower(int days, String date);
+
+  /// The PDF's own metadata title, which describes the content. `appName` names the software and stays Voortgang.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo practice report'**
+  String get pdfDocumentTitle;
+
+  /// The unit under a large figure, always plural: it labels the tile rather than agreeing with the number.
+  ///
+  /// In en, this message translates to:
+  /// **'minutes'**
+  String get unitMinutes;
+
+  /// No description provided for @unitQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'questions'**
+  String get unitQuestions;
+
+  /// No description provided for @trendWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'{days} days to {end}, against the {days} before'**
+  String trendWindow(int days, String end);
+
+  /// No description provided for @language.
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get language;
+
+  /// The default. Named as a choice rather than shown as an absence, the same way 'No aim' is.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow the device'**
+  String get languageFollowDevice;
+
+  /// No description provided for @languageEnglish.
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get languageEnglish;
+
+  /// No description provided for @languageDutch.
+  ///
+  /// In en, this message translates to:
+  /// **'Dutch'**
+  String get languageDutch;
 }
 
 class _AppLocalizationsDelegate

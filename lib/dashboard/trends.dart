@@ -115,7 +115,9 @@ class TrendsSection extends StatelessWidget {
   final VoidCallback? onToday;
 
   @override
-  Widget build(BuildContext context) => Column(
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
       Row(
@@ -124,12 +126,12 @@ class TrendsSection extends StatelessWidget {
           if (onStep != null) ...[
             const Spacer(),
             IconButton(
-              tooltip: 'Previous ${report.period.label}',
+              tooltip: l.previousPeriod(periodName(l, report.period)),
               onPressed: () => onStep!(-1),
               icon: const Icon(Icons.chevron_left),
             ),
             IconButton(
-              tooltip: 'Next ${report.period.label}',
+              tooltip: l.nextPeriod(periodName(l, report.period)),
               onPressed: canGoForward ? () => onStep!(1) : null,
               icon: const Icon(Icons.chevron_right),
             ),
@@ -143,7 +145,7 @@ class TrendsSection extends StatelessWidget {
           child: TextButton.icon(
             onPressed: onToday,
             icon: const Icon(Icons.today, size: 18),
-            label: Text('Back to this ${report.period.label}'),
+            label: Text(l.backToThisPeriod(periodName(l, report.period))),
           ),
         ),
       ],
@@ -156,6 +158,7 @@ class TrendsSection extends StatelessWidget {
       SubjectAccuracyTrends(trends: report.standing.accuracyTrends),
     ],
   );
+  }
 }
 
 /// The day / week / month switch.
@@ -180,18 +183,23 @@ class PeriodSwitcher extends StatelessWidget {
   final ValueChanged<ReportPeriod> onChanged;
 
   @override
-  Widget build(BuildContext context) => SegmentedButton<ReportPeriod>(
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return SegmentedButton<ReportPeriod>(
     // `ReportPeriod.label` is documented as a debug label rather than a
-    // display string, so the visible words are written here instead.
-    segments: const [
-      ButtonSegment(value: ReportPeriod.day, label: Text('Day')),
-      ButtonSegment(value: ReportPeriod.week, label: Text('Week')),
-      ButtonSegment(value: ReportPeriod.month, label: Text('Month')),
+    // display string, and it stays English so an export filename does not
+    // change with the reader's language. The visible words come from the
+    // bundle, which is also why this list is no longer const.
+    segments: [
+      ButtonSegment(value: ReportPeriod.day, label: Text(l.tabDay)),
+      ButtonSegment(value: ReportPeriod.week, label: Text(l.tabWeek)),
+      ButtonSegment(value: ReportPeriod.month, label: Text(l.tabMonth)),
     ],
     selected: {period},
     showSelectedIcon: false,
     onSelectionChanged: (selection) => onChanged(selection.first),
   );
+  }
 }
 
 /// Minutes and questions for the period, with the previous period beside them.
@@ -228,7 +236,7 @@ class PeriodTotals extends StatelessWidget {
         icon: Icons.calendar_today_outlined,
         title: range,
         child: Text(
-          'This ${report.period.label} has not started yet.',
+          l.periodNotStarted(periodName(l, report.period)),
           style: theme.textTheme.bodyMedium,
         ),
       );
@@ -239,7 +247,7 @@ class PeriodTotals extends StatelessWidget {
         icon: Icons.calendar_today_outlined,
         title: range,
         child: Text(
-          'Nothing has been synced yet, so there is nothing to report.',
+          l.nothingToReport,
           style: theme.textTheme.bodyMedium,
         ),
       );
@@ -260,7 +268,7 @@ class PeriodTotals extends StatelessWidget {
               Expanded(
                 child: _Total(
                   value: _minutesValue(summary.timeSpent),
-                  unit: 'minutes',
+                  unit: l.unitMinutes,
                   comparison: switch (comparison) {
                     PeriodChange<Object>(:final previous) => comparisonPhrase(l, // Minutes as printed, not `timeSpentDelta` — see
                       // [comparisonPhrase] for why the rounded figures are
@@ -277,7 +285,7 @@ class PeriodTotals extends StatelessWidget {
               Expanded(
                 child: _Total(
                   value: '${summary.questionsAttempted}',
-                  unit: 'questions',
+                  unit: l.unitQuestions,
                   comparison: switch (comparison) {
                     PeriodChange<Object>(:final previous) => comparisonPhrase(l, now: summary.questionsAttempted,
                       before: previous.questionsAttempted,
@@ -311,8 +319,9 @@ class PeriodTotals extends StatelessWidget {
           Text(
             switch (comparison) {
               PeriodChange<Object>() =>
-                'Compared with '
-                    '${dayRange(l, comparison.previousFirstDay, comparison.previousLastDay, relativeTo: report.referenceDay)}.',
+                l.comparedWith(dayRange(l, comparison.previousFirstDay,
+                    comparison.previousLastDay,
+                    relativeTo: report.referenceDay)),
               NoBaseline<Object>(:final gap) => noBaselineReason(l, gap,
                 dayRange(
                   l,
@@ -330,7 +339,7 @@ class PeriodTotals extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Text(
-                'So far — this ${report.period.label} is not over.',
+                l.periodNotOver(periodName(l, report.period)),
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -343,9 +352,10 @@ class PeriodTotals extends StatelessWidget {
             const SizedBox(height: Gap.inner),
             DrillDownRow(
               onTap: onSeeDetail!,
-              label: 'What he practised — '
-                  '${counted(l, summary.attemptCount, CountedNoun.exercise)} across '
-                  '${counted(l, summary.topicsPractised, CountedNoun.topic)}',
+              label: l.whatHePractised(
+                counted(l, summary.attemptCount, CountedNoun.exercise),
+                counted(l, summary.topicsPractised, CountedNoun.topic),
+              ),
             ),
           ],
         ],
@@ -380,9 +390,9 @@ class SubjectAccuracyTrends extends StatelessWidget {
       return _Panel(
         // A plotted line, not a target or a medal.
         icon: Icons.show_chart,
-        title: 'Accuracy by subject',
+        title: l.accuracyBySubject,
         child: Text(
-          'No subject has any practice on record yet.',
+          l.noSubjectPractice,
           style: theme.textTheme.bodyMedium,
         ),
       );
@@ -416,11 +426,11 @@ class SubjectAccuracyTrends extends StatelessWidget {
     return _Panel(
       // A plotted line, not a target or a medal.
       icon: Icons.show_chart,
-      title: 'Accuracy by subject',
-      subtitle:
-          '${trends.first.windowDays} days to '
-          '${dayLabel(l, window.recentEnd, relativeTo: window.recentEnd)}, against the '
-          '${trends.first.windowDays} before',
+      title: l.accuracyBySubject,
+      subtitle: l.trendWindow(
+        trends.first.windowDays,
+        dayLabel(l, window.recentEnd, relativeTo: window.recentEnd),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

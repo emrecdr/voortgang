@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../format/copy.dart';
 import '../export/csv_export.dart';
 import '../export/export_service.dart';
 import '../export/pdf_export.dart';
@@ -55,6 +56,10 @@ class _ExportButtonState extends State<ExportButton> {
   bool _busy = false;
 
   Future<void> _export(_Format format) async {
+    // Read before the first await. Everything after one is guarded by
+    // `mounted`, and a bundle read there would be a use of a context that may
+    // no longer be in the tree.
+    final l = AppLocalizations.of(context)!;
     if (_busy) return;
     setState(() => _busy = true);
     final service = widget.service ?? ExportService();
@@ -100,10 +105,10 @@ class _ExportButtonState extends State<ExportButton> {
         // The real path, not a sentence about Documents: under the Release
         // sandbox on macOS this is a container, and claiming otherwise would
         // send the user looking somewhere the file is not.
-        content: Text('Saved ${file.uri.pathSegments.last}'),
+        content: Text(l.savedFile(file.uri.pathSegments.last)),
         action: SnackBarAction(
-          label: 'Share',
-          onPressed: () => service.share(file, subject: 'StudyGo practice'),
+          label: l.share,
+          onPressed: () => service.share(file, subject: l.shareSubject),
         ),
         duration: const Duration(seconds: 8),
       ));
@@ -112,7 +117,7 @@ class _ExportButtonState extends State<ExportButton> {
       // Named rather than swallowed. An export that silently does nothing is
       // indistinguishable from one that worked and hid the file.
       messenger.showSnackBar(
-        SnackBar(content: Text('Export failed: $error')),
+        SnackBar(content: Text(l.exportFailed('$error'))),
       );
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -121,10 +126,13 @@ class _ExportButtonState extends State<ExportButton> {
 
   @override
   Widget build(BuildContext context) {
-    final period = widget.report.period.label;
+    final l = AppLocalizations.of(context)!;
+    // The period as a word for a reader, not `ReportPeriod.label`, which
+    // stays English because it also names the exported file.
+    final period = periodName(l, widget.report.period);
     return PopupMenuButton<_Format>(
       enabled: !_busy,
-      tooltip: 'Export',
+      tooltip: l.export,
       onSelected: _export,
       icon: _busy
           ? const SizedBox(
@@ -134,15 +142,15 @@ class _ExportButtonState extends State<ExportButton> {
       itemBuilder: (context) => [
         PopupMenuItem(
           value: _Format.pdf,
-          child: Text('This $period as a PDF'),
+          child: Text(l.thisPeriodAsPdf(period)),
         ),
         PopupMenuItem(
           value: _Format.csvPeriods,
-          child: Text('This $period as a spreadsheet'),
+          child: Text(l.thisPeriodAsSpreadsheet(period)),
         ),
-        const PopupMenuItem(
+        PopupMenuItem(
           value: _Format.csvAttempts,
-          child: Text('Every attempt as a spreadsheet'),
+          child: Text(l.everyAttemptAsSpreadsheet),
         ),
       ],
     );

@@ -318,6 +318,74 @@ void main() {
     });
   });
 
+  // -------------------------------------------------- schema v4 -> v5
+
+  group('schema v4 -> v5', () {
+    /// The v4 `preferences` table, captured verbatim.
+    ///
+    /// Only this table, because v5 touches only this table — and a fixture
+    /// carrying the other six would assert nothing extra while going stale
+    /// six ways.
+    const v4Preferences =
+        'CREATE TABLE "preferences" ("id" INTEGER NOT NULL, '
+        '"practice_days_per_week" INTEGER NULL, PRIMARY KEY ("id"))';
+
+    AppDatabase upgraded() => AppDatabase(NativeDatabase.memory(setup: (raw) {
+          raw.execute(v4Preferences);
+          raw.execute('INSERT INTO preferences (id, practice_days_per_week) '
+              'VALUES (0, 4)');
+          raw.userVersion = 4;
+        }));
+
+    test('the chosen goal survives, and the language starts unset', () async {
+      // The state a real database is in: somebody set an aim at v4, and the
+      // upgrade must not cost them it.
+      final migrated = upgraded();
+      addTearDown(migrated.close);
+      final store = PreferencesStore(migrated);
+
+      expect(await store.practiceGoal(), const PracticeGoal(4));
+      expect(await store.languageTag(), isNull,
+          reason: 'no language chosen means follow the device');
+    });
+
+    test('a database arriving from v3 is not given the column twice',
+        () async {
+      // The bug this migration shipped with for one test run. `createTable`
+      // emits *today's* definition, so a v3 database receives a `preferences`
+      // table that already has `language_tag` — and the v5 step then failed
+      // with `duplicate column name`. The v3 fixture above covers the same
+      // ground; this names the reason so the guard is not deleted as
+      // redundant.
+      final fromV3 = AppDatabase(NativeDatabase.memory(setup: (raw) {
+        raw.userVersion = 3;
+      }));
+      addTearDown(fromV3.close);
+      expect(await PreferencesStore(fromV3).languageTag(), isNull);
+    });
+
+    test('a fresh v5 database and a migrated one have the same schema',
+        () async {
+      final migrated = upgraded();
+      addTearDown(migrated.close);
+      await migrated.select(migrated.preferences).get();
+
+      Future<String?> preferencesSql(AppDatabase target) async {
+        final rows = await target
+            .customSelect("SELECT sql FROM sqlite_master "
+                "WHERE name = 'preferences'")
+            .get();
+        return rows.single.read<String>('sql');
+      }
+
+      final fresh = AppDatabase(NativeDatabase.memory());
+      addTearDown(fresh.close);
+      await fresh.select(fresh.preferences).get();
+
+      expect(await preferencesSql(migrated), await preferencesSql(fresh));
+    });
+  });
+
   // ------------------------------------------------------ preferences
 
   group('the one preferences row', () {

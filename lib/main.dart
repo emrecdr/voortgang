@@ -9,6 +9,7 @@ import 'api/studygo_client.dart';
 import 'dashboard/dashboard_screen.dart';
 import 'dashboard/theme.dart';
 import 'l10n/app_localizations.dart';
+import 'l10n/strings.dart';
 import 'api/endpoints.dart';
 import 'dev/endpoint_sweep.dart';
 import 'dev/metrics_panel.dart';
@@ -31,14 +32,32 @@ void main() {
   runApp(const SkeletonApp());
 }
 
-class SkeletonApp extends StatelessWidget {
+class SkeletonApp extends StatefulWidget {
   const SkeletonApp({super.key});
+
+  @override
+  State<SkeletonApp> createState() => _SkeletonAppState();
+}
+
+class _SkeletonAppState extends State<SkeletonApp> {
+  /// The language somebody chose, or null to follow the device.
+  ///
+  /// **Held above `HomePage` because it decides the `MaterialApp`'s locale,
+  /// and read from the store below it.** That inversion is why it is loaded
+  /// through a callback rather than here: the database is opened by
+  /// `HomePage`, which is the only place that knows when it is ready, and
+  /// duplicating that opening to read one string would be a second connection
+  /// to the same sqlite file.
+  Locale? _locale;
 
   @override
   Widget build(BuildContext context) => MaterialApp(
         title: 'Voortgang',
         theme: AppTheme.light(),
         darkTheme: AppTheme.dark(),
+        // Null lets `supportedLocales` resolve the device's choice, which on
+        // a Dutch machine is Dutch. A value overrides it.
+        locale: _locale,
         // English is the template and the fallback; Dutch is added beside it.
         // No `locale:` override, so the device decides — which on the machine
         // this is for means Dutch, and on a test means English unless the test
@@ -47,13 +66,25 @@ class SkeletonApp extends StatelessWidget {
         // degrades to a mixed screen instead of an empty one.
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: const HomePage(),
+        home: HomePage(
+          onLanguageLoaded: (locale) {
+            if (mounted) setState(() => _locale = locale);
+          },
+        ),
       );
 }
 
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.onLanguageLoaded});
+
+  /// Reports the stored language up to [SkeletonApp], which owns the locale.
+  ///
+  /// A callback rather than a shared holder, because it fires exactly twice
+  /// in the life of the app — once when the store opens and once if somebody
+  /// changes it — and a notifier for that would be machinery around two
+  /// events.
+  final void Function(Locale?)? onLanguageLoaded;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -258,6 +289,14 @@ class _HomePageState extends State<HomePage> {
         _database = database;
         _databaseFile = file;
       });
+
+      // Read after the store is open and reported upward, so the app can
+      // rebuild in the chosen language. An unsupported or absent tag resolves
+      // to null, which means "follow the device".
+      final tag = await PreferencesStore(database).languageTag();
+      if (mounted) {
+        widget.onLanguageLoaded?.call(tag == null ? null : Locale(tag));
+      }
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -265,11 +304,11 @@ class _HomePageState extends State<HomePage> {
           // for the reason the refresh error gives — a sqlite exception can
           // quote a statement parameter holding a raw response body.
           _dump = 'Failed to open the snapshot store: $e';
-          _databaseError = 'The local database could not be opened '
-              '(${e.runtimeType}).\n\n'
-              'Nothing has been lost from StudyGo — this app keeps its own '
-              'copy, and the copy is what could not be read. The debug shell '
-              'says more.';
+          // Built from the app's own bundle rather than the widget tree's:
+          // this runs from `initState`, before any `BuildContext` here has a
+          // `Localizations` ancestor to read.
+          _databaseError =
+              deviceStrings().databaseOpenFailed('${e.runtimeType}');
         });
       }
     }
@@ -501,6 +540,7 @@ class _HomePageState extends State<HomePage> {
             database: _database,
             databaseError: _databaseError,
             onDiscardStore: _databaseError == null ? null : _discardStore,
+            onLanguageChanged: widget.onLanguageLoaded,
             // Any store job, not only a sync: a parse started in the shell
             // holds the same lock, and a button that looked pressable during
             // one would do nothing when pressed.

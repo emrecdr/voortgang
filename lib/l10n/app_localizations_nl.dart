@@ -475,4 +475,634 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get directionDown => 'minder dan';
+
+  @override
+  String headlinePractised(String when) {
+    return 'Geoefend $when';
+  }
+
+  @override
+  String headlineShortSession(String when) {
+    return 'Een korte sessie $when';
+  }
+
+  @override
+  String headlineNoPractice(String when) {
+    return 'Niet geoefend $when';
+  }
+
+  @override
+  String get headlineNothingOnRecord => 'Nog niets vastgelegd';
+
+  @override
+  String get nothingSyncedYet => 'Er is nog niets van StudyGo opgehaald.';
+
+  @override
+  String get noCompletedExercises =>
+      'Geen afgeronde oefeningen in wat tot nu toe is opgehaald.';
+
+  @override
+  String lastPractised(String day) {
+    return 'Laatst geoefend $day.';
+  }
+
+  @override
+  String get notSynced => 'Niet opgehaald';
+
+  @override
+  String get noStreak => 'Geen reeks';
+
+  @override
+  String studyGoCountAsOf(String age) {
+    return 'De telling van StudyGo, van $age.';
+  }
+
+  @override
+  String get streakLapsed =>
+      'StudyGo meldt deze reeks als verlopen, dus het is een getal over het verleden.';
+
+  @override
+  String get neverSynced => 'Nog nooit opgehaald.';
+
+  @override
+  String syncedAgo(String age) {
+    return 'Opgehaald $age.';
+  }
+
+  @override
+  String get staleWarning =>
+      'Wat er daarna geoefend is, staat niet op dit scherm.';
+
+  @override
+  String get sessionExpired =>
+      'De StudyGo-sessie is verlopen. Log opnieuw in om op te halen.';
+
+  @override
+  String get syncIncomplete =>
+      'De laatste keer ophalen heeft niet alles binnengehaald, dus deze getallen kunnen te laag zijn.';
+
+  @override
+  String get periodDay => 'dag';
+
+  @override
+  String get periodWeek => 'week';
+
+  @override
+  String get periodMonth => 'maand';
+
+  @override
+  String get tabDay => 'Dag';
+
+  @override
+  String get tabWeek => 'Week';
+
+  @override
+  String get tabMonth => 'Maand';
+
+  @override
+  String previousPeriod(String period) {
+    return 'Vorige $period';
+  }
+
+  @override
+  String nextPeriod(String period) {
+    return 'Volgende $period';
+  }
+
+  @override
+  String backToThisPeriod(String period) {
+    return 'Terug naar deze $period';
+  }
+
+  @override
+  String periodNotStarted(String period) {
+    return 'Deze $period is nog niet begonnen.';
+  }
+
+  @override
+  String get nothingToReport =>
+      'Er is nog niets opgehaald, dus er valt niets te melden.';
+
+  @override
+  String comparedWith(String range) {
+    return 'Vergeleken met $range.';
+  }
+
+  @override
+  String periodNotOver(String period) {
+    return 'Tot nu toe — deze $period is nog niet voorbij.';
+  }
+
+  @override
+  String whatHePractised(String exercises, String topics) {
+    return 'Wat hij geoefend heeft — $exercises over $topics';
+  }
+
+  @override
+  String get accuracyBySubject => 'Scores per vak';
+
+  @override
+  String get noSubjectPractice =>
+      'Van geen enkel vak is nog geoefend werk vastgelegd.';
+
+  @override
+  String get weakSpots => 'Zwakke plekken';
+
+  @override
+  String get weakSpotsSubtitle =>
+      'Onderwerpen met foute of overgeslagen antwoorden, meest recent en meest frequent eerst.';
+
+  @override
+  String get nothingFlagged => 'Niets gemarkeerd.';
+
+  @override
+  String get nothingFlaggedDetail =>
+      'Geen enkel onderwerp heeft een fout of overgeslagen antwoord dat niet al door een latere foutloze poging is rechtgezet.';
+
+  @override
+  String showingHighestRanked(int limit, int total) {
+    return 'De $limit hoogst gerangschikte van $total worden getoond.';
+  }
+
+  @override
+  String lastMissedOn(String day) {
+    return 'Laatst een vraag fout op $day';
+  }
+
+  @override
+  String lastMissedThenPractised(String missed, String day) {
+    return '$missed, daarna opnieuw geoefend op $day.';
+  }
+
+  @override
+  String get flagDifficultAlso =>
+      'StudyGo markeert dit onderwerp ook als moeilijk.';
+
+  @override
+  String get flagDifficult => 'StudyGo markeert dit onderwerp als moeilijk.';
+
+  @override
+  String get worthGoingBackTo => 'De moeite om op terug te komen';
+
+  @override
+  String get worthGoingBackToSubtitle =>
+      'Onderwerpen die hij gehad heeft en sindsdien niet meer geoefend. Het langst onaangeroerd ten opzichte van hoeveel er geoefend is, eerst.';
+
+  @override
+  String get nothingDueRevisit => 'Niets dat om herhaling vraagt.';
+
+  @override
+  String get nothingDueRevisitDetail =>
+      'Elk onderwerp met drie of meer vastgelegde vragen is óf recent genoeg geoefend, óf staat hierboven al als zwakke plek.';
+
+  @override
+  String showingLongestUntouched(int limit, int total) {
+    return 'De $limit langst onaangeroerde van $total worden getoond.';
+  }
+
+  @override
+  String daysAgoAndDate(String days, String date) {
+    return '$days geleden · $date';
+  }
+
+  @override
+  String get bookedLessons => 'Ingeplande lessen';
+
+  @override
+  String get bookedLessonsSubtitle =>
+      'Waarvoor is ingeschreven. Dit zijn afspraken.';
+
+  @override
+  String get nothingBooked => 'Niets ingepland.';
+
+  @override
+  String get nothingBookedDetail =>
+      'De laatste keer ophalen vond geen les waarvoor na nu is ingeschreven.';
+
+  @override
+  String showingSoonest(int limit, int total) {
+    return 'De $limit eerstvolgende van $total worden getoond.';
+  }
+
+  @override
+  String get recommendedNotBooked => 'Aanbevolen, niet ingepland';
+
+  @override
+  String get recommendedNotBookedSubtitle =>
+      'StudyGo stelt deze voor. Niemand heeft zich ingeschreven.';
+
+  @override
+  String get recommendedByStudyGo => 'Aanbevolen door StudyGo, niet ingepland.';
+
+  @override
+  String upcomingInSeries(int count) {
+    return 'StudyGo telt er $count komende in deze reeks; alleen deze heeft een tijd.';
+  }
+
+  @override
+  String get suggestedPractice => 'Voorgesteld om te oefenen';
+
+  @override
+  String get suggestedPracticeSubtitle =>
+      'Onderwerpen die StudyGo voorstelt en waarvan geen poging is vastgelegd. Die het als moeilijk markeert staan vooraan.';
+
+  @override
+  String get nothingWaiting => 'Niets in de wacht.';
+
+  @override
+  String get nothingWaitingDetail =>
+      'Van elk onderwerp dat StudyGo voorstelt is een poging vastgelegd, of het heeft er geen voorgesteld.';
+
+  @override
+  String showingOf(int limit, int total) {
+    return '$limit van $total worden getoond.';
+  }
+
+  @override
+  String startingNow(String date) {
+    return 'Begint nu, $date';
+  }
+
+  @override
+  String startedAgo(String minutes, String date) {
+    return '$minutes geleden begonnen, $date';
+  }
+
+  @override
+  String inMinutes(String minutes, String date) {
+    return 'Over $minutes, $date';
+  }
+
+  @override
+  String laterToday(String date) {
+    return 'Later vandaag, $date';
+  }
+
+  @override
+  String tomorrowAt(String date) {
+    return 'Morgen, $date';
+  }
+
+  @override
+  String inDays(int days, String date) {
+    return 'Over $days dagen, $date';
+  }
+
+  @override
+  String get now => 'Nu';
+
+  @override
+  String minutesLeftOf(int remaining, int estimate) {
+    return 'nog $remaining van $estimate min';
+  }
+
+  @override
+  String aboutMinutes(int estimate) {
+    return 'ongeveer $estimate min';
+  }
+
+  @override
+  String aboutMinutesLeft(int remaining) {
+    return 'nog ongeveer $remaining min';
+  }
+
+  @override
+  String get noTimeEstimate => 'geen tijdsindicatie';
+
+  @override
+  String get appTitle => 'Voortgang';
+
+  @override
+  String get syncing => 'Bezig met ophalen…';
+
+  @override
+  String get syncNow => 'Nu ophalen';
+
+  @override
+  String get weeklyAim => 'Weekdoel';
+
+  @override
+  String get debugShell => 'Debugscherm';
+
+  @override
+  String get daysAWeekToAimFor => 'Dagen per week om naar te streven';
+
+  @override
+  String get noAim => 'Geen doel';
+
+  @override
+  String get openingDatabase => 'Bezig met openen van de lokale database…';
+
+  @override
+  String get couldNotReadEvents => 'Kon opgeslagen gegevens niet lezen.';
+
+  @override
+  String get loading => 'Bezig met laden…';
+
+  @override
+  String get practiceReport => 'Oefenrapport';
+
+  @override
+  String get nothingToShowYet => 'Nog niets te tonen';
+
+  @override
+  String get firstRunIntro =>
+      'Dit scherm leest oefenwerk dat al is opgehaald en verwerkt. Er zijn drie stappen, en alleen de eerste keer moeten ze op volgorde.';
+
+  @override
+  String get stepSignIn => 'Inloggen';
+
+  @override
+  String get stepSignInDetail =>
+      'Opent de eigen inlogpagina van StudyGo. De app ziet het wachtwoord nooit — hij leest daarna de sessie.';
+
+  @override
+  String get stepSync => 'Ophalen';
+
+  @override
+  String get stepSyncDetail =>
+      'Haalt de oefengeschiedenis op. De eerste keer duurt een paar minuten en gaat met opzet rustig; daarna is het een kwestie van seconden.';
+
+  @override
+  String get stepParse => 'Verwerken';
+
+  @override
+  String get stepParseDetail =>
+      'Zet de opgeslagen antwoorden om in de getallen op dit scherm.';
+
+  @override
+  String get openDebugShell => 'Open het debugscherm';
+
+  @override
+  String fetchingFromStudyGo(String elapsed) {
+    return 'Oefenwerk ophalen van StudyGo — $elapsed';
+  }
+
+  @override
+  String get startAgainTitle => 'De lokale kopie opnieuw beginnen?';
+
+  @override
+  String get startAgainBody =>
+      'Dit verwijdert de kopie op dit apparaat. Er verandert niets bij StudyGo.\n\nEén keer ophalen haalt de oefengeschiedenis daarna terug — daar kwam die vandaan. Wat niet terugkomt is de vastlegging van wanneer deze app gekeken heeft en niets veranderd vond, want dat kan alleen worden vastgesteld door op dat moment te kijken.\n\nDit kan niet ongedaan gemaakt worden.';
+
+  @override
+  String get keepIt => 'Behouden';
+
+  @override
+  String get deleteAndStartAgain => 'Verwijderen en opnieuw beginnen';
+
+  @override
+  String get cannotBeReadTitle => 'De lokale kopie kan niet gelezen worden';
+
+  @override
+  String get cannotBeReadBody =>
+      'Er is niets gebeurd met het StudyGo-account. Deze app bewaart een eigen kopie van wat hij heeft opgehaald, en het is die kopie die niet geopend kan worden.';
+
+  @override
+  String get deleteLocalCopy => 'Verwijder de lokale kopie en begin opnieuw';
+
+  @override
+  String databaseOpenFailed(String type) {
+    return 'De lokale database kon niet geopend worden ($type).\n\nEr is niets verloren bij StudyGo — deze app bewaart een eigen kopie, en het is die kopie die niet gelezen kon worden. Het debugscherm zegt er meer over.';
+  }
+
+  @override
+  String finishedAtRight(String time, String correct, String total) {
+    return 'Klaar om $time · $correct van $total goed';
+  }
+
+  @override
+  String get answerSkipped => 'Overgeslagen';
+
+  @override
+  String get answerRight => 'Goed';
+
+  @override
+  String get answerWrong => 'Fout';
+
+  @override
+  String get theOptions => 'De keuzes:';
+
+  @override
+  String get correctAnswer => 'Juiste antwoord';
+
+  @override
+  String get givenAnswer => 'Gegeven antwoord';
+
+  @override
+  String allQuestionsOnTopic(String questions) {
+    return 'Alle $questions over dit onderwerp';
+  }
+
+  @override
+  String studyGoGraded(String grade) {
+    return 'StudyGo beoordeelde het met $grade';
+  }
+
+  @override
+  String studyGoGradedTarget(String grade, String target) {
+    return 'StudyGo beoordeelde het met $grade, tegen een streefcijfer van $target';
+  }
+
+  @override
+  String leftOpenCountedAs(String measured, String counted) {
+    return '$measured open blijven staan, geteld als $counted';
+  }
+
+  @override
+  String savedFile(String name) {
+    return '$name opgeslagen';
+  }
+
+  @override
+  String get share => 'Delen';
+
+  @override
+  String get shareSubject => 'StudyGo-oefenwerk';
+
+  @override
+  String exportFailed(String error) {
+    return 'Exporteren mislukt: $error';
+  }
+
+  @override
+  String get export => 'Exporteren';
+
+  @override
+  String thisPeriodAsPdf(String period) {
+    return 'Deze $period als pdf';
+  }
+
+  @override
+  String thisPeriodAsSpreadsheet(String period) {
+    return 'Deze $period als spreadsheet';
+  }
+
+  @override
+  String get everyAttemptAsSpreadsheet => 'Elke poging als spreadsheet';
+
+  @override
+  String get reportNoPeriod =>
+      'Voor deze export is geen periode gekozen, dus er valt hier niets te melden.';
+
+  @override
+  String generatedOn(String date) {
+    return 'Opgesteld op $date.';
+  }
+
+  @override
+  String pageNumber(int n) {
+    return 'Pagina $n';
+  }
+
+  @override
+  String get reportNothingSynced =>
+      'Er is nog niets van StudyGo opgehaald, dus deze pagina meldt wat deze app gezien heeft, en dat is niets. Het is geen uitspraak over het oefenen.';
+
+  @override
+  String reportPeriodNotStarted(String period) {
+    return 'Deze $period is nog niet begonnen. Elk getal hieronder is nul omdat er nog niets heeft kunnen gebeuren.';
+  }
+
+  @override
+  String reportPeriodNotOver(String period, String date) {
+    return 'Deze $period is nog niet voorbij. De getallen hieronder zijn een tussenstand op $date, geen eindstand.';
+  }
+
+  @override
+  String reportRecordBeginsLater(String period, String date) {
+    return 'Deze app heeft geen gegevens die teruggaan tot het begin van deze $period; de gegevens beginnen op $date.';
+  }
+
+  @override
+  String get sectionPractice => 'Oefenen';
+
+  @override
+  String get figureTimePractised => 'Tijd geoefend';
+
+  @override
+  String get figureExercisesFinished => 'Oefeningen afgerond';
+
+  @override
+  String get figureQuestionsAttempted => 'Vragen gemaakt';
+
+  @override
+  String get figureOfThose => 'Daarvan';
+
+  @override
+  String get figureAccuracy => 'Score';
+
+  @override
+  String get figureTopicsPractised => 'Onderwerpen geoefend';
+
+  @override
+  String get figureChaptersTouched => 'Hoofdstukken aangeraakt';
+
+  @override
+  String comparedWithRange(String range) {
+    return 'Vergeleken met $range';
+  }
+
+  @override
+  String get sectionStreak => 'Reeks';
+
+  @override
+  String lastPractisedOn(String date) {
+    return 'Laatst geoefend op $date.';
+  }
+
+  @override
+  String get sectionAccuracyBySubjectPeriod =>
+      'Scores per vak, in deze periode';
+
+  @override
+  String get noSubjectInPeriod =>
+      'Van geen enkel vak is in deze periode geoefend werk vastgelegd.';
+
+  @override
+  String get sectionAccuracyTrend => 'Scoreverloop';
+
+  @override
+  String get sectionWeakSpots => 'Zwakke plekken';
+
+  @override
+  String get nothingFlaggedFull =>
+      'Niets gemarkeerd. Geen enkel onderwerp heeft een fout of overgeslagen antwoord dat niet al door een latere foutloze poging is rechtgezet.';
+
+  @override
+  String get sectionUpcomingLessons => 'Komende lessen';
+
+  @override
+  String get upcomingLessonsSubtitle =>
+      'Wat StudyGo op de kalender had toen dit rapport is opgesteld.';
+
+  @override
+  String get noLessonsScheduled =>
+      'Geen lessen ingepland. De laatste keer ophalen vond daarna niets ingepland of aanbevolen.';
+
+  @override
+  String get practisedOnThisDay => 'Op deze dag geoefend.';
+
+  @override
+  String get noPracticeOnThisDay => 'Op deze dag niet geoefend.';
+
+  @override
+  String get practisedInThisWeek => 'In deze week geoefend.';
+
+  @override
+  String get noPracticeInThisWeek => 'In deze week niet geoefend.';
+
+  @override
+  String get practisedInThisMonth => 'In deze maand geoefend.';
+
+  @override
+  String get noPracticeInThisMonth => 'In deze maand niet geoefend.';
+
+  @override
+  String get reportTitleDaily => 'Dagrapport';
+
+  @override
+  String get reportTitleWeekly => 'Weekrapport';
+
+  @override
+  String get reportTitleMonthly => 'Maandrapport';
+
+  @override
+  String get notMeasured => 'niet gemeten, geen vragen beantwoord';
+
+  @override
+  String theNextDay(String date) {
+    return 'de volgende dag, $date';
+  }
+
+  @override
+  String inDaysLower(int days, String date) {
+    return 'over $days dagen, $date';
+  }
+
+  @override
+  String get pdfDocumentTitle => 'StudyGo-oefenrapport';
+
+  @override
+  String get unitMinutes => 'minuten';
+
+  @override
+  String get unitQuestions => 'vragen';
+
+  @override
+  String trendWindow(int days, String end) {
+    return '$days dagen tot $end, tegenover de $days daarvoor';
+  }
+
+  @override
+  String get language => 'Taal';
+
+  @override
+  String get languageFollowDevice => 'Volg het apparaat';
+
+  @override
+  String get languageEnglish => 'Engels';
+
+  @override
+  String get languageDutch => 'Nederlands';
 }

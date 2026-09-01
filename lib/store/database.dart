@@ -4,7 +4,9 @@ import 'dart:convert';
 // unprefixed `sha256.convert(...)` inside this library would read as if it
 // were referring to that column.
 import 'package:crypto/crypto.dart' as crypto;
+
 import 'package:drift/drift.dart';
+
 import 'package:drift/extensions/json1.dart';
 import 'package:drift/native.dart';
 
@@ -292,6 +294,19 @@ class Preferences extends Table {
   /// rather than a crash on launch.
   IntColumn get practiceDaysPerWeek => integer().nullable()();
 
+  /// The language the interface is in, as a BCP-47 tag, or null to follow the
+  /// device.
+  ///
+  /// Null is the default and means "whatever the device says", which on a
+  /// Dutch machine means Dutch. It is stored as a tag rather than as an enum
+  /// so that adding a third language is an ARB file and a menu entry rather
+  /// than a migration.
+  ///
+  /// Validated on the way out rather than here, for the same reason
+  /// `practiceDaysPerWeek` is: a tag this build does not support should read
+  /// back as "follow the device" rather than crash a launch.
+  TextColumn get languageTag => text().nullable()();
+
   /// The id of the one row.
   static const int singletonId = 0;
 
@@ -370,10 +385,10 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   /// v1 → v2 adds [TopicStates]. v2 → v3 adds the three derived tables.
-  /// v3 → v4 adds [Preferences].
+  /// v3 → v4 adds [Preferences]. v4 → v5 adds its language column.
   ///
   /// No v1 database ever reached a disk — every opener up to Task 7 was
   /// `AppDatabase.memory()` — so that step still has nothing to run against.
@@ -458,6 +473,23 @@ class AppDatabase extends _$AppDatabase {
           // step is still covered by the migration test, because "cannot be
           // affected" is a claim and the test is what makes it one.
           if (from < 4) await m.createTable(preferences);
+          // **`from >= 4`, not just `from < 5`.** `createTable` emits
+          // *today's* definition, so a database coming from v3 has just been
+          // given a `preferences` table that already has this column — and
+          // adding it again is `duplicate column name`. Only a database that
+          // already had the v4 table needs the v5 column.
+          //
+          // The existing v3 → v4 test caught this on the first run, which is
+          // the whole reason it builds a real old database rather than
+          // asserting that today equals today.
+          //
+          // Either way the irreplaceable half is untouched: this adds one
+          // nullable column to the settings table. A null language means
+          // "follow the device", which is what every existing row reads back
+          // as.
+          if (from >= 4 && from < 5) {
+            await m.addColumn(preferences, preferences.languageTag);
+          }
         },
       );
 }
@@ -638,6 +670,28 @@ class PreferencesStore {
         .getSingleOrNull();
     return PracticeGoal.fromStored(row?.practiceDaysPerWeek);
   }
+
+  /// The stored language tag, or null to follow the device.
+  ///
+  /// A `String?`, not a `Locale`. `Locale` lives in `dart:ui`, and importing
+  /// it here would put Flutter into the one layer that has none of it —
+  /// drift's builder could not analyse the file, which is how this was found.
+  /// Whether a tag is one this build can render is a question for the layer
+  /// that owns the bundles; this one stores what it was given.
+  Future<String?> languageTag() async {
+    final row = await (_db.select(_db.preferences)
+          ..where((p) => p.id.equals(Preferences.singletonId)))
+        .getSingleOrNull();
+    return row?.languageTag;
+  }
+
+  /// Sets the interface language, or clears it to follow the device.
+  Future<void> setLanguageTag(String? tag) => _db
+      .into(_db.preferences)
+      .insertOnConflictUpdate(PreferencesCompanion.insert(
+        id: const Value(Preferences.singletonId),
+        languageTag: Value(tag),
+      ));
 
   /// Sets the practice goal, or clears it when [goal] is null.
   ///

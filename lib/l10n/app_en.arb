@@ -489,5 +489,612 @@
   "@directionUp": {
     "description": "The bare direction word between two samples in a trend headline. Distinct from `upFrom`, which is a complete phrase ending in the previous value — reusing that one with an empty placeholder left a double space."
   },
-  "directionDown": "down from"
+  "directionDown": "down from",
+  "headlinePractised": "Practised {when}",
+  "@headlinePractised": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "headlineShortSession": "A short session {when}",
+  "@headlineShortSession": {
+    "description": "classifyDay's 'token' case: something happened, little enough to be worth saying so — without the sneer 'barely' would carry.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "headlineNoPractice": "No practice {when}",
+  "@headlineNoPractice": {
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "headlineNothingOnRecord": "Nothing on record yet",
+  "@headlineNothingOnRecord": {
+    "description": "A day the app was not yet watching. Never 'No practice today', which would assert something the store cannot support."
+  },
+  "nothingSyncedYet": "Nothing has been synced from StudyGo yet.",
+  "noCompletedExercises": "No completed exercises in what has been synced so far.",
+  "lastPractised": "Last practised {day}.",
+  "@lastPractised": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "notSynced": "Not synced",
+  "noStreak": "No streak",
+  "studyGoCountAsOf": "StudyGo's count, as of {age}.",
+  "@studyGoCountAsOf": {
+    "description": "The age is said because the number is StudyGo's and was heard at a moment: 13 heard last Tuesday is not 13 today.",
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "streakLapsed": "StudyGo reports this streak as lapsed, so it is a number about the past.",
+  "neverSynced": "Never synced.",
+  "syncedAgo": "Synced {age}.",
+  "@syncedAgo": {
+    "placeholders": {
+      "age": {
+        "type": "String"
+      }
+    }
+  },
+  "staleWarning": "Anything practised since then is not on this screen.",
+  "sessionExpired": "The StudyGo session has expired. Sign in again to sync.",
+  "syncIncomplete": "The last sync did not get everything, so these numbers may be low.",
+  "periodDay": "day",
+  "@periodDay": {
+    "description": "The period as a noun inside a sentence. `ReportPeriod.label` keeps its English value for export filenames, which should not change with the reader's language."
+  },
+  "periodWeek": "week",
+  "periodMonth": "month",
+  "tabDay": "Day",
+  "tabWeek": "Week",
+  "tabMonth": "Month",
+  "previousPeriod": "Previous {period}",
+  "@previousPeriod": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "nextPeriod": "Next {period}",
+  "@nextPeriod": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "backToThisPeriod": "Back to this {period}",
+  "@backToThisPeriod": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "periodNotStarted": "This {period} has not started yet.",
+  "@periodNotStarted": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "nothingToReport": "Nothing has been synced yet, so there is nothing to report.",
+  "comparedWith": "Compared with {range}.",
+  "@comparedWith": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "periodNotOver": "So far — this {period} is not over.",
+  "@periodNotOver": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "whatHePractised": "What he practised — {exercises} across {topics}",
+  "@whatHePractised": {
+    "placeholders": {
+      "exercises": {
+        "type": "String"
+      },
+      "topics": {
+        "type": "String"
+      }
+    }
+  },
+  "accuracyBySubject": "Accuracy by subject",
+  "noSubjectPractice": "No subject has any practice on record yet.",
+  "weakSpots": "Weak spots",
+  "weakSpotsSubtitle": "Topics with wrong or skipped answers, most recent and most frequent first.",
+  "nothingFlagged": "Nothing flagged.",
+  "@nothingFlagged": {
+    "description": "The empty case is the good one and should read like it, without turning into congratulation."
+  },
+  "nothingFlaggedDetail": "No topic has a wrong or skipped answer on record that a later clean attempt has not already cleared.",
+  "showingHighestRanked": "Showing the {limit} highest-ranked of {total}.",
+  "@showingHighestRanked": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "lastMissedOn": "Last missed a question on {day}",
+  "@lastMissedOn": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "lastMissedThenPractised": "{missed}, practised again on {day}.",
+  "@lastMissedThenPractised": {
+    "placeholders": {
+      "missed": {
+        "type": "String"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
+  "flagDifficultAlso": "StudyGo also marks this topic as difficult.",
+  "flagDifficult": "StudyGo marks this topic as difficult.",
+  "worthGoingBackTo": "Worth going back to",
+  "worthGoingBackToSubtitle": "Topics he had, and has not practised since. Longest untouched relative to how much practice they had, first.",
+  "nothingDueRevisit": "Nothing due a revisit.",
+  "nothingDueRevisitDetail": "Every topic with three or more questions on record has either been practised recently enough, or is already listed as a weak spot above.",
+  "showingLongestUntouched": "Showing the {limit} longest untouched of {total}.",
+  "@showingLongestUntouched": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "daysAgoAndDate": "{days} ago · {date}",
+  "@daysAgoAndDate": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "bookedLessons": "Booked lessons",
+  "bookedLessonsSubtitle": "Signed up for. These are commitments.",
+  "nothingBooked": "Nothing booked.",
+  "nothingBookedDetail": "The last sync found no lesson signed up for after now.",
+  "@nothingBookedDetail": {
+    "description": "Names the reach of the claim rather than making a bare one: the app only knows about lessons a sync fetched."
+  },
+  "showingSoonest": "Showing the {limit} soonest of {total}.",
+  "@showingSoonest": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "recommendedNotBooked": "Recommended, not booked",
+  "recommendedNotBookedSubtitle": "StudyGo suggests these. Nobody has signed up.",
+  "recommendedByStudyGo": "Recommended by StudyGo, not booked.",
+  "upcomingInSeries": "StudyGo counts {count} upcoming in this series; only this one has a time.",
+  "@upcomingInSeries": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "suggestedPractice": "Suggested practice",
+  "suggestedPracticeSubtitle": "Topics StudyGo suggests with no attempt on record. The ones it marks difficult come first.",
+  "nothingWaiting": "Nothing waiting.",
+  "nothingWaitingDetail": "Every topic StudyGo suggests has an attempt on record, or it has suggested none.",
+  "showingOf": "Showing {limit} of {total}.",
+  "@showingOf": {
+    "placeholders": {
+      "limit": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "startingNow": "Starting now, {date}",
+  "@startingNow": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "startedAgo": "Started {minutes} ago, {date}",
+  "@startedAgo": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "inMinutes": "In {minutes}, {date}",
+  "@inMinutes": {
+    "placeholders": {
+      "minutes": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "laterToday": "Later today, {date}",
+  "@laterToday": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "tomorrowAt": "Tomorrow, {date}",
+  "@tomorrowAt": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "inDays": "In {days} days, {date}",
+  "@inDays": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "now": "Now",
+  "minutesLeftOf": "{remaining} of {estimate} min left",
+  "@minutesLeftOf": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      },
+      "estimate": {
+        "type": "int"
+      }
+    }
+  },
+  "aboutMinutes": "about {estimate} min",
+  "@aboutMinutes": {
+    "placeholders": {
+      "estimate": {
+        "type": "int"
+      }
+    }
+  },
+  "aboutMinutesLeft": "about {remaining} min left",
+  "@aboutMinutesLeft": {
+    "placeholders": {
+      "remaining": {
+        "type": "int"
+      }
+    }
+  },
+  "noTimeEstimate": "no time estimate",
+  "appTitle": "Progress",
+  "@appTitle": {
+    "description": "The app bar. The launcher already says Voortgang, so the English bar said something different a centimetre away."
+  },
+  "syncing": "Syncing…",
+  "syncNow": "Sync now",
+  "weeklyAim": "Weekly aim",
+  "debugShell": "Debug shell",
+  "daysAWeekToAimFor": "Days a week to aim for",
+  "noAim": "No aim",
+  "openingDatabase": "Opening the local database…",
+  "couldNotReadEvents": "Could not read stored events.",
+  "loading": "Loading…",
+  "practiceReport": "Practice report",
+  "nothingToShowYet": "Nothing to show yet",
+  "firstRunIntro": "This screen reads practice that has already been fetched and parsed. There are three steps, and they only need doing in order the first time:",
+  "stepSignIn": "Sign in",
+  "stepSignInDetail": "Opens StudyGo's own login page. The app never sees the password — it reads the session afterwards.",
+  "stepSync": "Sync",
+  "stepSyncDetail": "Fetches practice history. The first run takes a few minutes and is paced deliberately; later runs are seconds.",
+  "stepParse": "Parse",
+  "stepParseDetail": "Turns the stored responses into the numbers on this screen.",
+  "openDebugShell": "Open the debug shell",
+  "fetchingFromStudyGo": "Fetching practice from StudyGo — {elapsed}",
+  "@fetchingFromStudyGo": {
+    "placeholders": {
+      "elapsed": {
+        "type": "String"
+      }
+    }
+  },
+  "startAgainTitle": "Start the local copy again?",
+  "startAgainBody": "This deletes the copy on this device. It does not touch anything on StudyGo.\n\nA sync afterwards fetches the practice history back — that is where it came from. What does not come back is the record of when this app checked and found nothing had changed, because that can only be established by having asked at the time.\n\nThere is no undo.",
+  "keepIt": "Keep it",
+  "deleteAndStartAgain": "Delete and start again",
+  "cannotBeReadTitle": "The local copy cannot be read",
+  "cannotBeReadBody": "Nothing has happened to the StudyGo account. This app keeps its own copy of what it has fetched, and it is that copy which cannot be opened.",
+  "deleteLocalCopy": "Delete the local copy and start again",
+  "databaseOpenFailed": "The local database could not be opened ({type}).\n\nNothing has been lost from StudyGo — this app keeps its own copy, and the copy is what could not be read. The debug shell says more.",
+  "@databaseOpenFailed": {
+    "description": "The exception TYPE, never its message: a sqlite exception can quote the statement parameter holding a raw response body.",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "finishedAtRight": "Finished {time} · {correct} of {total} right",
+  "@finishedAtRight": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "correct": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "answerSkipped": "Skipped",
+  "answerRight": "Right",
+  "answerWrong": "Wrong",
+  "theOptions": "The options:",
+  "correctAnswer": "Correct answer",
+  "givenAnswer": "Given answer",
+  "allQuestionsOnTopic": "All {questions} on this topic",
+  "@allQuestionsOnTopic": {
+    "placeholders": {
+      "questions": {
+        "type": "String"
+      }
+    }
+  },
+  "studyGoGraded": "StudyGo graded it {grade}",
+  "@studyGoGraded": {
+    "placeholders": {
+      "grade": {
+        "type": "String"
+      }
+    }
+  },
+  "studyGoGradedTarget": "StudyGo graded it {grade}, against a target of {target}",
+  "@studyGoGradedTarget": {
+    "placeholders": {
+      "grade": {
+        "type": "String"
+      },
+      "target": {
+        "type": "String"
+      }
+    }
+  },
+  "leftOpenCountedAs": "Left open for {measured}, counted as {counted}",
+  "@leftOpenCountedAs": {
+    "placeholders": {
+      "measured": {
+        "type": "String"
+      },
+      "counted": {
+        "type": "String"
+      }
+    }
+  },
+  "savedFile": "Saved {name}",
+  "@savedFile": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "share": "Share",
+  "shareSubject": "StudyGo practice",
+  "exportFailed": "Export failed: {error}",
+  "@exportFailed": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "export": "Export",
+  "thisPeriodAsPdf": "This {period} as a PDF",
+  "@thisPeriodAsPdf": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "thisPeriodAsSpreadsheet": "This {period} as a spreadsheet",
+  "@thisPeriodAsSpreadsheet": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "everyAttemptAsSpreadsheet": "Every attempt as a spreadsheet",
+  "reportNoPeriod": "No period was selected for this export, so there is nothing here to report.",
+  "generatedOn": "Generated on {date}.",
+  "@generatedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pageNumber": "Page {n}",
+  "@pageNumber": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "reportNothingSynced": "Nothing has been synced from StudyGo yet, so this page reports what this app has seen, which is nothing. It is not a statement about practice.",
+  "reportPeriodNotStarted": "This {period} has not started yet. Every figure below is zero because nothing has had the chance to happen.",
+  "@reportPeriodNotStarted": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "reportPeriodNotOver": "This {period} is not over. The figures below are a running count as at {date}, not a final one.",
+  "@reportPeriodNotOver": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "reportRecordBeginsLater": "This app has no record reaching back to the start of this {period}; the record begins on {date}.",
+  "@reportRecordBeginsLater": {
+    "placeholders": {
+      "period": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "sectionPractice": "Practice",
+  "figureTimePractised": "Time practised",
+  "figureExercisesFinished": "Exercises finished",
+  "figureQuestionsAttempted": "Questions attempted",
+  "figureOfThose": "Of those",
+  "figureAccuracy": "Accuracy",
+  "figureTopicsPractised": "Topics practised",
+  "figureChaptersTouched": "Chapters touched",
+  "comparedWithRange": "Compared with {range}",
+  "@comparedWithRange": {
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
+  "sectionStreak": "Streak",
+  "lastPractisedOn": "Last practised on {date}.",
+  "@lastPractisedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "sectionAccuracyBySubjectPeriod": "Accuracy by subject, in this period",
+  "noSubjectInPeriod": "No subject has practice on record in this period.",
+  "sectionAccuracyTrend": "Accuracy trend",
+  "sectionWeakSpots": "Weak spots",
+  "nothingFlaggedFull": "Nothing flagged. No topic has a wrong or skipped answer on record that a later clean attempt has not already cleared.",
+  "sectionUpcomingLessons": "Upcoming lessons",
+  "upcomingLessonsSubtitle": "What StudyGo had on the calendar when this report was taken.",
+  "noLessonsScheduled": "No lessons scheduled. The last sync found nothing booked or recommended after that point.",
+  "practisedOnThisDay": "Practised on this day.",
+  "noPracticeOnThisDay": "No practice on this day.",
+  "practisedInThisWeek": "Practised in this week.",
+  "noPracticeInThisWeek": "No practice in this week.",
+  "practisedInThisMonth": "Practised in this month.",
+  "noPracticeInThisMonth": "No practice in this month.",
+  "reportTitleDaily": "Daily report",
+  "reportTitleWeekly": "Weekly report",
+  "reportTitleMonthly": "Monthly report",
+  "notMeasured": "not measured, no questions answered",
+  "theNextDay": "the next day, {date}",
+  "@theNextDay": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "inDaysLower": "in {days} days, {date}",
+  "@inDaysLower": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "pdfDocumentTitle": "StudyGo practice report",
+  "@pdfDocumentTitle": {
+    "description": "The PDF's own metadata title, which describes the content. `appName` names the software and stays Voortgang."
+  },
+  "unitMinutes": "minutes",
+  "@unitMinutes": {
+    "description": "The unit under a large figure, always plural: it labels the tile rather than agreeing with the number."
+  },
+  "unitQuestions": "questions",
+  "trendWindow": "{days} days to {end}, against the {days} before",
+  "@trendWindow": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      },
+      "end": {
+        "type": "String"
+      }
+    }
+  },
+  "language": "Language",
+  "languageFollowDevice": "Follow the device",
+  "@languageFollowDevice": {
+    "description": "The default. Named as a choice rather than shown as an absence, the same way 'No aim' is."
+  },
+  "languageEnglish": "English",
+  "languageDutch": "Dutch"
 }

@@ -243,9 +243,8 @@ class _TopicTile extends StatelessWidget {
                 session.runs,
                 buckets,
               ),
-              label: 'All '
-                  '${counted(l, session.allQuestions.length, CountedNoun.question)} '
-                  'on this topic',
+              label: l.allQuestionsOnTopic(counted(
+                  l, session.allQuestions.length, CountedNoun.question)),
             ),
         ],
       ),
@@ -366,15 +365,15 @@ class _RunRow extends StatelessWidget {
                 if (run.grade != null)
                   Text(
                     run.targetGrade == null
-                        ? 'StudyGo graded it ${run.grade}'
-                        : 'StudyGo graded it ${run.grade}, '
-                            'against a target of ${run.targetGrade}',
+                        ? l.studyGoGraded('${run.grade}')
+                        : l.studyGoGradedTarget(
+                            '${run.grade}', '${run.targetGrade}'),
                     style: muted,
                   ),
                 if (run.timeWasCapped)
                   Text(
-                    'Left open for ${describeDuration(l, run.measuredTime)}, '
-                    'counted as ${describeDuration(l, run.timeSpent)}',
+                    l.leftOpenCountedAs(describeDuration(l, run.measuredTime),
+                        describeDuration(l, run.timeSpent)),
                     style: muted,
                   ),
                 // The questions themselves are one tap away and are shown

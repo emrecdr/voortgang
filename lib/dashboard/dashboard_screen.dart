@@ -33,6 +33,7 @@ class DashboardScreen extends StatefulWidget {
     required this.database,
     this.databaseError,
     this.onDiscardStore,
+    this.onLanguageChanged,
     this.onOpenDebugShell,
     this.onSync,
     this.syncing = false,
@@ -89,6 +90,9 @@ class DashboardScreen extends StatefulWidget {
   /// Null when there is no error, so the control cannot appear on a working
   /// store. It is confirmed before it runs; see [_CannotOpen].
   final Future<void> Function()? onDiscardStore;
+
+  /// Reports a language the user picked, so the app above can rebuild in it.
+  final void Function(Locale?)? onLanguageChanged;
 
   /// Opens the Phase 1-4 debug shell. Kept rather than deleted: it is how the
   /// next problem gets diagnosed, and a dashboard cannot show what it cannot
@@ -188,6 +192,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     // Built once here and handed to both the app bar and the body.
     //
     // It used to be assigned inside `_body` and read from a field in the app
@@ -202,12 +207,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Progress'),
+        title: Text(l.appTitle),
         actions: [
           ?view?.exportButton,
           if (widget.onSync != null)
             IconButton(
-              tooltip: widget.syncing ? 'Syncing…' : 'Sync now',
+              tooltip: widget.syncing ? l.syncing : l.syncNow,
               onPressed: widget.syncing ? null : () async {
                 await widget.onSync!();
                 await _load();
@@ -224,13 +229,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
               // week" and that is literally what the glyph says. Not a flag
               // or a target: `theme.dart` argues that an icon carries tone as
               // readily as copy does, and a finish line is a mood.
-              tooltip: 'Weekly aim',
+              tooltip: l.weeklyAim,
               onPressed: _editGoal,
               icon: const Icon(Icons.event_repeat_outlined),
             ),
+          if (widget.database != null)
+            IconButton(
+              tooltip: l.language,
+              onPressed: _editLanguage,
+              icon: const Icon(Icons.translate_outlined),
+            ),
           if (widget.onOpenDebugShell != null)
             IconButton(
-              tooltip: 'Debug shell',
+              tooltip: l.debugShell,
               onPressed: widget.onOpenDebugShell,
               icon: const Icon(Icons.build_outlined),
             ),
@@ -267,6 +278,44 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// the state the app ships in, it is a legitimate answer, and burying it at
   /// the bottom under seven numbers would read as a setting somebody is
   /// expected to turn on.
+  /// Which language the interface is in.
+  ///
+  /// Three rows, and "follow the device" first — named as a choice rather
+  /// than shown as an absence, the same way "No aim" is on the goal dialog.
+  /// It is the state the app ships in and it is a legitimate answer.
+  ///
+  /// **This exists because the app can now be in a language its owner does
+  /// not read.** Following the device is the right default and the wrong
+  /// place to be stuck.
+  Future<void> _editLanguage() async {
+    final database = widget.database;
+    if (database == null) return;
+
+    final l = AppLocalizations.of(context)!;
+    final chosen = await showDialog<Object?>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(l.language),
+        children: [
+          for (final (label, tag) in [
+            (l.languageFollowDevice, null),
+            (l.languageEnglish, 'en'),
+            (l.languageDutch, 'nl'),
+          ])
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, tag ?? _followDevice),
+              child: Text(label),
+            ),
+        ],
+      ),
+    );
+    if (chosen == null || !mounted) return;
+
+    final tag = identical(chosen, _followDevice) ? null : chosen as String;
+    await PreferencesStore(database).setLanguageTag(tag);
+    widget.onLanguageChanged?.call(tag == null ? null : Locale(tag));
+  }
+
   Future<void> _editGoal() async {
     final database = widget.database;
     if (database == null) return;
@@ -279,11 +328,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final chosen = await showDialog<Object?>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Days a week to aim for'),
+        title: Text(l.daysAWeekToAimFor),
         children: [
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, _clearGoal),
-            child: const Text('No aim'),
+            child: Text(l.noAim),
           ),
           for (var days = PracticeGoal.minDays;
               days <= PracticeGoal.maxDays;
@@ -315,6 +364,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// have had nothing to say about it. A type with a name cannot collide
   /// with anybody else's sentinel.
   static const _clearGoal = _ClearGoal();
+
+  /// "Follow the device", which is a null tag and therefore cannot be
+  /// returned from a dialog that also returns null for "dismissed".
+  ///
+  /// A private instance rather than `const Object()`, for the reason
+  /// `_ClearGoal` gives: every `const Object()` in a program is the same
+  /// instance, so two sentinels written that way are one sentinel.
+  static const _followDevice = _FollowDevice();
 
   /// Opens the exercise-by-exercise view of the period on screen.
   ///
@@ -358,6 +415,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// The states with nothing to report, which have no export and no body of
   /// their own to build from a report.
   Widget _placeholder(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     if (widget.databaseError case final failure?) {
       return _CannotOpen(
         reason: failure,
@@ -366,12 +424,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     }
     if (widget.database == null) {
-      return _message('Opening the local database…');
+      return _message(l.openingDatabase);
     }
     if (_error != null) {
-      return _message('Could not read stored events.\n\n$_error');
+      return _message('${l.couldNotReadEvents}\n\n$_error');
     }
-    if (_events == null) return _message('Loading…');
+    if (_events == null) return _message(l.loading);
     return _firstRun(context);
   }
 
@@ -597,35 +655,29 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   /// Signed out, or synced but never parsed: explain the path rather than
   /// showing three empty panels, which look like breakage.
-  Widget _firstRun(BuildContext context) => ListView(
+  Widget _firstRun(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return ListView(
         padding: const EdgeInsets.all(24),
         children: [
-          Text('Nothing to show yet',
+          Text(l.nothingToShowYet,
               style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 12),
-          const Text(
-            'This screen reads practice that has already been fetched and '
-            'parsed. There are three steps, and they only need doing in '
-            'order the first time:',
-          ),
+          Text(l.firstRunIntro),
           const SizedBox(height: Gap.inner),
-          const _Step(1, 'Sign in',
-              'Opens StudyGo\'s own login page. The app never sees the '
-              'password — it reads the session afterwards.'),
-          const _Step(2, 'Sync',
-              'Fetches practice history. The first run takes a few minutes '
-              'and is paced deliberately; later runs are seconds.'),
-          const _Step(3, 'Parse',
-              'Turns the stored responses into the numbers on this screen.'),
+          _Step(1, l.stepSignIn, l.stepSignInDetail),
+          _Step(2, l.stepSync, l.stepSyncDetail),
+          _Step(3, l.stepParse, l.stepParseDetail),
           const SizedBox(height: 20),
           if (widget.onOpenDebugShell != null)
             OutlinedButton.icon(
               onPressed: widget.onOpenDebugShell,
               icon: const Icon(Icons.build_outlined),
-              label: const Text('Open the debug shell'),
+              label: Text(l.openDebugShell),
             ),
         ],
       );
+  }
 
   Widget _message(String text) => ListView(
         padding: const EdgeInsets.all(24),
@@ -736,6 +788,7 @@ class _SyncProgress extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -749,7 +802,7 @@ class _SyncProgress extends StatelessWidget {
             vertical: Gap.inner,
           ),
           child: Text(
-            'Fetching practice from StudyGo — ${elapsedPhrase(elapsed)}',
+            l.fetchingFromStudyGo(elapsedPhrase(elapsed)),
             style: theme.textTheme.bodySmall
                 ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
           ),
@@ -763,6 +816,10 @@ class _SyncProgress extends StatelessWidget {
 /// See `_DashboardScreenState._clearGoal`.
 class _ClearGoal {
   const _ClearGoal();
+}
+
+class _FollowDevice {
+  const _FollowDevice();
 }
 
 /// The screen for a store that cannot be read, and the one way out of it.
@@ -795,27 +852,20 @@ class _CannotOpen extends StatelessWidget {
   /// *unchanged* at a given moment, which is established by having asked at
   /// that moment and can never be established again.
   Future<void> _confirm(BuildContext context) async {
+    final l = AppLocalizations.of(context)!;
     final agreed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Start the local copy again?'),
-        content: const Text(
-          'This deletes the copy on this device. It does not touch anything '
-          'on StudyGo.\n\n'
-          'A sync afterwards fetches the practice history back — that is '
-          'where it came from. What does not come back is the record of when '
-          'this app checked and found nothing had changed, because that can '
-          'only be established by having asked at the time.\n\n'
-          'There is no undo.',
-        ),
+        title: Text(l.startAgainTitle),
+        content: Text(l.startAgainBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep it'),
+            child: Text(l.keepIt),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete and start again'),
+            child: Text(l.deleteAndStartAgain),
           ),
         ],
       ),
@@ -825,19 +875,17 @@ class _CannotOpen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     return ListView(
       padding: const EdgeInsets.all(24),
       children: [
-        Text('The local copy cannot be read',
-            style: theme.textTheme.headlineSmall),
+        Text(l.cannotBeReadTitle, style: theme.textTheme.headlineSmall),
         const SizedBox(height: Gap.inner),
         Text(reason, style: theme.textTheme.bodyMedium),
         const SizedBox(height: Gap.section),
         Text(
-          'Nothing has happened to the StudyGo account. This app keeps its '
-          'own copy of what it has fetched, and it is that copy which cannot '
-          'be opened.',
+          l.cannotBeReadBody,
           style: theme.textTheme.bodyMedium
               ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
@@ -848,7 +896,7 @@ class _CannotOpen extends StatelessWidget {
           OutlinedButton.icon(
             onPressed: () => _confirm(context),
             icon: const Icon(Icons.restart_alt),
-            label: const Text('Delete the local copy and start again'),
+            label: Text(l.deleteLocalCopy),
           ),
         ],
         if (onOpenDebugShell != null) ...[
@@ -856,7 +904,7 @@ class _CannotOpen extends StatelessWidget {
           TextButton.icon(
             onPressed: onOpenDebugShell,
             icon: const Icon(Icons.build_outlined),
-            label: const Text('Open the debug shell'),
+            label: Text(l.openDebugShell),
           ),
         ],
       ],

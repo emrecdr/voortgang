@@ -298,23 +298,23 @@ class _TodayStatus extends StatelessWidget {
     if (report.recordStartsOn == null) {
       // The app's own silence, kept out of the child's mouth. See the library
       // doc: a null record start is "nobody was looking", not "he did nothing".
-      headline = 'Nothing on record yet';
+      headline = l.headlineNothingOnRecord;
       detail = freshness.neverSynced
-          ? 'Nothing has been synced from StudyGo yet.'
-          : 'No completed exercises in what has been synced so far.';
+          ? l.nothingSyncedYet
+          : l.noCompletedExercises;
     } else {
       switch (classifyDay(summary)) {
         case PracticeDay.none:
-          headline = 'No practice $when';
+          headline = l.headlineNoPractice(when);
           detail = _lastPractisedLine(l, report);
         case PracticeDay.token:
           // classifyDay's own word for this is "token": something happened,
           // little enough to be worth saying so. "Short" states the same fact
           // without the sneer that "barely" would carry.
-          headline = 'A short session $when';
+          headline = l.headlineShortSession(when);
           detail = _effortLine(l, summary);
         case PracticeDay.real:
-          headline = 'Practised $when';
+          headline = l.headlinePractised(when);
           detail = _effortLine(l, summary);
       }
     }
@@ -350,8 +350,8 @@ class _TodayStatus extends StatelessWidget {
   String? _lastPractisedLine(AppLocalizations l, DailyReport report) {
     final last = report.standing.streak.computed.lastPractisedDay;
     if (last == null) return null;
-    return 'Last practised '
-        '${relativeDayName(l, last, relativeTo: report.referenceDay)}.';
+    return l.lastPractised(
+        relativeDayName(l, last, relativeTo: report.referenceDay));
   }
 }
 
@@ -376,7 +376,7 @@ class _Streaks extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'STREAK',
+          l.streak,
           style: theme.textTheme.labelSmall?.copyWith(
             color: muted,
             letterSpacing: 1.2,
@@ -385,26 +385,27 @@ class _Streaks extends StatelessWidget {
         const SizedBox(height: 4),
         if (reported == null)
           Text(
-            'Not synced',
+            l.notSynced,
             style: theme.textTheme.headlineSmall?.copyWith(color: muted),
           )
         else ...[
           Text(
-            reported.days == 0 ? 'No streak' : counted(l, reported.days, CountedNoun.day),
+            reported.days == 0
+                ? l.noStreak
+                : counted(l, reported.days, CountedNoun.day),
             style: theme.textTheme.headlineMedium,
           ),
           const SizedBox(height: 2),
           // ReportedStreak.observedAt exists precisely so this line can be
           // written: 13 heard last Tuesday is not 13 today.
           Text(
-            "StudyGo's count, as of "
-            '${describeAge(l, reference.difference(reported.observedAt))}.',
+            l.studyGoCountAsOf(
+                describeAge(l, reference.difference(reported.observedAt))),
             style: theme.textTheme.bodySmall?.copyWith(color: muted),
           ),
           if (!reported.isActive)
             Text(
-              'StudyGo reports this streak as lapsed, so it is a number '
-              'about the past.',
+              l.streakLapsed,
               style: theme.textTheme.bodySmall?.copyWith(color: muted),
             ),
         ],
@@ -667,14 +668,14 @@ class _LastSynced extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          age == null ? 'Never synced.' : 'Synced ${describeAge(l, age)}.',
+          age == null ? l.neverSynced : l.syncedAgo(describeAge(l, age)),
           style: theme.textTheme.bodyMedium?.copyWith(color: muted),
         ),
         if (freshness.isStale) ...[
           const SizedBox(height: 6),
           _Note(
             icon: Icons.schedule,
-            text: 'Anything practised since then is not on this screen.',
+            text: l.staleWarning,
             colour: theme.colorScheme.error,
           ),
         ],
@@ -685,16 +686,14 @@ class _LastSynced extends StatelessWidget {
           const SizedBox(height: 6),
           _Note(
             icon: Icons.error_outline,
-            text: 'The StudyGo session has expired. Sign in again to sync.',
+            text: l.sessionExpired,
             colour: theme.colorScheme.error,
           ),
         ] else if (freshness.incomplete) ...[
           const SizedBox(height: 6),
           _Note(
             icon: Icons.info_outline,
-            text:
-                'The last sync did not get everything, so these numbers '
-                'may be low.',
+            text: l.syncIncomplete,
             colour: muted,
           ),
         ],

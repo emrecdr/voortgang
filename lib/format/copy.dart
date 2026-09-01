@@ -456,6 +456,17 @@ String describeDuration(AppLocalizations l, Duration span) {
   );
 }
 
+/// The period as a noun inside a sentence: "this week", "Previous month".
+///
+/// `ReportPeriod.label` still returns English and still should: it names an
+/// export file, and a filename that changed with the reader's language would
+/// make two exports of the same report look like two different reports.
+String periodName(AppLocalizations l, ReportPeriod period) => switch (period) {
+      ReportPeriod.day => l.periodDay,
+      ReportPeriod.week => l.periodWeek,
+      ReportPeriod.month => l.periodMonth,
+    };
+
 /// The goal line's number: what was done, against what was aimed at.
 String goalHeadline(AppLocalizations l, GoalProgress progress) =>
     l.goalHeadline(progress.daysPractised, progress.goal.daysPerWeek);

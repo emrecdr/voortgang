@@ -129,9 +129,11 @@ class _ExerciseHead extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: Gap.inner),
       child: Text(
-        'Finished ${clockTime(at.hour, at.minute)} · '
-        '${run.questionsCorrect} of '
-        '${counted(l, run.questionsTotal, CountedNoun.question)} right',
+        l.finishedAtRight(
+          clockTime(at.hour, at.minute),
+          '${run.questionsCorrect}',
+          counted(l, run.questionsTotal, CountedNoun.question),
+        ),
         style: theme.textTheme.titleSmall,
       ),
     );
@@ -165,14 +167,14 @@ class _QuestionRowState extends State<_QuestionRow> {
       QuestionResult(wasSkipped: true) => (
           Icons.remove_circle_outline,
           theme.colorScheme.onSurfaceVariant,
-          'Skipped',
+          l.answerSkipped,
         ),
       QuestionResult(wasCorrect: true) => (
           Icons.check_circle_outline,
           theme.colorScheme.primary,
-          'Right',
+          l.answerRight,
         ),
-      _ => (Icons.cancel_outlined, theme.colorScheme.error, 'Wrong'),
+      _ => (Icons.cancel_outlined, theme.colorScheme.error, l.answerWrong),
     };
 
     return Padding(
@@ -249,6 +251,7 @@ class _QuestionDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
 
     final muted = theme.textTheme.bodySmall
@@ -318,7 +321,7 @@ class _QuestionDetail extends StatelessWidget {
           // repeating it on the "Given answer" line below — says the same
           // thing three ways.
           if (question.options.length > 1) ...[
-            Text('The options:', style: muted),
+            Text(l.theOptions, style: muted),
             for (final option in question.options)
               _OptionRow(
                 option: option,
@@ -328,10 +331,10 @@ class _QuestionDetail extends StatelessWidget {
               when !question.wasCorrect)
             // Nothing was listed, so the one thing known about the answer
             // gets its own line.
-            _Line(label: 'Correct answer', value: plainText(expected)),
+            _Line(label: l.correctAnswer, value: plainText(expected)),
           const SizedBox(height: Gap.tight),
           _Line(
-            label: 'Given answer',
+            label: l.givenAnswer,
             // Null means there was no text to record — a drawing, or a skip —
             // rather than an empty answer, and the two read differently.
             value: question.givenAnswer == null

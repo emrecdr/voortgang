@@ -473,4 +473,631 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get directionDown => 'down from';
+
+  @override
+  String headlinePractised(String when) {
+    return 'Practised $when';
+  }
+
+  @override
+  String headlineShortSession(String when) {
+    return 'A short session $when';
+  }
+
+  @override
+  String headlineNoPractice(String when) {
+    return 'No practice $when';
+  }
+
+  @override
+  String get headlineNothingOnRecord => 'Nothing on record yet';
+
+  @override
+  String get nothingSyncedYet => 'Nothing has been synced from StudyGo yet.';
+
+  @override
+  String get noCompletedExercises =>
+      'No completed exercises in what has been synced so far.';
+
+  @override
+  String lastPractised(String day) {
+    return 'Last practised $day.';
+  }
+
+  @override
+  String get notSynced => 'Not synced';
+
+  @override
+  String get noStreak => 'No streak';
+
+  @override
+  String studyGoCountAsOf(String age) {
+    return 'StudyGo\'s count, as of $age.';
+  }
+
+  @override
+  String get streakLapsed =>
+      'StudyGo reports this streak as lapsed, so it is a number about the past.';
+
+  @override
+  String get neverSynced => 'Never synced.';
+
+  @override
+  String syncedAgo(String age) {
+    return 'Synced $age.';
+  }
+
+  @override
+  String get staleWarning =>
+      'Anything practised since then is not on this screen.';
+
+  @override
+  String get sessionExpired =>
+      'The StudyGo session has expired. Sign in again to sync.';
+
+  @override
+  String get syncIncomplete =>
+      'The last sync did not get everything, so these numbers may be low.';
+
+  @override
+  String get periodDay => 'day';
+
+  @override
+  String get periodWeek => 'week';
+
+  @override
+  String get periodMonth => 'month';
+
+  @override
+  String get tabDay => 'Day';
+
+  @override
+  String get tabWeek => 'Week';
+
+  @override
+  String get tabMonth => 'Month';
+
+  @override
+  String previousPeriod(String period) {
+    return 'Previous $period';
+  }
+
+  @override
+  String nextPeriod(String period) {
+    return 'Next $period';
+  }
+
+  @override
+  String backToThisPeriod(String period) {
+    return 'Back to this $period';
+  }
+
+  @override
+  String periodNotStarted(String period) {
+    return 'This $period has not started yet.';
+  }
+
+  @override
+  String get nothingToReport =>
+      'Nothing has been synced yet, so there is nothing to report.';
+
+  @override
+  String comparedWith(String range) {
+    return 'Compared with $range.';
+  }
+
+  @override
+  String periodNotOver(String period) {
+    return 'So far — this $period is not over.';
+  }
+
+  @override
+  String whatHePractised(String exercises, String topics) {
+    return 'What he practised — $exercises across $topics';
+  }
+
+  @override
+  String get accuracyBySubject => 'Accuracy by subject';
+
+  @override
+  String get noSubjectPractice => 'No subject has any practice on record yet.';
+
+  @override
+  String get weakSpots => 'Weak spots';
+
+  @override
+  String get weakSpotsSubtitle =>
+      'Topics with wrong or skipped answers, most recent and most frequent first.';
+
+  @override
+  String get nothingFlagged => 'Nothing flagged.';
+
+  @override
+  String get nothingFlaggedDetail =>
+      'No topic has a wrong or skipped answer on record that a later clean attempt has not already cleared.';
+
+  @override
+  String showingHighestRanked(int limit, int total) {
+    return 'Showing the $limit highest-ranked of $total.';
+  }
+
+  @override
+  String lastMissedOn(String day) {
+    return 'Last missed a question on $day';
+  }
+
+  @override
+  String lastMissedThenPractised(String missed, String day) {
+    return '$missed, practised again on $day.';
+  }
+
+  @override
+  String get flagDifficultAlso => 'StudyGo also marks this topic as difficult.';
+
+  @override
+  String get flagDifficult => 'StudyGo marks this topic as difficult.';
+
+  @override
+  String get worthGoingBackTo => 'Worth going back to';
+
+  @override
+  String get worthGoingBackToSubtitle =>
+      'Topics he had, and has not practised since. Longest untouched relative to how much practice they had, first.';
+
+  @override
+  String get nothingDueRevisit => 'Nothing due a revisit.';
+
+  @override
+  String get nothingDueRevisitDetail =>
+      'Every topic with three or more questions on record has either been practised recently enough, or is already listed as a weak spot above.';
+
+  @override
+  String showingLongestUntouched(int limit, int total) {
+    return 'Showing the $limit longest untouched of $total.';
+  }
+
+  @override
+  String daysAgoAndDate(String days, String date) {
+    return '$days ago · $date';
+  }
+
+  @override
+  String get bookedLessons => 'Booked lessons';
+
+  @override
+  String get bookedLessonsSubtitle => 'Signed up for. These are commitments.';
+
+  @override
+  String get nothingBooked => 'Nothing booked.';
+
+  @override
+  String get nothingBookedDetail =>
+      'The last sync found no lesson signed up for after now.';
+
+  @override
+  String showingSoonest(int limit, int total) {
+    return 'Showing the $limit soonest of $total.';
+  }
+
+  @override
+  String get recommendedNotBooked => 'Recommended, not booked';
+
+  @override
+  String get recommendedNotBookedSubtitle =>
+      'StudyGo suggests these. Nobody has signed up.';
+
+  @override
+  String get recommendedByStudyGo => 'Recommended by StudyGo, not booked.';
+
+  @override
+  String upcomingInSeries(int count) {
+    return 'StudyGo counts $count upcoming in this series; only this one has a time.';
+  }
+
+  @override
+  String get suggestedPractice => 'Suggested practice';
+
+  @override
+  String get suggestedPracticeSubtitle =>
+      'Topics StudyGo suggests with no attempt on record. The ones it marks difficult come first.';
+
+  @override
+  String get nothingWaiting => 'Nothing waiting.';
+
+  @override
+  String get nothingWaitingDetail =>
+      'Every topic StudyGo suggests has an attempt on record, or it has suggested none.';
+
+  @override
+  String showingOf(int limit, int total) {
+    return 'Showing $limit of $total.';
+  }
+
+  @override
+  String startingNow(String date) {
+    return 'Starting now, $date';
+  }
+
+  @override
+  String startedAgo(String minutes, String date) {
+    return 'Started $minutes ago, $date';
+  }
+
+  @override
+  String inMinutes(String minutes, String date) {
+    return 'In $minutes, $date';
+  }
+
+  @override
+  String laterToday(String date) {
+    return 'Later today, $date';
+  }
+
+  @override
+  String tomorrowAt(String date) {
+    return 'Tomorrow, $date';
+  }
+
+  @override
+  String inDays(int days, String date) {
+    return 'In $days days, $date';
+  }
+
+  @override
+  String get now => 'Now';
+
+  @override
+  String minutesLeftOf(int remaining, int estimate) {
+    return '$remaining of $estimate min left';
+  }
+
+  @override
+  String aboutMinutes(int estimate) {
+    return 'about $estimate min';
+  }
+
+  @override
+  String aboutMinutesLeft(int remaining) {
+    return 'about $remaining min left';
+  }
+
+  @override
+  String get noTimeEstimate => 'no time estimate';
+
+  @override
+  String get appTitle => 'Progress';
+
+  @override
+  String get syncing => 'Syncing…';
+
+  @override
+  String get syncNow => 'Sync now';
+
+  @override
+  String get weeklyAim => 'Weekly aim';
+
+  @override
+  String get debugShell => 'Debug shell';
+
+  @override
+  String get daysAWeekToAimFor => 'Days a week to aim for';
+
+  @override
+  String get noAim => 'No aim';
+
+  @override
+  String get openingDatabase => 'Opening the local database…';
+
+  @override
+  String get couldNotReadEvents => 'Could not read stored events.';
+
+  @override
+  String get loading => 'Loading…';
+
+  @override
+  String get practiceReport => 'Practice report';
+
+  @override
+  String get nothingToShowYet => 'Nothing to show yet';
+
+  @override
+  String get firstRunIntro =>
+      'This screen reads practice that has already been fetched and parsed. There are three steps, and they only need doing in order the first time:';
+
+  @override
+  String get stepSignIn => 'Sign in';
+
+  @override
+  String get stepSignInDetail =>
+      'Opens StudyGo\'s own login page. The app never sees the password — it reads the session afterwards.';
+
+  @override
+  String get stepSync => 'Sync';
+
+  @override
+  String get stepSyncDetail =>
+      'Fetches practice history. The first run takes a few minutes and is paced deliberately; later runs are seconds.';
+
+  @override
+  String get stepParse => 'Parse';
+
+  @override
+  String get stepParseDetail =>
+      'Turns the stored responses into the numbers on this screen.';
+
+  @override
+  String get openDebugShell => 'Open the debug shell';
+
+  @override
+  String fetchingFromStudyGo(String elapsed) {
+    return 'Fetching practice from StudyGo — $elapsed';
+  }
+
+  @override
+  String get startAgainTitle => 'Start the local copy again?';
+
+  @override
+  String get startAgainBody =>
+      'This deletes the copy on this device. It does not touch anything on StudyGo.\n\nA sync afterwards fetches the practice history back — that is where it came from. What does not come back is the record of when this app checked and found nothing had changed, because that can only be established by having asked at the time.\n\nThere is no undo.';
+
+  @override
+  String get keepIt => 'Keep it';
+
+  @override
+  String get deleteAndStartAgain => 'Delete and start again';
+
+  @override
+  String get cannotBeReadTitle => 'The local copy cannot be read';
+
+  @override
+  String get cannotBeReadBody =>
+      'Nothing has happened to the StudyGo account. This app keeps its own copy of what it has fetched, and it is that copy which cannot be opened.';
+
+  @override
+  String get deleteLocalCopy => 'Delete the local copy and start again';
+
+  @override
+  String databaseOpenFailed(String type) {
+    return 'The local database could not be opened ($type).\n\nNothing has been lost from StudyGo — this app keeps its own copy, and the copy is what could not be read. The debug shell says more.';
+  }
+
+  @override
+  String finishedAtRight(String time, String correct, String total) {
+    return 'Finished $time · $correct of $total right';
+  }
+
+  @override
+  String get answerSkipped => 'Skipped';
+
+  @override
+  String get answerRight => 'Right';
+
+  @override
+  String get answerWrong => 'Wrong';
+
+  @override
+  String get theOptions => 'The options:';
+
+  @override
+  String get correctAnswer => 'Correct answer';
+
+  @override
+  String get givenAnswer => 'Given answer';
+
+  @override
+  String allQuestionsOnTopic(String questions) {
+    return 'All $questions on this topic';
+  }
+
+  @override
+  String studyGoGraded(String grade) {
+    return 'StudyGo graded it $grade';
+  }
+
+  @override
+  String studyGoGradedTarget(String grade, String target) {
+    return 'StudyGo graded it $grade, against a target of $target';
+  }
+
+  @override
+  String leftOpenCountedAs(String measured, String counted) {
+    return 'Left open for $measured, counted as $counted';
+  }
+
+  @override
+  String savedFile(String name) {
+    return 'Saved $name';
+  }
+
+  @override
+  String get share => 'Share';
+
+  @override
+  String get shareSubject => 'StudyGo practice';
+
+  @override
+  String exportFailed(String error) {
+    return 'Export failed: $error';
+  }
+
+  @override
+  String get export => 'Export';
+
+  @override
+  String thisPeriodAsPdf(String period) {
+    return 'This $period as a PDF';
+  }
+
+  @override
+  String thisPeriodAsSpreadsheet(String period) {
+    return 'This $period as a spreadsheet';
+  }
+
+  @override
+  String get everyAttemptAsSpreadsheet => 'Every attempt as a spreadsheet';
+
+  @override
+  String get reportNoPeriod =>
+      'No period was selected for this export, so there is nothing here to report.';
+
+  @override
+  String generatedOn(String date) {
+    return 'Generated on $date.';
+  }
+
+  @override
+  String pageNumber(int n) {
+    return 'Page $n';
+  }
+
+  @override
+  String get reportNothingSynced =>
+      'Nothing has been synced from StudyGo yet, so this page reports what this app has seen, which is nothing. It is not a statement about practice.';
+
+  @override
+  String reportPeriodNotStarted(String period) {
+    return 'This $period has not started yet. Every figure below is zero because nothing has had the chance to happen.';
+  }
+
+  @override
+  String reportPeriodNotOver(String period, String date) {
+    return 'This $period is not over. The figures below are a running count as at $date, not a final one.';
+  }
+
+  @override
+  String reportRecordBeginsLater(String period, String date) {
+    return 'This app has no record reaching back to the start of this $period; the record begins on $date.';
+  }
+
+  @override
+  String get sectionPractice => 'Practice';
+
+  @override
+  String get figureTimePractised => 'Time practised';
+
+  @override
+  String get figureExercisesFinished => 'Exercises finished';
+
+  @override
+  String get figureQuestionsAttempted => 'Questions attempted';
+
+  @override
+  String get figureOfThose => 'Of those';
+
+  @override
+  String get figureAccuracy => 'Accuracy';
+
+  @override
+  String get figureTopicsPractised => 'Topics practised';
+
+  @override
+  String get figureChaptersTouched => 'Chapters touched';
+
+  @override
+  String comparedWithRange(String range) {
+    return 'Compared with $range';
+  }
+
+  @override
+  String get sectionStreak => 'Streak';
+
+  @override
+  String lastPractisedOn(String date) {
+    return 'Last practised on $date.';
+  }
+
+  @override
+  String get sectionAccuracyBySubjectPeriod =>
+      'Accuracy by subject, in this period';
+
+  @override
+  String get noSubjectInPeriod =>
+      'No subject has practice on record in this period.';
+
+  @override
+  String get sectionAccuracyTrend => 'Accuracy trend';
+
+  @override
+  String get sectionWeakSpots => 'Weak spots';
+
+  @override
+  String get nothingFlaggedFull =>
+      'Nothing flagged. No topic has a wrong or skipped answer on record that a later clean attempt has not already cleared.';
+
+  @override
+  String get sectionUpcomingLessons => 'Upcoming lessons';
+
+  @override
+  String get upcomingLessonsSubtitle =>
+      'What StudyGo had on the calendar when this report was taken.';
+
+  @override
+  String get noLessonsScheduled =>
+      'No lessons scheduled. The last sync found nothing booked or recommended after that point.';
+
+  @override
+  String get practisedOnThisDay => 'Practised on this day.';
+
+  @override
+  String get noPracticeOnThisDay => 'No practice on this day.';
+
+  @override
+  String get practisedInThisWeek => 'Practised in this week.';
+
+  @override
+  String get noPracticeInThisWeek => 'No practice in this week.';
+
+  @override
+  String get practisedInThisMonth => 'Practised in this month.';
+
+  @override
+  String get noPracticeInThisMonth => 'No practice in this month.';
+
+  @override
+  String get reportTitleDaily => 'Daily report';
+
+  @override
+  String get reportTitleWeekly => 'Weekly report';
+
+  @override
+  String get reportTitleMonthly => 'Monthly report';
+
+  @override
+  String get notMeasured => 'not measured, no questions answered';
+
+  @override
+  String theNextDay(String date) {
+    return 'the next day, $date';
+  }
+
+  @override
+  String inDaysLower(int days, String date) {
+    return 'in $days days, $date';
+  }
+
+  @override
+  String get pdfDocumentTitle => 'StudyGo practice report';
+
+  @override
+  String get unitMinutes => 'minutes';
+
+  @override
+  String get unitQuestions => 'questions';
+
+  @override
+  String trendWindow(int days, String end) {
+    return '$days days to $end, against the $days before';
+  }
+
+  @override
+  String get language => 'Language';
+
+  @override
+  String get languageFollowDevice => 'Follow the device';
+
+  @override
+  String get languageEnglish => 'English';
+
+  @override
+  String get languageDutch => 'Dutch';
 }

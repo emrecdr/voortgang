@@ -2161,8 +2161,19 @@ class $PreferencesTable extends Preferences
     type: DriftSqlType.int,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _languageTagMeta = const VerificationMeta(
+    'languageTag',
+  );
   @override
-  List<GeneratedColumn> get $columns => [id, practiceDaysPerWeek];
+  late final GeneratedColumn<String> languageTag = GeneratedColumn<String>(
+    'language_tag',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, practiceDaysPerWeek, languageTag];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2187,6 +2198,15 @@ class $PreferencesTable extends Preferences
         ),
       );
     }
+    if (data.containsKey('language_tag')) {
+      context.handle(
+        _languageTagMeta,
+        languageTag.isAcceptableOrUnknown(
+          data['language_tag']!,
+          _languageTagMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2203,6 +2223,10 @@ class $PreferencesTable extends Preferences
       practiceDaysPerWeek: attachedDatabase.typeMapping.read(
         DriftSqlType.int,
         data['${effectivePrefix}practice_days_per_week'],
+      ),
+      languageTag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}language_tag'],
       ),
     );
   }
@@ -2225,13 +2249,33 @@ class Preference extends DataClass implements Insertable<Preference> {
   /// by a constraint here — a database edited by hand should yield "no goal"
   /// rather than a crash on launch.
   final int? practiceDaysPerWeek;
-  const Preference({required this.id, this.practiceDaysPerWeek});
+
+  /// The language the interface is in, as a BCP-47 tag, or null to follow the
+  /// device.
+  ///
+  /// Null is the default and means "whatever the device says", which on a
+  /// Dutch machine means Dutch. It is stored as a tag rather than as an enum
+  /// so that adding a third language is an ARB file and a menu entry rather
+  /// than a migration.
+  ///
+  /// Validated on the way out rather than here, for the same reason
+  /// `practiceDaysPerWeek` is: a tag this build does not support should read
+  /// back as "follow the device" rather than crash a launch.
+  final String? languageTag;
+  const Preference({
+    required this.id,
+    this.practiceDaysPerWeek,
+    this.languageTag,
+  });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
     map['id'] = Variable<int>(id);
     if (!nullToAbsent || practiceDaysPerWeek != null) {
       map['practice_days_per_week'] = Variable<int>(practiceDaysPerWeek);
+    }
+    if (!nullToAbsent || languageTag != null) {
+      map['language_tag'] = Variable<String>(languageTag);
     }
     return map;
   }
@@ -2242,6 +2286,9 @@ class Preference extends DataClass implements Insertable<Preference> {
       practiceDaysPerWeek: practiceDaysPerWeek == null && nullToAbsent
           ? const Value.absent()
           : Value(practiceDaysPerWeek),
+      languageTag: languageTag == null && nullToAbsent
+          ? const Value.absent()
+          : Value(languageTag),
     );
   }
 
@@ -2255,6 +2302,7 @@ class Preference extends DataClass implements Insertable<Preference> {
       practiceDaysPerWeek: serializer.fromJson<int?>(
         json['practiceDaysPerWeek'],
       ),
+      languageTag: serializer.fromJson<String?>(json['languageTag']),
     );
   }
   @override
@@ -2263,17 +2311,20 @@ class Preference extends DataClass implements Insertable<Preference> {
     return <String, dynamic>{
       'id': serializer.toJson<int>(id),
       'practiceDaysPerWeek': serializer.toJson<int?>(practiceDaysPerWeek),
+      'languageTag': serializer.toJson<String?>(languageTag),
     };
   }
 
   Preference copyWith({
     int? id,
     Value<int?> practiceDaysPerWeek = const Value.absent(),
+    Value<String?> languageTag = const Value.absent(),
   }) => Preference(
     id: id ?? this.id,
     practiceDaysPerWeek: practiceDaysPerWeek.present
         ? practiceDaysPerWeek.value
         : this.practiceDaysPerWeek,
+    languageTag: languageTag.present ? languageTag.value : this.languageTag,
   );
   Preference copyWithCompanion(PreferencesCompanion data) {
     return Preference(
@@ -2281,6 +2332,9 @@ class Preference extends DataClass implements Insertable<Preference> {
       practiceDaysPerWeek: data.practiceDaysPerWeek.present
           ? data.practiceDaysPerWeek.value
           : this.practiceDaysPerWeek,
+      languageTag: data.languageTag.present
+          ? data.languageTag.value
+          : this.languageTag,
     );
   }
 
@@ -2288,50 +2342,59 @@ class Preference extends DataClass implements Insertable<Preference> {
   String toString() {
     return (StringBuffer('Preference(')
           ..write('id: $id, ')
-          ..write('practiceDaysPerWeek: $practiceDaysPerWeek')
+          ..write('practiceDaysPerWeek: $practiceDaysPerWeek, ')
+          ..write('languageTag: $languageTag')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, practiceDaysPerWeek);
+  int get hashCode => Object.hash(id, practiceDaysPerWeek, languageTag);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Preference &&
           other.id == this.id &&
-          other.practiceDaysPerWeek == this.practiceDaysPerWeek);
+          other.practiceDaysPerWeek == this.practiceDaysPerWeek &&
+          other.languageTag == this.languageTag);
 }
 
 class PreferencesCompanion extends UpdateCompanion<Preference> {
   final Value<int> id;
   final Value<int?> practiceDaysPerWeek;
+  final Value<String?> languageTag;
   const PreferencesCompanion({
     this.id = const Value.absent(),
     this.practiceDaysPerWeek = const Value.absent(),
+    this.languageTag = const Value.absent(),
   });
   PreferencesCompanion.insert({
     this.id = const Value.absent(),
     this.practiceDaysPerWeek = const Value.absent(),
+    this.languageTag = const Value.absent(),
   });
   static Insertable<Preference> custom({
     Expression<int>? id,
     Expression<int>? practiceDaysPerWeek,
+    Expression<String>? languageTag,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (practiceDaysPerWeek != null)
         'practice_days_per_week': practiceDaysPerWeek,
+      if (languageTag != null) 'language_tag': languageTag,
     });
   }
 
   PreferencesCompanion copyWith({
     Value<int>? id,
     Value<int?>? practiceDaysPerWeek,
+    Value<String?>? languageTag,
   }) {
     return PreferencesCompanion(
       id: id ?? this.id,
       practiceDaysPerWeek: practiceDaysPerWeek ?? this.practiceDaysPerWeek,
+      languageTag: languageTag ?? this.languageTag,
     );
   }
 
@@ -2344,6 +2407,9 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     if (practiceDaysPerWeek.present) {
       map['practice_days_per_week'] = Variable<int>(practiceDaysPerWeek.value);
     }
+    if (languageTag.present) {
+      map['language_tag'] = Variable<String>(languageTag.value);
+    }
     return map;
   }
 
@@ -2351,7 +2417,8 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
   String toString() {
     return (StringBuffer('PreferencesCompanion(')
           ..write('id: $id, ')
-          ..write('practiceDaysPerWeek: $practiceDaysPerWeek')
+          ..write('practiceDaysPerWeek: $practiceDaysPerWeek, ')
+          ..write('languageTag: $languageTag')
           ..write(')'))
         .toString();
   }
@@ -4492,11 +4559,13 @@ typedef $$PreferencesTableCreateCompanionBuilder =
     PreferencesCompanion Function({
       Value<int> id,
       Value<int?> practiceDaysPerWeek,
+      Value<String?> languageTag,
     });
 typedef $$PreferencesTableUpdateCompanionBuilder =
     PreferencesCompanion Function({
       Value<int> id,
       Value<int?> practiceDaysPerWeek,
+      Value<String?> languageTag,
     });
 
 class $$PreferencesTableFilterComposer
@@ -4515,6 +4584,11 @@ class $$PreferencesTableFilterComposer
 
   ColumnFilters<int> get practiceDaysPerWeek => $composableBuilder(
     column: $table.practiceDaysPerWeek,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get languageTag => $composableBuilder(
+    column: $table.languageTag,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4537,6 +4611,11 @@ class $$PreferencesTableOrderingComposer
     column: $table.practiceDaysPerWeek,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get languageTag => $composableBuilder(
+    column: $table.languageTag,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PreferencesTableAnnotationComposer
@@ -4553,6 +4632,11 @@ class $$PreferencesTableAnnotationComposer
 
   GeneratedColumn<int> get practiceDaysPerWeek => $composableBuilder(
     column: $table.practiceDaysPerWeek,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get languageTag => $composableBuilder(
+    column: $table.languageTag,
     builder: (column) => column,
   );
 }
@@ -4590,17 +4674,21 @@ class $$PreferencesTableTableManager
               ({
                 Value<int> id = const Value.absent(),
                 Value<int?> practiceDaysPerWeek = const Value.absent(),
+                Value<String?> languageTag = const Value.absent(),
               }) => PreferencesCompanion(
                 id: id,
                 practiceDaysPerWeek: practiceDaysPerWeek,
+                languageTag: languageTag,
               ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
                 Value<int?> practiceDaysPerWeek = const Value.absent(),
+                Value<String?> languageTag = const Value.absent(),
               }) => PreferencesCompanion.insert(
                 id: id,
                 practiceDaysPerWeek: practiceDaysPerWeek,
+                languageTag: languageTag,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
