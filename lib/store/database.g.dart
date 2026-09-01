@@ -2172,8 +2172,72 @@ class $PreferencesTable extends Preferences
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _nestwatchAuthorityMeta =
+      const VerificationMeta('nestwatchAuthority');
   @override
-  List<GeneratedColumn> get $columns => [id, practiceDaysPerWeek, languageTag];
+  late final GeneratedColumn<String> nestwatchAuthority =
+      GeneratedColumn<String>(
+        'nestwatch_authority',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _nestwatchFingerprintMeta =
+      const VerificationMeta('nestwatchFingerprint');
+  @override
+  late final GeneratedColumn<String> nestwatchFingerprint =
+      GeneratedColumn<String>(
+        'nestwatch_fingerprint',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+      );
+  static const VerificationMeta _earnQuestionsMeta = const VerificationMeta(
+    'earnQuestions',
+  );
+  @override
+  late final GeneratedColumn<int> earnQuestions = GeneratedColumn<int>(
+    'earn_questions',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _earnMinutesMeta = const VerificationMeta(
+    'earnMinutes',
+  );
+  @override
+  late final GeneratedColumn<int> earnMinutes = GeneratedColumn<int>(
+    'earn_minutes',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _earnGrantedOnMeta = const VerificationMeta(
+    'earnGrantedOn',
+  );
+  @override
+  late final GeneratedColumn<String> earnGrantedOn = GeneratedColumn<String>(
+    'earn_granted_on',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    practiceDaysPerWeek,
+    languageTag,
+    nestwatchAuthority,
+    nestwatchFingerprint,
+    earnQuestions,
+    earnMinutes,
+    earnGrantedOn,
+  ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -2207,6 +2271,51 @@ class $PreferencesTable extends Preferences
         ),
       );
     }
+    if (data.containsKey('nestwatch_authority')) {
+      context.handle(
+        _nestwatchAuthorityMeta,
+        nestwatchAuthority.isAcceptableOrUnknown(
+          data['nestwatch_authority']!,
+          _nestwatchAuthorityMeta,
+        ),
+      );
+    }
+    if (data.containsKey('nestwatch_fingerprint')) {
+      context.handle(
+        _nestwatchFingerprintMeta,
+        nestwatchFingerprint.isAcceptableOrUnknown(
+          data['nestwatch_fingerprint']!,
+          _nestwatchFingerprintMeta,
+        ),
+      );
+    }
+    if (data.containsKey('earn_questions')) {
+      context.handle(
+        _earnQuestionsMeta,
+        earnQuestions.isAcceptableOrUnknown(
+          data['earn_questions']!,
+          _earnQuestionsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('earn_minutes')) {
+      context.handle(
+        _earnMinutesMeta,
+        earnMinutes.isAcceptableOrUnknown(
+          data['earn_minutes']!,
+          _earnMinutesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('earn_granted_on')) {
+      context.handle(
+        _earnGrantedOnMeta,
+        earnGrantedOn.isAcceptableOrUnknown(
+          data['earn_granted_on']!,
+          _earnGrantedOnMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -2227,6 +2336,26 @@ class $PreferencesTable extends Preferences
       languageTag: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}language_tag'],
+      ),
+      nestwatchAuthority: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}nestwatch_authority'],
+      ),
+      nestwatchFingerprint: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}nestwatch_fingerprint'],
+      ),
+      earnQuestions: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}earn_questions'],
+      ),
+      earnMinutes: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}earn_minutes'],
+      ),
+      earnGrantedOn: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}earn_granted_on'],
       ),
     );
   }
@@ -2262,10 +2391,50 @@ class Preference extends DataClass implements Insertable<Preference> {
   /// `practiceDaysPerWeek` is: a tag this build does not support should read
   /// back as "follow the device" rather than crash a launch.
   final String? languageTag;
+
+  /// Where the household's Nestwatch answers, as `host:port`, or null when
+  /// this app has never been paired with one.
+  ///
+  /// Stored beside the goal rather than in the keystore because it is not a
+  /// secret — it is the same address every device on the LAN can see — and a
+  /// preferences row is readable by the settings dialog without a keystore
+  /// round-trip. The thing that *is* a secret, the session cookie the pairing
+  /// produced, lives in the keystore under [DatabaseKeyStore]'s neighbour and
+  /// never here.
+  final String? nestwatchAuthority;
+
+  /// The SHA-256 of Nestwatch's certificate, uppercase hex colon-separated —
+  /// byte-identical to what `nestwatch install` prints and the pairing QR
+  /// carries, so there is one spelling of a fingerprint across both projects.
+  ///
+  /// Null exactly when [nestwatchAuthority] is null: an authority without a
+  /// pin would mean connecting unpinned, which the client refuses to do.
+  final String? nestwatchFingerprint;
+
+  /// Questions that must be honestly practised today before bonus time is
+  /// pushed, or null for the default. "Honestly" is the pace floor in
+  /// `nestwatch/earned.dart`, not a raw count — a raw count is a minute of
+  /// clicking.
+  final int? earnQuestions;
+
+  /// Bonus minutes one crossed threshold is worth, or null for the default.
+  final int? earnMinutes;
+
+  /// The local day (`yyyy-mm-dd`) a grant last succeeded, or null.
+  ///
+  /// The *server's* once-per-day latch is the authority; this is what lets
+  /// the app skip a doomed push and tell the parent "already granted today"
+  /// without a network round-trip.
+  final String? earnGrantedOn;
   const Preference({
     required this.id,
     this.practiceDaysPerWeek,
     this.languageTag,
+    this.nestwatchAuthority,
+    this.nestwatchFingerprint,
+    this.earnQuestions,
+    this.earnMinutes,
+    this.earnGrantedOn,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2276,6 +2445,21 @@ class Preference extends DataClass implements Insertable<Preference> {
     }
     if (!nullToAbsent || languageTag != null) {
       map['language_tag'] = Variable<String>(languageTag);
+    }
+    if (!nullToAbsent || nestwatchAuthority != null) {
+      map['nestwatch_authority'] = Variable<String>(nestwatchAuthority);
+    }
+    if (!nullToAbsent || nestwatchFingerprint != null) {
+      map['nestwatch_fingerprint'] = Variable<String>(nestwatchFingerprint);
+    }
+    if (!nullToAbsent || earnQuestions != null) {
+      map['earn_questions'] = Variable<int>(earnQuestions);
+    }
+    if (!nullToAbsent || earnMinutes != null) {
+      map['earn_minutes'] = Variable<int>(earnMinutes);
+    }
+    if (!nullToAbsent || earnGrantedOn != null) {
+      map['earn_granted_on'] = Variable<String>(earnGrantedOn);
     }
     return map;
   }
@@ -2289,6 +2473,21 @@ class Preference extends DataClass implements Insertable<Preference> {
       languageTag: languageTag == null && nullToAbsent
           ? const Value.absent()
           : Value(languageTag),
+      nestwatchAuthority: nestwatchAuthority == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nestwatchAuthority),
+      nestwatchFingerprint: nestwatchFingerprint == null && nullToAbsent
+          ? const Value.absent()
+          : Value(nestwatchFingerprint),
+      earnQuestions: earnQuestions == null && nullToAbsent
+          ? const Value.absent()
+          : Value(earnQuestions),
+      earnMinutes: earnMinutes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(earnMinutes),
+      earnGrantedOn: earnGrantedOn == null && nullToAbsent
+          ? const Value.absent()
+          : Value(earnGrantedOn),
     );
   }
 
@@ -2303,6 +2502,15 @@ class Preference extends DataClass implements Insertable<Preference> {
         json['practiceDaysPerWeek'],
       ),
       languageTag: serializer.fromJson<String?>(json['languageTag']),
+      nestwatchAuthority: serializer.fromJson<String?>(
+        json['nestwatchAuthority'],
+      ),
+      nestwatchFingerprint: serializer.fromJson<String?>(
+        json['nestwatchFingerprint'],
+      ),
+      earnQuestions: serializer.fromJson<int?>(json['earnQuestions']),
+      earnMinutes: serializer.fromJson<int?>(json['earnMinutes']),
+      earnGrantedOn: serializer.fromJson<String?>(json['earnGrantedOn']),
     );
   }
   @override
@@ -2312,6 +2520,11 @@ class Preference extends DataClass implements Insertable<Preference> {
       'id': serializer.toJson<int>(id),
       'practiceDaysPerWeek': serializer.toJson<int?>(practiceDaysPerWeek),
       'languageTag': serializer.toJson<String?>(languageTag),
+      'nestwatchAuthority': serializer.toJson<String?>(nestwatchAuthority),
+      'nestwatchFingerprint': serializer.toJson<String?>(nestwatchFingerprint),
+      'earnQuestions': serializer.toJson<int?>(earnQuestions),
+      'earnMinutes': serializer.toJson<int?>(earnMinutes),
+      'earnGrantedOn': serializer.toJson<String?>(earnGrantedOn),
     };
   }
 
@@ -2319,12 +2532,30 @@ class Preference extends DataClass implements Insertable<Preference> {
     int? id,
     Value<int?> practiceDaysPerWeek = const Value.absent(),
     Value<String?> languageTag = const Value.absent(),
+    Value<String?> nestwatchAuthority = const Value.absent(),
+    Value<String?> nestwatchFingerprint = const Value.absent(),
+    Value<int?> earnQuestions = const Value.absent(),
+    Value<int?> earnMinutes = const Value.absent(),
+    Value<String?> earnGrantedOn = const Value.absent(),
   }) => Preference(
     id: id ?? this.id,
     practiceDaysPerWeek: practiceDaysPerWeek.present
         ? practiceDaysPerWeek.value
         : this.practiceDaysPerWeek,
     languageTag: languageTag.present ? languageTag.value : this.languageTag,
+    nestwatchAuthority: nestwatchAuthority.present
+        ? nestwatchAuthority.value
+        : this.nestwatchAuthority,
+    nestwatchFingerprint: nestwatchFingerprint.present
+        ? nestwatchFingerprint.value
+        : this.nestwatchFingerprint,
+    earnQuestions: earnQuestions.present
+        ? earnQuestions.value
+        : this.earnQuestions,
+    earnMinutes: earnMinutes.present ? earnMinutes.value : this.earnMinutes,
+    earnGrantedOn: earnGrantedOn.present
+        ? earnGrantedOn.value
+        : this.earnGrantedOn,
   );
   Preference copyWithCompanion(PreferencesCompanion data) {
     return Preference(
@@ -2335,6 +2566,21 @@ class Preference extends DataClass implements Insertable<Preference> {
       languageTag: data.languageTag.present
           ? data.languageTag.value
           : this.languageTag,
+      nestwatchAuthority: data.nestwatchAuthority.present
+          ? data.nestwatchAuthority.value
+          : this.nestwatchAuthority,
+      nestwatchFingerprint: data.nestwatchFingerprint.present
+          ? data.nestwatchFingerprint.value
+          : this.nestwatchFingerprint,
+      earnQuestions: data.earnQuestions.present
+          ? data.earnQuestions.value
+          : this.earnQuestions,
+      earnMinutes: data.earnMinutes.present
+          ? data.earnMinutes.value
+          : this.earnMinutes,
+      earnGrantedOn: data.earnGrantedOn.present
+          ? data.earnGrantedOn.value
+          : this.earnGrantedOn,
     );
   }
 
@@ -2343,46 +2589,91 @@ class Preference extends DataClass implements Insertable<Preference> {
     return (StringBuffer('Preference(')
           ..write('id: $id, ')
           ..write('practiceDaysPerWeek: $practiceDaysPerWeek, ')
-          ..write('languageTag: $languageTag')
+          ..write('languageTag: $languageTag, ')
+          ..write('nestwatchAuthority: $nestwatchAuthority, ')
+          ..write('nestwatchFingerprint: $nestwatchFingerprint, ')
+          ..write('earnQuestions: $earnQuestions, ')
+          ..write('earnMinutes: $earnMinutes, ')
+          ..write('earnGrantedOn: $earnGrantedOn')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, practiceDaysPerWeek, languageTag);
+  int get hashCode => Object.hash(
+    id,
+    practiceDaysPerWeek,
+    languageTag,
+    nestwatchAuthority,
+    nestwatchFingerprint,
+    earnQuestions,
+    earnMinutes,
+    earnGrantedOn,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is Preference &&
           other.id == this.id &&
           other.practiceDaysPerWeek == this.practiceDaysPerWeek &&
-          other.languageTag == this.languageTag);
+          other.languageTag == this.languageTag &&
+          other.nestwatchAuthority == this.nestwatchAuthority &&
+          other.nestwatchFingerprint == this.nestwatchFingerprint &&
+          other.earnQuestions == this.earnQuestions &&
+          other.earnMinutes == this.earnMinutes &&
+          other.earnGrantedOn == this.earnGrantedOn);
 }
 
 class PreferencesCompanion extends UpdateCompanion<Preference> {
   final Value<int> id;
   final Value<int?> practiceDaysPerWeek;
   final Value<String?> languageTag;
+  final Value<String?> nestwatchAuthority;
+  final Value<String?> nestwatchFingerprint;
+  final Value<int?> earnQuestions;
+  final Value<int?> earnMinutes;
+  final Value<String?> earnGrantedOn;
   const PreferencesCompanion({
     this.id = const Value.absent(),
     this.practiceDaysPerWeek = const Value.absent(),
     this.languageTag = const Value.absent(),
+    this.nestwatchAuthority = const Value.absent(),
+    this.nestwatchFingerprint = const Value.absent(),
+    this.earnQuestions = const Value.absent(),
+    this.earnMinutes = const Value.absent(),
+    this.earnGrantedOn = const Value.absent(),
   });
   PreferencesCompanion.insert({
     this.id = const Value.absent(),
     this.practiceDaysPerWeek = const Value.absent(),
     this.languageTag = const Value.absent(),
+    this.nestwatchAuthority = const Value.absent(),
+    this.nestwatchFingerprint = const Value.absent(),
+    this.earnQuestions = const Value.absent(),
+    this.earnMinutes = const Value.absent(),
+    this.earnGrantedOn = const Value.absent(),
   });
   static Insertable<Preference> custom({
     Expression<int>? id,
     Expression<int>? practiceDaysPerWeek,
     Expression<String>? languageTag,
+    Expression<String>? nestwatchAuthority,
+    Expression<String>? nestwatchFingerprint,
+    Expression<int>? earnQuestions,
+    Expression<int>? earnMinutes,
+    Expression<String>? earnGrantedOn,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
       if (practiceDaysPerWeek != null)
         'practice_days_per_week': practiceDaysPerWeek,
       if (languageTag != null) 'language_tag': languageTag,
+      if (nestwatchAuthority != null) 'nestwatch_authority': nestwatchAuthority,
+      if (nestwatchFingerprint != null)
+        'nestwatch_fingerprint': nestwatchFingerprint,
+      if (earnQuestions != null) 'earn_questions': earnQuestions,
+      if (earnMinutes != null) 'earn_minutes': earnMinutes,
+      if (earnGrantedOn != null) 'earn_granted_on': earnGrantedOn,
     });
   }
 
@@ -2390,11 +2681,21 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     Value<int>? id,
     Value<int?>? practiceDaysPerWeek,
     Value<String?>? languageTag,
+    Value<String?>? nestwatchAuthority,
+    Value<String?>? nestwatchFingerprint,
+    Value<int?>? earnQuestions,
+    Value<int?>? earnMinutes,
+    Value<String?>? earnGrantedOn,
   }) {
     return PreferencesCompanion(
       id: id ?? this.id,
       practiceDaysPerWeek: practiceDaysPerWeek ?? this.practiceDaysPerWeek,
       languageTag: languageTag ?? this.languageTag,
+      nestwatchAuthority: nestwatchAuthority ?? this.nestwatchAuthority,
+      nestwatchFingerprint: nestwatchFingerprint ?? this.nestwatchFingerprint,
+      earnQuestions: earnQuestions ?? this.earnQuestions,
+      earnMinutes: earnMinutes ?? this.earnMinutes,
+      earnGrantedOn: earnGrantedOn ?? this.earnGrantedOn,
     );
   }
 
@@ -2410,6 +2711,23 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     if (languageTag.present) {
       map['language_tag'] = Variable<String>(languageTag.value);
     }
+    if (nestwatchAuthority.present) {
+      map['nestwatch_authority'] = Variable<String>(nestwatchAuthority.value);
+    }
+    if (nestwatchFingerprint.present) {
+      map['nestwatch_fingerprint'] = Variable<String>(
+        nestwatchFingerprint.value,
+      );
+    }
+    if (earnQuestions.present) {
+      map['earn_questions'] = Variable<int>(earnQuestions.value);
+    }
+    if (earnMinutes.present) {
+      map['earn_minutes'] = Variable<int>(earnMinutes.value);
+    }
+    if (earnGrantedOn.present) {
+      map['earn_granted_on'] = Variable<String>(earnGrantedOn.value);
+    }
     return map;
   }
 
@@ -2418,7 +2736,12 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     return (StringBuffer('PreferencesCompanion(')
           ..write('id: $id, ')
           ..write('practiceDaysPerWeek: $practiceDaysPerWeek, ')
-          ..write('languageTag: $languageTag')
+          ..write('languageTag: $languageTag, ')
+          ..write('nestwatchAuthority: $nestwatchAuthority, ')
+          ..write('nestwatchFingerprint: $nestwatchFingerprint, ')
+          ..write('earnQuestions: $earnQuestions, ')
+          ..write('earnMinutes: $earnMinutes, ')
+          ..write('earnGrantedOn: $earnGrantedOn')
           ..write(')'))
         .toString();
   }
@@ -4560,12 +4883,22 @@ typedef $$PreferencesTableCreateCompanionBuilder =
       Value<int> id,
       Value<int?> practiceDaysPerWeek,
       Value<String?> languageTag,
+      Value<String?> nestwatchAuthority,
+      Value<String?> nestwatchFingerprint,
+      Value<int?> earnQuestions,
+      Value<int?> earnMinutes,
+      Value<String?> earnGrantedOn,
     });
 typedef $$PreferencesTableUpdateCompanionBuilder =
     PreferencesCompanion Function({
       Value<int> id,
       Value<int?> practiceDaysPerWeek,
       Value<String?> languageTag,
+      Value<String?> nestwatchAuthority,
+      Value<String?> nestwatchFingerprint,
+      Value<int?> earnQuestions,
+      Value<int?> earnMinutes,
+      Value<String?> earnGrantedOn,
     });
 
 class $$PreferencesTableFilterComposer
@@ -4589,6 +4922,31 @@ class $$PreferencesTableFilterComposer
 
   ColumnFilters<String> get languageTag => $composableBuilder(
     column: $table.languageTag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nestwatchAuthority => $composableBuilder(
+    column: $table.nestwatchAuthority,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get nestwatchFingerprint => $composableBuilder(
+    column: $table.nestwatchFingerprint,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get earnQuestions => $composableBuilder(
+    column: $table.earnQuestions,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get earnMinutes => $composableBuilder(
+    column: $table.earnMinutes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get earnGrantedOn => $composableBuilder(
+    column: $table.earnGrantedOn,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4616,6 +4974,31 @@ class $$PreferencesTableOrderingComposer
     column: $table.languageTag,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get nestwatchAuthority => $composableBuilder(
+    column: $table.nestwatchAuthority,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get nestwatchFingerprint => $composableBuilder(
+    column: $table.nestwatchFingerprint,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get earnQuestions => $composableBuilder(
+    column: $table.earnQuestions,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get earnMinutes => $composableBuilder(
+    column: $table.earnMinutes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get earnGrantedOn => $composableBuilder(
+    column: $table.earnGrantedOn,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PreferencesTableAnnotationComposer
@@ -4637,6 +5020,31 @@ class $$PreferencesTableAnnotationComposer
 
   GeneratedColumn<String> get languageTag => $composableBuilder(
     column: $table.languageTag,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get nestwatchAuthority => $composableBuilder(
+    column: $table.nestwatchAuthority,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get nestwatchFingerprint => $composableBuilder(
+    column: $table.nestwatchFingerprint,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get earnQuestions => $composableBuilder(
+    column: $table.earnQuestions,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get earnMinutes => $composableBuilder(
+    column: $table.earnMinutes,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get earnGrantedOn => $composableBuilder(
+    column: $table.earnGrantedOn,
     builder: (column) => column,
   );
 }
@@ -4675,20 +5083,40 @@ class $$PreferencesTableTableManager
                 Value<int> id = const Value.absent(),
                 Value<int?> practiceDaysPerWeek = const Value.absent(),
                 Value<String?> languageTag = const Value.absent(),
+                Value<String?> nestwatchAuthority = const Value.absent(),
+                Value<String?> nestwatchFingerprint = const Value.absent(),
+                Value<int?> earnQuestions = const Value.absent(),
+                Value<int?> earnMinutes = const Value.absent(),
+                Value<String?> earnGrantedOn = const Value.absent(),
               }) => PreferencesCompanion(
                 id: id,
                 practiceDaysPerWeek: practiceDaysPerWeek,
                 languageTag: languageTag,
+                nestwatchAuthority: nestwatchAuthority,
+                nestwatchFingerprint: nestwatchFingerprint,
+                earnQuestions: earnQuestions,
+                earnMinutes: earnMinutes,
+                earnGrantedOn: earnGrantedOn,
               ),
           createCompanionCallback:
               ({
                 Value<int> id = const Value.absent(),
                 Value<int?> practiceDaysPerWeek = const Value.absent(),
                 Value<String?> languageTag = const Value.absent(),
+                Value<String?> nestwatchAuthority = const Value.absent(),
+                Value<String?> nestwatchFingerprint = const Value.absent(),
+                Value<int?> earnQuestions = const Value.absent(),
+                Value<int?> earnMinutes = const Value.absent(),
+                Value<String?> earnGrantedOn = const Value.absent(),
               }) => PreferencesCompanion.insert(
                 id: id,
                 practiceDaysPerWeek: practiceDaysPerWeek,
                 languageTag: languageTag,
+                nestwatchAuthority: nestwatchAuthority,
+                nestwatchFingerprint: nestwatchFingerprint,
+                earnQuestions: earnQuestions,
+                earnMinutes: earnMinutes,
+                earnGrantedOn: earnGrantedOn,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

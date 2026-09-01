@@ -1,6 +1,18 @@
 import 'dart:async';
 
-/// One keystore operation at a time, process-wide.
+/// One keystore operation at a time — for every caller in this isolate,
+/// which today means every caller there is.
+///
+/// **"Process-wide" was claimed here and is not what a `static` gives you.**
+/// Dart statics are per-isolate; measured 2026-09-02 by spawning a second
+/// isolate and watching it start with its own empty queue. The claim holds in
+/// the shipped app only because exactly one isolate touches the keystore —
+/// drift's background isolate receives the database key as a copied `String`
+/// and never asks for it. Anything that adds a second engine or isolate with
+/// keystore access (a background-sync worker, for instance) steps outside
+/// this guard and must bring its own serialisation — and note that an OS file
+/// lock is not it: `RandomAccessFile.lock` is process-scoped, so a second
+/// isolate in the same process acquires it in 0ms (also measured).
 ///
 /// **This exists because two overlapping reads bricked the app.** On a fresh
 /// Android install, `_loadSession` and `_openDatabase` were each fired as an

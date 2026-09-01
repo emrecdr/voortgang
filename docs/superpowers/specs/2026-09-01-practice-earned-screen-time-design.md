@@ -1,0 +1,287 @@
+# Practice-earned screen time: Voortgang → Nestwatch
+
+**Status:** design v3, awaiting agreement. No enforcement code written.
+**Repos touched:** `studygo` (Voortgang), `nestwatch`. Possibly `nestwatch-mobile` in Phase C.
+
+The goal, as asked for: *the PC should be usable only once StudyGo has actually been
+practised.* What follows keeps that intent and changes two things about it, each forced by
+measurement rather than taste.
+
+---
+
+## 1. What was validated, and how
+
+Nothing below is inferred from documentation. Each row was exercised.
+
+| Claim | How it was checked | Result |
+|---|---|---|
+| A 15-minute bar is gameable | ran `MetricsEngine` on a synthetic abandoned attempt | **Exactly** 15:00 from one 3-question exercise left open, 0 correct |
+| The honest cost of 15 minutes | same engine, median 24 s/question from the live store | **38 questions** — a 12.7× advantage to gaming it |
+| "Ignore capped attempts" repairs it | ran it at 890 s on 3 questions (ceiling 900) | **No** — counts 14:50, `attemptsWithCappedTime = 0`, unflagged |
+| Raw question count is mash-proof | ran the engine on a 20-question, 60-second attempt | **No** — 20 attempted, nothing flags it; the clamp is one-directional |
+| A per-attempt time floor separates mash from honest work | swept floors over synthetic attempts | **Yes** — 8 s/q rejects 3 and 5.8 s/q mashes, passes 12.5 and 24 s/q |
+| Voortgang can sync unattended | read `AndroidManifest.xml` | **No** — only `INTERNET`; no service, no scheduler |
+| Nestwatch admits a non-browser client | `curl` against a live instance | **Yes** — `is_same_origin` `(None, _)` arm, 200 |
+| A LAN client can grant time | `curl` login → `POST /api/extra-time` | **Yes** — `extra_mins` 0 → 30 |
+| Pairing can replace storing a password | `curl` `GET /p/{token}` → `/api/usage/today` | **Yes**; token replay yields 401 |
+| Dart can pin Nestwatch's certificate | `dart run` against the live instance | **Yes** — DER SHA-256 matches byte-for-byte; wrong pin → `HandshakeException` |
+| A Dart `static` spans isolates | `Isolate.spawn` + shared counter | **No** — the second isolate starts with its own state |
+| `RandomAccessFile.lock` serialises isolates | timed a second lock in the same process | **No** — waited **0 ms**; POSIX locks are process-scoped |
+| The StudyGo session survives unattended | `token_info_test.dart:28` records the captured expiry | **~9–10 days** per sign-in |
+
+The Nestwatch rig was a macOS build (`FakeControl`) in a scratch data directory via
+`NESTWATCH_DATA_DIR`, torn down afterwards. No live keychain item was read: the modal that
+`security find-generic-password` raises blocks the app's own keystore calls.
+
+### 1.1 The two changes to the original idea
+
+**Gate on questions with a time floor, not on minutes.** `elapsed_time_in_seconds` is
+wall-clock with the exercise open, which `metrics.dart` documents and the clamp only bounds —
+*"this bounds the lie rather than removing it."* Rows 1–3 are that lie priced. But raw
+question count fails in the *other* direction (row 4): clicking through 20 questions takes a
+minute and nothing in the engine objects, because the clamp only catches slow attempts. So
+the threshold counts questions **from attempts whose pace is plausible**:
+
+> count an attempt's questions iff `elapsedSeconds / questionsTotal ≥ 8`
+
+Eight seconds is well under the observed median of 24 s/question, so honest work passes at
+and below its normal pace; a mash at click-speed does not. Like the clamp, the floor
+**bounds the exploit rather than removing it** — a child willing to answer wrong at a
+deliberate 8 s/question can still earn, but that costs minutes of homework-shaped sitting,
+and the dashboard already shows the accuracy that behaviour produces. The raw attempts stay
+in the snapshots, so the floor can be re-tuned and replayed over history — the same argument
+`maxPlausibleSecondsPerQuestion` makes. Households wanting a stricter dial can gate on
+`questionsCorrect` instead (guessing multiple-choice to 20 correct costs ~80 mashes); the
+default does not, because it would under-reward a child who is struggling honestly.
+
+**Earn bonus time; do not gate access.** A gate fails closed — an unsynced phone locks a
+child out of their computer for a reason unrelated to them. Bonus time fails open: every
+failure path degrades to the ordinary budget. This is the safety property
+`DECLINED-OPTIONS.md` uses to reject WDAC — the worst outcome is a service that stops
+enforcing, never a PC that stops starting. (Precondition, stated once: earned *extra*
+minutes mean something only where a daily budget exists; a household with no budget
+configured has nothing to extend.)
+
+---
+
+## 2. Rejected
+
+### 2.1 A plugin system inside Nestwatch
+
+A plugin directory Nestwatch loads code from is the component class `docs/SECURITY.md`
+already refuses for the auto-updater — *"a path that writes an executable and runs it as
+SYSTEM… local privilege-escalation flaws worded as an authorised local attacker elevates
+privileges, which describes the child on this machine."* If the child can write the plugin,
+they own SYSTEM. Rust has no stable ABI, so a loaded plugin is `unsafe` FFI in which a panic
+takes the enforcement service down.
+
+A *StudyGo* plugin is worse in three further ways: the monitored PC would make outbound
+connections (refused for a mere version check, on the grounds that it reveals when a child's
+PC is awake); the family's StudyGo credentials would move onto the child's machine; and a
+network-dependent gate there has no good failure — closed bricks the PC on an ISP hiccup,
+open is defeated by unplugging the ethernet.
+
+**The inversion survives all of it.** Nestwatch accepts a grant *pushed in* over its existing
+authenticated LAN API. No foreign code, no outbound connection, no credentials on the child's
+PC — and still modular, because the mechanism knows nothing about StudyGo.
+
+### 2.2 Driving it with routines
+
+`POST /api/routines/{name}/apply` needs no Nestwatch change at all, which makes it the
+obvious shortcut. It is the wrong tool, recorded so it is not re-proposed: `apply_routine`
+does `c.rules = rules` — a whole-object replace — so it **fights the parent** (a manual
+switch to "Weekend" is silently reverted by the next automated apply), **clobbers edits**
+(any blocklist entry added since the routine was saved is wiped), and **latches with no
+expiry** (a restrictive routine applied just before the phone dies restricts indefinitely —
+the fail-closed failure §1.1 rejects).
+
+---
+
+## 3. Architecture
+
+```
+Voortgang (parent's phone / Mac)               Nestwatch (child's PC)
+  sync StudyGo ─→ parse ─→ metrics
+    └─ floored questions today ≥ threshold?
+         └── POST /api/extra-time ───────────→ Idempotency-Key seen? day already granted?
+             { minutes, source }                   └─→ extra.add(today, minutes)
+             Idempotency-Key: <uuid>                    (the existing grant path)
+             (pinned TLS, paired session)
+         └── then GET /api/usage/today ──────→ confirm extra_mins moved
+```
+
+Nestwatch never dials out. Voortgang pushes. That is the whole of the security argument.
+(If the parent's phone is on the router-WireGuard arrangement `REMOTE-ACCESS.md` recommends,
+it carries a LAN address away from home too, and the push works from anywhere.)
+
+---
+
+## 4. Phase A — getting a fresh number (Voortgang)
+
+Ordered by risk; each step ships alone and the next exists only if the previous proves
+insufficient in practice.
+
+### 4.0 A0 — truth maintenance, first and unconditionally
+
+`keystore_queue.dart` opens with *"One keystore operation at a time, process-wide."* That
+claim is now **measured false in general**: `_tail` is a `static`, Dart statics are
+per-isolate, and a second isolate starts with its own empty queue. It holds today only
+because exactly one isolate touches the keystore — drift's receives the key as a copied
+`String`. The comment must say so *before* any second-engine work makes the gap real. This
+codebase treats a guard that overclaims as a defect on its own.
+
+### 4.1 A1 — push on sync completion (no background work)
+
+Whenever a sync completes — today, that means the parent pressed Sync or opened the app —
+Voortgang evaluates the threshold and, if met and not yet granted today, pushes the grant.
+No new isolate, no new permission, no scheduler. The honest cost is **latency**: the grant
+lands when a parent next opens the app, not when the child finishes practising. For an
+evening-homework household that may be entirely enough; that is a fact to learn, not guess.
+
+### 4.2 A2a — a periodic timer while the app is open
+
+`Timer.periodic` driving the same sync-then-evaluate path, in the same isolate — so
+`KeystoreQueue` genuinely protects it and none of §4.3's risk exists. On the Mac this is the
+natural mode: a window left open on the parent's machine syncs through the afternoon and the
+grant lands minutes after the threshold is crossed. One caveat to verify on hardware: macOS
+App Nap may throttle timers of an occluded window; if it does, the answer is a visible
+window, not a fight with the OS.
+
+### 4.3 A2b — Android WorkManager, gated on a measurement
+
+Only if A1 + A2a prove insufficient. `workmanager` wraps Android's WorkManager (15-minute
+platform floor); **4×/day concentrated in the afternoon and evening** is the proposal, since
+practice does not happen overnight. Priced: a steady-state incremental sync is 4 fixed
+calls, everything further gated on `last_touched` — an idle day is ~16 requests, an active
+one ~40–60, comparable to a parent opening the app three times. The pattern becomes
+scheduled rather than human; the volume does not meaningfully move.
+
+**The blocker.** WorkManager runs its callback in a separate isolate with its own engine and
+its own plugin instances. A sync isolate needs the database key and the StudyGo cookies, so
+two isolates would reach `flutter_secure_storage` with nothing serialising them — the
+overlap that once bricked a fresh install, re-introduced by the very fix written to prevent
+it. **The obvious repair is disproven**: an earlier draft proposed an OS-level
+`RandomAccessFile.lock`; measured, a second lock in the same process waits **0 ms** (POSIX
+locks are process-owned, isolates are threads). It would have been a guard-shaped no-op, a
+class this project has shipped before. Public sources settle nothing about whether two
+*engines* actually deadlock — the original failure was two calls on *one* channel — so:
+
+1. **Measure it on a device first.** A throwaway harness: a WorkManager task looping
+   keystore reads while the foreground app does the same. Success, `MissingPluginException`,
+   and deadlock are three different answers with three different designs downstream.
+2. If it fails, the mechanisms that actually work are `IsolateNameServer` hand-off to one
+   owning isolate, or a separate Android *process* (`android:process`), which makes file
+   locks real. Choose after measuring.
+3. **No Dart-level queue across isolates.** It cannot span them by construction.
+
+### 4.4 The session expires, and it must say so
+
+The StudyGo token lasts ~9–10 days per sign-in and `token_info.dart` **deliberately does not
+refresh it** — no capture has shown StudyGo's own client calling an exchange endpoint, and
+spec §3.2 forbids guessing at one. So the feature silently stops working every week and a
+half, and because it correctly fails open, nothing breaks loudly: the child simply stops
+earning. **Voortgang must warn before expiry** — the `TokenInfo` machinery exists for
+exactly this. A silent-failing feature is worse than none.
+
+---
+
+## 5. Phase B — the grant (Nestwatch)
+
+**This shrank from a subsystem to two small additions.** `POST /api/extra-time` already *is*
+the grant, proven working from a LAN client. A signals endpoint, a new `Rules` field, and an
+enforcement-path change were all designed before noticing that. `RulesEnforcer::decide` is
+untouched; `DailyGrant.add` already accumulates within a day and resets on rollover, so
+robot, parent, and code grants stack correctly with no new arithmetic.
+
+**1. An honest audit line.** `extra_time` hardcodes `"source": "parent"`. A robot grant
+recorded as a parent's is a lie in a security log. Accept an optional `source` — a bounded
+token (`[a-z0-9_-]{1,32}`, default `parent`) rather than an enum, so Nestwatch stays
+ignorant of StudyGo and the next signal source costs no server change.
+
+**2. Idempotence, split across the machines that own each fact.**
+
+- *Retry dedup* — the **`Idempotency-Key` request header**, per the IETF HTTPAPI
+  Standards-Track draft (draft-ietf-httpapi-idempotency-key-header): Voortgang sends a UUID;
+  Nestwatch remembers keys for 48 h and replays the original response on a duplicate.
+  WorkManager retries with backoff and can be killed between the write and the response;
+  without this, a lost reply double-grants — and the once-per-day rule alone misses the
+  retry that straddles midnight.
+- *Once per source per day* — enforced by **Nestwatch against its own trusted clock**, never
+  a day computed on the phone. `clock.rs` exists because the *Change the time zone* right is
+  granted to Users by default and was a total budget/curfew bypass; a day boundary supplied
+  by another machine is not a fact Nestwatch can trust.
+
+**3. Verify after granting.** Voortgang reads `/api/usage/today` after the POST and confirms
+`extra_mins` moved — the read-back-what-you-wrote habit this codebase already applies to its
+own database key, and it gives the parent a truthful "granted ✓ / failed" line instead of an
+assumption.
+
+**Contract discipline:** both fields are additive and optional, so the deployed
+`nestwatch-mobile` client is unaffected; `tests/golden/` is the client contract and is
+updated in the same commit.
+
+**Staleness needs no mechanism.** Grants are latched and additive; a stale or absent signal
+means `extra_mins` stops moving, on a dashboard that already displays it — and the child
+sees earned minutes appear in `remaining` on the `/ask` page they already poll.
+
+### 5.1 What the robot holds, priced
+
+The pushing client must authenticate, and the choice of *what it stores* is a real security
+decision, stated rather than defaulted:
+
+- **A paired parent session (recommended).** One `GET /p/{token}` scan, cookie in the
+  platform keychain, no password ever stored. The honest cost: sessions slide on 30-day
+  inactivity and a robot pushing daily **keeps its cookie alive indefinitely** — and that
+  cookie is full-power (screenshots, kill, shutdown). `change_password` is the documented
+  revocation path (it signs out every device). On the parent's phone this adds no new
+  device-level exposure — `nestwatch-mobile` on the same phone already holds an equal
+  session. On a Mac it is a **new device holding a permanent full-power credential**; a
+  household that minds should run the pusher on the phone only.
+- **Pre-minted time codes (least-privilege fallback, recorded not chosen).** `/redeem-code`
+  is unauthenticated (LAN-gated, throttled, single-use), so Voortgang could hold a batch of
+  codes instead of any session: a leaked store then yields at most the batch's minutes, and
+  no read or control access at all. Declined as the default for three costs: the audit line
+  says `code`, not practice (dishonest by omission); minting friction (50-active cap, a
+  parent re-mints monthly); and once-per-day becomes client-side only.
+- **Scoped grant tokens — declined.** New auth surface in a hardened security tool, for one
+  caller, duplicating what codes already provide.
+
+---
+
+## 6. Phase C — the push (open decision)
+
+Voortgang needs a pinned, paired Nestwatch client. `nestwatch-mobile` already has one,
+hardened and proven live (~2,900 lines across `api/`, `pinning/`, `pairing/`), including the
+reachability handling for the address-drift problem (the cert bakes IPs at install; DHCP
+moves them). **Reimplementing it in Voortgang is the wrong answer** — two independent
+pinning implementations in one household is the arrangement where one silently drifts and
+stops pinning, and `MOBILE-APP.md` documents how narrow the correct one is (comparison
+*inside* `badCertificateCallback`; `withTrustedRoots: false` load-bearing).
+
+Recommendation: extract `packages/nestwatch_client` **inside the nestwatch-mobile repo** —
+the app depends on it by path, Voortgang by a git dependency pinned to a tag. One repo keeps
+the extraction honest (the app's own tests exercise the package); the tag pin gives
+Voortgang a deliberate upgrade step instead of a moving branch.
+
+Credentials: pair once via `GET /p/{token}`; the QR already carries the fingerprint as
+`#fp=`, so first contact is verified rather than trust-on-first-use.
+
+---
+
+## 7. Out of scope
+
+Automatic *denial* of PC access; reading Nestwatch usage back into Voortgang; gating on
+accuracy (it punishes struggling and rewards picking easy topics); refreshing the StudyGo
+token; iOS; scheduled launch-at-login on macOS.
+
+## 8. Open questions
+
+1. **Threshold and reward** — suggested start: 20 floored questions / 30 minutes. A
+   household decision; the floor (8 s/q) is tunable by replay over stored snapshots.
+2. **Credential choice** (§5.1) — session (recommended) or codes; decides whether the Mac
+   may run the pusher.
+3. **Does A1 + A2a suffice?** Deliberately unanswered until lived with; A2b exists only if
+   the answer is no.
+4. **Phase C packaging** (§6) — extract now, or first ship A1 with a minimal hand-rolled
+   client and extract when Voortgang's needs stabilise. Extraction is recommended before any
+   pinning code is written in Voortgang.

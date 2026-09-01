@@ -386,6 +386,71 @@ void main() {
     });
   });
 
+  // -------------------------------------------------- schema v5 -> v6
+
+  group('schema v5 -> v6', () {
+    /// The v5 `preferences` table, captured verbatim — goal + language, no
+    /// Nestwatch columns yet.
+    const v5Preferences =
+        'CREATE TABLE "preferences" ("id" INTEGER NOT NULL, '
+        '"practice_days_per_week" INTEGER NULL, '
+        '"language_tag" TEXT NULL, PRIMARY KEY ("id"))';
+
+    AppDatabase upgraded() => AppDatabase(NativeDatabase.memory(setup: (raw) {
+          raw.execute(v5Preferences);
+          raw.execute('INSERT INTO preferences '
+              '(id, practice_days_per_week, language_tag) '
+              "VALUES (0, 4, 'nl')");
+          raw.userVersion = 5;
+        }));
+
+    test('the goal and language survive, and pairing starts unset', () async {
+      final migrated = upgraded();
+      addTearDown(migrated.close);
+      final store = PreferencesStore(migrated);
+
+      expect(await store.practiceGoal(), const PracticeGoal(4));
+      expect(await store.languageTag(), 'nl');
+      expect(await store.nestwatchPairing(), isNull);
+      expect(await store.earnQuestions(), isNull,
+          reason: 'no rule set means the default applies');
+      expect(await store.earnGrantedOn(), isNull);
+    });
+
+    test('a database arriving from v3 is not given the columns twice',
+        () async {
+      // Same guard shape as v5, same failure it prevents: `createTable` emits
+      // today's definition, so a v3 database already has these columns and a
+      // blind `addColumn` would be `duplicate column name`.
+      final fromV3 = AppDatabase(NativeDatabase.memory(setup: (raw) {
+        raw.userVersion = 3;
+      }));
+      addTearDown(fromV3.close);
+      expect(await PreferencesStore(fromV3).nestwatchPairing(), isNull);
+    });
+
+    test('a fresh v6 database and a migrated one have the same schema',
+        () async {
+      final migrated = upgraded();
+      addTearDown(migrated.close);
+      await migrated.select(migrated.preferences).get();
+
+      Future<String?> preferencesSql(AppDatabase target) async {
+        final rows = await target
+            .customSelect("SELECT sql FROM sqlite_master "
+                "WHERE name = 'preferences'")
+            .get();
+        return rows.single.read<String>('sql');
+      }
+
+      final fresh = AppDatabase(NativeDatabase.memory());
+      addTearDown(fresh.close);
+      await fresh.select(fresh.preferences).get();
+
+      expect(await preferencesSql(migrated), await preferencesSql(fresh));
+    });
+  });
+
   // ------------------------------------------------------ preferences
 
   group('the one preferences row', () {

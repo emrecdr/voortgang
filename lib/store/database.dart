@@ -307,6 +307,41 @@ class Preferences extends Table {
   /// back as "follow the device" rather than crash a launch.
   TextColumn get languageTag => text().nullable()();
 
+  /// Where the household's Nestwatch answers, as `host:port`, or null when
+  /// this app has never been paired with one.
+  ///
+  /// Stored beside the goal rather than in the keystore because it is not a
+  /// secret — it is the same address every device on the LAN can see — and a
+  /// preferences row is readable by the settings dialog without a keystore
+  /// round-trip. The thing that *is* a secret, the session cookie the pairing
+  /// produced, lives in the keystore under [DatabaseKeyStore]'s neighbour and
+  /// never here.
+  TextColumn get nestwatchAuthority => text().nullable()();
+
+  /// The SHA-256 of Nestwatch's certificate, uppercase hex colon-separated —
+  /// byte-identical to what `nestwatch install` prints and the pairing QR
+  /// carries, so there is one spelling of a fingerprint across both projects.
+  ///
+  /// Null exactly when [nestwatchAuthority] is null: an authority without a
+  /// pin would mean connecting unpinned, which the client refuses to do.
+  TextColumn get nestwatchFingerprint => text().nullable()();
+
+  /// Questions that must be honestly practised today before bonus time is
+  /// pushed, or null for the default. "Honestly" is the pace floor in
+  /// `nestwatch/earned.dart`, not a raw count — a raw count is a minute of
+  /// clicking.
+  IntColumn get earnQuestions => integer().nullable()();
+
+  /// Bonus minutes one crossed threshold is worth, or null for the default.
+  IntColumn get earnMinutes => integer().nullable()();
+
+  /// The local day (`yyyy-mm-dd`) a grant last succeeded, or null.
+  ///
+  /// The *server's* once-per-day latch is the authority; this is what lets
+  /// the app skip a doomed push and tell the parent "already granted today"
+  /// without a network round-trip.
+  TextColumn get earnGrantedOn => text().nullable()();
+
   /// The id of the one row.
   static const int singletonId = 0;
 
@@ -385,7 +420,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   /// v1 → v2 adds [TopicStates]. v2 → v3 adds the three derived tables.
   /// v3 → v4 adds [Preferences]. v4 → v5 adds its language column.
@@ -489,6 +524,18 @@ class AppDatabase extends _$AppDatabase {
           // as.
           if (from >= 4 && from < 5) {
             await m.addColumn(preferences, preferences.languageTag);
+          }
+          // Same guard shape as v5, same reason: a database arriving from
+          // v3 was just handed today's table and already has these. All
+          // five are nullable, and null means what an unpaired install
+          // means everywhere else — no Nestwatch, default thresholds,
+          // nothing granted yet.
+          if (from >= 4 && from < 6) {
+            await m.addColumn(preferences, preferences.nestwatchAuthority);
+            await m.addColumn(preferences, preferences.nestwatchFingerprint);
+            await m.addColumn(preferences, preferences.earnQuestions);
+            await m.addColumn(preferences, preferences.earnMinutes);
+            await m.addColumn(preferences, preferences.earnGrantedOn);
           }
         },
       );
@@ -708,4 +755,69 @@ class PreferencesStore {
           ),
         );
   }
+
+  /// The paired Nestwatch, or null when there has never been one.
+  ///
+  /// Authority and fingerprint travel as one value because they are only
+  /// meaningful together: the client pins or it does not connect.
+  Future<({String authority, String fingerprint})?> nestwatchPairing() async {
+    final row = await _row();
+    final authority = row?.nestwatchAuthority;
+    final fingerprint = row?.nestwatchFingerprint;
+    if (authority == null || fingerprint == null) return null;
+    return (authority: authority, fingerprint: fingerprint);
+  }
+
+  /// Records a pairing, or clears it when [authority] is null.
+  ///
+  /// Clearing also clears the fingerprint and the granted-on day: they
+  /// describe the server being walked away from, and a later pairing with a
+  /// different machine must not inherit either.
+  Future<void> setNestwatchPairing({
+    String? authority,
+    String? fingerprint,
+  }) {
+    assert((authority == null) == (fingerprint == null),
+        'an authority without a pin would mean connecting unpinned');
+    return _db.into(_db.preferences).insertOnConflictUpdate(
+          PreferencesCompanion.insert(
+            id: const Value(Preferences.singletonId),
+            nestwatchAuthority: Value(authority),
+            nestwatchFingerprint: Value(fingerprint),
+            earnGrantedOn: const Value(null),
+          ),
+        );
+  }
+
+  /// Questions required before a push, or null when the default applies.
+  Future<int?> earnQuestions() async => (await _row())?.earnQuestions;
+
+  /// Minutes a crossed threshold is worth, or null when the default applies.
+  Future<int?> earnMinutes() async => (await _row())?.earnMinutes;
+
+  /// Sets the earning rule. Null resets a field to its default.
+  Future<void> setEarnRule({int? questions, int? minutes}) =>
+      _db.into(_db.preferences).insertOnConflictUpdate(
+            PreferencesCompanion.insert(
+              id: const Value(Preferences.singletonId),
+              earnQuestions: Value(questions),
+              earnMinutes: Value(minutes),
+            ),
+          );
+
+  /// The local day a grant last succeeded (`yyyy-mm-dd`), or null.
+  Future<String?> earnGrantedOn() async => (await _row())?.earnGrantedOn;
+
+  /// Records that a grant succeeded on [day].
+  Future<void> setEarnGrantedOn(String? day) =>
+      _db.into(_db.preferences).insertOnConflictUpdate(
+            PreferencesCompanion.insert(
+              id: const Value(Preferences.singletonId),
+              earnGrantedOn: Value(day),
+            ),
+          );
+
+  Future<Preference?> _row() => (_db.select(_db.preferences)
+        ..where((p) => p.id.equals(Preferences.singletonId)))
+      .getSingleOrNull();
 }
