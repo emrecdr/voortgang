@@ -3,6 +3,19 @@ import 'dart:io';
 
 import 'pinned_client.dart';
 
+/// The one capability [PracticePush] needs from a Nestwatch: push a grant.
+///
+/// An interface rather than the concrete [NestwatchClient] so the push
+/// orchestrator can be tested against a fake that records calls, without a
+/// socket. [NestwatchClient] is the production implementation.
+abstract interface class GrantSink {
+  Future<GrantOutcome> grant({
+    required int minutes,
+    required String source,
+    required String idempotencyKey,
+  });
+}
+
 /// A small, pinned client for the one Nestwatch this household paired with.
 ///
 /// It speaks exactly three requests: redeem a pairing token, push a grant,
@@ -14,7 +27,7 @@ import 'pinned_client.dart';
 ///
 /// Every call goes through [pinnedHttpClient], so the certificate is verified
 /// against [fingerprint] during the handshake, before any cookie is sent.
-final class NestwatchClient {
+final class NestwatchClient implements GrantSink {
   /// `host:port`.
   final String authority;
 
@@ -59,6 +72,7 @@ final class NestwatchClient {
   /// [idempotencyKey] lets a retry whose response was lost receive the
   /// original outcome instead of granting again; pass a fresh UUID per logical
   /// grant and reuse it across that grant's retries.
+  @override
   Future<GrantOutcome> grant({
     required int minutes,
     required String source,
@@ -139,6 +153,24 @@ final class GrantOutcome {
     this.alreadyGrantedToday = false,
     required this.status,
   });
+
+  /// A grant that reached the server and was applied.
+  const GrantOutcome.granted_()
+      : granted = true,
+        alreadyGrantedToday = false,
+        status = 200;
+
+  /// A grant the server declined because this source already granted today.
+  const GrantOutcome.alreadyToday()
+      : granted = false,
+        alreadyGrantedToday = true,
+        status = 200;
+
+  /// A push that never reached an understanding server.
+  const GrantOutcome.unreached()
+      : granted = false,
+        alreadyGrantedToday = false,
+        status = 0;
 
   /// Whether the push reached a server that understood it, whatever it
   /// decided. False means the network or the pin failed and the caller should

@@ -1,0 +1,118 @@
+import '../metrics/metrics.dart';
+import '../metrics/time_buckets.dart';
+import '../parser/events.dart';
+import '../store/database.dart';
+import 'earned.dart';
+import 'nestwatch_client.dart';
+
+/// Decides whether today's practice has earned PC time, and if so pushes one
+/// grant to the paired Nestwatch.
+///
+/// Runs after a sync completes, in the *foreground* isolate — so it inherits
+/// the [KeystoreQueue] the whole app shares and needs no lock of its own.
+/// This is A1 of the plan: no background work, no new permission. The grant
+/// lands when a parent next opens the app, which for an evening-homework
+/// household is when they are looking anyway.
+///
+/// The source of truth for "granted today" is the *server's* per-day latch,
+/// judged against the PC's tamper-anchored clock. This class keeps a local
+/// `earnGrantedOn` only as a courtesy: it lets a doomed push be skipped and
+/// the parent told "already earned today" without a round-trip. The two can
+/// disagree harmlessly — a local record that is stale simply costs one
+/// declined push, which the server answers correctly.
+final class PracticePush {
+  final GrantSink client;
+  final PreferencesStore preferences;
+  final MetricsEngine engine;
+
+  /// A new idempotency key per logical grant. Injected so a test can pin it;
+  /// production passes a UUID generator.
+  final String Function() newIdempotencyKey;
+
+  /// The source name this app grants under. The server records it verbatim in
+  /// its audit log, so it must be a stable, honest identifier.
+  static const String source = 'studygo';
+
+  const PracticePush({
+    required this.client,
+    required this.preferences,
+    required this.engine,
+    required this.newIdempotencyKey,
+  });
+
+  /// Evaluates [events] as of [now] and pushes a grant if today's practice
+  /// clears the bar and nothing has been granted here today.
+  ///
+  /// Returns what happened, for the caller to surface. Never throws for a
+  /// network or pin failure — a push that cannot reach the server leaves the
+  /// local granted-on day unset so the next sync retries, and reports
+  /// [PushResult.unreached] rather than turning a screen-time convenience
+  /// into a crash on the one screen a parent is watching.
+  Future<PushResult> pushIfEarned(
+    List<StudyGoEvent> events,
+    DateTime now,
+  ) async {
+    final today = engine.buckets.dayOf(now);
+    final todayKey = _dayKey(today);
+
+    // Already granted here today? Believe the local record only to *skip*,
+    // never to grant — skipping wrongly costs nothing, the parent sees the
+    // same budget.
+    if (await preferences.earnGrantedOn() == todayKey) {
+      return PushResult.alreadyGrantedToday;
+    }
+
+    final required = await preferences.earnQuestions();
+    final attemptsToday = engine
+        .attemptsOf(events)
+        .where((a) => engine.buckets.dayOf(a.finishedAt) == today);
+    final progress = EarnedProgress.of(attemptsToday, required: required);
+    if (!progress.earned) return PushResult.notYetEarned;
+
+    final minutes = await preferences.earnMinutes() ?? EarnedProgress.defaultMinutes;
+
+    final GrantOutcome outcome;
+    try {
+      outcome = await client.grant(
+        minutes: minutes,
+        source: source,
+        idempotencyKey: newIdempotencyKey(),
+      );
+    } catch (_) {
+      // The type is not even inspected: a transport failure here is a
+      // "try again next sync", not a diagnosis. See the doc above.
+      return PushResult.unreached;
+    }
+    if (!outcome.reached) return PushResult.unreached;
+
+    // The server granted, or told us it already had today. Either way today
+    // is settled here; record it so we stop pushing until tomorrow.
+    await preferences.setEarnGrantedOn(todayKey);
+    return outcome.granted
+        ? PushResult.granted
+        : PushResult.alreadyGrantedToday;
+  }
+
+  /// `yyyy-mm-dd` in the same local calendar the metrics use, so the local
+  /// record and the report's day agree.
+  static String _dayKey(CalendarDay day) =>
+      '${day.year.toString().padLeft(4, '0')}-'
+      '${day.month.toString().padLeft(2, '0')}-'
+      '${day.day.toString().padLeft(2, '0')}';
+}
+
+/// What a push attempt did, in the parent's terms.
+enum PushResult {
+  /// Minutes were added to the PC's budget just now.
+  granted,
+
+  /// The bar was already cleared and today's grant already landed.
+  alreadyGrantedToday,
+
+  /// Today's honest practice has not reached the threshold yet.
+  notYetEarned,
+
+  /// The paired Nestwatch could not be reached (off, off-LAN, pin changed).
+  /// The next sync will try again.
+  unreached,
+}

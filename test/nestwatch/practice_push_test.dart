@@ -1,0 +1,152 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:voortgang/metrics/metrics.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
+import 'package:voortgang/nestwatch/earned.dart';
+import 'package:voortgang/nestwatch/nestwatch_client.dart';
+import 'package:voortgang/nestwatch/practice_push.dart';
+import 'package:voortgang/parser/events.dart';
+import 'package:voortgang/store/database.dart';
+
+import '../support/captured.dart';
+
+/// A [GrantSink] that records what it was asked and answers as told.
+class _FakeSink implements GrantSink {
+  _FakeSink(this._answer);
+  final GrantOutcome Function() _answer;
+  final calls = <({int minutes, String source, String key})>[];
+
+  @override
+  Future<GrantOutcome> grant({
+    required int minutes,
+    required String source,
+    required String idempotencyKey,
+  }) async {
+    calls.add((minutes: minutes, source: source, key: idempotencyKey));
+    return _answer();
+  }
+}
+
+/// A sink that throws, standing in for a network or pin failure.
+class _ThrowingSink implements GrantSink {
+  var called = false;
+  @override
+  Future<GrantOutcome> grant({
+    required int minutes,
+    required String source,
+    required String idempotencyKey,
+  }) async {
+    called = true;
+    throw const SocketExceptionStub();
+  }
+}
+
+class SocketExceptionStub implements Exception {
+  const SocketExceptionStub();
+}
+
+void main() {
+  // A fixed zone so "today" is deterministic regardless of the test machine.
+  const engine = MetricsEngine(TimeBuckets(FixedOffsetZone(Duration(hours: 2))));
+  final now = DateTime.utc(2026, 8, 24, 18); // 20:00 local, on the 24th
+
+  late AppDatabase db;
+  late PreferencesStore prefs;
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    prefs = PreferencesStore(db);
+  });
+  tearDown(() => db.close());
+
+  List<StudyGoEvent> attempts({required int questions, required int seconds}) => [
+        ExerciseAttempt(
+          exerciseId: capturedExerciseId,
+          topicId: capturedTopicId,
+          topicTitle: capturedTopicTitle,
+          chapterId: capturedChapterId,
+          chapterTitle: capturedChapterTitle,
+          subjectId: capturedSubjectId,
+          subjectName: capturedSubjectName,
+          finishedAt: DateTime.utc(2026, 8, 24, 10),
+          elapsedSeconds: seconds,
+          questionsTotal: questions,
+          correctCount: 0,
+          incorrectCount: questions,
+          percentage: 0,
+          localizedGrade: null,
+          targetGrade: null,
+          observedAt: now,
+        ),
+      ];
+
+  PracticePush push(GrantSink sink) => PracticePush(
+        client: sink,
+        preferences: prefs,
+        engine: engine,
+        newIdempotencyKey: () => 'fixed-key',
+      );
+
+  test('honest practice over the bar grants, and records the day', () async {
+    final sink = _FakeSink(() => const GrantOutcome.granted_());
+    final result =
+        await push(sink).pushIfEarned(attempts(questions: 20, seconds: 600), now);
+
+    expect(result, PushResult.granted);
+    expect(sink.calls.single.minutes, EarnedProgress.defaultMinutes);
+    expect(sink.calls.single.source, 'studygo');
+    expect(await prefs.earnGrantedOn(), '2026-08-24');
+  });
+
+  test('a mash under the bar does not push at all', () async {
+    final sink = _FakeSink(() => const GrantOutcome.granted_());
+    final result =
+        await push(sink).pushIfEarned(attempts(questions: 20, seconds: 60), now);
+
+    expect(result, PushResult.notYetEarned);
+    expect(sink.calls, isEmpty, reason: 'nothing earned, nothing sent');
+    expect(await prefs.earnGrantedOn(), isNull);
+  });
+
+  test('once granted today, a second sync skips the network', () async {
+    await prefs.setEarnGrantedOn('2026-08-24');
+    final sink = _FakeSink(() => const GrantOutcome.granted_());
+    final result =
+        await push(sink).pushIfEarned(attempts(questions: 20, seconds: 600), now);
+
+    expect(result, PushResult.alreadyGrantedToday);
+    expect(sink.calls, isEmpty, reason: 'the local record skipped a doomed push');
+  });
+
+  test('a server that already granted today is settled locally too', () async {
+    // The server latch fired (a different device pushed first). We learn it,
+    // record the day, and stop trying.
+    final sink = _FakeSink(() => const GrantOutcome.alreadyToday());
+    final result =
+        await push(sink).pushIfEarned(attempts(questions: 20, seconds: 600), now);
+
+    expect(result, PushResult.alreadyGrantedToday);
+    expect(await prefs.earnGrantedOn(), '2026-08-24');
+  });
+
+  test('an unreachable server leaves the day unset so the next sync retries',
+      () async {
+    final sink = _ThrowingSink();
+    final result =
+        await push(sink).pushIfEarned(attempts(questions: 20, seconds: 600), now);
+
+    expect(result, PushResult.unreached);
+    expect(sink.called, isTrue);
+    expect(await prefs.earnGrantedOn(), isNull, reason: 'retry tomorrow, or next sync');
+  });
+
+  test('a household bar and reward are honoured', () async {
+    await prefs.setEarnRule(questions: 5, minutes: 45);
+    final sink = _FakeSink(() => const GrantOutcome.granted_());
+    // 8 honest questions clears a bar of 5.
+    final result =
+        await push(sink).pushIfEarned(attempts(questions: 8, seconds: 8 * 20), now);
+
+    expect(result, PushResult.granted);
+    expect(sink.calls.single.minutes, 45);
+  });
+}
