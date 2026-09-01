@@ -40,12 +40,14 @@ void main() {
     Size size,
     Widget child, {
     ThemeData? theme,
+    Locale locale = const Locale('en'),
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 2.0;
     addTearDown(tester.view.reset);
 
     await tester.pumpWidget(localisedApp(
+      locale: locale,
       theme: theme ?? AppTheme.light(),
       home: Scaffold(
         body: SingleChildScrollView(
@@ -249,6 +251,42 @@ void main() {
       matchesGoldenFile('shots/questions_multiple_choice.png'),
     );
   });
+
+  testWidgets('phone width, in Dutch', (tester) async {
+    // The reason the app has a second language at all: StudyGo's own topic
+    // and subject names are Dutch, and until now they sat under English
+    // headings. This is the shot to look at when judging whether the Dutch
+    // reads like something a person wrote.
+    //
+    // Only the strings that have been converted are Dutch; the rest fall back
+    // to the template, which is what a partial translation is supposed to do.
+    final all = fixtureEvents(observedAt);
+    final daily = engine.dailyReport(all, observedAt,
+        day: CalendarDay(2026, 8, 23));
+    await shoot(tester, 'phone_dutch', const Size(780, 2400), Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DashboardHeader(
+          report: daily,
+          freshness: SyncFreshness.observed(
+              newest: observedAt.subtract(const Duration(hours: 3)),
+              reference: observedAt),
+          week: engine.practiceWeek(all, observedAt),
+          goal: engine.goalProgress(all, observedAt,
+              goal: const PracticeGoal(4),
+              week: engine.practiceWeek(all, observedAt)),
+        ),
+        const SizedBox(height: 8),
+        TrendsSection(
+          report: daily,
+          onPeriodChanged: (_) {},
+          onSeeDetail: () {},
+        ),
+        const SizedBox(height: 8),
+        FocusPanel(standing: daily.standing),
+      ],
+    ), locale: const Locale('nl'));
+  }, tags: 'preview');
 
   testWidgets('phone width', (tester) async {
     final all = fixtureEvents(observedAt);
