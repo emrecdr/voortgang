@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/metrics/metrics.dart';
@@ -62,12 +64,8 @@ class _ThrowingSink implements GrantSink {
     required String idempotencyKey,
   }) async {
     called = true;
-    throw const SocketExceptionStub();
+    throw const SocketException('no route');
   }
-}
-
-class SocketExceptionStub implements Exception {
-  const SocketExceptionStub();
 }
 
 void main() {

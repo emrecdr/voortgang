@@ -10,6 +10,8 @@ import 'package:voortgang/store/database_encryption.dart';
 import 'package:voortgang/store/database_file.dart';
 import 'package:voortgang/store/database_key.dart';
 
+import '../support/fake_secure_storage.dart';
+
 /// That the store is actually encrypted, decided by looking at the bytes.
 ///
 /// **Every assertion here that matters greps the file.** A pragma that
@@ -302,7 +304,7 @@ void main() {
     /// A keystore backed by a map, so no platform channel is needed.
     DatabaseKeyStore storeWith(Map<String, String> backing, {int? seed}) =>
         DatabaseKeyStore(
-          storage: _FakeSecureStorage(backing),
+          storage: FakeSecureStorage(backing),
           random: seed == null ? null : Random(seed),
         );
 
@@ -371,7 +373,7 @@ void main() {
       expect(leaks(file, '$answer-3'), isTrue);
 
       final generated = await DatabaseKeyStore(
-        storage: _FakeSecureStorage({}),
+        storage: FakeSecureStorage({}),
       ).loadOrCreate();
       DatabaseEncryption.encryptInPlace(file, generated);
       final after = openAppDatabaseAt(file, key: generated);
@@ -398,45 +400,6 @@ void main() {
 /// for, and `DatabaseKeyStore` only ever reads and writes one string. Faking
 /// the whole plugin would be testing the plugin; this fakes the two calls the
 /// class actually makes.
-class _FakeSecureStorage implements FlutterSecureStorage {
-  _FakeSecureStorage(this._backing);
-
-  final Map<String, String> _backing;
-
-  @override
-  Future<String?> read({
-    required String key,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async =>
-      _backing[key];
-
-  @override
-  Future<void> write({
-    required String key,
-    required String? value,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    if (value == null) {
-      _backing.remove(key);
-    } else {
-      _backing[key] = value;
-    }
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('${invocation.memberName} is not faked');
-}
 
 /// A keystore whose writes complete and store nothing.
 ///

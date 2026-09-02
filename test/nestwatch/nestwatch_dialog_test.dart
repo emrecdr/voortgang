@@ -1,6 +1,5 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/nestwatch/earned.dart';
 import 'package:voortgang/nestwatch/nestwatch_dialog.dart';
@@ -9,6 +8,8 @@ import 'package:voortgang/store/database.dart';
 
 import '../support/localised.dart';
 import '../support/screen_text.dart';
+
+import '../support/fake_secure_storage.dart';
 
 /// The linking dialog, which is the only surface a parent uses to opt in.
 ///
@@ -34,7 +35,7 @@ void main() {
       home: Scaffold(
         body: NestwatchDialog(
           database: db,
-          sessions: NestwatchSessionStore(_FakeSecureStorage(keychain)),
+          sessions: NestwatchSessionStore(FakeSecureStorage(keychain)),
         ),
       ),
     ));
@@ -150,55 +151,3 @@ void main() {
 /// The keychain, as a map. Only the three calls [NestwatchSessionStore] makes
 /// are implemented; the rest throw, so a new call site cannot pass this test
 /// by silently doing nothing.
-class _FakeSecureStorage implements FlutterSecureStorage {
-  _FakeSecureStorage(this._backing);
-
-  final Map<String, String> _backing;
-
-  @override
-  Future<String?> read({
-    required String key,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async =>
-      _backing[key];
-
-  @override
-  Future<void> write({
-    required String key,
-    required String? value,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    if (value == null) {
-      _backing.remove(key);
-    } else {
-      _backing[key] = value;
-    }
-  }
-
-  @override
-  Future<void> delete({
-    required String key,
-    AppleOptions? iOptions,
-    AndroidOptions? aOptions,
-    LinuxOptions? lOptions,
-    WebOptions? webOptions,
-    AppleOptions? mOptions,
-    WindowsOptions? wOptions,
-  }) async {
-    _backing.remove(key);
-  }
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) =>
-      throw UnimplementedError('${invocation.memberName} is not faked');
-}

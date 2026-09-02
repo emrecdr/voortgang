@@ -54,7 +54,7 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
       widget.sessions ?? NestwatchSessionStore();
 
   ({String authority, String fingerprint})? _paired;
-  int? _questions;
+  int _questions = EarnedProgress.defaultQuestions;
   bool _busy = false;
   String? _error;
   bool _loaded = false;
@@ -187,7 +187,7 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
                     ),
                   ] else ...[
                     _QuestionsField(
-                      value: _questions ?? EarnedProgress.defaultQuestions,
+                      value: _questions,
                       label: l.nestwatchQuestionsNeeded,
                       enabled: !_busy,
                       onChanged: (value) async {

@@ -53,10 +53,6 @@ final class EarnedProgress {
   /// The default bar when the household has set none.
   static const int defaultQuestions = 20;
 
-  /// The default reward when the household has set none — thirty minutes for
-  /// twenty questions, the starting point the plan proposes.
-  static const int defaultMinutes = 30;
-
   /// Counts [events] finishing on [day] (in local terms already applied by
   /// the caller) and returns the progress against [required].
   ///

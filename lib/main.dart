@@ -232,8 +232,31 @@ class _HomePageState extends State<HomePage> {
     ).build();
     if (push == null) return;
 
-    final events = await ParsedEventStore(database).allEvents();
-    final report = await push.pushIfEarned(events, DateTime.now());
+    // Only today's practice decides this, so only a few days are loaded.
+    // `allEvents()` decodes the *entire* history — its own doc measures 7.2ms
+    // at 981 rows rising to 95.3ms at 15,696, linear, and nearly all of it
+    // `jsonDecode` on this isolate, which is the one drawing the screen the
+    // parent is watching spin. That cost grows forever to answer a question
+    // about one day.
+    //
+    // The window is deliberately far wider than the day it needs. `dayOf` is
+    // DST-correct local time and this bound is plain UTC arithmetic, so they
+    // do not have to agree — the exact `attemptsOnDay` filter below is what
+    // decides, and this only has to be a superset of it. `eventsInRange` is
+    // built for that: it already widens by a second at each end because "one
+    // that dropped a match at a day boundary would silently lose a day of
+    // practice", which here would mean a child losing time they earned.
+    final now = DateTime.now();
+    final events = await ParsedEventStore(database).eventsInRange(
+      now.subtract(const Duration(days: 2)),
+      // Forward too, because `now` is not a safe ceiling: an attempt carries
+      // StudyGo's `finishedAt`, not this phone's clock, so a device running a
+      // few minutes slow would put today's last attempt in the future and cut
+      // it from its own day. Generous in both directions costs nothing here
+      // and the exact filter still decides.
+      now.add(const Duration(days: 1)),
+    );
+    final report = await push.pushIfEarned(events, now);
     if (!mounted) return;
     // The one failure worth interrupting for: the child did the work and the
     // PC refused because nobody switched the integration on over there. Said

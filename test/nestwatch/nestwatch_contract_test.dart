@@ -3,7 +3,13 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/nestwatch/nestwatch_client.dart';
 
-/// Every byte of Nestwatch's wire format this app depends on, in one file.
+/// Every byte of Nestwatch's wire format this app depends on — and every route
+/// it calls — in one file.
+///
+/// The routes joined the bytes when the set of endpoints stopped being a
+/// convenience and became an authorization surface: nestwatch is narrowing
+/// what a paired session may reach, and an allowlist is only correct if both
+/// sides agree on what belongs in it.
 ///
 /// **Why this exists.** Voortgang reads four fields across two Nestwatch
 /// endpoints, and until this file those four were scattered through a client
@@ -59,7 +65,7 @@ void main() {
   final clientSource =
       File('lib/nestwatch/nestwatch_client.dart').readAsStringSync();
 
-  group('POST /api/extra-time — the three answers a provider push can get', () {
+  group('POST /api/extra-time — what a provider push can get back', () {
     test('a grant carries the minutes the PC decided, not the ones sent', () {
       final outcome = GrantOutcome.fromResponse(200, grantedBody);
       expect(outcome.granted, isTrue);

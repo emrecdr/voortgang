@@ -63,9 +63,7 @@ final class PracticePush {
     }
 
     final required = await preferences.earnQuestions();
-    final attemptsToday = engine
-        .attemptsOf(events)
-        .where((a) => engine.buckets.dayOf(a.finishedAt) == today);
+    final attemptsToday = engine.attemptsOnDay(events, today);
     final progress = EarnedProgress.of(attemptsToday, required: required);
     if (!progress.earned) return const PushReport(PushResult.notYetEarned);
 
@@ -166,7 +164,7 @@ final class PracticePush {
 /// What a push attempt did, and — when it granted — how much.
 ///
 /// A pair rather than a richer enum because the minutes are meaningful for
-/// exactly one of the four outcomes, and an enum that carried a number on
+/// exactly one of the outcomes, and an enum that carried a number on
 /// every case would invite a caller to print the one that means nothing.
 final class PushReport {
   const PushReport(this.result, {this.grantedMinutes});
