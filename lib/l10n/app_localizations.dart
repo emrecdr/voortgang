@@ -1675,6 +1675,12 @@ abstract class AppLocalizations {
   /// **'{days} days to {end}, against the {days} before'**
   String trendWindow(int days, String end);
 
+  /// Tooltip for the app-bar menu holding the aim, the language and the PC-time link.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settings;
+
   /// App-bar tooltip and dialog title for the Nestwatch link.
   ///
   /// In en, this message translates to:

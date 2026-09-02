@@ -224,31 +224,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2))
                   : const Icon(Icons.sync),
             ),
+          // **The three settings share one menu, and that is a fix rather than
+          // a preference.** They were three separate icons, and adding the
+          // third left five 48px buttons on a 320dp phone — 240 of 320 — so
+          // the title was handed a 48px box and rendered "Progress" (and the
+          // longer "Voortgang") ellipsized to a stub. Measured, not guessed.
+          //
+          // Grouping them is also the truer arrangement: the aim, the
+          // language and the PC-time link are things a parent sets twice a
+          // year, where Sync and Export are things they do. A menu says that
+          // difference; five equal icons said they were all the same.
           if (widget.database != null)
-            IconButton(
-              // A repeating calendar, because the aim is "how many days a
-              // week" and that is literally what the glyph says. Not a flag
-              // or a target: `theme.dart` argues that an icon carries tone as
-              // readily as copy does, and a finish line is a mood.
-              tooltip: l.weeklyAim,
-              onPressed: _editGoal,
-              icon: const Icon(Icons.event_repeat_outlined),
-            ),
-          if (widget.database != null)
-            IconButton(
-              tooltip: l.language,
-              onPressed: _editLanguage,
-              icon: const Icon(Icons.translate_outlined),
-            ),
-          if (widget.database != null)
-            IconButton(
-              // A monitor, because what this configures happens on a computer
-              // elsewhere in the house. Not a lock or a shield: `theme.dart`
-              // argues an icon carries tone as readily as copy does, and this
-              // feature adds time rather than taking it away.
-              tooltip: l.nestwatchTitle,
-              onPressed: _editNestwatch,
-              icon: const Icon(Icons.desktop_windows_outlined),
+            PopupMenuButton<VoidCallback>(
+              tooltip: l.settings,
+              icon: const Icon(Icons.tune_outlined),
+              onSelected: (action) => action(),
+              itemBuilder: (context) => [
+                PopupMenuItem(
+                  value: _editGoal,
+                  // A repeating calendar, because the aim is "how many days a
+                  // week" and that is literally what the glyph says. Not a
+                  // flag or a target: `theme.dart` argues that an icon carries
+                  // tone as readily as copy does, and a finish line is a mood.
+                  child: _MenuRow(
+                    icon: Icons.event_repeat_outlined,
+                    label: l.weeklyAim,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _editLanguage,
+                  child: _MenuRow(
+                    icon: Icons.translate_outlined,
+                    label: l.language,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: _editNestwatch,
+                  // A monitor, because what this configures happens on a
+                  // computer elsewhere in the house — and it adds time rather
+                  // than taking it away, so not a lock or a shield.
+                  child: _MenuRow(
+                    icon: Icons.desktop_windows_outlined,
+                    label: l.nestwatchTitle,
+                  ),
+                ),
+              ],
             ),
           if (widget.onOpenDebugShell != null)
             IconButton(
@@ -936,4 +956,25 @@ class _CannotOpen extends StatelessWidget {
       ],
     );
   }
+}
+
+/// One row of the settings menu: its glyph, then its name.
+///
+/// A named widget rather than an inline `Row`, because the three rows differ
+/// only in those two values and an inline version would repeat the spacing
+/// three times — the shape `copy.dart` and `theme.dart` both argue against.
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 12),
+          Text(label),
+        ],
+      );
 }

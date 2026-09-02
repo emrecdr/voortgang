@@ -262,6 +262,7 @@
   "unitMinutes": "minuten",
   "unitQuestions": "vragen",
   "trendWindow": "{days} dagen tot {end}, tegenover de {days} daarvoor",
+  "settings": "Instellingen",
   "nestwatchTitle": "Pc-tijd",
   "nestwatchExplain": "Als er genoeg geoefend is, kan deze app pc-tijd toevoegen op de computer waar Nestwatch op let. Nestwatch bepaalt hoeveel minuten.",
   "nestwatchPasteLink": "Plak de link die Nestwatch liet zien",

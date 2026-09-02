@@ -1095,6 +1095,8 @@
       }
     }
   },
+  "settings": "Settings",
+  "@settings": { "description": "Tooltip for the app-bar menu holding the aim, the language and the PC-time link." },
   "nestwatchTitle": "PC time",
   "@nestwatchTitle": { "description": "App-bar tooltip and dialog title for the Nestwatch link." },
   "nestwatchExplain": "When enough practice is done, this app can add PC time on the computer Nestwatch is watching. Nestwatch decides how many minutes.",
