@@ -96,9 +96,37 @@ final class PracticePush {
     // The server granted, or told us it already had today. Either way today
     // is settled here; record it so we stop pushing until tomorrow.
     await preferences.setEarnGrantedOn(todayKey);
-    return outcome.granted
-        ? PushReport(PushResult.granted, grantedMinutes: outcome.minutes)
-        : const PushReport(PushResult.alreadyGrantedToday);
+    if (!outcome.granted) {
+      return const PushReport(PushResult.alreadyGrantedToday);
+    }
+
+    // **Read the grant back before announcing it.** A `200 {ok: true}` is what
+    // the server *said*; today's budget is what actually happened, and the two
+    // can differ. The known shape is a replayed idempotency key: the cache
+    // outlives midnight, so a retry sent at 00:01 under yesterday's key is
+    // answered with yesterday's success — correct as idempotency, and a lie if
+    // repeated to a parent as "earned today".
+    //
+    // Only a *shortfall* is treated as failure. Today's figure includes the
+    // parent's own grants, so it can legitimately exceed what this push earned;
+    // it cannot legitimately fall below it.
+    //
+    // A read that fails answers nothing either way, so it is not evidence of a
+    // problem and the grant stands — the alternative is calling a good grant
+    // bad because the second request lost the network.
+    final claimed = outcome.minutes;
+    if (claimed != null) {
+      final int? actual;
+      try {
+        actual = await client.extraMinutesToday();
+      } catch (_) {
+        return PushReport(PushResult.granted, grantedMinutes: claimed);
+      }
+      if (actual != null && actual < claimed) {
+        return const PushReport(PushResult.notGrantedToday);
+      }
+    }
+    return PushReport(PushResult.granted, grantedMinutes: claimed);
   }
 
   /// `yyyy-mm-dd` in the same local calendar the metrics use, so the local
@@ -140,6 +168,11 @@ enum PushResult {
   /// The next sync will try again, and nothing is said — an unreachable PC is
   /// not something a parent can act on from here.
   unreached,
+
+  /// Nestwatch reported a grant that today's budget does not show. The known
+  /// cause is an idempotency replay crossing midnight — honest of the server,
+  /// and not something to announce as earned today.
+  notGrantedToday,
 
   /// Nestwatch answered and refused: the integration is not installed there,
   /// or is switched off. Worth saying, because it is the one failure a parent

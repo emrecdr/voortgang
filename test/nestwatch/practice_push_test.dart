@@ -11,9 +11,16 @@ import '../support/captured.dart';
 
 /// A [GrantSink] that records what it was asked and answers as told.
 class _FakeSink implements GrantSink {
-  _FakeSink(this._answer);
+  _FakeSink(this._answer, {this.todayMinutes = 9999});
   final GrantOutcome Function() _answer;
+
+  /// What the budget read-back reports. Defaults high enough that any honest
+  /// grant clears it, so tests that are not about the read-back ignore it.
+  final int? todayMinutes;
   final calls = <({int minutes, String source, String key})>[];
+
+  @override
+  Future<int?> extraMinutesToday() async => todayMinutes;
 
   @override
   Future<GrantOutcome> grant({
@@ -30,6 +37,9 @@ class _FakeSink implements GrantSink {
 /// absent or switched off.
 class _RefusingSink implements GrantSink {
   @override
+  Future<int?> extraMinutesToday() async => 0;
+
+  @override
   Future<GrantOutcome> grant({
     required int minutes,
     required String source,
@@ -41,6 +51,10 @@ class _RefusingSink implements GrantSink {
 /// A sink that throws, standing in for a network or pin failure.
 class _ThrowingSink implements GrantSink {
   var called = false;
+
+  @override
+  Future<int?> extraMinutesToday() async => 0;
+
   @override
   Future<GrantOutcome> grant({
     required int minutes,
@@ -150,6 +164,49 @@ void main() {
 
     expect(report.result, PushResult.alreadyGrantedToday);
     expect(await prefs.earnGrantedOn(), '2026-08-24');
+  });
+
+  test('a grant today\'s budget does not show is not announced as earned',
+      () async {
+    // The cross-midnight replay: the server honestly returns yesterday's
+    // success under yesterday's key, and today's budget has not moved. Saying
+    // "earned 35 minutes" here would put a number on screen that nothing on
+    // the PC agrees with.
+    final sink = _FakeSink(
+      () => const GrantOutcome.granted_(minutes: 35),
+      todayMinutes: 0,
+    );
+    final report = await push(sink)
+        .pushIfEarned(attempts(questions: 20, seconds: 600), now);
+    expect(report.result, PushResult.notGrantedToday);
+    expect(report.grantedMinutes, isNull);
+  });
+
+  test('a budget larger than the grant is fine — the parent grants too',
+      () async {
+    // Today's figure includes the parent's own bonus minutes, so it can exceed
+    // what this push earned. Only a shortfall is evidence of anything.
+    final sink = _FakeSink(
+      () => const GrantOutcome.granted_(minutes: 25),
+      todayMinutes: 85,
+    );
+    final report = await push(sink)
+        .pushIfEarned(attempts(questions: 20, seconds: 600), now);
+    expect(report.result, PushResult.granted);
+    expect(report.grantedMinutes, 25);
+  });
+
+  test('a read-back that fails leaves the grant standing', () async {
+    // A failed second request answers nothing either way. Calling a good grant
+    // bad because the network dropped afterwards would be its own falsehood.
+    final sink = _FakeSink(
+      () => const GrantOutcome.granted_(minutes: 25),
+      todayMinutes: null,
+    );
+    final report = await push(sink)
+        .pushIfEarned(attempts(questions: 20, seconds: 600), now);
+    expect(report.result, PushResult.granted);
+    expect(report.grantedMinutes, 25);
   });
 
   test('a refusal is told apart from silence, and says what to fix', () async {

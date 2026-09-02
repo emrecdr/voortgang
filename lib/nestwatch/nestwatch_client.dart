@@ -14,6 +14,12 @@ abstract interface class GrantSink {
     required String source,
     required String idempotencyKey,
   });
+
+  /// Today's granted extra minutes, for confirming a grant actually landed.
+  ///
+  /// Part of this interface rather than only of the concrete client because a
+  /// grant is not believed until it is read back — see [PracticePush].
+  Future<int?> extraMinutesToday();
 }
 
 /// A small, pinned client for the one Nestwatch this household paired with.
@@ -117,6 +123,7 @@ final class NestwatchClient implements GrantSink {
   /// The read-back-what-you-wrote confirmation: a grant that returned `ok`
   /// but did not move `extra_mins` is a lie worth catching, and this is how
   /// the caller catches it.
+  @override
   Future<int?> extraMinutesToday() async {
     final client = pinnedHttpClient(fingerprint);
     try {
