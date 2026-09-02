@@ -74,11 +74,17 @@ final class PracticePush {
       outcome = await client.grant(
         // **Vestigial, and deliberately so.** Nestwatch reads the reward from
         // the provider's own configuration, so this number is ignored for
-        // every source but `parent`. It is sent because the field is required
-        // by the wire format, and it is sent as zero rather than as a guess:
-        // a plausible-looking number here would invite a later reader to
-        // believe the phone chooses the reward, which is exactly the property
-        // the registry exists to prevent.
+        // every source but `parent`.
+        //
+        // It is no longer *required*: nestwatch `de7083a` made `minutes`
+        // optional, mandatory only for `source=parent`, and omitting it here
+        // would behave identically. It is still sent, as zero, because zero is
+        // the value that makes the security property legible — the captured
+        // grant in `nestwatch_contract_test.dart` shows this app sending `0`
+        // and being told `25`, which is the registry's whole guarantee written
+        // as two numbers. A plausible-looking figure would invite a later
+        // reader to believe the phone chooses the reward; no figure at all
+        // would leave nothing on the wire to disprove it.
         minutes: 0,
         source: source,
         idempotencyKey: newIdempotencyKey(),

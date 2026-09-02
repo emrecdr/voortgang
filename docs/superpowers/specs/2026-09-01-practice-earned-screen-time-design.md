@@ -316,6 +316,16 @@ token; iOS; scheduled launch-at-login on macOS.
 The nestwatch side was reviewed by its own maintainer against `de7083a`, and the result is
 worth recording because four of the defects were in *this* repo's work.
 
+**One more defect, found after the review and by a different method (2026-09-02).** Both
+repositories pinned their own half of the `/api/extra-time` response, and nobody had compared the
+two pins against each other. Doing that found a real bug here: nestwatch's `earned_grant.rs` pins
+the day-latch body's key set *and* that `reason == already_granted_today`, while this app was
+deciding on `ok` and never reading the flag it computed from `reason` — so their guarantee and this
+app's dependency were different fields, and any non-grant `200` would have been announced to a
+parent as a day already earned. Fixed in `1e4d1a5`. **The method is the reusable part:** two
+consumer-side and producer-side pins can each be green while describing different contracts, and
+nothing in either repository compares them. Same defect class as O85, one layer up.
+
 **Where that landed.** The reviewed work is no longer a branch someone might or might not merge:
 nestwatch published **v0.6.0 on 2026-09-02** (`2ca1ca6`), whose notes name the integrations
 registry, and whose `SECURITY.md` now lists installing and configuring an integration among the
