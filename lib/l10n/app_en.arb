@@ -1095,6 +1095,31 @@
       }
     }
   },
+  "nestwatchTitle": "PC time",
+  "@nestwatchTitle": { "description": "App-bar tooltip and dialog title for the Nestwatch link." },
+  "nestwatchExplain": "When enough practice is done, this app can add PC time on the computer Nestwatch is watching. Nestwatch decides how many minutes.",
+  "@nestwatchExplain": { "description": "Dialog body explaining what linking does. States plainly that the reward is set on the PC, not here." },
+  "nestwatchPasteLink": "Paste the link Nestwatch showed you",
+  "@nestwatchPasteLink": { "description": "Label for the field taking the https://.../p/TOKEN#fp=... pairing link." },
+  "nestwatchLink": "Link",
+  "@nestwatchLink": { "description": "Button that redeems the pasted pairing link." },
+  "nestwatchUnlink": "Unlink",
+  "@nestwatchUnlink": { "description": "Button that forgets the paired Nestwatch." },
+  "nestwatchLinked": "Linked to {authority}",
+  "@nestwatchLinked": {
+    "description": "Shown when a Nestwatch is already paired.",
+    "placeholders": { "authority": { "type": "String" } }
+  },
+  "nestwatchNotLinked": "Not linked to a Nestwatch yet",
+  "@nestwatchNotLinked": { "description": "Shown when no pairing exists." },
+  "nestwatchBadLink": "That does not look like a Nestwatch link. Copy the whole line, including the part after the #.",
+  "@nestwatchBadLink": { "description": "Error when the pasted text is not a complete pairing link. Names the fragment because dropping it is the likely mistake." },
+  "nestwatchLinkRefused": "Nestwatch did not accept that link. They expire after 15 minutes and work once — ask it for a new one.",
+  "@nestwatchLinkRefused": { "description": "Error when the token was rejected or unreachable." },
+  "nestwatchLinkedNow": "Linked. PC time will be added after enough practice.",
+  "@nestwatchLinkedNow": { "description": "Confirmation after a successful pairing." },
+  "nestwatchQuestionsNeeded": "Questions needed each day",
+  "@nestwatchQuestionsNeeded": { "description": "Label for the practice threshold setting." },
   "language": "Language",
   "languageFollowDevice": "Follow the device",
   "@languageFollowDevice": {

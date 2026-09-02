@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../format/copy.dart';
 import '../l10n/app_localizations.dart';
 import '../metrics/goal.dart';
+import '../nestwatch/nestwatch_dialog.dart';
 import '../metrics/metrics.dart';
 import '../metrics/reports.dart';
 import '../parser/events.dart';
@@ -239,6 +240,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
               onPressed: _editLanguage,
               icon: const Icon(Icons.translate_outlined),
             ),
+          if (widget.database != null)
+            IconButton(
+              // A monitor, because what this configures happens on a computer
+              // elsewhere in the house. Not a lock or a shield: `theme.dart`
+              // argues an icon carries tone as readily as copy does, and this
+              // feature adds time rather than taking it away.
+              tooltip: l.nestwatchTitle,
+              onPressed: _editNestwatch,
+              icon: const Icon(Icons.desktop_windows_outlined),
+            ),
           if (widget.onOpenDebugShell != null)
             IconButton(
               tooltip: l.debugShell,
@@ -314,6 +325,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final tag = identical(chosen, _followDevice) ? null : chosen as String;
     await PreferencesStore(database).setLanguageTag(tag);
     widget.onLanguageChanged?.call(tag == null ? null : Locale(tag));
+  }
+
+  /// Link to the household's Nestwatch, and set how much practice earns time.
+  ///
+  /// A dialog rather than a screen for the same reason the aim and the
+  /// language are: it is a setting a parent visits twice a year, and a route
+  /// would put it in the back-button history of a dashboard nobody navigates
+  /// away from.
+  Future<void> _editNestwatch() async {
+    final database = widget.database;
+    if (database == null) return;
+    await showDialog<void>(
+      context: context,
+      builder: (_) => NestwatchDialog(database: database),
+    );
   }
 
   Future<void> _editGoal() async {

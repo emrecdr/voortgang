@@ -1100,6 +1100,45 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get nestwatchTitle => 'Pc-tijd';
+
+  @override
+  String get nestwatchExplain =>
+      'Als er genoeg geoefend is, kan deze app pc-tijd toevoegen op de computer waar Nestwatch op let. Nestwatch bepaalt hoeveel minuten.';
+
+  @override
+  String get nestwatchPasteLink => 'Plak de link die Nestwatch liet zien';
+
+  @override
+  String get nestwatchLink => 'Koppelen';
+
+  @override
+  String get nestwatchUnlink => 'Ontkoppelen';
+
+  @override
+  String nestwatchLinked(String authority) {
+    return 'Gekoppeld aan $authority';
+  }
+
+  @override
+  String get nestwatchNotLinked => 'Nog niet aan een Nestwatch gekoppeld';
+
+  @override
+  String get nestwatchBadLink =>
+      'Dit lijkt geen Nestwatch-link. Kopieer de hele regel, ook het deel na de #.';
+
+  @override
+  String get nestwatchLinkRefused =>
+      'Nestwatch heeft die link niet geaccepteerd. Links verlopen na 15 minuten en werken één keer — vraag om een nieuwe.';
+
+  @override
+  String get nestwatchLinkedNow =>
+      'Gekoppeld. Er wordt pc-tijd toegevoegd zodra er genoeg geoefend is.';
+
+  @override
+  String get nestwatchQuestionsNeeded => 'Vragen die per dag nodig zijn';
+
+  @override
   String get language => 'Taal';
 
   @override

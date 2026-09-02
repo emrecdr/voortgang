@@ -1675,6 +1675,72 @@ abstract class AppLocalizations {
   /// **'{days} days to {end}, against the {days} before'**
   String trendWindow(int days, String end);
 
+  /// App-bar tooltip and dialog title for the Nestwatch link.
+  ///
+  /// In en, this message translates to:
+  /// **'PC time'**
+  String get nestwatchTitle;
+
+  /// Dialog body explaining what linking does. States plainly that the reward is set on the PC, not here.
+  ///
+  /// In en, this message translates to:
+  /// **'When enough practice is done, this app can add PC time on the computer Nestwatch is watching. Nestwatch decides how many minutes.'**
+  String get nestwatchExplain;
+
+  /// Label for the field taking the https://.../p/TOKEN#fp=... pairing link.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste the link Nestwatch showed you'**
+  String get nestwatchPasteLink;
+
+  /// Button that redeems the pasted pairing link.
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get nestwatchLink;
+
+  /// Button that forgets the paired Nestwatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Unlink'**
+  String get nestwatchUnlink;
+
+  /// Shown when a Nestwatch is already paired.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked to {authority}'**
+  String nestwatchLinked(String authority);
+
+  /// Shown when no pairing exists.
+  ///
+  /// In en, this message translates to:
+  /// **'Not linked to a Nestwatch yet'**
+  String get nestwatchNotLinked;
+
+  /// Error when the pasted text is not a complete pairing link. Names the fragment because dropping it is the likely mistake.
+  ///
+  /// In en, this message translates to:
+  /// **'That does not look like a Nestwatch link. Copy the whole line, including the part after the #.'**
+  String get nestwatchBadLink;
+
+  /// Error when the token was rejected or unreachable.
+  ///
+  /// In en, this message translates to:
+  /// **'Nestwatch did not accept that link. They expire after 15 minutes and work once — ask it for a new one.'**
+  String get nestwatchLinkRefused;
+
+  /// Confirmation after a successful pairing.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked. PC time will be added after enough practice.'**
+  String get nestwatchLinkedNow;
+
+  /// Label for the practice threshold setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions needed each day'**
+  String get nestwatchQuestionsNeeded;
+
   /// No description provided for @language.
   ///
   /// In en, this message translates to:

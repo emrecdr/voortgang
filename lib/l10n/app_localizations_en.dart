@@ -1095,6 +1095,45 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get nestwatchTitle => 'PC time';
+
+  @override
+  String get nestwatchExplain =>
+      'When enough practice is done, this app can add PC time on the computer Nestwatch is watching. Nestwatch decides how many minutes.';
+
+  @override
+  String get nestwatchPasteLink => 'Paste the link Nestwatch showed you';
+
+  @override
+  String get nestwatchLink => 'Link';
+
+  @override
+  String get nestwatchUnlink => 'Unlink';
+
+  @override
+  String nestwatchLinked(String authority) {
+    return 'Linked to $authority';
+  }
+
+  @override
+  String get nestwatchNotLinked => 'Not linked to a Nestwatch yet';
+
+  @override
+  String get nestwatchBadLink =>
+      'That does not look like a Nestwatch link. Copy the whole line, including the part after the #.';
+
+  @override
+  String get nestwatchLinkRefused =>
+      'Nestwatch did not accept that link. They expire after 15 minutes and work once — ask it for a new one.';
+
+  @override
+  String get nestwatchLinkedNow =>
+      'Linked. PC time will be added after enough practice.';
+
+  @override
+  String get nestwatchQuestionsNeeded => 'Questions needed each day';
+
+  @override
   String get language => 'Language';
 
   @override
