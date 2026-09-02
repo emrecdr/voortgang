@@ -298,8 +298,9 @@ token; iOS; scheduled launch-at-login on macOS.
 
 ## 8. Open questions
 
-1. **Threshold and reward** — suggested start: 20 floored questions / 30 minutes. A
-   household decision; the floor (8 s/q) is tunable by replay over stored snapshots.
+1. **Threshold** — suggested start: 20 floored questions; the floor (8 s/q) is tunable by
+   replay over stored snapshots. **The reward is no longer part of this question**: it is set
+   per provider on the PC (§9), so the only number this app holds is the bar.
 2. **Credential choice** (§5.1) — session (recommended) or codes; decides whether the Mac
    may run the pusher.
 3. **Does A1 + A2a suffice?** Deliberately unanswered until lived with; A2b exists only if
@@ -307,3 +308,35 @@ token; iOS; scheduled launch-at-login on macOS.
 4. **Phase C packaging** (§6) — extract now, or first ship A1 with a minimal hand-rolled
    client and extract when Voortgang's needs stabilise. Extraction is recommended before any
    pinning code is written in Voortgang.
+
+---
+
+## 9. What nestwatch's review changed (2026-09-02)
+
+The nestwatch side was reviewed by its own maintainer against `de7083a`, and the result is
+worth recording because four of the defects were in *this* repo's work.
+
+**Found here, and fixed:**
+
+| Defect | Why it mattered |
+|---|---|
+| Idempotency keys stored bare on the server | Two providers keying by date would collide; the loser got the winner's response, granted nothing, and reported success. Voortgang was safe only because it mints a fresh UUID per push — the server was relying on this client's discipline. Fixed there by namespacing on `source`. |
+| A refusal reported as an unreachable server | Both 4xx answers mean "the integration is not switched on over there" — the state every freshly paired household is in. It retried in silence instead of saying so. |
+| The read-back this document promised did not exist | §5 specified confirming a grant by re-reading today's budget. `extraMinutesToday` was written and never called, while the review cited it as the mitigation for a replay crossing midnight. **A property described in two design documents, implemented in neither, and cited by each side as the other's.** |
+| "Standards-Track" | Asserted of the idempotency draft from a search summary. It expired 2026-04-18 with intended status "(None)". |
+
+**Declined, with the reasoning kept:** a golden file for `/api/providers`. That directory is
+addressed to `nestwatch-mobile`, whose `check_golden.sh` counts drift for every nestwatch
+golden the phone repo lacks — and the phone never calls that route. Adding one would have
+broken a third repo to document a second.
+
+**The one that is still open — nestwatch O86.** `/api/extra-time`'s *response* is a
+cross-repo contract with nothing pinning it: Voortgang turned a wire format built for one
+consumer into one with two. The consumer half is done (`nestwatch_contract_test.dart` pins
+the four fields against bodies captured verbatim from a live server, and reads the client's
+own source so a fifth field fails rather than joining silently). The producer half needs a
+mechanism `tests/golden` cannot provide, and is nestwatch's to design if it is ever worth it.
+
+**Closed by agreement:** a refused push still writes config and wakes the enforcer
+(nestwatch O84). Real, and not worth a branch in the single choke point every config write
+passes through — this client pushes at most once per source per day.
