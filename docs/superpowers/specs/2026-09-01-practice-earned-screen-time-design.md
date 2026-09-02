@@ -398,7 +398,21 @@ authorising exactly `POST /api/extra-time` for exactly one source, instead of ha
 session — which would make the registry the boundary this document already assumed it was. That
 changes both repositories and belongs to both owners, like O86 and unlike a patch.
 
-**Until then, state the risk honestly rather than restate the invariant:** this integration gives
+**Decided, 2026-09-02: the narrower fix.** Rather than replacing the session with a scoped token,
+pairing will *mark* the session it creates, and nestwatch will refuse `source=parent` and the
+parent-dashboard routes to a marked session. Smaller, almost entirely on their side, and it closes
+the demonstrated attack; the full scoped credential stays available later.
+
+Two things that fix needs from this repository, both now pinned rather than assumed. **The allowlist
+is three routes, not one** — `GET /p/{token}`, `POST /api/extra-time`, and `GET /api/usage/today`.
+The third is the grant read-back, so an allowlist built from the obvious sentence ("the phone pushes
+grants") would omit it, disable the O85 mitigation, and leave every test in both repositories green.
+`nestwatch_contract_test.dart` now reads that route list out of the client's own source, so a fourth
+route fails here instead of at their allowlist. And **existing paired sessions are a migration**: a
+session paired before the mark exists carries none, so the wrong default leaves the only install
+that exists today holding exactly the authority the fix removes.
+
+**Until it ships, state the risk honestly rather than restate the invariant:** this integration gives
 the paired phone the authority of a parent on that PC, so it is safe exactly to the degree the phone
 is. That is a defensible position for one family's own devices on their own LAN — it is not what
 §0 claimed, and the difference is the whole finding.
