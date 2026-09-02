@@ -217,8 +217,13 @@ ignorant of StudyGo and the next signal source costs no server change.
 
 **2. Idempotence, split across the machines that own each fact.**
 
-- *Retry dedup* — the **`Idempotency-Key` request header**, per the IETF HTTPAPI
-  Standards-Track draft (draft-ietf-httpapi-idempotency-key-header): Voortgang sends a UUID;
+- *Retry dedup* — the **`Idempotency-Key` request header**, following
+  `draft-ietf-httpapi-idempotency-key-header`. **This document twice called that draft
+  Standards-Track and it is not** — revision 07 expired 2026-04-18 with its intended status
+  recorded as "(None)". The error came from a search summary and was corrected during
+  nestwatch's review of this work. It is followed because it is the closest thing to a written
+  specification of a header the industry already ships, not because it carries authority.
+  Voortgang sends a UUID;
   Nestwatch remembers keys for 48 h and replays the original response on a duplicate.
   WorkManager retries with backoff and can be killed between the write and the response;
   without this, a lost reply double-grants — and the once-per-day rule alone misses the
