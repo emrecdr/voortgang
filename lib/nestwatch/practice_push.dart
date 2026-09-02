@@ -88,6 +88,9 @@ final class PracticePush {
       // "try again next sync", not a diagnosis. See the doc above.
       return const PushReport(PushResult.unreached);
     }
+    // A refusal is news; an unreachable server is not. Neither records the
+    // day, so both retry — but only one of them has something to say.
+    if (outcome.refused) return const PushReport(PushResult.notConfigured);
     if (!outcome.reached) return const PushReport(PushResult.unreached);
 
     // The server granted, or told us it already had today. Either way today
@@ -134,6 +137,13 @@ enum PushResult {
   notYetEarned,
 
   /// The paired Nestwatch could not be reached (off, off-LAN, pin changed).
-  /// The next sync will try again.
+  /// The next sync will try again, and nothing is said — an unreachable PC is
+  /// not something a parent can act on from here.
   unreached,
+
+  /// Nestwatch answered and refused: the integration is not installed there,
+  /// or is switched off. Worth saying, because it is the one failure a parent
+  /// fixes in ten seconds — and it is the state a freshly paired phone is in
+  /// until somebody adds the integration on the PC.
+  notConfigured,
 }

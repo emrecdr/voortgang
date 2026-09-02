@@ -234,7 +234,22 @@ class _HomePageState extends State<HomePage> {
 
     final events = await ParsedEventStore(database).allEvents();
     final report = await push.pushIfEarned(events, DateTime.now());
-    if (!mounted || report.result != PushResult.granted) return;
+    if (!mounted) return;
+    // The one failure worth interrupting for: the child did the work and the
+    // PC refused because nobody switched the integration on over there. Said
+    // every time it happens rather than once, because the condition is still
+    // true and still one toggle away — and it stops the moment it is fixed.
+    if (report.result == PushResult.notConfigured) {
+      final messenger = ScaffoldMessenger.maybeOf(context);
+      final strings = AppLocalizations.of(context);
+      if (messenger != null && strings != null) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(strings.earnedTimeNotConfigured)),
+        );
+      }
+      return;
+    }
+    if (report.result != PushResult.granted) return;
     // **Nestwatch's figure, never this app's.** The reward is configured on
     // the PC, per integration, so the only honest number here is the one the
     // grant came back with — and when it came back without one there is

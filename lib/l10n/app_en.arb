@@ -825,6 +825,8 @@
   },
   "syncing": "Syncing…",
   "syncNow": "Sync now",
+  "earnedTimeNotConfigured": "Practice done, but PC time was not added — switch the StudyGo integration on in Nestwatch.",
+  "@earnedTimeNotConfigured": { "description": "Shown when the child cleared the bar but Nestwatch refused because the integration is missing or off. Names the remedy, which is on the PC." },
   "earnedTimeGrantedUnknown": "Earned PC time",
   "@earnedTimeGrantedUnknown": { "description": "Shown when a grant succeeded but the server reported no minutes figure. Says the true thing without inventing a number." },
   "earnedTimeGranted": "Earned {minutes} minutes of PC time",

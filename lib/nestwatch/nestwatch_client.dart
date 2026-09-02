@@ -50,9 +50,14 @@ final class NestwatchClient implements GrantSink {
   ///
   /// `GET /p/{token}` redirects (303) whether or not the token was valid —
   /// Nestwatch does that on purpose, so a guesser cannot tell a live pairing
-  /// from a dead one. So "did it work" is not the status code; it is whether a
-  /// session cookie came back that the server will actually honour. The caller
-  /// confirms the latter by using the returned client for a real read.
+  /// from a dead one. So "did it work" is not the status code.
+  ///
+  /// **It is whether a cookie came back, and that was checked rather than
+  /// assumed** (2026-09-02, against a live server): a replayed token and an
+  /// invented one both redirect and both return *no* cookie, because the
+  /// session is only written on the success path. An earlier version of this
+  /// comment told the caller to confirm with a real read; no caller did, and
+  /// the confirmation turns out to be unnecessary rather than missing.
   Future<String?> redeemPairing(String token) async {
     final client = pinnedHttpClient(fingerprint);
     try {
@@ -183,6 +188,14 @@ final class GrantOutcome {
         minutes = null,
         status = 200;
 
+  /// A grant Nestwatch answered and refused — the integration is not
+  /// installed there, or is switched off.
+  const GrantOutcome.refused()
+      : granted = false,
+        alreadyGrantedToday = false,
+        minutes = null,
+        status = 400;
+
   /// A push that never reached an understanding server.
   const GrantOutcome.unreached()
       : granted = false,
@@ -194,4 +207,19 @@ final class GrantOutcome {
   /// decided. False means the network or the pin failed and the caller should
   /// keep today's granted-on day unset so a later sync retries.
   bool get reached => status == HttpStatus.ok;
+
+  /// Whether Nestwatch answered and *refused* — as opposed to never answering.
+  ///
+  /// The two 4xx answers a provider push can get both mean one thing to a
+  /// parent: the integration is not switched on over there. Nestwatch spells
+  /// them differently ("no 'studygo' integration is installed" and "the
+  /// 'studygo' integration is turned off"), and this deliberately does not
+  /// read either string — the remedy is the same, and matching on prose would
+  /// break the moment that prose is reworded or translated.
+  ///
+  /// Kept apart from [reached] because collapsing them is what hid this: a
+  /// refusal counted as unreachable, so a household that had paired the phone
+  /// but never added the integration got silence forever instead of the one
+  /// sentence that would have fixed it.
+  bool get refused => status >= 400 && status < 500;
 }

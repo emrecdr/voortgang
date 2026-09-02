@@ -26,6 +26,18 @@ class _FakeSink implements GrantSink {
   }
 }
 
+/// A sink answering with a refusal, as Nestwatch does when the integration is
+/// absent or switched off.
+class _RefusingSink implements GrantSink {
+  @override
+  Future<GrantOutcome> grant({
+    required int minutes,
+    required String source,
+    required String idempotencyKey,
+  }) async =>
+      const GrantOutcome.refused();
+}
+
 /// A sink that throws, standing in for a network or pin failure.
 class _ThrowingSink implements GrantSink {
   var called = false;
@@ -138,6 +150,18 @@ void main() {
 
     expect(report.result, PushResult.alreadyGrantedToday);
     expect(await prefs.earnGrantedOn(), '2026-08-24');
+  });
+
+  test('a refusal is told apart from silence, and says what to fix', () async {
+    // Both leave the day unset so a later sync retries. Only one of them is
+    // something a parent can act on, and collapsing the two is what left a
+    // freshly paired household with silence instead of one sentence.
+    await prefs.setEarnGrantedOn(null);
+    final report = await push(_RefusingSink())
+        .pushIfEarned(attempts(questions: 20, seconds: 600), now);
+
+    expect(report.result, PushResult.notConfigured);
+    expect(await prefs.earnGrantedOn(), isNull, reason: 'retried once fixed');
   });
 
   test('an unreachable server leaves the day unset so the next sync retries',

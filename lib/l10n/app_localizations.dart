@@ -1147,6 +1147,12 @@ abstract class AppLocalizations {
   /// **'Sync now'**
   String get syncNow;
 
+  /// Shown when the child cleared the bar but Nestwatch refused because the integration is missing or off. Names the remedy, which is on the PC.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice done, but PC time was not added — switch the StudyGo integration on in Nestwatch.'**
+  String get earnedTimeNotConfigured;
+
   /// Shown when a grant succeeded but the server reported no minutes figure. Says the true thing without inventing a number.
   ///
   /// In en, this message translates to:
