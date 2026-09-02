@@ -166,6 +166,29 @@ void main() {
     expect(await prefs.earnGrantedOn(), '2026-08-24');
   });
 
+  test('a 200 that is neither a grant nor the latch is never called earned',
+      () async {
+    // REGRESSION. The decision ran on `ok` alone, so *any* non-grant 200 was
+    // reported to the parent as a day already earned and recorded as settled —
+    // a specific claim the body never made. `reason` is the field that names
+    // the latch; the generic "not a grant" flag may not stand in for it.
+    //
+    // Driven through the real parser rather than a hand-built outcome, so this
+    // pins the wire shape and not just the branch.
+    final sink = _FakeSink(
+      () => GrantOutcome.fromResponse(200, '{"ok":false,"reason":"paused"}'),
+    );
+    final report =
+        await push(sink).pushIfEarned(attempts(questions: 20, seconds: 600), now);
+
+    expect(report.result, PushResult.unreached);
+    expect(
+      await prefs.earnGrantedOn(),
+      isNull,
+      reason: 'an answer this app cannot place is not today\'s business finished',
+    );
+  });
+
   test('a grant today\'s budget does not show is not announced as earned',
       () async {
     // The cross-midnight replay: the server honestly returns yesterday's

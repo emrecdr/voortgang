@@ -75,6 +75,26 @@ void main() {
       expect(outcome.minutes, isNull);
     });
 
+    test('a 200 that is not a grant and not the latch is neither', () {
+      // Not a shape Nestwatch sends today — its extra-time handler returns the
+      // grant or the latch and nothing else, and refusals are 4xx. It is here
+      // because the *decision* on the other side of this parser used to run on
+      // `ok` alone, which made every unrecognised non-grant 200 indistinguish-
+      // able from the latch and announced it to a parent as a day earned.
+      //
+      // This is also where the two repositories' pins meet. Nestwatch's
+      // `earned_grant.rs` asserts the latched body's exact key set *and* that
+      // `reason == already_granted_today`, but never asserts `ok`'s value
+      // there. So `reason` is the field that is pinned on both sides, and it
+      // is now the field this app decides on — the dependency and the
+      // producer's guarantee are the same field, which is the only
+      // arrangement where their test failing means anything to us.
+      final outcome = GrantOutcome.fromResponse(200, '{"ok":false,"reason":"x"}');
+      expect(outcome.granted, isFalse);
+      expect(outcome.alreadyGrantedToday, isFalse);
+      expect(outcome.reached, isTrue, reason: 'the server did answer');
+    });
+
     test('both refusals look the same to this app, deliberately', () {
       // Nestwatch spells them differently and the remedy is identical: switch
       // the integration on over there. Nothing here reads the prose, so a

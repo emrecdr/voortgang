@@ -93,12 +93,24 @@ final class PracticePush {
     if (outcome.refused) return const PushReport(PushResult.notConfigured);
     if (!outcome.reached) return const PushReport(PushResult.unreached);
 
-    // The server granted, or told us it already had today. Either way today
-    // is settled here; record it so we stop pushing until tomorrow.
-    await preferences.setEarnGrantedOn(todayKey);
     if (!outcome.granted) {
+      // A 200 that is not a grant. The only such shape Nestwatch sends is the
+      // day latch, and it *names itself* in `reason`; `ok: false` alone says
+      // only "not a grant". Deciding on the generic field would announce any
+      // future non-grant 200 to a parent as a day already earned — the same
+      // mistake as reading a refusal as an unreachable server: making a
+      // specific claim out of a signal that never carried it. An answer this
+      // app cannot place is treated like any other, and retried in silence.
+      if (!outcome.alreadyGrantedToday) {
+        return const PushReport(PushResult.unreached);
+      }
+      // Settled for today, so stop pushing until tomorrow.
+      await preferences.setEarnGrantedOn(todayKey);
       return const PushReport(PushResult.alreadyGrantedToday);
     }
+
+    // A grant settles the day too.
+    await preferences.setEarnGrantedOn(todayKey);
 
     // **Read the grant back before announcing it.** A `200 {ok: true}` is what
     // the server *said*; today's budget is what actually happened, and the two
