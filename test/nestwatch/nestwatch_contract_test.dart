@@ -119,6 +119,25 @@ void main() {
       }
     });
 
+    test('a rejected pairing is not a switched-off integration', () {
+      // Nestwatch `8d5f5c3` made a session that predates its scoped pairings
+      // fail closed, so `401` is the state every upgraded household lands in.
+      // While this app read any 4xx as "the integration is off", that parent
+      // was sent to a switch already in the right position, with a confident
+      // sentence and no reason to doubt it.
+      for (final status in [401, 403]) {
+        final outcome = GrantOutcome.fromResponse(status, '{"error":"no"}');
+        expect(outcome.kind, GrantOutcomeKind.pairingRejected, reason: '$status');
+        expect(outcome.refused, isFalse, reason: 'the grant was not refused');
+        expect(outcome.granted, isFalse);
+      }
+      // 400 still means exactly what it did.
+      expect(
+        GrantOutcome.fromResponse(400, notInstalledBody).kind,
+        GrantOutcomeKind.refused,
+      );
+    });
+
     test('a 5xx is not a refusal — it is a server that failed', () {
       // The distinction the parent sees: a refusal names something they fix in
       // ten seconds, and this does not.

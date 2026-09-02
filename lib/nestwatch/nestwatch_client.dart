@@ -257,7 +257,24 @@ final class GrantOutcome {
   /// refusal counted as unreachable, so a household that had paired the phone
   /// but never added the integration got silence forever instead of the one
   /// sentence that would have fixed it.
-  bool get refused => status >= 400 && status < 500;
+  /// Narrow deliberately. This was `400..499` while `400` was the only 4xx
+  /// this endpoint could produce, and nestwatch `8d5f5c3` added another with
+  /// an entirely different remedy — a scoped pairing means a session that
+  /// predates it now fails closed with `401`. Under the old test every
+  /// household that upgraded would have been told to switch on an integration
+  /// that was already on, and never told to re-pair.
+  bool get refused => status == HttpStatus.badRequest;
+
+  /// The *pairing* was rejected rather than the grant: the session is unknown,
+  /// expired, or carries no scope.
+  ///
+  /// `403` joins `401` because both mean "this credential cannot do this", and
+  /// re-pairing is the answer to the one a household can actually hit. A
+  /// correct client never sees `403` — it is what nestwatch returns when an
+  /// integration reaches outside its allowlist, and the route enumeration in
+  /// `nestwatch_contract_test.dart` is what keeps this app inside it.
+  bool get pairingRejected =>
+      status == HttpStatus.unauthorized || status == HttpStatus.forbidden;
 
   /// What happened, as one value the caller cannot combine wrongly.
   ///
@@ -274,6 +291,8 @@ final class GrantOutcome {
   /// them individually against captured bodies, which is a different job.
   GrantOutcomeKind get kind {
     if (refused) return GrantOutcomeKind.refused;
+    if (pairingRejected) return GrantOutcomeKind.pairingRejected;
+    // Everything else non-200 — a 5xx, a 429, a proxy — is retried in silence.
     if (!reached) return GrantOutcomeKind.unreached;
     // Deliberately requires each case to *exclude* the other rather than
     // testing them in an order that resolves a contradiction silently. A body
@@ -301,6 +320,9 @@ enum GrantOutcomeKind {
 
   /// The server answered and refused: the integration is absent or off.
   refused,
+
+  /// The pairing itself was rejected — link the phone again.
+  pairingRejected,
 
   /// Nothing understandable came back — network, pin, or a 5xx.
   unreached,

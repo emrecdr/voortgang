@@ -825,6 +825,8 @@
   },
   "syncing": "Syncing…",
   "syncNow": "Sync now",
+  "earnedTimeNeedsPairing": "Practice done, but PC time was not added — link this phone to Nestwatch again.",
+  "@earnedTimeNeedsPairing": { "description": "Shown when the child cleared the bar but Nestwatch rejected the pairing itself (401/403). Names re-linking, which is the remedy — distinct from the integration being switched off." },
   "earnedTimeNotConfigured": "Practice done, but PC time was not added — switch the StudyGo integration on in Nestwatch.",
   "@earnedTimeNotConfigured": { "description": "Shown when the child cleared the bar but Nestwatch refused because the integration is missing or off. Names the remedy, which is on the PC." },
   "earnedTimeGrantedUnknown": "Earned PC time",

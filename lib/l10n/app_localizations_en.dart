@@ -774,6 +774,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncNow => 'Sync now';
 
   @override
+  String get earnedTimeNeedsPairing =>
+      'Practice done, but PC time was not added — link this phone to Nestwatch again.';
+
+  @override
   String get earnedTimeNotConfigured =>
       'Practice done, but PC time was not added — switch the StudyGo integration on in Nestwatch.';
 

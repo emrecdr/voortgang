@@ -253,18 +253,26 @@ class _HomePageState extends State<HomePage> {
         await ParsedEventStore(database).eventsInRange(window.from, window.to);
     final report = await push.pushIfEarned(events, now);
     if (!mounted) return;
-    // The one failure worth interrupting for: the child did the work and the
-    // PC refused because nobody switched the integration on over there. Said
-    // every time it happens rather than once, because the condition is still
-    // true and still one toggle away — and it stops the moment it is fixed.
-    if (report.result == PushResult.notConfigured) {
-      final messenger = ScaffoldMessenger.maybeOf(context);
-      final strings = AppLocalizations.of(context);
-      if (messenger != null && strings != null) {
-        messenger.showSnackBar(
-          SnackBar(content: Text(strings.earnedTimeNotConfigured)),
-        );
-      }
+    // The two failures worth interrupting for: the child did the work, and the
+    // PC said no in a way the parent can undo in under a minute. Said every
+    // time it happens rather than once, because the condition is still true
+    // and stops the moment it is fixed.
+    //
+    // They are separate sentences because they have separate remedies, and a
+    // parent sent to the wrong one finds a switch already in the right
+    // position and no reason to doubt the message. Nestwatch `8d5f5c3` made
+    // every pairing that predates it fail closed, so "link again" is the state
+    // an upgraded household lands in — and under one shared message it would
+    // have read as "switch it on", forever.
+    final strings = AppLocalizations.of(context);
+    final sentence = switch (report.result) {
+      PushResult.notConfigured => strings?.earnedTimeNotConfigured,
+      PushResult.needsPairing => strings?.earnedTimeNeedsPairing,
+      _ => null,
+    };
+    if (sentence != null) {
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(SnackBar(content: Text(sentence)));
       return;
     }
     if (report.result != PushResult.granted) return;

@@ -779,6 +779,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get syncNow => 'Nu ophalen';
 
   @override
+  String get earnedTimeNeedsPairing =>
+      'Oefenen gelukt, maar er is geen pc-tijd bijgekomen — koppel deze telefoon opnieuw aan Nestwatch.';
+
+  @override
   String get earnedTimeNotConfigured =>
       'Er is geoefend, maar er is geen pc-tijd bijgekomen — zet de StudyGo-koppeling aan in Nestwatch.';
 

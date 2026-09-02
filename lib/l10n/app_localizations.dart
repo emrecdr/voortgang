@@ -1147,6 +1147,12 @@ abstract class AppLocalizations {
   /// **'Sync now'**
   String get syncNow;
 
+  /// Shown when the child cleared the bar but Nestwatch rejected the pairing itself (401/403). Names re-linking, which is the remedy — distinct from the integration being switched off.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice done, but PC time was not added — link this phone to Nestwatch again.'**
+  String get earnedTimeNeedsPairing;
+
   /// Shown when the child cleared the bar but Nestwatch refused because the integration is missing or off. Names the remedy, which is on the PC.
   ///
   /// In en, this message translates to:

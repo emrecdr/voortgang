@@ -245,6 +245,19 @@ void main() {
     expect(await prefs.earnGrantedOn(), isNull, reason: 'retried once fixed');
   });
 
+  test('a rejected pairing says so, and leaves today still winnable', () async {
+    final sink = _FakeSink(() => GrantOutcome.fromResponse(401, '{"error":"no"}'));
+    final report =
+        await push(sink).pushIfEarned(attempts(questions: 20, seconds: 600), now);
+
+    expect(report.result, PushResult.needsPairing);
+    // The important half. A rejected pairing is not today's business finished:
+    // the parent re-links, the next sync runs, and the practice already done
+    // still earns. Settling the day here would quietly cost the child the work
+    // they had already put in before anyone noticed the pairing had lapsed.
+    expect(await prefs.earnGrantedOn(), isNull);
+  });
+
   test('an unreachable server leaves the day unset so the next sync retries',
       () async {
     final sink = _ThrowingSink();

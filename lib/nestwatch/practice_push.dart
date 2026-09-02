@@ -128,6 +128,7 @@ final class PracticePush {
     // only said "not the happy path".
     final PushResult result = switch (outcome.kind) {
       GrantOutcomeKind.refused => PushResult.notConfigured,
+      GrantOutcomeKind.pairingRejected => PushResult.needsPairing,
       GrantOutcomeKind.unreached => PushResult.unreached,
       GrantOutcomeKind.granted => PushResult.granted,
       GrantOutcomeKind.alreadyGrantedToday => PushResult.alreadyGrantedToday,
@@ -227,6 +228,15 @@ enum PushResult {
   /// grant nor the day latch. Nothing is said to the parent: there is no
   /// remedy to name, and the one failure they *can* fix has its own result.
   notUnderstood,
+
+  /// Nestwatch rejected the pairing itself, so nothing this app does will work
+  /// until the phone is linked again.
+  ///
+  /// Worth its own result rather than sharing [notConfigured]'s: both are a
+  /// 4xx and a parent can fix either in under a minute, but only if they are
+  /// told the right one. Nestwatch `8d5f5c3` made every pre-existing pairing
+  /// fail closed, so this is the state an upgraded household lands in.
+  needsPairing,
 
   /// Nestwatch answered and refused: the integration is not installed there,
   /// or is switched off. Worth saying, because it is the one failure a parent
