@@ -1,7 +1,24 @@
 # Practice-earned screen time: Voortgang → Nestwatch
 
-**Status:** design v3, awaiting agreement. No enforcement code written.
-**Repos touched:** `studygo` (Voortgang), `nestwatch`. Possibly `nestwatch-mobile` in Phase C.
+**Status:** **built and shipped, 2026-09-02.** Kept as the record of why it is shaped this
+way; where the build diverged from the design, the design is annotated rather than
+rewritten, because the reasons for the change are the useful part.
+**Repos touched:** `studygo` (Voortgang), `nestwatch`.
+
+## 0. What shipped, and where the design changed
+
+| Design said | What shipped | Why it changed |
+|---|---|---|
+| Phase B: a `signals` endpoint, a `Rules` field, an enforcement-path change | Two small additions to the existing `POST /api/extra-time`, then a **provider registry** | `/api/extra-time` already *was* the grant. The registry then arrived as the answer to "make StudyGo a plugin" — see `nestwatch/docs/PLUGIN-SYSTEM.md`. |
+| The push carries the reward (`minutes: 30`) | The push carries only *which provider* met its threshold; the **PC** reads the minutes from that provider's config | A phone that is lost, spoofed, or buggy must not choose its own reward. Verified live: a push claiming 999 minutes granted the configured 25. |
+| Staleness needed a `max_age` rule and a dashboard indicator | Nothing | Latching removed the problem: a stale signal simply means `extra_mins` stops moving, on a display that already exists. |
+| Phase C: extract a shared `nestwatch_client` package | A deliberately narrow client in `lib/nestwatch/` — three requests, no dashboard surface | Extraction restructures a mature third repo. Deferred rather than done; the narrow client cannot be repurposed to drive screenshots or shutdowns, which is the property that made deferring safe. |
+| Pairing UI unspecified | Paste the link, not scan the QR | A camera costs a permission, a dependency that opens its own socket, and store paperwork on a monitoring app — to read a line already on screen. A scanner can be added later without changing anything under it. |
+
+**Still open, deliberately:** §4.2 (A2a, a periodic timer while the app is open) and §4.3 (A2b,
+Android WorkManager) are unbuilt. A1 ships alone on purpose — whether it suffices is a fact to
+learn by living with it, not to predict. §4.3's device measurement remains a gate on A2b, not a
+task inside it.
 
 The goal, as asked for: *the PC should be usable only once StudyGo has actually been
 practised.* What follows keeps that intent and changes two things about it, each forced by
@@ -121,7 +138,7 @@ it carries a LAN address away from home too, and the push works from anywhere.)
 Ordered by risk; each step ships alone and the next exists only if the previous proves
 insufficient in practice.
 
-### 4.0 A0 — truth maintenance, first and unconditionally
+### 4.0 A0 — truth maintenance, first and unconditionally — **shipped**
 
 `keystore_queue.dart` opens with *"One keystore operation at a time, process-wide."* That
 claim is now **measured false in general**: `_tail` is a `static`, Dart statics are
@@ -130,7 +147,7 @@ because exactly one isolate touches the keystore — drift's receives the key as
 `String`. The comment must say so *before* any second-engine work makes the gap real. This
 codebase treats a guard that overclaims as a defect on its own.
 
-### 4.1 A1 — push on sync completion (no background work)
+### 4.1 A1 — push on sync completion (no background work) — **shipped**
 
 Whenever a sync completes — today, that means the parent pressed Sync or opened the app —
 Voortgang evaluates the threshold and, if met and not yet granted today, pushes the grant.
@@ -185,7 +202,7 @@ exactly this. A silent-failing feature is worse than none.
 
 ---
 
-## 5. Phase B — the grant (Nestwatch)
+## 5. Phase B — the grant (Nestwatch) — **shipped**
 
 **This shrank from a subsystem to two small additions.** `POST /api/extra-time` already *is*
 the grant, proven working from a LAN client. A signals endpoint, a new `Rules` field, and an
