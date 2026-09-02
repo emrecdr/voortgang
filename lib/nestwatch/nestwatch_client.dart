@@ -98,21 +98,7 @@ final class NestwatchClient implements GrantSink {
       request.write(jsonEncode({'minutes': minutes, 'source': source}));
       final response = await request.close();
       final body = await response.transform(utf8.decoder).join();
-      if (response.statusCode != HttpStatus.ok) {
-        return GrantOutcome._(granted: false, status: response.statusCode);
-      }
-      final decoded = jsonDecode(body) as Map<String, dynamic>;
-      final granted = decoded['minutes'];
-      return GrantOutcome._(
-        granted: decoded['ok'] == true,
-        alreadyGrantedToday: decoded['reason'] == 'already_granted_today',
-        // **The server's number, not ours.** Nestwatch reads the reward from
-        // the provider's own configuration, so what this app proposed is not
-        // what was granted — reporting a local guess would put a figure on
-        // screen that nothing measured.
-        minutes: granted is int ? granted : null,
-        status: response.statusCode,
-      );
+      return GrantOutcome.fromResponse(response.statusCode, body);
     } finally {
       client.close(force: true);
     }
@@ -131,13 +117,27 @@ final class NestwatchClient implements GrantSink {
       _authorise(request);
       final response = await request.close();
       final body = await response.transform(utf8.decoder).join();
-      if (response.statusCode != HttpStatus.ok) return null;
-      final decoded = jsonDecode(body) as Map<String, dynamic>;
-      final value = decoded['extra_mins'];
-      return value is int ? value : null;
+      return extraMinutesFrom(response.statusCode, body);
     } finally {
       client.close(force: true);
     }
+  }
+
+  /// Reads `extra_mins` from one `GET /api/usage/today` response.
+  ///
+  /// The only field Voortgang reads from that endpoint, and the only reason it
+  /// calls it at all. Pure, for the same reason [GrantOutcome.fromResponse] is.
+  static int? extraMinutesFrom(int status, String body) {
+    if (status != HttpStatus.ok) return null;
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(body);
+    } on FormatException {
+      return null;
+    }
+    if (decoded is! Map<String, dynamic>) return null;
+    final value = decoded['extra_mins'];
+    return value is int ? value : null;
   }
 
   void _authorise(HttpClientRequest request) {
@@ -194,6 +194,42 @@ final class GrantOutcome {
         alreadyGrantedToday = true,
         minutes = null,
         status = 200;
+
+  /// Reads one `POST /api/extra-time` response.
+  ///
+  /// Separate from the request so the wire format can be pinned against bodies
+  /// captured from a real server — see `nestwatch_contract_test.dart`. Every
+  /// field Voortgang depends on is read here and nowhere else, which is the
+  /// only reason that list can be stated exactly.
+  ///
+  /// A body that is not the JSON object expected yields a refusal rather than
+  /// throwing: an unparseable answer is one this app cannot act on, and a
+  /// screen-time convenience must not become an exception on the dashboard.
+  factory GrantOutcome.fromResponse(int status, String body) {
+    if (status != HttpStatus.ok) {
+      return GrantOutcome._(granted: false, status: status);
+    }
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(body);
+    } on FormatException {
+      return GrantOutcome._(granted: false, status: 0);
+    }
+    if (decoded is! Map<String, dynamic>) {
+      return GrantOutcome._(granted: false, status: 0);
+    }
+    final granted = decoded['minutes'];
+    return GrantOutcome._(
+      granted: decoded['ok'] == true,
+      alreadyGrantedToday: decoded['reason'] == 'already_granted_today',
+      // **The server's number, not ours.** Nestwatch reads the reward from the
+      // provider's own configuration, so what this app proposed is not what
+      // was granted — reporting a local guess would put a figure on screen
+      // that nothing measured.
+      minutes: granted is int ? granted : null,
+      status: status,
+    );
+  }
 
   /// A grant Nestwatch answered and refused — the integration is not
   /// installed there, or is switched off.
