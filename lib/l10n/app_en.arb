@@ -825,6 +825,11 @@
   },
   "syncing": "Syncing…",
   "syncNow": "Sync now",
+  "earnedTimeGranted": "Earned {minutes} minutes of PC time",
+  "@earnedTimeGranted": {
+    "description": "Snackbar shown when a practice session just earned bonus PC time on the paired Nestwatch.",
+    "placeholders": { "minutes": { "type": "int" } }
+  },
   "weeklyAim": "Weekly aim",
   "debugShell": "Debug shell",
   "daysAWeekToAimFor": "Days a week to aim for",

@@ -1147,6 +1147,12 @@ abstract class AppLocalizations {
   /// **'Sync now'**
   String get syncNow;
 
+  /// Snackbar shown when a practice session just earned bonus PC time on the paired Nestwatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Earned {minutes} minutes of PC time'**
+  String earnedTimeGranted(int minutes);
+
   /// No description provided for @weeklyAim.
   ///
   /// In en, this message translates to:

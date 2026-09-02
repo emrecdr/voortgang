@@ -17,6 +17,12 @@ import 'dev/parse_panel.dart';
 import 'dev/store_job.dart';
 import 'dev/sync_panel.dart';
 import 'dev/response_digest.dart';
+import 'nestwatch/nestwatch_session_store.dart';
+import 'nestwatch/practice_push.dart';
+import 'nestwatch/practice_push_factory.dart';
+import 'nestwatch/earned.dart';
+import 'parser/parser_service.dart';
+import 'metrics/metrics.dart';
 import 'refresh.dart';
 import 'session/login_page.dart';
 import 'session/session_cookies.dart';
@@ -186,6 +192,11 @@ class _HomePageState extends State<HomePage> {
         httpClient: _httpClient,
       ).run();
       if (mounted) setState(() => _lastReport = report);
+      // The grant lands here, on the same press that fetched the practice —
+      // A1 of the earned-time plan. It never throws for a network or pin
+      // failure (see [PracticePush]); a null push means this install was
+      // never paired with a Nestwatch, which is the ordinary case.
+      await _pushEarnedTime(database);
     } catch (e) {
       // The type, never the message. A sqlite exception can quote the
       // statement parameter holding a raw StudyGo body, which is the same
@@ -202,6 +213,39 @@ class _HomePageState extends State<HomePage> {
       _refreshStartedAt = null;
       // Last, and the rebuild it triggers is what clears the strip above.
       _busy.value = null;
+    }
+  }
+
+  /// Pushes earned bonus time to the paired Nestwatch, if there is one and
+  /// today's practice has cleared the bar.
+  ///
+  /// Best-effort and quiet: a household that never paired sees nothing, and a
+  /// server that cannot be reached is retried on the next sync rather than
+  /// surfaced as an error over the numbers the parent came to read. The one
+  /// thing worth saying is the good news — that minutes were just granted —
+  /// because it happened without the parent doing anything and they would
+  /// otherwise learn it only by looking at the PC.
+  Future<void> _pushEarnedTime(AppDatabase database) async {
+    final push = await PracticePushFactory(
+      preferences: PreferencesStore(database),
+      sessions: NestwatchSessionStore(),
+      engine: const MetricsEngine.device(),
+    ).build();
+    if (push == null) return;
+
+    final events = await ParsedEventStore(database).allEvents();
+    final minutes = await PreferencesStore(database).earnMinutes() ??
+        EarnedProgress.defaultMinutes;
+    final result = await push.pushIfEarned(events, DateTime.now());
+    if (!mounted || result != PushResult.granted) return;
+    // Read the messenger and strings only now that `mounted` is freshly
+    // confirmed, so neither `context` use crosses an await.
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    final l = AppLocalizations.of(context);
+    if (messenger != null && l != null) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.earnedTimeGranted(minutes))),
+      );
     }
   }
 

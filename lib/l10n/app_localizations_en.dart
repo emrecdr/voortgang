@@ -774,6 +774,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncNow => 'Sync now';
 
   @override
+  String earnedTimeGranted(int minutes) {
+    return 'Earned $minutes minutes of PC time';
+  }
+
+  @override
   String get weeklyAim => 'Weekly aim';
 
   @override

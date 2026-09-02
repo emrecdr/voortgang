@@ -68,6 +68,13 @@ final class PairInvite {
   }
 
   /// `AA:BB:…` (32 pairs) to bytes, or null when it is anything else.
+  ///
+  /// Public because the stored pairing keeps the fingerprint in this exact
+  /// spelling, and rebuilding a client from it needs the bytes back — the
+  /// inverse of [fingerprintHex], with the same 32-byte contract.
+  static List<int>? decodeFingerprintHex(String hex) => _decodeFingerprint(hex);
+
+  /// `AA:BB:…` (32 pairs) to bytes, or null when it is anything else.
   static List<int>? _decodeFingerprint(String hex) {
     final parts = hex.split(':');
     if (parts.length != 32) return null;
