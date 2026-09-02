@@ -94,38 +94,37 @@ final class PracticePush {
       // "try again next sync", not a diagnosis. See the doc above.
       return const PushReport(PushResult.unreached);
     }
+    // What happened, decided in one place the analyzer polices. Reading the
+    // flags by hand produced the same bug twice — a refusal taken for an
+    // unreachable server, then a non-grant `200` taken for the day latch — and
+    // both times the repair left the next reader free to miscombine them
+    // again. A sixth outcome is now a compile error here instead.
+    //
+    // Note what each of the two mistakes had in common: a *specific* claim
+    // ("already earned today", "could not be reached") made from a signal that
+    // only said "not the happy path".
+    final PushResult result = switch (outcome.kind) {
+      GrantOutcomeKind.refused => PushResult.notConfigured,
+      GrantOutcomeKind.unreached => PushResult.unreached,
+      GrantOutcomeKind.granted => PushResult.granted,
+      GrantOutcomeKind.alreadyGrantedToday => PushResult.alreadyGrantedToday,
+      GrantOutcomeKind.notUnderstood => PushResult.notUnderstood,
+    };
+
     // A refusal is news; an unreachable server is not. Neither records the
-    // day, so both retry — but only one of them has something to say.
-    if (outcome.refused) return const PushReport(PushResult.notConfigured);
-    if (!outcome.reached) return const PushReport(PushResult.unreached);
+    // day, so both retry — but only one of them has something to say, and
+    // `result` already knows which.
+    if (!outcome.reached) return PushReport(result);
 
-    if (!outcome.granted) {
-      // A 200 that is not a grant. The shape Nestwatch sends here is the day
-      // latch, and it *names itself* in `reason`; `ok: false` alone says only
-      // "not a grant". Deciding on the generic field announced every other
-      // non-grant 200 to a parent as a day already earned — a specific claim
-      // made out of a signal that never carried it.
-      //
-      // Either way the day is settled, because **every 200 from
-      // `/api/extra-time` is terminal**: nestwatch traced every exit and
-      // reports exactly three — a grant, this latch, and an idempotency replay
-      // — with every transient and every refusal a 4xx. So there is nothing to
-      // come back for, and recording the day bounds the retry. That is their
-      // guarantee, not this app's inference: if that handler ever grows a
-      // non-terminal 200, this is the line that has to change.
-      await preferences.setEarnGrantedOn(todayKey);
-      if (!outcome.alreadyGrantedToday) {
-        // Deliberately not `unreached`. The server *did* answer — `reached` is
-        // true, and the contract test asserts it — so reporting a network
-        // failure would name a cause known to be false. Staying quiet is a UI
-        // decision; `unreached` is an assertion about the world.
-        return const PushReport(PushResult.notUnderstood);
-      }
-      return const PushReport(PushResult.alreadyGrantedToday);
-    }
-
-    // A grant settles the day too.
+    // Everything below is a 200, and **every 200 from `/api/extra-time` is
+    // terminal**: nestwatch traced every exit and reports exactly three — a
+    // grant, the day latch, and an idempotency replay — with every transient
+    // and every refusal a 4xx. So there is nothing to come back for, and one
+    // record bounds the retry for all three. That is their guarantee, not this
+    // app's inference: if that handler ever grows a non-terminal 200, this is
+    // the line that has to change.
     await preferences.setEarnGrantedOn(todayKey);
+    if (result != PushResult.granted) return PushReport(result);
 
     // **Read the grant back before announcing it.** A `200 {ok: true}` is what
     // the server *said*; today's budget is what actually happened, and the two

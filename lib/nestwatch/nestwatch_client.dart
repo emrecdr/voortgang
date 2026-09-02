@@ -239,13 +239,6 @@ final class GrantOutcome {
         minutes = null,
         status = 400;
 
-  /// A push that never reached an understanding server.
-  const GrantOutcome.unreached()
-      : granted = false,
-        alreadyGrantedToday = false,
-        minutes = null,
-        status = 0;
-
   /// Whether the push reached a server that understood it, whatever it
   /// decided. False means the network or the pin failed and the caller should
   /// keep today's granted-on day unset so a later sync retries.
@@ -265,4 +258,53 @@ final class GrantOutcome {
   /// but never added the integration got silence forever instead of the one
   /// sentence that would have fixed it.
   bool get refused => status >= 400 && status < 500;
+
+  /// What happened, as one value the caller cannot combine wrongly.
+  ///
+  /// **Why this exists.** The booleans above look independent and are not, and
+  /// deciding from them by hand has now produced the same bug twice: a refusal
+  /// read as unreachable (`ff66cbd`, the paragraph above), then a `200` that
+  /// was not a grant read as the day latch (`1e4d1a5`). Both times the caller
+  /// combined two flags and missed a case; both times the fix was to correct
+  /// the combination, which left the next caller free to get it wrong again.
+  ///
+  /// Switching on this instead makes the analyzer refuse a `switch` that does
+  /// not cover every case, so a sixth outcome is a compile error rather than a
+  /// silently mislabelled push. The flags stay public: the contract test pins
+  /// them individually against captured bodies, which is a different job.
+  GrantOutcomeKind get kind {
+    if (refused) return GrantOutcomeKind.refused;
+    if (!reached) return GrantOutcomeKind.unreached;
+    // Deliberately requires each case to *exclude* the other rather than
+    // testing them in an order that resolves a contradiction silently. A body
+    // claiming both `ok: true` and `already_granted_today` is not something
+    // Nestwatch sends, and if one ever arrives it is an answer this app cannot
+    // place — not a grant to announce because the check happened to run first.
+    if (granted && !alreadyGrantedToday) return GrantOutcomeKind.granted;
+    if (alreadyGrantedToday && !granted) {
+      return GrantOutcomeKind.alreadyGrantedToday;
+    }
+    return GrantOutcomeKind.notUnderstood;
+  }
+}
+
+/// The five things a push can turn out to be, exactly one of which is true.
+///
+/// Distinct from `PushResult`, which is the *decision* this app takes and
+/// includes cases that never reach the wire, such as practice under the bar.
+enum GrantOutcomeKind {
+  /// Minutes were added.
+  granted,
+
+  /// The server had already granted for this source today.
+  alreadyGrantedToday,
+
+  /// The server answered and refused: the integration is absent or off.
+  refused,
+
+  /// Nothing understandable came back — network, pin, or a 5xx.
+  unreached,
+
+  /// A `200` this app cannot place: neither a grant nor the day latch.
+  notUnderstood,
 }

@@ -53,6 +53,12 @@ void main() {
       '"extra_mins":60,"focus_missing":false,"focused":[],"groups":[],'
       '"pages":[],"per_app":[],"remaining_mins":60,"used_mins":0}';
 
+  // Read once and shared, like the bodies above: two guards below read this
+  // client's own source, and the file already keeps everything they have in
+  // common at the top rather than restating it per test.
+  final clientSource =
+      File('lib/nestwatch/nestwatch_client.dart').readAsStringSync();
+
   group('POST /api/extra-time — the three answers a provider push can get', () {
     test('a grant carries the minutes the PC decided, not the ones sent', () {
       final outcome = GrantOutcome.fromResponse(200, grantedBody);
@@ -166,10 +172,8 @@ void main() {
     // again, and this one has to survive being read by another repository.
     const requested = {'/p/', '/api/extra-time', '/api/usage/today'};
 
-    final source =
-        File('lib/nestwatch/nestwatch_client.dart').readAsStringSync();
     final paths = RegExp(r"_url\('([^']*)'\)")
-        .allMatches(source)
+        .allMatches(clientSource)
         .map((m) => m.group(1)!)
         // The pairing token is interpolated into the path; the route is the
         // prefix, and it is pre-auth — it is what mints the session.
@@ -197,10 +201,8 @@ void main() {
     // `server.rs`, for the same reason.
     const dependedOn = {'ok', 'reason', 'minutes', 'extra_mins'};
 
-    final source =
-        File('lib/nestwatch/nestwatch_client.dart').readAsStringSync();
     final read = RegExp(r"decoded\['([a-z_]+)'\]")
-        .allMatches(source)
+        .allMatches(clientSource)
         .map((m) => m.group(1)!)
         .toSet();
 

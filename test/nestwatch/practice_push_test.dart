@@ -181,12 +181,12 @@ void main() {
     final report =
         await push(sink).pushIfEarned(attempts(questions: 20, seconds: 600), now);
 
+    // Specifically *not* `unreached`: the server answered, so naming the
+    // network would be a false cause. Said here rather than asserted, because
+    // on an enum `isNot(unreached)` cannot fail once the line above passes —
+    // an assertion with no power to fail is documentation wearing a test's
+    // clothes.
     expect(report.result, PushResult.notUnderstood);
-    expect(
-      report.result,
-      isNot(PushResult.unreached),
-      reason: 'the server answered; naming the network would be a false cause',
-    );
     // Settled, because every 200 from that endpoint is terminal — there is
     // nothing to come back for, so the retry is bounded rather than endless.
     expect(await prefs.earnGrantedOn(), '2026-08-24');
