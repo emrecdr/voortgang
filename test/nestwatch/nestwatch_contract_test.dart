@@ -151,6 +151,42 @@ void main() {
     }
   });
 
+  test('the endpoints, enumerated — the other half of the cross-repo contract',
+      () {
+    // Nestwatch is narrowing what a *paired* session may reach, so a phone
+    // holding the credential can no longer drive the parent dashboard (their
+    // finding, 2026-09-02; spec section 10). That allowlist is a contract, and
+    // an allowlist one entry too narrow fails in the worst possible way:
+    // `/api/usage/today` is the grant read-back — the agreed mitigation for a
+    // replay crossing midnight — so dropping it would disable a safety check
+    // while leaving every test in both repositories green.
+    //
+    // Read out of the client's own source, for the same reason the field list
+    // below is: a hand-kept list agrees on the day it is written and never
+    // again, and this one has to survive being read by another repository.
+    const requested = {'/p/', '/api/extra-time', '/api/usage/today'};
+
+    final source =
+        File('lib/nestwatch/nestwatch_client.dart').readAsStringSync();
+    final paths = RegExp(r"_url\('([^']*)'\)")
+        .allMatches(source)
+        .map((m) => m.group(1)!)
+        // The pairing token is interpolated into the path; the route is the
+        // prefix, and it is pre-auth — it is what mints the session.
+        .map((path) => path.startsWith('/p/') ? '/p/' : path)
+        .toSet();
+
+    expect(
+      paths,
+      requested,
+      reason: 'This app now reaches a different set of Nestwatch routes. That '
+          'set is what a paired session must be allowed to call, so it cannot '
+          'change without telling that repository — a route added here and '
+          'missing from their allowlist fails at runtime in a household, not '
+          'in either test suite.',
+    );
+  });
+
   test('the dependency, enumerated — and checked against the client itself',
       () {
     // **Read from the source, not restated beside it.** A hand-kept list would
