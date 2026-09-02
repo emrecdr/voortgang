@@ -825,6 +825,8 @@
   },
   "syncing": "Syncing…",
   "syncNow": "Sync now",
+  "earnedTimeGrantedUnknown": "Earned PC time",
+  "@earnedTimeGrantedUnknown": { "description": "Shown when a grant succeeded but the server reported no minutes figure. Says the true thing without inventing a number." },
   "earnedTimeGranted": "Earned {minutes} minutes of PC time",
   "@earnedTimeGranted": {
     "description": "Snackbar shown when a practice session just earned bonus PC time on the paired Nestwatch.",

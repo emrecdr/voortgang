@@ -48,7 +48,7 @@ final class PracticePush {
   /// local granted-on day unset so the next sync retries, and reports
   /// [PushResult.unreached] rather than turning a screen-time convenience
   /// into a crash on the one screen a parent is watching.
-  Future<PushResult> pushIfEarned(
+  Future<PushReport> pushIfEarned(
     List<StudyGoEvent> events,
     DateTime now,
   ) async {
@@ -59,7 +59,7 @@ final class PracticePush {
     // never to grant — skipping wrongly costs nothing, the parent sees the
     // same budget.
     if (await preferences.earnGrantedOn() == todayKey) {
-      return PushResult.alreadyGrantedToday;
+      return const PushReport(PushResult.alreadyGrantedToday);
     }
 
     final required = await preferences.earnQuestions();
@@ -67,30 +67,35 @@ final class PracticePush {
         .attemptsOf(events)
         .where((a) => engine.buckets.dayOf(a.finishedAt) == today);
     final progress = EarnedProgress.of(attemptsToday, required: required);
-    if (!progress.earned) return PushResult.notYetEarned;
-
-    final minutes = await preferences.earnMinutes() ?? EarnedProgress.defaultMinutes;
+    if (!progress.earned) return const PushReport(PushResult.notYetEarned);
 
     final GrantOutcome outcome;
     try {
       outcome = await client.grant(
-        minutes: minutes,
+        // **Vestigial, and deliberately so.** Nestwatch reads the reward from
+        // the provider's own configuration, so this number is ignored for
+        // every source but `parent`. It is sent because the field is required
+        // by the wire format, and it is sent as zero rather than as a guess:
+        // a plausible-looking number here would invite a later reader to
+        // believe the phone chooses the reward, which is exactly the property
+        // the registry exists to prevent.
+        minutes: 0,
         source: source,
         idempotencyKey: newIdempotencyKey(),
       );
     } catch (_) {
       // The type is not even inspected: a transport failure here is a
       // "try again next sync", not a diagnosis. See the doc above.
-      return PushResult.unreached;
+      return const PushReport(PushResult.unreached);
     }
-    if (!outcome.reached) return PushResult.unreached;
+    if (!outcome.reached) return const PushReport(PushResult.unreached);
 
     // The server granted, or told us it already had today. Either way today
     // is settled here; record it so we stop pushing until tomorrow.
     await preferences.setEarnGrantedOn(todayKey);
     return outcome.granted
-        ? PushResult.granted
-        : PushResult.alreadyGrantedToday;
+        ? PushReport(PushResult.granted, grantedMinutes: outcome.minutes)
+        : const PushReport(PushResult.alreadyGrantedToday);
   }
 
   /// `yyyy-mm-dd` in the same local calendar the metrics use, so the local
@@ -99,6 +104,22 @@ final class PracticePush {
       '${day.year.toString().padLeft(4, '0')}-'
       '${day.month.toString().padLeft(2, '0')}-'
       '${day.day.toString().padLeft(2, '0')}';
+}
+
+/// What a push attempt did, and — when it granted — how much.
+///
+/// A pair rather than a richer enum because the minutes are meaningful for
+/// exactly one of the four outcomes, and an enum that carried a number on
+/// every case would invite a caller to print the one that means nothing.
+final class PushReport {
+  const PushReport(this.result, {this.grantedMinutes});
+
+  final PushResult result;
+
+  /// Minutes Nestwatch added, as *it* reported them. Null unless [result] is
+  /// [PushResult.granted] — and null even then if the server sent no figure,
+  /// because "it did not say" is not zero.
+  final int? grantedMinutes;
 }
 
 /// What a push attempt did, in the parent's terms.

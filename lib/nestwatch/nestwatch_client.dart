@@ -91,9 +91,15 @@ final class NestwatchClient implements GrantSink {
         return GrantOutcome._(granted: false, status: response.statusCode);
       }
       final decoded = jsonDecode(body) as Map<String, dynamic>;
+      final granted = decoded['minutes'];
       return GrantOutcome._(
         granted: decoded['ok'] == true,
         alreadyGrantedToday: decoded['reason'] == 'already_granted_today',
+        // **The server's number, not ours.** Nestwatch reads the reward from
+        // the provider's own configuration, so what this app proposed is not
+        // what was granted — reporting a local guess would put a figure on
+        // screen that nothing measured.
+        minutes: granted is int ? granted : null,
         status: response.statusCode,
       );
     } finally {
@@ -146,16 +152,26 @@ final class GrantOutcome {
   /// a success from the parent's point of view, not an error.
   final bool alreadyGrantedToday;
 
+  /// Minutes the server actually added, as *it* reported them, or null when
+  /// nothing was granted or the response carried no figure.
+  ///
+  /// Nullable rather than zero-for-none, for the reason `metric_types.dart`
+  /// gives about accuracy: zero is a measurement, and "the server did not say"
+  /// is not one. A caller that wants to print a number must decide what to do
+  /// when there isn't one.
+  final int? minutes;
+
   final int status;
 
   const GrantOutcome._({
     required this.granted,
     this.alreadyGrantedToday = false,
+    this.minutes,
     required this.status,
   });
 
-  /// A grant that reached the server and was applied.
-  const GrantOutcome.granted_()
+  /// A grant that reached the server and was applied, worth [minutes].
+  const GrantOutcome.granted_({this.minutes})
       : granted = true,
         alreadyGrantedToday = false,
         status = 200;
@@ -164,12 +180,14 @@ final class GrantOutcome {
   const GrantOutcome.alreadyToday()
       : granted = false,
         alreadyGrantedToday = true,
+        minutes = null,
         status = 200;
 
   /// A push that never reached an understanding server.
   const GrantOutcome.unreached()
       : granted = false,
         alreadyGrantedToday = false,
+        minutes = null,
         status = 0;
 
   /// Whether the push reached a server that understood it, whatever it

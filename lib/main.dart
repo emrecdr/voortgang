@@ -20,7 +20,6 @@ import 'dev/response_digest.dart';
 import 'nestwatch/nestwatch_session_store.dart';
 import 'nestwatch/practice_push.dart';
 import 'nestwatch/practice_push_factory.dart';
-import 'nestwatch/earned.dart';
 import 'parser/parser_service.dart';
 import 'metrics/metrics.dart';
 import 'refresh.dart';
@@ -234,18 +233,25 @@ class _HomePageState extends State<HomePage> {
     if (push == null) return;
 
     final events = await ParsedEventStore(database).allEvents();
-    final minutes = await PreferencesStore(database).earnMinutes() ??
-        EarnedProgress.defaultMinutes;
-    final result = await push.pushIfEarned(events, DateTime.now());
-    if (!mounted || result != PushResult.granted) return;
+    final report = await push.pushIfEarned(events, DateTime.now());
+    if (!mounted || report.result != PushResult.granted) return;
+    // **Nestwatch's figure, never this app's.** The reward is configured on
+    // the PC, per integration, so the only honest number here is the one the
+    // grant came back with — and when it came back without one there is
+    // nothing to state, so the sentence loses its number rather than
+    // borrowing a default. This read a local `earnMinutes()` that nothing
+    // ever set, so it announced thirty minutes whatever was granted.
+    final minutes = report.grantedMinutes;
     // Read the messenger and strings only now that `mounted` is freshly
     // confirmed, so neither `context` use crosses an await.
     final messenger = ScaffoldMessenger.maybeOf(context);
     final l = AppLocalizations.of(context);
     if (messenger != null && l != null) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(l.earnedTimeGranted(minutes))),
-      );
+      messenger.showSnackBar(SnackBar(
+        content: Text(minutes == null
+            ? l.earnedTimeGrantedUnknown
+            : l.earnedTimeGranted(minutes)),
+      ));
     }
   }
 

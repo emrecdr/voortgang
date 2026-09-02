@@ -2,7 +2,6 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/metrics/metrics.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
-import 'package:voortgang/nestwatch/earned.dart';
 import 'package:voortgang/nestwatch/nestwatch_client.dart';
 import 'package:voortgang/nestwatch/practice_push.dart';
 import 'package:voortgang/parser/events.dart';
@@ -86,23 +85,36 @@ void main() {
         newIdempotencyKey: () => 'fixed-key',
       );
 
+  test('REGRESSION: the report carries the minutes the server actually granted',
+      () async {
+    // The PC owns the reward, so the phone must not report its own guess. The
+    // server here grants 25; anything that says 30 is reading a local default.
+    final sink = _FakeSink(() => const GrantOutcome.granted_(minutes: 25));
+    final report = await push(sink)
+        .pushIfEarned(attempts(questions: 20, seconds: 600), now);
+    expect(report.result, PushResult.granted);
+    expect(report.grantedMinutes, 25);
+  });
+
   test('honest practice over the bar grants, and records the day', () async {
     final sink = _FakeSink(() => const GrantOutcome.granted_());
-    final result =
+    final report =
         await push(sink).pushIfEarned(attempts(questions: 20, seconds: 600), now);
 
-    expect(result, PushResult.granted);
-    expect(sink.calls.single.minutes, EarnedProgress.defaultMinutes);
+    expect(report.result, PushResult.granted);
     expect(sink.calls.single.source, 'studygo');
+    // Zero, not a guess: the PC owns the reward, and a plausible number here
+    // would imply the phone chooses it.
+    expect(sink.calls.single.minutes, 0);
     expect(await prefs.earnGrantedOn(), '2026-08-24');
   });
 
   test('a mash under the bar does not push at all', () async {
     final sink = _FakeSink(() => const GrantOutcome.granted_());
-    final result =
+    final report =
         await push(sink).pushIfEarned(attempts(questions: 20, seconds: 60), now);
 
-    expect(result, PushResult.notYetEarned);
+    expect(report.result, PushResult.notYetEarned);
     expect(sink.calls, isEmpty, reason: 'nothing earned, nothing sent');
     expect(await prefs.earnGrantedOn(), isNull);
   });
@@ -110,10 +122,10 @@ void main() {
   test('once granted today, a second sync skips the network', () async {
     await prefs.setEarnGrantedOn('2026-08-24');
     final sink = _FakeSink(() => const GrantOutcome.granted_());
-    final result =
+    final report =
         await push(sink).pushIfEarned(attempts(questions: 20, seconds: 600), now);
 
-    expect(result, PushResult.alreadyGrantedToday);
+    expect(report.result, PushResult.alreadyGrantedToday);
     expect(sink.calls, isEmpty, reason: 'the local record skipped a doomed push');
   });
 
@@ -121,32 +133,32 @@ void main() {
     // The server latch fired (a different device pushed first). We learn it,
     // record the day, and stop trying.
     final sink = _FakeSink(() => const GrantOutcome.alreadyToday());
-    final result =
+    final report =
         await push(sink).pushIfEarned(attempts(questions: 20, seconds: 600), now);
 
-    expect(result, PushResult.alreadyGrantedToday);
+    expect(report.result, PushResult.alreadyGrantedToday);
     expect(await prefs.earnGrantedOn(), '2026-08-24');
   });
 
   test('an unreachable server leaves the day unset so the next sync retries',
       () async {
     final sink = _ThrowingSink();
-    final result =
+    final report =
         await push(sink).pushIfEarned(attempts(questions: 20, seconds: 600), now);
 
-    expect(result, PushResult.unreached);
+    expect(report.result, PushResult.unreached);
     expect(sink.called, isTrue);
     expect(await prefs.earnGrantedOn(), isNull, reason: 'retry tomorrow, or next sync');
   });
 
-  test('a household bar and reward are honoured', () async {
-    await prefs.setEarnRule(questions: 5, minutes: 45);
+  test('a household bar is honoured; the reward is not the phone\'s to set',
+      () async {
+    await prefs.setEarnRule(questions: 5);
     final sink = _FakeSink(() => const GrantOutcome.granted_());
     // 8 honest questions clears a bar of 5.
-    final result =
+    final report =
         await push(sink).pushIfEarned(attempts(questions: 8, seconds: 8 * 20), now);
 
-    expect(result, PushResult.granted);
-    expect(sink.calls.single.minutes, 45);
+    expect(report.result, PushResult.granted);
   });
 }

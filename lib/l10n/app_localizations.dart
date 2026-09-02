@@ -1147,6 +1147,12 @@ abstract class AppLocalizations {
   /// **'Sync now'**
   String get syncNow;
 
+  /// Shown when a grant succeeded but the server reported no minutes figure. Says the true thing without inventing a number.
+  ///
+  /// In en, this message translates to:
+  /// **'Earned PC time'**
+  String get earnedTimeGrantedUnknown;
+
   /// Snackbar shown when a practice session just earned bonus PC time on the paired Nestwatch.
   ///
   /// In en, this message translates to:
