@@ -1708,13 +1708,13 @@ abstract class AppLocalizations {
   /// Dialog body explaining what linking does. States plainly that the reward is set on the PC, not here.
   ///
   /// In en, this message translates to:
-  /// **'When enough practice is done, this app can add PC time on the computer Nestwatch is watching. Nestwatch decides how many minutes.'**
+  /// **'When enough practice is done, this app can add PC time on the computer Nestwatch is watching. Nestwatch decides how many minutes. On the PC, run: nestwatch pair --integration studygo. A plain pairing link is meant for the dashboard app and would give this app far more access than it needs.'**
   String get nestwatchExplain;
 
   /// Label for the field taking the https://.../p/TOKEN#fp=... pairing link.
   ///
   /// In en, this message translates to:
-  /// **'Paste the link Nestwatch showed you'**
+  /// **'Paste the integration link'**
   String get nestwatchPasteLink;
 
   /// Button that redeems the pasted pairing link.

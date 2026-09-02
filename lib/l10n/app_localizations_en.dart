@@ -1113,10 +1113,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nestwatchExplain =>
-      'When enough practice is done, this app can add PC time on the computer Nestwatch is watching. Nestwatch decides how many minutes.';
+      'When enough practice is done, this app can add PC time on the computer Nestwatch is watching. Nestwatch decides how many minutes. On the PC, run: nestwatch pair --integration studygo. A plain pairing link is meant for the dashboard app and would give this app far more access than it needs.';
 
   @override
-  String get nestwatchPasteLink => 'Paste the link Nestwatch showed you';
+  String get nestwatchPasteLink => 'Paste the integration link';
 
   @override
   String get nestwatchLink => 'Link';
