@@ -316,6 +316,17 @@ token; iOS; scheduled launch-at-login on macOS.
 The nestwatch side was reviewed by its own maintainer against `de7083a`, and the result is
 worth recording because four of the defects were in *this* repo's work.
 
+**Where that landed.** The reviewed work is no longer a branch someone might or might not merge:
+nestwatch published **v0.6.0 on 2026-09-02** (`2ca1ca6`), whose notes name the integrations
+registry, and whose `SECURITY.md` now lists installing and configuring an integration among the
+things a session can do — including that the minutes are set there and never by the caller.
+Re-checked here the same day: `de7083a..2ca1ca6` touches no file under `src/` or `assets/`, so the
+bodies captured in `test/nestwatch/nestwatch_contract_test.dart` are byte-exact against the
+published release and nothing in this repo has to move for it. The parent-facing wording survives
+the trip too — this app sends `source: studygo`, nestwatch lists it on a card titled
+*Integrations*, and `earnedTimeNotConfigured` tells the parent to switch the StudyGo integration
+on, so the sentence names a control that exists under that name.
+
 **Found here, and fixed:**
 
 | Defect | Why it mattered |

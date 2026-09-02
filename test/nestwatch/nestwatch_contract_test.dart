@@ -30,6 +30,16 @@ import 'package:voortgang/nestwatch/nestwatch_client.dart';
 /// side, for the same reason.
 void main() {
   // Captured from nestwatch at de7083a on 2026-09-02, against a real install.
+  //
+  // **Still exact at v0.6.0 (2ca1ca6), checked 2026-09-02.** That release is
+  // docs, deps and a version bump: `git diff --name-only de7083a..main -- src
+  // assets` is empty, so the code emitting these bytes did not change. Checking
+  // the diff beats re-capturing — a fresh capture resamples one response, the
+  // diff covers every one of them. Written down because a capture whose
+  // revalidation is not recorded cannot be told from one nobody rechecked, which
+  // is the mistake nestwatch's O85 made in the other direction: asserting a
+  // behaviour from a method existing rather than from anything calling it.
+  //
   // Re-capture with: POST /api/extra-time {"minutes":0,"source":"<provider>"}
   const grantedBody = '{"curfew_note":null,"minutes":25,"ok":true}';
   const alreadyBody = '{"ok":false,"reason":"already_granted_today"}';
