@@ -181,12 +181,15 @@ void main() {
     final report =
         await push(sink).pushIfEarned(attempts(questions: 20, seconds: 600), now);
 
-    expect(report.result, PushResult.unreached);
+    expect(report.result, PushResult.notUnderstood);
     expect(
-      await prefs.earnGrantedOn(),
-      isNull,
-      reason: 'an answer this app cannot place is not today\'s business finished',
+      report.result,
+      isNot(PushResult.unreached),
+      reason: 'the server answered; naming the network would be a false cause',
     );
+    // Settled, because every 200 from that endpoint is terminal — there is
+    // nothing to come back for, so the retry is bounded rather than endless.
+    expect(await prefs.earnGrantedOn(), '2026-08-24');
   });
 
   test('a grant today\'s budget does not show is not announced as earned',

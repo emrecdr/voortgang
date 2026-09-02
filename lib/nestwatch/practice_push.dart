@@ -100,18 +100,27 @@ final class PracticePush {
     if (!outcome.reached) return const PushReport(PushResult.unreached);
 
     if (!outcome.granted) {
-      // A 200 that is not a grant. The only such shape Nestwatch sends is the
-      // day latch, and it *names itself* in `reason`; `ok: false` alone says
-      // only "not a grant". Deciding on the generic field would announce any
-      // future non-grant 200 to a parent as a day already earned — the same
-      // mistake as reading a refusal as an unreachable server: making a
-      // specific claim out of a signal that never carried it. An answer this
-      // app cannot place is treated like any other, and retried in silence.
-      if (!outcome.alreadyGrantedToday) {
-        return const PushReport(PushResult.unreached);
-      }
-      // Settled for today, so stop pushing until tomorrow.
+      // A 200 that is not a grant. The shape Nestwatch sends here is the day
+      // latch, and it *names itself* in `reason`; `ok: false` alone says only
+      // "not a grant". Deciding on the generic field announced every other
+      // non-grant 200 to a parent as a day already earned — a specific claim
+      // made out of a signal that never carried it.
+      //
+      // Either way the day is settled, because **every 200 from
+      // `/api/extra-time` is terminal**: nestwatch traced every exit and
+      // reports exactly three — a grant, this latch, and an idempotency replay
+      // — with every transient and every refusal a 4xx. So there is nothing to
+      // come back for, and recording the day bounds the retry. That is their
+      // guarantee, not this app's inference: if that handler ever grows a
+      // non-terminal 200, this is the line that has to change.
       await preferences.setEarnGrantedOn(todayKey);
+      if (!outcome.alreadyGrantedToday) {
+        // Deliberately not `unreached`. The server *did* answer — `reached` is
+        // true, and the contract test asserts it — so reporting a network
+        // failure would name a cause known to be false. Staying quiet is a UI
+        // decision; `unreached` is an assertion about the world.
+        return const PushReport(PushResult.notUnderstood);
+      }
       return const PushReport(PushResult.alreadyGrantedToday);
     }
 
@@ -191,6 +200,11 @@ enum PushResult {
   /// cause is an idempotency replay crossing midnight — honest of the server,
   /// and not something to announce as earned today.
   notGrantedToday,
+
+  /// Nestwatch answered `200` with a body this app cannot place — neither a
+  /// grant nor the day latch. Nothing is said to the parent: there is no
+  /// remedy to name, and the one failure they *can* fix has its own result.
+  notUnderstood,
 
   /// Nestwatch answered and refused: the integration is not installed there,
   /// or is switched off. Worth saying, because it is the one failure a parent

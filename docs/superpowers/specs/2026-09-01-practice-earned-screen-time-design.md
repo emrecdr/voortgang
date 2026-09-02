@@ -10,7 +10,7 @@ rewritten, because the reasons for the change are the useful part.
 | Design said | What shipped | Why it changed |
 |---|---|---|
 | Phase B: a `signals` endpoint, a `Rules` field, an enforcement-path change | Two small additions to the existing `POST /api/extra-time`, then a **provider registry** | `/api/extra-time` already *was* the grant. The registry then arrived as the answer to "make StudyGo a plugin" — see `nestwatch/docs/PLUGIN-SYSTEM.md`. |
-| The push carries the reward (`minutes: 30`) | The push carries only *which provider* met its threshold; the **PC** reads the minutes from that provider's config | A phone that is lost, spoofed, or buggy must not choose its own reward. Verified live: a push claiming 999 minutes granted the configured 25. |
+| The push carries the reward (`minutes: 30`) | The push carries only *which provider* met its threshold; the **PC** reads the minutes from that provider's config | A phone that is lost, spoofed, or buggy must not choose its own reward *through this endpoint*. Verified live: a push claiming 999 minutes granted the configured 25. **This is a property of the push, not of the phone** — see §10. |
 | Staleness needed a `max_age` rule and a dashboard indicator | Nothing | Latching removed the problem: a stale signal simply means `extra_mins` stops moving, on a display that already exists. |
 | Phase C: extract a shared `nestwatch_client` package | A deliberately narrow client in `lib/nestwatch/` — three requests, no dashboard surface | Extraction restructures a mature third repo. Deferred rather than done; the narrow client cannot be repurposed to drive screenshots or shutdowns, which is the property that made deferring safe. |
 | Pairing UI unspecified | Paste the link, not scan the QR | A camera costs a permission, a dependency that opens its own socket, and store paperwork on a monitoring app — to read a line already on screen. A scanner can be added later without changing anything under it. |
@@ -361,3 +361,44 @@ mechanism `tests/golden` cannot provide, and is nestwatch's to design if it is e
 **Closed by agreement:** a refused push still writes config and wakes the enforcer
 (nestwatch O84). Real, and not worth a branch in the single choke point every config write
 passes through — this client pushes at most once per source per day.
+
+---
+
+## 10. The registry is not the boundary — the session is (2026-09-02)
+
+Found by nestwatch's second review, after everything above had shipped. It does not break the
+implementation; it breaks a **claim** made about it, in this document and in nestwatch's
+`SECURITY.md`, and the claim is the reason the design looked finished.
+
+**What is true.** Pairing ends in `auth::pair` with the same two lines as a password login —
+`session.cycle_id()`, then `session.insert(AUTH_KEY, true)` — and `require_auth` reads exactly that
+one boolean. There is no role, no scope, and no client identity anywhere in the session. All of
+`/api/*` sits behind a single `route_layer(require_auth)`. So this app holds a **parent** session,
+which `nestwatch_session_store.dart` has said in as many words since the day it was written: *"It is
+a bearer credential — replaying it drives the parent dashboard."*
+
+**Therefore the registry's controls bind the push, not the device holding the credential.** The day
+latch lives inside `if robot { … }` where `robot = source != "parent"` (`api.rs:868`), so a caller
+that names itself `parent` skips the latch, the `enabled` check, and the source cap in one move.
+Nestwatch demonstrated it rather than argued it: **1,230 minutes in six requests**, plus repricing
+this app's own provider entry and deleting it. The same credential reaches `/api/re-anchor`,
+`/api/password`, `/api/shutdown` and the rest — and a grant sent as `source: "parent"` is *audited
+as the parent*, so the one record that would show it says a person did it.
+
+**What this repository got wrong.** §0 claimed a phone that is lost, spoofed or buggy cannot choose
+its own reward. That is true of the endpoint and false of the device, and both halves were already
+written down here — one in the design, one in the file that stores the credential. Nothing put them
+side by side. The plugin analysis has the same seam: it asked what a provider *runs* and concluded
+correctly that no code execution is needed, and never asked what a provider is *authenticated as*.
+Removing the code-execution risk left the authority question untouched while making the result look
+complete.
+
+**The fix is cross-repo and is not ours alone to make.** Pairing should mint a scoped credential
+authorising exactly `POST /api/extra-time` for exactly one source, instead of handing out a parent
+session — which would make the registry the boundary this document already assumed it was. That
+changes both repositories and belongs to both owners, like O86 and unlike a patch.
+
+**Until then, state the risk honestly rather than restate the invariant:** this integration gives
+the paired phone the authority of a parent on that PC, so it is safe exactly to the degree the phone
+is. That is a defensible position for one family's own devices on their own LAN — it is not what
+§0 claimed, and the difference is the whole finding.
