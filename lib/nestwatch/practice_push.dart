@@ -29,6 +29,31 @@ final class PracticePush {
   /// production passes a UUID generator.
   final String Function() newIdempotencyKey;
 
+  /// How much history [pushIfEarned] needs loaded to see every attempt
+  /// belonging to the local day of a given moment.
+  ///
+  /// **Deliberately far wider than the day it bounds.** `dayOf` is DST-correct
+  /// local time and this is plain instant arithmetic, so the two do not have to
+  /// agree — [attemptsOnDay] is what decides, and this only has to be a
+  /// superset of it. Erring narrow would drop an attempt from its own day,
+  /// which costs a child time they earned; erring wide costs a few rows.
+  ///
+  /// It lives here, beside the rule it protects, rather than at the call site:
+  /// the margin is a property of how this class defines a day, and the caller
+  /// has no way to know when that definition changes. `practice_push_test.dart`
+  /// checks the superset property directly, because a comment claiming it is
+  /// exactly the kind of promise this codebase has been bitten by.
+  static const Duration lookback = Duration(days: 2);
+
+  /// Forward margin. Not zero: an attempt carries StudyGo's `finishedAt`, not
+  /// this phone's clock, so a device running slow would file today's last
+  /// attempt in the future and cut it from its own day.
+  static const Duration lookahead = Duration(days: 1);
+
+  /// The range to load so the local day of [now] is fully covered.
+  static ({DateTime from, DateTime to}) windowContaining(DateTime now) =>
+      (from: now.subtract(lookback), to: now.add(lookahead));
+
   /// The source name this app grants under. The server records it verbatim in
   /// its audit log, so it must be a stable, honest identifier.
   static const String source = 'studygo';

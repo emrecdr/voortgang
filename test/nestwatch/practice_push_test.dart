@@ -266,4 +266,36 @@ void main() {
 
     expect(report.result, PushResult.granted);
   });
+
+  test('the load window is a superset of the day the rule actually counts', () {
+    // `windowContaining` claims in prose to be wider than the day it bounds.
+    // This is that claim, made checkable. The two are different calculations —
+    // the window is plain instant arithmetic, `dayOf` is local calendar time —
+    // so the only relationship that has to hold is containment: nothing
+    // `attemptsOnDay` would count may fall outside what the window loads.
+    //
+    // Narrowing either margin fails here. That matters more than it looks: the
+    // failure it prevents is silent, and it costs a child time they earned.
+    for (final anchor in [
+      now, // mid-evening, the ordinary case
+      DateTime.utc(2026, 8, 24, 22), // 00:00 local — a day boundary exactly
+      DateTime.utc(2026, 8, 24, 21, 59), // 23:59 local, the far edge
+      DateTime.utc(2026, 12, 31, 23), // 01:00 local on New Year's Day
+    ]) {
+      final window = PracticePush.windowContaining(anchor);
+      final day = engine.buckets.dayOf(anchor);
+      // Walk well past both ends of the local day in fine steps. Every instant
+      // that belongs to `day` must be inside the window; instants that belong
+      // to another day are free to fall outside it.
+      for (var minutes = -36 * 60; minutes <= 36 * 60; minutes += 5) {
+        final instant = anchor.add(Duration(minutes: minutes));
+        if (engine.buckets.dayOf(instant) != day) continue;
+        expect(
+          instant.isBefore(window.from) || instant.isAfter(window.to),
+          isFalse,
+          reason: '$instant is part of $day but the window would not load it',
+        );
+      }
+    }
+  });
 }
