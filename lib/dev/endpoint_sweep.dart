@@ -22,9 +22,22 @@ import 'response_digest.dart';
 ///
 /// **It reports facts and refuses to judge.** There is no "looks like
 /// practice" verdict, because that judgement depends on what the keys mean
-/// and this cannot know. Status, size, how many date-carrying fields, and the
-/// top-level shape — the four things that decide whether an endpoint is worth
-/// an afternoon — and then a human decides.
+/// and this cannot know. Status, size, how many date-carrying fields, **how
+/// many distinct days those dates cover and over what span**, and the
+/// top-level shape — then a human decides.
+///
+/// **The days were added because the field count could not carry the
+/// question.** That count is of *paths*, and every element of a JSON array
+/// shares one path, so an endpoint returning a year of dated practice and one
+/// returning a single `generated_at` both printed `1 dated field`. Measured,
+/// not supposed. Since the whole purpose here is telling those two apart, the
+/// line said nothing useful about five of the six endpoints it was written
+/// for.
+///
+/// Days rather than instants, and a span as well as a count, because they are
+/// different halves of one question: forty timestamps inside one afternoon is
+/// a busy log, and forty days across a term is the history the streak gap is
+/// made of.
 ///
 /// **It carries no content.** Everything here comes from
 /// [ResponseDigest.dateFields] and [ResponseDigest.shapeOf], which report key
@@ -37,6 +50,7 @@ class SweepRow {
     required this.statusCode,
     required this.bytes,
     required this.dateFieldCount,
+    required this.days,
     required this.shape,
     required this.error,
   });
@@ -55,6 +69,18 @@ class SweepRow {
   ///
   /// Null when the body was not JSON.
   final int? dateFieldCount;
+
+  /// The distinct calendar days the body's dated fields mention, sorted.
+  ///
+  /// **What [dateFieldCount] could not say.** That count is of *paths*, and
+  /// every element of a JSON array shares one path — so an endpoint returning
+  /// a year of dated practice and an endpoint returning a single
+  /// `generated_at` both reported one dated field. Measured, not supposed:
+  /// both printed `1 dated field` before this existed, and the question this
+  /// whole class is for is which of them holds the missing practice.
+  ///
+  /// Empty when the body was not JSON or carried no dates.
+  final List<String> days;
 
   /// The top-level shape, or null when the body was not JSON.
   final String? shape;
@@ -76,6 +102,7 @@ class SweepRow {
     final dates = body.isEmpty ? null : ResponseDigest.dateFields(body);
     return SweepRow(
       endpoint: endpoint,
+      days: body.isEmpty ? const [] : ResponseDigest.datedDays(body),
       statusCode: statusCode,
       bytes: body.length,
       dateFieldCount: dates?.length,
@@ -109,8 +136,22 @@ class SweepRow {
             ? 'not JSON'
             : '$dateFieldCount dated '
                 '${dateFieldCount == 1 ? 'field' : 'fields'}';
-    return '$endpoint  ->  $statusCode  ${_size(bytes)}  $dates'
+    return '$endpoint  ->  $statusCode  ${_size(bytes)}  $dates$_coverage'
         '${shape == null ? '' : '\n    ${shape!}'}';
+  }
+
+  /// ", 47 days 2026-02-11…2026-09-01" — or nothing when there are no dates.
+  ///
+  /// The span as well as the count, because they answer different halves of
+  /// the same question: a hundred days all inside one week is a busy log, and
+  /// a hundred days spread over a term is the practice history this sweep is
+  /// looking for. Absent rather than "0 days" when there is nothing dated —
+  /// the field count already said that, and repeating it would push the shape
+  /// off the line.
+  String get _coverage {
+    if (days.isEmpty) return '';
+    final span = days.length == 1 ? days.first : '${days.first}…${days.last}';
+    return ', ${days.length} ${days.length == 1 ? 'day' : 'days'} $span';
   }
 
   static String _size(int bytes) => bytes < 1024

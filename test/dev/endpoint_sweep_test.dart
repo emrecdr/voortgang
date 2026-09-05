@@ -242,4 +242,70 @@ void main() {
       expect(text, startsWith('Swept 2 of'));
     });
   });
+
+
+  group('temporal coverage on the line', () {
+    // The sweep exists to answer one question in one tap: which of six
+    // catalogued endpoints holds the practice the streak counts and this app
+    // cannot see. Until now its line could not distinguish a term of history
+    // from a clock reading — both printed "1 dated field".
+
+    String dated(Iterable<String> days) =>
+        '{"items":[${days.map((d) => '{"created_at":"${d}T10:00:00Z"}').join(',')}]}';
+
+    test('a spread of days reads as a span', () {
+      final row = SweepRow.of('/api/v3/user_quizzes/1',
+          statusCode: 200,
+          body: dated(['2026-02-11', '2026-05-30', '2026-09-01']));
+
+      expect(row.toString(), contains('3 days 2026-02-11…2026-09-01'));
+    });
+
+    test('one day says so in the singular, and states which', () {
+      final row = SweepRow.of('/x',
+          statusCode: 200, body: dated(['2026-09-05']));
+
+      // The first line only: the second is the shape sketch, which uses an
+      // ellipsis of its own for nesting it declined to descend into. The
+      // first version of this asserted against the whole string and failed
+      // on that, which is a test reading the wrong line rather than a bug.
+      final summary = row.toString().split('\n').first;
+      expect(summary, contains('1 day 2026-09-05'));
+      expect(summary, isNot(contains('…')),
+          reason: 'one day is not a span and should not be printed as one');
+    });
+
+    test('nothing dated adds nothing, rather than "0 days"', () {
+      // The field count already said it. Repeating it would push the shape,
+      // which is the other half of the decision, off the end of the line.
+      final row = SweepRow.of('/x',
+          statusCode: 200, body: '{"folders":[{"name":"a"}]}');
+
+      expect(row.toString(), contains('0 dated fields'));
+      expect(row.toString(), isNot(contains('days')));
+      expect(row.days, isEmpty);
+    });
+
+    test('a body that is not JSON has no days and does not throw', () {
+      final row =
+          SweepRow.of('/x', statusCode: 200, body: '<html>404</html>');
+
+      expect(row.days, isEmpty);
+      expect(row.toString(), contains('not JSON'));
+    });
+
+    test('the coverage carries dates and nothing else', () {
+      // What makes a sweep safe to paste into a plan. The body below holds a
+      // child's answer and a vocabulary word beside the date; neither may
+      // appear in the line.
+      final row = SweepRow.of('/x', statusCode: 200, body:
+          '{"items":[{"created_at":"2026-09-01T10:00:00Z",'
+          '"given_answer":"hetzelfde","word":"gleich"}]}');
+
+      final line = row.toString();
+      expect(line, contains('1 day 2026-09-01'));
+      expect(line, isNot(contains('hetzelfde')));
+      expect(row.days, ['2026-09-01']);
+    });
+  });
 }

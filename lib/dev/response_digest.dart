@@ -41,6 +41,54 @@ class ResponseDigest {
     return dates;
   }
 
+  /// How many samples one path keeps before it stops learning anything.
+  static const int maxSamplesPerPath = 1000;
+
+  /// The distinct calendar days any dated field in [body] mentions, sorted.
+  ///
+  /// **The number that decides whether an endpoint is worth an afternoon**, and
+  /// the one [dateFields] could not answer. "Three dated fields" is true of a
+  /// response holding a year of practice and of one holding a single
+  /// `generated_at`; "47 days, 2026-02-11 to 2026-09-01" is true of only the
+  /// first.
+  ///
+  /// Days rather than instants, because the question is coverage — the streak
+  /// gap is measured in days StudyGo counted and this app did not see, so a
+  /// hundred timestamps within one afternoon is one day of history and should
+  /// read as one. This is the standard shape of a profile over a temporal
+  /// column: cardinality and range, not a sample.
+  ///
+  /// Still dates and nothing else, so a sweep remains safe to paste anywhere.
+  /// An epoch integer is converted; anything else is taken as its leading
+  /// `yyyy-mm-dd`, which is what [_isoish] already matched to admit it.
+  static List<String> datedDays(String body) {
+    final fields = dateFields(body);
+    if (fields == null) return const [];
+    final days = <String>{};
+    for (final samples in fields.values) {
+      for (final sample in samples) {
+        final day = _dayOf(sample);
+        if (day != null) days.add(day);
+      }
+    }
+    return days.toList()..sort();
+  }
+
+  /// `yyyy-mm-dd` for one sampled value, or null when it is neither shape.
+  static String? _dayOf(String sample) {
+    final epoch = int.tryParse(sample);
+    if (epoch != null) {
+      // Seconds or milliseconds, matching what [_looksTemporal] admits.
+      final ms = epoch > 100000000000 ? epoch : epoch * 1000;
+      final at = DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+      return '${at.year.toString().padLeft(4, '0')}-'
+          '${at.month.toString().padLeft(2, '0')}-'
+          '${at.day.toString().padLeft(2, '0')}';
+    }
+    final match = _isoish.firstMatch(sample);
+    return match?.group(0);
+  }
+
   /// The top-level shape of [body], or null when it is not JSON.
   static String? shapeOf(String body) {
     try {
@@ -79,14 +127,35 @@ class ResponseDigest {
       node.forEach((key, value) {
         final here = path.isEmpty ? '$key' : '$path.$key';
         if (_dateKey.hasMatch('$key') && _looksTemporal(value)) {
-          (out[here] ??= []).add('$value');
+          // Bounded per *path* instead of per list. A cap is still wanted — a
+          // pathological body should not be able to hold the digest's memory
+          // hostage — but this one costs no signal: [datedDays] needs distinct
+          // days, and a thousand samples from one field is far past the point
+          // where another changes the answer.
+          final samples = out[here] ??= [];
+          if (samples.length < maxSamplesPerPath) samples.add('$value');
         }
         _scan(value, here, out);
       });
     } else if (node is List) {
-      // Only the first few elements: a list of 500 words would otherwise
-      // produce 500 identical key paths for no extra information.
-      for (final item in node.take(5)) {
+      // **Every element, not the first five — and the old comment said why it
+      // did not matter, which was the mistake.** It read "a list of 500 words
+      // would otherwise produce 500 identical key paths for no extra
+      // information". They do not produce 500 paths: every element of a list
+      // is scanned under the *same* path, so they collapse into one key with
+      // 500 values. What the cap threw away was not paths, it was the values —
+      // which is the entire signal.
+      //
+      // Concretely, and measured before changing it: an endpoint returning 105
+      // dated practice items and an endpoint returning one `generated_at`
+      // both reported `1 dated field`. The sweep's own doc calls that count
+      // "the single most informative number here", and it could not tell a
+      // year of history from a clock reading.
+      //
+      // The rendered digest stays exactly as short, because [of] already
+      // truncates to three samples and a count. It is the count that becomes
+      // true.
+      for (final item in node) {
         _scan(item, '$path[]', out);
       }
     }
