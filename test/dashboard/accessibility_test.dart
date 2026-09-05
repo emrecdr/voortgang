@@ -70,10 +70,22 @@ void main() {
           week: engine.practiceWeek(fixtureEvents(observedAt), observedAt),
         ),
         const SizedBox(height: 8),
+        // **Wired as `DashboardScreen` wires it, which it was not.** `onStep`
+        // was omitted here and in the goldens, and it is what puts the two
+        // period arrows on screen — so every harness that draws this widget
+        // was drawing a variant the app never shows. The `Row` holding them
+        // overflowed on every phone at or below 402 logical pixels, and
+        // nothing saw it: this file pumps at 420, and no golden had the
+        // arrows at all.
+        //
+        // `onToday` stays null. It is the one callback whose *absence* is a
+        // real state — you are looking at the current period — and the screens
+        // below are all built on today.
         TrendsSection(
           report: daily,
           onPeriodChanged: (_) {},
           onSeeDetail: () {},
+          onStep: (_) {},
         ),
         const SizedBox(height: 8),
         FocusPanel(standing: daily.standing),
@@ -263,6 +275,65 @@ void main() {
       await pump(tester, dashboard(), AppTheme.light(),
           size: const Size(wideLayoutWidth - 1, 2400));
       expect(find.byType(IntrinsicHeight), findsNothing);
+    });
+  });
+
+  /// The widths a phone actually is, which 420 is not.
+  ///
+  /// **Everything else in this file pumps at 420 logical pixels**, chosen as
+  /// "phone-ish". It is wider than any phone this app is likely to meet, and
+  /// the difference was not academic: the period switcher and its two arrows
+  /// need 290, and 320 — a budget Android, or any phone with display zoom
+  /// turned up — offers 288 inside the padding. The forward arrow was clipped
+  /// there, by 2.8 pixels at normal text and by 100 at double.
+  ///
+  /// **Only the 320 row fails against the unfixed code**, and it is worth
+  /// saying which of these has teeth. The others pin widths that were already
+  /// clean, so that a future change cannot quietly make them not be; they are
+  /// boundaries, not the guard. The guard is 320, and the case at 2.0x in the
+  /// group above, which the same fix repaired.
+  ///
+  /// Named devices rather than round numbers, because the point is that each
+  /// is a real screen somebody holds.
+  group('at real phone widths', () {
+    const widths = <String, double>{
+      'a budget Android': 320,
+      'an iPhone SE': 375,
+      'an iPhone 15': 390,
+      'a Pixel 8': 412,
+    };
+
+    for (final width in widths.entries) {
+      testWidgets('${width.key} (${width.value.toInt()}) does not overflow',
+          (tester) async {
+        await pump(tester, dashboard(), AppTheme.light(),
+            size: Size(width.value, 2400));
+
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('with room, the period arrows stay at the right edge',
+        (tester) async {
+      // The other half of the same change, and the half a fix can break
+      // silently. Wrapping the arrows so they can drop to a second line is
+      // only correct if, given room, they still sit where the `Spacer` used to
+      // put them — a `Wrap` handed loose constraints sizes to its children and
+      // parks them against the switcher instead, which is a laptop-layout
+      // regression no overflow check would ever report.
+      const width = 900.0;
+      await pump(tester, dashboard(), AppTheme.light(),
+          size: const Size(width, 2400));
+
+      final arrows = find.byType(IconButton);
+      final last = tester.getRect(arrows.last);
+      final switcher = tester.getRect(find.byType(PeriodSwitcher));
+
+      expect(last.top, closeTo(switcher.top, 8),
+          reason: 'with room they belong on the switcher\'s line');
+      // `pump` pads by 16 a side.
+      expect(last.right, closeTo(width - 16, 2),
+          reason: 'and hard against the right edge, as the Spacer put them');
     });
   });
 }

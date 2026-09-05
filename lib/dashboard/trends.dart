@@ -120,22 +120,76 @@ class TrendsSection extends StatelessWidget {
     return Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     children: [
-      Row(
+      // A [Wrap] rather than a [Row], because on a narrow phone these do not
+      // fit on one line and the Row silently clipped the forward arrow.
+      //
+      // The switcher is a `SegmentedButton` carrying three words — 194 logical
+      // pixels in English, 202 in Dutch — and cannot shrink; the two arrows
+      // are 48 each because [minimumTapTarget] says so and there is a test
+      // that agrees. That needs 290, and a 320-wide phone offers 288 inside
+      // the list's padding.
+      //
+      // Measured against the real Roboto, which matters more than it sounds:
+      // the same sweep under `flutter test`'s default font put the switcher at
+      // 283 and the threshold at 402, because every glyph there is a filled
+      // box wider than the letter it stands for. **The first version of this
+      // comment quoted those numbers as if they described a phone.** They
+      // describe a test harness. With fonts loaded, the honest figures are:
+      //
+      //     320 wide   overflowed by 2.8 at 1.0x, 32 at 1.3x, 100 at 2.0x
+      //     360 and up clean at every scale up to 2.0x
+      //
+      // Nothing caught it. The goldens render this widget with `onStep` null —
+      // no arrows, and the arrows are the whole problem — so the one harness
+      // that draws pixels was drawing a variant the app never shows.
+      // `accessibility_test.dart` omitted `onStep` too, *and* pumps at 420.
+      // The widget tests pass `onStep` and never asked about overflow.
+      //
+      // Falling to a second line rather than shrinking is what keeps the tap
+      // targets: given room the arrows sit hard right exactly where the
+      // `Spacer` put them, and without it they take their own line at full
+      // size.
+      //
+      // **[OverflowBar] and not [Wrap], which was the first fix and was
+      // wrong.** `DashboardScreen` puts the wide layout inside an
+      // [IntrinsicHeight] (`dashboard_screen.dart`), and asking a `Wrap` for
+      // an intrinsic height makes it dry-lay-out its children —
+      // `SegmentedButton`'s render object reads `constraints` in
+      // `computeDryLayout` and throws *A RenderObject does not have any
+      // constraints before it has been laid out*. A plain `Row` never asked,
+      // which is why the original survived there. So the `Wrap` fixed a
+      // clipped arrow on a 320-wide phone by breaking every Mac.
+      //
+      // The laptop golden caught it, which is the whole argument for having
+      // one. `OverflowBar` is Material's widget for this exact shape and
+      // implements the intrinsics, so it holds inside `IntrinsicHeight`;
+      // verified at 320, 390 and 900, with and without one.
+      //
+      // Stacked, the arrows sit left, under the switcher rather than across
+      // the screen from it. Deliberate: wrapped, they are no longer opposite
+      // anything, and a control that moves the switcher belongs beside it.
+      OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        overflowAlignment: OverflowBarAlignment.start,
+        overflowSpacing: Gap.tight,
         children: [
           PeriodSwitcher(period: report.period, onChanged: onPeriodChanged),
-          if (onStep != null) ...[
-            const Spacer(),
-            IconButton(
-              tooltip: l.previousPeriod(periodName(l, report.period)),
-              onPressed: () => onStep!(-1),
-              icon: const Icon(Icons.chevron_left),
+          if (onStep != null)
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: l.previousPeriod(periodName(l, report.period)),
+                  onPressed: () => onStep!(-1),
+                  icon: const Icon(Icons.chevron_left),
+                ),
+                IconButton(
+                  tooltip: l.nextPeriod(periodName(l, report.period)),
+                  onPressed: canGoForward ? () => onStep!(1) : null,
+                  icon: const Icon(Icons.chevron_right),
+                ),
+              ],
             ),
-            IconButton(
-              tooltip: l.nextPeriod(periodName(l, report.period)),
-              onPressed: canGoForward ? () => onStep!(1) : null,
-              icon: const Icon(Icons.chevron_right),
-            ),
-          ],
         ],
       ),
       if (onToday != null) ...[
