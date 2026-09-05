@@ -221,12 +221,66 @@ void main() {
       final lines = text.split('\n');
       expect(lines.first, 'Swept 2 of ${EndpointSweep.unmapped.length}.');
       expect(lines[1], 'Carries dated fields, so worth reading properly:');
-      expect(lines[2], '  /b');
+      // The day count rides along, because the verdict is a ranking now and a
+      // rank with no number beside it asks a reader to trust the order.
+      expect(lines[2], '  /b  — 1 day');
       // The verdict precedes every detail line, which is the whole ordering
       // claim: after six probes the question is which one to read.
       expect(text.indexOf('  /b'), lessThan(text.indexOf('/a  ->')));
     });
 
+
+    test('the verdict is ordered by how many days each covers', () {
+      // `carriesDates` is deliberately weak — one dated field passes — and
+      // most APIs stamp something, so an unordered verdict can name every
+      // endpoint and answer nothing. The order is the answer.
+      SweepRow dated(String endpoint, List<String> days) => SweepRow.of(
+            endpoint,
+            statusCode: 200,
+            body: '{"items":[${days.map((d) => '{"created_at":"${d}T09:00:00Z"}').join(',')}]}',
+          );
+
+      final text = EndpointSweep.report([
+        dated('/clock', ['2026-09-05']),
+        dated('/history', [
+          for (var d = 1; d <= 20; d++)
+            '2026-07-${d.toString().padLeft(2, '0')}'
+        ]),
+        dated('/two', ['2026-08-01', '2026-08-02']),
+      ]);
+
+      final verdict = text
+          .split('\n')
+          .skipWhile((line) => !line.startsWith('Carries'))
+          .skip(1)
+          .takeWhile((line) => line.startsWith('  /'))
+          .toList();
+
+      expect(verdict, [
+        '  /history  — 20 days',
+        '  /two  — 2 days',
+        '  /clock  — 1 day',
+      ]);
+    });
+
+    test('endpoints tie-break by name, so the order is total', () {
+      SweepRow same(String endpoint) => SweepRow.of(endpoint,
+          statusCode: 200, body: '{"created_at":"2026-09-05T09:00:00Z"}');
+
+      final text = EndpointSweep.report([same('/z'), same('/a'), same('/m')]);
+      final verdict = text
+          .split('\n')
+          .skipWhile((line) => !line.startsWith('Carries'))
+          .skip(1)
+          .takeWhile((line) => line.startsWith('  /'))
+          .toList();
+
+      expect(verdict, [
+        '  /a  — 1 day',
+        '  /m  — 1 day',
+        '  /z  — 1 day',
+      ]);
+    });
     test('a finished sweep with no dates anywhere says so', () {
       final text = EndpointSweep.report(
           [for (final e in EndpointSweep.unmapped) row(e)]);

@@ -154,6 +154,14 @@ class SweepRow {
     return ', ${days.length} ${days.length == 1 ? 'day' : 'days'} $span';
   }
 
+  /// "  — 84 days" for the verdict list, or nothing when there are none.
+  ///
+  /// Shorter than [_coverage]: the verdict is a ranking and the span is
+  /// already on the detail line below it.
+  String get _verdictDays => days.isEmpty
+      ? ''
+      : '  — ${days.length} ${days.length == 1 ? 'day' : 'days'}';
+
   static String _size(int bytes) => bytes < 1024
       ? '${bytes}B'
       : '${(bytes / 1024).toStringAsFixed(1)}KB';
@@ -250,12 +258,24 @@ abstract final class EndpointSweep {
   /// because a partial sweep has not established anything about the ones it
   /// has not reached yet.
   static String report(List<SweepRow> rows) {
-    final worth =
-        rows.where((row) => row.carriesDates).map((row) => row.endpoint);
+    // **Ordered by coverage, and still not judged.** [carriesDates] is
+    // deliberately weak — one dated field is enough — and it has to stay that
+    // way, because deciding that a lone `expires_at` is not history is exactly
+    // the judgement this class refuses to make. But most APIs stamp
+    // *something*, so an unordered list can name all six and answer nothing.
+    //
+    // Sorting by how many days each covers, and printing that number, gives a
+    // reader the one discriminating fact without the class drawing the
+    // conclusion from it. Endpoint last in the comparison so the order is
+    // total and a test can name the whole list.
+    final worth = rows.where((row) => row.carriesDates).toList()
+      ..sort((a, b) => b.days.length != a.days.length
+          ? b.days.length.compareTo(a.days.length)
+          : a.endpoint.compareTo(b.endpoint));
     final lines = <String>['Swept ${rows.length} of ${unmapped.length}.'];
     if (worth.isNotEmpty) {
       lines.add('Carries dated fields, so worth reading properly:');
-      lines.addAll(worth.map((endpoint) => '  $endpoint'));
+      lines.addAll(worth.map((row) => '  ${row.endpoint}${row._verdictDays}'));
     } else if (rows.length == unmapped.length) {
       lines.add('None of them carries a dated field. '
           'The streak gap is not in these.');
