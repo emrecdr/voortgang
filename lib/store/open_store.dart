@@ -1,0 +1,64 @@
+import 'dart:io';
+
+import 'database.dart';
+import 'database_encryption.dart';
+import 'database_file.dart';
+import 'database_key.dart';
+
+/// Opens the on-disk store the way the app opens it: key, convert, connect,
+/// and force the connection.
+///
+/// **The order is the whole of it, and the boundary is not where it looks.**
+/// `DatabaseEncryption.encryptInPlace` has to run on the file while it is
+/// still readable without a key, and it needs the key, so it goes after the
+/// keystore is asked. What it has to come before is the **first query**, not
+/// the call to [openAppDatabaseAt] — drift opens lazily, so constructing the
+/// database touches no file at all.
+///
+/// That distinction was measured rather than reasoned about, by breaking this
+/// function two ways and watching `encryption_test.dart`:
+///
+///     openAppDatabaseAt moved above encryptInPlace   still passes
+///     encryptInPlace moved below the `select 1`      fails
+///
+/// The first version of this comment claimed the opposite — that converting
+/// after opening "would try to re-key a file drift already holds" — which
+/// reads well and is not true of a connection nobody has used yet. Worth
+/// keeping the correction: the sentence would have taught the next reader to
+/// guard the wrong line.
+///
+/// On every launch after the first both middle steps are cheap: the key is one
+/// keychain read, and the conversion returns immediately once the file no
+/// longer has sqlite's magic at the front of it.
+///
+/// **Why this is a function rather than five lines in `main.dart`.** It was
+/// five lines in `main.dart`, and `encryption_test.dart` had a test called
+/// *"key, convert, open — on a store with real history in it"* whose own
+/// comment said "the order is the part worth testing". It re-typed the three
+/// calls rather than calling them, so it pinned an order that happened to
+/// match the app's rather than the app's own — and `main.dart` could have been
+/// reordered without it noticing. One fact with two implementations and
+/// nothing that fails when they disagree is the defect this codebase keeps
+/// finding; it was inside the guard against it.
+///
+/// Throwing is the correct failure and the caller must not swallow it. A
+/// keystore that returns a different key than it stored, a support directory
+/// that cannot be written, a file left behind by a newer schema — every one of
+/// them propagates before a migration is handed a key, which is what leaves
+/// the database unencrypted and intact rather than half-converted.
+Future<AppDatabase> openEncryptedStore(
+  File file, {
+  DatabaseKeyStore? keys,
+}) async {
+  final key = await (keys ?? DatabaseKeyStore()).loadOrCreate();
+  DatabaseEncryption.encryptInPlace(file, key);
+
+  final database = openAppDatabaseAt(file, key: key);
+  // Drift opens lazily, so this is not pointless, and it is also the line the
+  // conversion above has to precede: without it a database that
+  // cannot be created would first report itself in the middle of a backfill,
+  // as a failed sync rather than as what it is. It also forces any pending
+  // migration to run here, where the caller is still holding the error path.
+  await database.customSelect('select 1').getSingle();
+  return database;
+}

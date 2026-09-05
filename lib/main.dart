@@ -28,9 +28,8 @@ import 'session/session_cookies.dart';
 import 'session/session_store.dart';
 import 'session/token_info.dart';
 import 'store/database.dart';
-import 'store/database_encryption.dart';
 import 'store/database_file.dart';
-import 'store/database_key.dart';
+import 'store/open_store.dart';
 import 'sync/sync_service.dart';
 
 void main() {
@@ -357,19 +356,11 @@ class _HomePageState extends State<HomePage> {
     try {
       final file = await appDatabaseFile();
 
-      // The key first, then the conversion, then the connection — and that
-      // order is the whole of it. `DatabaseEncryption.encryptInPlace` has to
-      // run on the file while it is still readable without a key, which means
-      // before drift opens it; and it needs the key, which means after the
-      // keystore has been asked. On every launch after the first both of
-      // these are cheap: the key is one keychain read and the conversion
-      // returns immediately once the file no longer has sqlite's magic at the
-      // front of it.
-      final key = await DatabaseKeyStore().loadOrCreate();
-      DatabaseEncryption.encryptInPlace(file, key);
-
-      final database = openAppDatabaseAt(file, key: key);
-      await database.customSelect('select 1').getSingle();
+      // Key, convert, connect, force — in `openEncryptedStore`, which is also
+      // what `encryption_test.dart` drives. These four lines used to be here,
+      // and the test that exists to pin their order re-typed them instead of
+      // calling them, so reordering this would not have failed anything.
+      final database = await openEncryptedStore(file);
       if (!mounted) {
         // Disposed while the file was opening. Closing is not tidiness: the
         // background isolate drift spawned outlives this widget otherwise.

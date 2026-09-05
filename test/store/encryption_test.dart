@@ -9,6 +9,7 @@ import 'package:voortgang/store/database.dart';
 import 'package:voortgang/store/database_encryption.dart';
 import 'package:voortgang/store/database_file.dart';
 import 'package:voortgang/store/database_key.dart';
+import 'package:voortgang/store/open_store.dart';
 
 import '../support/fake_secure_storage.dart';
 
@@ -372,11 +373,15 @@ void main() {
       await before.close();
       expect(leaks(file, '$answer-3'), isTrue);
 
-      final generated = await DatabaseKeyStore(
-        storage: FakeSecureStorage({}),
-      ).loadOrCreate();
-      DatabaseEncryption.encryptInPlace(file, generated);
-      final after = openAppDatabaseAt(file, key: generated);
+      // **Through `openEncryptedStore`, which is what `main.dart` calls.**
+      // This used to re-type the three steps, which pinned an order that
+      // happened to match the app's rather than the app's own — the test
+      // whose comment says "the order is the part worth testing" could not
+      // have seen `_openDatabase` reorder them.
+      final after = await openEncryptedStore(
+        file,
+        keys: DatabaseKeyStore(storage: FakeSecureStorage({})),
+      );
 
       expect(await after.select(after.snapshots).get(), hasLength(5));
       expect(leaks(file, '$answer-3'), isFalse);
