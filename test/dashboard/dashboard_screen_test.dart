@@ -2,6 +2,8 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/dashboard_screen.dart';
+import 'package:voortgang/metrics/goal.dart';
+import 'package:voortgang/dashboard/trends.dart';
 import 'package:voortgang/parser/events.dart';
 import 'package:voortgang/parser/parser_service.dart';
 import 'package:voortgang/store/database.dart';
@@ -9,6 +11,7 @@ import '../support/captured.dart';
 import '../support/seed_snapshot.dart';
 import '../support/screen_text.dart';
 import '../support/localised.dart';
+import '../support/real_fonts.dart';
 
 /// The assembly, not the panels.
 ///
@@ -440,6 +443,98 @@ void main() {
       await tester.pump();
       expect(bodyOf(tester), isNot(same(onDay)),
           reason: 'switching period showed the previous period\'s report');
+    });
+  });
+
+  group('the first screen a parent meets', () {
+    // **The header has a ceiling and nothing measured it.** Every addition to
+    // it has been individually justified — the weekly aim, the seven-mark week
+    // strip, the pairing scope line, the PC-time line — and collectively they
+    // took it from 498 logical pixels to 596 on a phone. The PC-time line in
+    // this session cost 26 of those, and nothing noticed.
+    //
+    // That is the shape of a ratchet: each step defensible, no step measured,
+    // and the first person to find out is holding the phone.
+    //
+    // Measured on the real screen, app bar and safe area included, with an aim
+    // set and a Nestwatch linked — which is the fully-configured household,
+    // and the tallest the header gets:
+    //
+    //     360 x 640   older Android   the switcher is 12 px BELOW the fold
+    //     360 x 800   common Android  148 px of room to spare
+    //     384 x 854                   202 px
+    //     412 x 915   Pixel 8         279 px
+    //     360 x 800   at 1.3x text    below the fold
+    //
+    // Two of those are already false, and this asserts neither. Whether a
+    // 360x640 phone or a reader at 1.3x should see past the header is a
+    // question about how much caveat belongs above the fold, and that is a
+    // decision about the app's voice rather than a defect. What this pins is
+    // the common case, so that the next addition to the header has to notice
+    // it is spending the last of the room.
+    //
+    // Real fonts, scoped to this group: `flutter test`'s default draws every
+    // glyph as a box wider than the letter it stands for, which inflates a
+    // height by about 40% and would make this number fiction.
+    setUpAll(loadRealFonts);
+
+    /// A store configured the way a household that uses everything has it.
+    Future<AppDatabase> fullyConfigured() async {
+      final database = await databaseWithOneAttempt(DateTime.now());
+      final preferences = PreferencesStore(database);
+      await preferences.setPracticeGoal(const PracticeGoal(4));
+      await preferences.setNestwatchPairing(
+        authority: '10.0.0.5:8443',
+        fingerprint: 'ab' * 32,
+      );
+      return database;
+    }
+
+    testWidgets('on a common Android phone, it is not only the header',
+        (tester) async {
+      // 360 x 800 logical: the size most Android phones in use report.
+      tester.view.physicalSize = const Size(360 * 3, 800 * 3);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+
+      final database = await fullyConfigured();
+      addTearDown(database.close);
+
+      await tester.pumpWidget(localisedApp(home: DashboardScreen(database: database)));
+      await tester.pumpAndSettle();
+
+      final switcher = find.byType(PeriodSwitcher);
+      expect(switcher, findsOneWidget,
+          reason: 'the period control is the first thing below the header');
+
+      expect(tester.getBottomLeft(switcher).dy, lessThan(800),
+          reason: 'a parent opening the app should meet something to act on, '
+              'not a screen of header. If this fails, the header grew — which '
+              'may be right, but is a decision rather than a side effect.');
+    });
+
+    testWidgets('the room left is worth knowing, so it is asserted',
+        (tester) async {
+      // A bare `lessThan(800)` passes with one pixel to spare and with two
+      // hundred, and those are different situations. This fails when the
+      // margin is nearly gone, which is the point at which somebody should be
+      // told rather than the point at which a phone shows it.
+      tester.view.physicalSize = const Size(360 * 3, 800 * 3);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
+
+      final database = await fullyConfigured();
+      addTearDown(database.close);
+
+      await tester.pumpWidget(localisedApp(home: DashboardScreen(database: database)));
+      await tester.pumpAndSettle();
+
+      final room = 800 - tester.getBottomLeft(find.byType(PeriodSwitcher)).dy;
+
+      expect(room, greaterThan(48),
+          reason: 'less than a tap target of room left below the fold. The '
+              'header is one addition from filling the screen; decide whether '
+              'that is what it should do before adding another.');
     });
   });
 }
