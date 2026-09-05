@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/header.dart';
 import 'package:voortgang/metrics/goal.dart';
+import 'package:voortgang/nestwatch/earned.dart';
 import 'package:voortgang/metrics/metric_types.dart';
 import 'package:voortgang/metrics/reports.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
@@ -129,6 +130,8 @@ void main() {
     SyncFreshness? freshness,
     GoalProgress? goal,
     PracticeWeek? week,
+    EarnedProgress? earned,
+    int questionsToday = 0,
   }) => tester.pumpWidget(
     localisedApp(
       theme: ThemeData(useMaterial3: true),
@@ -152,6 +155,8 @@ void main() {
                   elapsed: goal?.daysElapsed ?? 2,
                 ),
             goal: goal,
+            earned: earned,
+            questionsToday: questionsToday,
           ),
         ),
       ),
@@ -839,6 +844,95 @@ void main() {
       final text = screenText(tester).toLowerCase();
       for (final scold in ['should', 'failed', 'missed', 'only', 'behind']) {
         expect(text, isNot(contains(scold)));
+      }
+    });
+  });
+
+  group('PC time', () {
+    // The bar is 20 questions a day at no less than eight seconds each, and
+    // until this line existed it was invisible: PC time appeared or it did
+    // not, and nobody on either side of the screen could see how close the
+    // day had come. These tests are mostly about what the line does *not*
+    // claim.
+
+    testWidgets('no Nestwatch, no line', (tester) async {
+      await pump(tester, reportOf(summary: summaryFor(today, attempts: 2, time: const Duration(minutes: 9), questions: 12, correct: 6)));
+
+      expect(screenText(tester).toLowerCase(), isNot(contains('pc time')));
+    });
+
+    testWidgets('short of the bar, it says how short', (tester) async {
+      await pump(
+        tester,
+        reportOf(summary: summaryFor(today, attempts: 2, time: const Duration(minutes: 9), questions: 12, correct: 6)),
+        earned: const EarnedProgress(honestQuestions: 12, required: 20),
+        questionsToday: 12,
+      );
+
+      expect(find.textContaining('12 of 20 questions towards PC time'),
+          findsOneWidget);
+      // Nothing was rejected, so nothing to explain.
+      expect(screenText(tester), isNot(contains('too fast')));
+    });
+
+    testWidgets('questions the pace floor rejected are accounted for',
+        (tester) async {
+      // The case the goldens cannot reach and the one that makes the line
+      // readable. Thirty questions on the day, twelve of them slow enough to
+      // count: without the second sentence the header says "12" while the
+      // panel below says "30", and a parent has no way to reconcile them.
+      await pump(
+        tester,
+        reportOf(summary: summaryFor(today, attempts: 2, time: const Duration(minutes: 9), questions: 30, correct: 15)),
+        earned: const EarnedProgress(honestQuestions: 12, required: 20),
+        questionsToday: 30,
+      );
+
+      expect(find.textContaining('12 of 20 questions towards PC time'),
+          findsOneWidget);
+      expect(find.textContaining('18 went too fast to count'), findsOneWidget);
+    });
+
+    testWidgets('cleared, it says enough practice — not time added',
+        (tester) async {
+      // The distinction the whole line rests on. This widget knows what was
+      // practised and knows nothing about what the PC said; a grant can still
+      // be refused, or never reach it. Promising minutes here would be a
+      // claim made by the wrong layer.
+      await pump(
+        tester,
+        reportOf(summary: summaryFor(today, attempts: 2, time: const Duration(minutes: 9), questions: 24, correct: 12)),
+        earned: const EarnedProgress(honestQuestions: 24, required: 20),
+        questionsToday: 24,
+      );
+
+      final text = screenText(tester);
+      expect(text, contains('Enough practice for PC time today.'));
+      expect(text, isNot(contains('minutes of PC time')));
+      expect(text, isNot(contains('24 of 20')));
+    });
+
+    testWidgets('clearing the bar is not congratulated', (tester) async {
+      // Same rule as the weekly aim above it: this reports, it does not
+      // cheer, and a child who reads over a shoulder should not find the app
+      // grading him.
+      await pump(
+        tester,
+        reportOf(summary: summaryFor(today, attempts: 2, time: const Duration(minutes: 9), questions: 24, correct: 12)),
+        earned: const EarnedProgress(honestQuestions: 24, required: 20),
+        questionsToday: 24,
+      );
+
+      final text = screenText(tester).toLowerCase();
+      for (final cheer in [
+        'well done',
+        'great',
+        'nice',
+        'congrat',
+        'unlocked',
+        'earned!',
+      ]) {
+        expect(text, isNot(contains(cheer)));
       }
     });
   });

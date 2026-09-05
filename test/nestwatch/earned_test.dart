@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/nestwatch/earned.dart';
 import 'package:voortgang/parser/events.dart';
@@ -101,6 +103,40 @@ void main() {
         required: 5,
       );
       expect(progress.earned, isTrue, reason: '8 honest questions clears a bar of 5');
+    });
+  });
+
+  group('one rule, one implementation', () {
+    // `EarnedProgress.on` exists because the same count now has two readers:
+    // `PracticePush`, which sends it to the PC, and the dashboard header,
+    // which shows a parent how far off today is. If those ever diverge the
+    // parent is reading a number nobody can reproduce — told "14 of 20"
+    // against a push that counted a different 14.
+    //
+    // Nothing about that is checkable from behaviour once both call the same
+    // function; what is checkable is that they still do. Reading source is
+    // this project's usual answer to a property Dart cannot reflect on.
+
+    String codeOf(String path) => File(path)
+        .readAsLinesSync()
+        .where((line) => !line.trimLeft().startsWith('//'))
+        .join('\n');
+
+    test('the push counts through EarnedProgress.on', () {
+      final push = codeOf('lib/nestwatch/practice_push.dart');
+
+      expect(push, contains('EarnedProgress.on('));
+      expect(push, isNot(contains('EarnedProgress.of(')),
+          reason: 'inlining the rule here is how it drifts from the screen');
+    });
+
+    test('the dashboard counts through EarnedProgress.on', () {
+      final dashboard = codeOf('lib/dashboard/dashboard_screen.dart');
+
+      expect(dashboard, contains('EarnedProgress.on('));
+      expect(dashboard, isNot(contains('attemptsOnDay')),
+          reason: 'selecting the attempts here is the other half of the rule, '
+              'and belongs with the rest of it');
     });
   });
 }

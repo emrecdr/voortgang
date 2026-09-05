@@ -10,6 +10,7 @@ import 'package:voortgang/dashboard/practice_detail_screen.dart';
 import 'package:voortgang/dashboard/questions_screen.dart';
 import 'package:voortgang/dashboard/trends.dart';
 import 'package:voortgang/metrics/goal.dart';
+import 'package:voortgang/nestwatch/earned.dart';
 import 'package:voortgang/metrics/metrics.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
 import 'package:voortgang/metrics/practice_detail.dart';
@@ -275,6 +276,15 @@ void main() {
           goal: engine.goalProgress(all, observedAt,
               goal: const PracticeGoal(4),
               week: engine.practiceWeek(all, observedAt)),
+          // Shot with a Nestwatch linked, because the state worth looking at
+          // is the one with the line in it. Derived from the same events as
+          // everything else in the shot rather than hand-set, so the count
+          // here and the "3 questions" above it cannot contradict each other
+          // — an incoherent fixture is a picture of a screen the app cannot
+          // produce. The too-fast sentence has no day in the captures that
+          // triggers it and is covered in `header_test.dart`.
+          earned: EarnedProgress.on(engine, all, CalendarDay(2026, 8, 23)),
+          questionsToday: daily.summary.questionsAttempted,
         ),
         const SizedBox(height: 8),
         TrendsSection(
@@ -312,6 +322,15 @@ void main() {
           goal: engine.goalProgress(all, observedAt,
               goal: const PracticeGoal(4),
               week: engine.practiceWeek(all, observedAt)),
+          // Shot with a Nestwatch linked, because the state worth looking at
+          // is the one with the line in it. Derived from the same events as
+          // everything else in the shot rather than hand-set, so the count
+          // here and the "3 questions" above it cannot contradict each other
+          // — an incoherent fixture is a picture of a screen the app cannot
+          // produce. The too-fast sentence has no day in the captures that
+          // triggers it and is covered in `header_test.dart`.
+          earned: EarnedProgress.on(engine, all, CalendarDay(2026, 8, 23)),
+          questionsToday: daily.summary.questionsAttempted,
         ),
         const SizedBox(height: 8),
         TrendsSection(
@@ -351,6 +370,15 @@ void main() {
           goal: engine.goalProgress(all, observedAt,
               goal: const PracticeGoal(4),
               week: engine.practiceWeek(all, observedAt)),
+          // Shot with a Nestwatch linked, because the state worth looking at
+          // is the one with the line in it. Derived from the same events as
+          // everything else in the shot rather than hand-set, so the count
+          // here and the "3 questions" above it cannot contradict each other
+          // — an incoherent fixture is a picture of a screen the app cannot
+          // produce. The too-fast sentence has no day in the captures that
+          // triggers it and is covered in `header_test.dart`.
+          earned: EarnedProgress.on(engine, all, CalendarDay(2026, 8, 23)),
+          questionsToday: daily.summary.questionsAttempted,
         ),
         const SizedBox(height: 8),
         TrendsSection(
@@ -388,6 +416,15 @@ void main() {
           goal: engine.goalProgress(all, observedAt,
               goal: const PracticeGoal(4),
               week: engine.practiceWeek(all, observedAt)),
+          // Shot with a Nestwatch linked, because the state worth looking at
+          // is the one with the line in it. Derived from the same events as
+          // everything else in the shot rather than hand-set, so the count
+          // here and the "3 questions" above it cannot contradict each other
+          // — an incoherent fixture is a picture of a screen the app cannot
+          // produce. The too-fast sentence has no day in the captures that
+          // triggers it and is covered in `header_test.dart`.
+          earned: EarnedProgress.on(engine, all, CalendarDay(2026, 8, 23)),
+          questionsToday: daily.summary.questionsAttempted,
         ),
         const SizedBox(height: 8),
         IntrinsicHeight(

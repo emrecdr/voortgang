@@ -793,6 +793,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get weeklyAim => 'Weekly aim';
 
   @override
+  String earnedTimeProgress(int done, int needed) {
+    return '$done of $needed questions towards PC time.';
+  }
+
+  @override
+  String earnedTimeTooFast(int skipped) {
+    return '$skipped went too fast to count.';
+  }
+
+  @override
+  String get earnedTimeReached => 'Enough practice for PC time today.';
+
+  @override
   String get debugShell => 'Debug shell';
 
   @override

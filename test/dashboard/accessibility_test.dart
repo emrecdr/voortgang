@@ -7,6 +7,7 @@ import 'package:voortgang/dashboard/questions_screen.dart';
 import 'package:voortgang/dashboard/theme.dart';
 import 'package:voortgang/dashboard/trends.dart';
 import 'package:voortgang/metrics/metrics.dart';
+import 'package:voortgang/nestwatch/earned.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
 
 import '../support/fixture_events.dart';
@@ -68,6 +69,14 @@ void main() {
           // never set one sees — which is the majority state and the one
           // whose contrast and tap targets were never checked before.
           week: engine.practiceWeek(fixtureEvents(observedAt), observedAt),
+          // Linked, so the PC-time line is on screen and its contrast, tap
+          // targets and behaviour at 2.0x text are actually checked. It is a
+          // line of prose in a header that is already the tallest thing here,
+          // which makes it exactly the sort of addition that overflows
+          // something.
+          earned: EarnedProgress.on(
+              engine, fixtureEvents(observedAt), CalendarDay(2026, 8, 23)),
+          questionsToday: daily.summary.questionsAttempted,
         ),
         const SizedBox(height: 8),
         // **Wired as `DashboardScreen` wires it, which it was not.** `onStep`

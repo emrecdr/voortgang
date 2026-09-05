@@ -1,3 +1,5 @@
+import '../metrics/metrics.dart';
+import '../metrics/time_buckets.dart';
 import '../parser/events.dart';
 
 /// How many of today's questions were *honestly* practised, and whether that
@@ -76,4 +78,27 @@ final class EarnedProgress {
       required: required ?? defaultQuestions,
     );
   }
+
+  /// Today's progress toward the bar, from the whole event stream.
+  ///
+  /// **The one place that decides which attempts count**, so that what the
+  /// dashboard shows a parent and what `PracticePush` sends the PC cannot
+  /// disagree. Both call this.
+  ///
+  /// The screen is the reason it exists. `pushIfEarned` had these two lines
+  /// inline and nothing else needed them, until the header started answering
+  /// "how far off is he?" — at which point the same rule would have existed
+  /// twice, with nothing failing when they drifted. A parent told he is at 14
+  /// of 20 while the push is counting a different 14 is worse than not being
+  /// told, because it is a number they would act on.
+  ///
+  /// [day] must be the *local* day, as `TimeBuckets` decides it. Passing the
+  /// caller's own idea of today is what lets this stay free of a clock.
+  static EarnedProgress on(
+    MetricsEngine engine,
+    Iterable<StudyGoEvent> events,
+    CalendarDay day, {
+    int? required,
+  }) =>
+      EarnedProgress.of(engine.attemptsOnDay(events, day), required: required);
 }

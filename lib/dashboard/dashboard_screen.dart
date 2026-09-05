@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../format/copy.dart';
 import '../l10n/app_localizations.dart';
 import '../metrics/goal.dart';
+import '../nestwatch/earned.dart';
 import '../nestwatch/nestwatch_dialog.dart';
 import '../metrics/metrics.dart';
 import '../metrics/reports.dart';
@@ -152,6 +153,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// events, so one load answers both and the header cannot render a goal
   /// against a stale event list.
   PracticeGoal? _goal;
+
+  /// The daily question bar, and whether there is a PC to earn time on.
+  ///
+  /// Two fields rather than one nullable, because they answer different
+  /// questions and the wrong conflation is tempting: a household that has
+  /// linked a Nestwatch but never set a bar has `_earnBar == null` and still
+  /// earns, on [EarnedProgress.defaultQuestions]. Only [_nestwatchLinked]
+  /// decides whether any of this is on screen.
+  int? _earnBar;
+  bool _nestwatchLinked = false;
+
   Object? _error;
   bool _loading = false;
 
@@ -176,11 +188,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() => _loading = true);
     try {
       final events = await ParsedEventStore(database).allEvents();
-      final goal = await PreferencesStore(database).practiceGoal();
+      final preferences = PreferencesStore(database);
+      final goal = await preferences.practiceGoal();
+      // Read beside the events for the reason the goal is: one load answers
+      // all of them, so the header cannot render a bar against a stale event
+      // list and report a number nobody could reproduce.
+      final earnBar = await preferences.earnQuestions();
+      final linked = await preferences.nestwatchPairing() != null;
       if (mounted) {
         setState(() {
           _events = events;
           _goal = goal;
+          _earnBar = earnBar;
+          _nestwatchLinked = linked;
           _error = null;
         });
       }
@@ -486,6 +506,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   PeriodCursor? _cachedCursor;
   DateTime? _cachedMinute;
   PracticeGoal? _cachedGoal;
+  int? _cachedEarnBar;
+  bool? _cachedLinked;
 
   /// Everything one frame needs, computed once — and once per *frame* was the
   /// problem.
@@ -549,7 +571,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
         // Value equality, not identity: the goal is a small immutable value
         // and a reload that produced an equal one has changed nothing worth
         // re-deriving.
-        _goal == _cachedGoal) {
+        _goal == _cachedGoal &&
+        // Both, and for the same reason as the goal: they are inputs to what
+        // the header renders, so a cache that ignored them would keep showing
+        // "14 of 20" after somebody moved the bar to 10 — until the minute
+        // ticked over, which is the worst kind of stale, because it fixes
+        // itself before anyone can report it.
+        _earnBar == _cachedEarnBar &&
+        _nestwatchLinked == _cachedLinked) {
       return cached;
     }
 
@@ -583,6 +612,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _cachedCursor = cursor;
     _cachedMinute = minute;
     _cachedGoal = _goal;
+    _cachedEarnBar = _earnBar;
+    _cachedLinked = _nestwatchLinked;
     return _cached = _DashboardView(
       report: report,
       exportButton: ExportButton(
@@ -624,6 +655,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
         goal: goal == null
             ? null
             : engine.goalProgress(events, now, goal: goal, week: week),
+        // Null unless a Nestwatch is linked. A household with no PC to earn
+        // time on should not be shown a bar it cannot clear, and the line is
+        // the only place this feature appears on the dashboard at all.
+        //
+        // Computed through `EarnedProgress.on`, which is also what
+        // `PracticePush` sends the PC with. The screen and the grant have to
+        // be counting the same questions — a parent told "14 of 20" against a
+        // push that counted differently would be reading a number nobody can
+        // reproduce.
+        earned: _nestwatchLinked
+            ? EarnedProgress.on(engine, events, daily.bucket,
+                required: _earnBar)
+            : null,
+        // The day's raw total, so the header can explain the gap when the
+        // pace floor rejected some of it. Passed rather than re-derived: it
+        // is already on the report.
+        questionsToday: daily.summary.questionsAttempted,
       );
       final trends = TrendsSection(
         report: report,

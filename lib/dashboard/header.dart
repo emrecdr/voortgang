@@ -57,6 +57,7 @@ import 'theme.dart';
 
 import '../dev/practice_day.dart';
 import '../metrics/goal.dart';
+import '../nestwatch/earned.dart';
 import '../metrics/metric_types.dart';
 import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
@@ -187,6 +188,8 @@ class DashboardHeader extends StatelessWidget {
     required this.freshness,
     required this.week,
     this.goal,
+    this.earned,
+    this.questionsToday = 0,
   });
 
   /// The day being reported on. Normally today; the header says which day it
@@ -225,6 +228,29 @@ class DashboardHeader extends StatelessWidget {
   /// cannot disagree with the marks in it.
   final PracticeWeek week;
 
+  /// Today's progress toward the PC-time bar, or null when no Nestwatch is
+  /// linked.
+  ///
+  /// Null renders nothing, like [goal]. A household with no PC to earn time on
+  /// has no bar to fall short of, and a line saying so would advertise a
+  /// feature at the top of a screen that is about the child.
+  ///
+  /// **This is the only place the earning rule is visible.** Until it existed
+  /// the bar lived entirely in `EarnedProgress` and on the pairing screen: PC
+  /// time appeared or it did not, and neither the parent nor the child could
+  /// see how close the day had come. A rule nobody can see is one nobody can
+  /// discuss, which — on the evidence about co-created rules — is the version
+  /// that produces arguments rather than practice.
+  final EarnedProgress? earned;
+
+  /// Every question answered today, whether or not it counted.
+  ///
+  /// Only used to explain the gap when the pace floor rejected some. Without
+  /// it the header can show "4 of 20 questions towards PC time" on a day the
+  /// panel below calls thirty questions, and the two numbers disagree on the
+  /// same screen with nothing to reconcile them.
+  final int questionsToday;
+
   @override
   Widget build(BuildContext context) {
     // Two panels rather than three text blocks separated by rules. The rules
@@ -252,7 +278,11 @@ class DashboardHeader extends StatelessWidget {
             // the header and the body cannot disagree about what "wide" means.
             child: LayoutBuilder(builder: (context, constraints) {
               final blocks = [
-                _TodayStatus(report: report, freshness: freshness),
+                _TodayStatus(
+                    report: report,
+                    freshness: freshness,
+                    earned: earned,
+                    questionsToday: questionsToday),
                 _Streaks(
                     streak: report.standing.streak,
                     reference: report.reference),
@@ -279,10 +309,17 @@ class DashboardHeader extends StatelessWidget {
 
 /// "Did he practise today", in the largest type on the screen.
 class _TodayStatus extends StatelessWidget {
-  const _TodayStatus({required this.report, required this.freshness});
+  const _TodayStatus({
+    required this.report,
+    required this.freshness,
+    required this.earned,
+    required this.questionsToday,
+  });
 
   final DailyReport report;
   final SyncFreshness freshness;
+  final EarnedProgress? earned;
+  final int questionsToday;
 
   @override
   Widget build(BuildContext context) {
@@ -319,6 +356,8 @@ class _TodayStatus extends StatelessWidget {
       }
     }
 
+    final earnedLine = _earnedLine(l);
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -332,8 +371,47 @@ class _TodayStatus extends StatelessWidget {
             ),
           ),
         ],
+        if (earnedLine != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            earnedLine,
+            // Quieter than the effort line above it, and deliberately not
+            // coloured. Reaching the bar is not an achievement the app should
+            // congratulate and falling short is not a fault it should flag —
+            // it is a fact about the day, in the same voice as the rest.
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
       ],
     );
+  }
+
+  /// How today stands against the PC-time bar, or null when there is no bar.
+  ///
+  /// Three states and no fourth: no Nestwatch (null), cleared, and short of
+  /// it. "Cleared" says *enough practice*, not *time added* — this widget
+  /// knows what was practised and nothing about what the PC said, and the
+  /// grant is reported where it happens.
+  ///
+  /// The second sentence exists because two question counts on one screen
+  /// that disagree is worse than one number. `EarnedProgress` only counts
+  /// attempts that took at least eight seconds a question, so a day of fast
+  /// clicking shows a total in the panel below and almost nothing here; the
+  /// gap is the whole point of the rule, and stating it is what makes the
+  /// smaller number readable rather than suspicious.
+  String? _earnedLine(AppLocalizations l) {
+    final progress = earned;
+    if (progress == null) return null;
+    if (progress.earned) return l.earnedTimeReached;
+
+    final line = l.earnedTimeProgress(
+      progress.honestQuestions,
+      progress.required,
+    );
+    final skipped = questionsToday - progress.honestQuestions;
+    return skipped > 0 ? '$line ${l.earnedTimeTooFast(skipped)}' : line;
   }
 
   /// "18 minutes · 24 questions" — the two numbers the user asked for first.

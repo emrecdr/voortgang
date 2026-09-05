@@ -49,7 +49,11 @@ dependencies:
 
   # Both exact, not caret, and both deliberate. Every other constraint in
   # this file floats; these two do not, and `flutter pub outdated` will keep
-  # offering to raise them. Checked again 2026-08-31.
+  # offering to raise them. Checked again 2026-09-05, against pub.dev's
+  # version list rather than against `pub outdated`: the trigger below is
+  # about what has been *published*, and `outdated` reports what this
+  # project's own constraints will resolve to, which is a different question
+  # and would answer it wrongly.
   #
   # `flutter_inappwebview` — 6.1.5 is still the newest *stable*, published
   # 2024-10-08 and unchanged since. 6.2.0-beta.3 (2026-02-04) is the only
@@ -65,6 +69,14 @@ dependencies:
   # and has not fired: a stable release with working SPM support. Worth
   # watching, because the CocoaPods registry goes read-only on 2026-12-02 —
   # existing builds keep working, so this is a migration to schedule.
+  #
+  # 2026-09-05: still not fired, and the shape of the wait has changed enough
+  # to be worth a line. 6.1.5 is now 23 months old and 6.2.0-beta.3 has sat
+  # unchanged for 7, so the trigger is not "any day now" — it is a thing that
+  # may not happen before the registry freezes. `macos/` still builds through
+  # CocoaPods (there is a Podfile and a Pods/), and 88 days from this date no
+  # newer version of *any* pod can be published. Nothing breaks on the date;
+  # what closes is the escape hatch this pin is waiting on.
   flutter_inappwebview: 6.1.5
 
   # `flutter_secure_storage` — 11.0.0 exists (2026-08-06) and was backed out

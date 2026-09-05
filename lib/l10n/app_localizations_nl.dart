@@ -798,6 +798,19 @@ class AppLocalizationsNl extends AppLocalizations {
   String get weeklyAim => 'Weekdoel';
 
   @override
+  String earnedTimeProgress(int done, int needed) {
+    return '$done van $needed vragen voor pc-tijd.';
+  }
+
+  @override
+  String earnedTimeTooFast(int skipped) {
+    return '$skipped gingen te snel om mee te tellen.';
+  }
+
+  @override
+  String get earnedTimeReached => 'Genoeg geoefend voor pc-tijd vandaag.';
+
+  @override
   String get debugShell => 'Debugscherm';
 
   @override

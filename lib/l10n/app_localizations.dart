@@ -1177,6 +1177,24 @@ abstract class AppLocalizations {
   /// **'Weekly aim'**
   String get weeklyAim;
 
+  /// Header line, shown only when a Nestwatch is linked and today's practice has not yet reached the bar. Counts only questions that cleared the pace floor, which is why it can be lower than the day's question total; earnedTimeTooFast explains the gap when there is one.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {needed} questions towards PC time.'**
+  String earnedTimeProgress(int done, int needed);
+
+  /// Appended to earnedTimeProgress when some of today's questions were answered faster than the pace floor allows. Without it the two question counts on the same screen disagree with no explanation.
+  ///
+  /// In en, this message translates to:
+  /// **'{skipped} went too fast to count.'**
+  String earnedTimeTooFast(int skipped);
+
+  /// Header line, shown when today's practice has cleared the bar. Says the practice is enough, not that the PC has been told — the grant is reported separately, and claiming delivery here would be a promise this line cannot keep.
+  ///
+  /// In en, this message translates to:
+  /// **'Enough practice for PC time today.'**
+  String get earnedTimeReached;
+
   /// No description provided for @debugShell.
   ///
   /// In en, this message translates to:

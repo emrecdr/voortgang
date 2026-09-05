@@ -88,8 +88,15 @@ final class PracticePush {
     }
 
     final required = await preferences.earnQuestions();
-    final attemptsToday = engine.attemptsOnDay(events, today);
-    final progress = EarnedProgress.of(attemptsToday, required: required);
+    // Through [EarnedProgress.on] rather than inline, because the dashboard
+    // header now shows a parent how far off today is and the two must be the
+    // same count. See that method.
+    final progress = EarnedProgress.on(
+      engine,
+      events,
+      today,
+      required: required,
+    );
     if (!progress.earned) return const PushReport(PushResult.notYetEarned);
 
     final GrantOutcome outcome;

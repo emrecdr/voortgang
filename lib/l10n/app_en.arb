@@ -837,6 +837,12 @@
     "placeholders": { "minutes": { "type": "int" } }
   },
   "weeklyAim": "Weekly aim",
+  "earnedTimeProgress": "{done} of {needed} questions towards PC time.",
+  "@earnedTimeProgress": {"description": "Header line, shown only when a Nestwatch is linked and today's practice has not yet reached the bar. Counts only questions that cleared the pace floor, which is why it can be lower than the day's question total; earnedTimeTooFast explains the gap when there is one.", "placeholders": {"done": {"type": "int"}, "needed": {"type": "int"}}},
+  "earnedTimeTooFast": "{skipped} went too fast to count.",
+  "@earnedTimeTooFast": {"description": "Appended to earnedTimeProgress when some of today's questions were answered faster than the pace floor allows. Without it the two question counts on the same screen disagree with no explanation.", "placeholders": {"skipped": {"type": "int"}}},
+  "earnedTimeReached": "Enough practice for PC time today.",
+  "@earnedTimeReached": {"description": "Header line, shown when today's practice has cleared the bar. Says the practice is enough, not that the PC has been told — the grant is reported separately, and claiming delivery here would be a promise this line cannot keep."},
   "debugShell": "Debug shell",
   "daysAWeekToAimFor": "Days a week to aim for",
   "noAim": "No aim",
