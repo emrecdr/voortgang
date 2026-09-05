@@ -1759,6 +1759,36 @@ abstract class AppLocalizations {
   /// **'Linked. PC time will be added after enough practice.'**
   String get nestwatchLinkedNow;
 
+  /// Shown when a pasted link pairs successfully but turns out to carry the wrong scope, so nothing is saved.
+  ///
+  /// In en, this message translates to:
+  /// **'That link was not made for this app. On the PC, run: nestwatch pair --integration studygo — a dashboard link would give this app far more access than adding PC time needs.'**
+  String get nestwatchLinkWrongScope;
+
+  /// Pairing health line when the server confirms this app's own integration scope.
+  ///
+  /// In en, this message translates to:
+  /// **'Checked: this link may only add PC time.'**
+  String get nestwatchScopeVerified;
+
+  /// Pairing health line when the scope check could not run — an older Nestwatch, or one that could not be reached.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not check what this link may do just now.'**
+  String get nestwatchScopeUnknown;
+
+  /// Pairing health line when the stored session is no longer recognised.
+  ///
+  /// In en, this message translates to:
+  /// **'The PC no longer accepts this link. Link again to keep earning PC time.'**
+  String get nestwatchScopeLapsed;
+
+  /// Pairing health line when a stored pairing turns out to carry a scope that is not this app's.
+  ///
+  /// In en, this message translates to:
+  /// **'This is the wrong kind of link: it gives this app more access than adding PC time needs. Unlink, then link again with the integration link.'**
+  String get nestwatchScopeWrong;
+
   /// Label for the practice threshold setting.
   ///
   /// In en, this message translates to:

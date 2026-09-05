@@ -1150,6 +1150,26 @@ class AppLocalizationsNl extends AppLocalizations {
       'Gekoppeld. Er wordt pc-tijd toegevoegd zodra er genoeg geoefend is.';
 
   @override
+  String get nestwatchLinkWrongScope =>
+      'Die link is niet voor deze app gemaakt. Voer op de pc uit: nestwatch pair --integration studygo — een dashboardlink zou deze app veel meer toegang geven dan nodig is om pc-tijd toe te voegen.';
+
+  @override
+  String get nestwatchScopeVerified =>
+      'Gecontroleerd: deze link mag alleen pc-tijd toevoegen.';
+
+  @override
+  String get nestwatchScopeUnknown =>
+      'Kon nu niet controleren wat deze link mag doen.';
+
+  @override
+  String get nestwatchScopeLapsed =>
+      'De pc accepteert deze link niet meer. Koppel opnieuw om pc-tijd te blijven verdienen.';
+
+  @override
+  String get nestwatchScopeWrong =>
+      'Dit is het verkeerde soort link: hij geeft deze app meer toegang dan nodig is om pc-tijd toe te voegen. Ontkoppel en koppel opnieuw met de integratielink.';
+
+  @override
   String get nestwatchQuestionsNeeded => 'Vragen die per dag nodig zijn';
 
   @override

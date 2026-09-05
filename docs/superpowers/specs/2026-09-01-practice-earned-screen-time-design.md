@@ -416,3 +416,73 @@ that exists today holding exactly the authority the fix removes.
 the paired phone the authority of a parent on that PC, so it is safe exactly to the degree the phone
 is. That is a defensible position for one family's own devices on their own LAN — it is not what
 §0 claimed, and the difference is the whole finding.
+
+---
+
+## 11. §10 is closed, and what closed it (2026-09-05)
+
+§10 ends with an instruction to state a risk honestly *until the fix ships*. It shipped. Leaving
+that paragraph as the last word would now overstate the risk, which is wrong in the same way
+understating it was — and §10 exists because a claim outlived the code it described.
+
+**What nestwatch built** (v0.7.0). Pairing mints a scoped session. `require_auth` refuses any
+session carrying no scope at all, and refuses an integration session any route outside
+`integration_may_reach` — which is `POST /api/extra-time` and `GET /api/usage/today`, the two this
+app calls. The demonstrated attack is closed at its root rather than fenced off: `api.rs:821` reads
+the grant's `source` from the *session scope* instead of the request body, so `robot = source
+!= "parent"` cannot be false for an integration. A phone can no longer name itself `parent`,
+because the name is no longer the phone's to supply.
+
+That also retires the `source` field this app sends. It is still sent, as `studygo`, and the
+reasoning is nestwatch's: *a field I ignore costs nothing; a deleted fixture costs the proof.* The
+captured grant in `nestwatch_contract_test.dart` — sent `source=studygo` and `minutes=0`, got `25`
+back — is the record that the phone chooses neither the reward nor the identity, and it stops being
+evidence the moment either half is removed.
+
+**What was left, and is now also closed.** A scoped pairing only helps if the right link is used,
+and the two links are indistinguishable: the scope lives in `pairing.json` on the PC and never in
+the link, so a parent who runs the shorter command pastes something that looks identical, works
+perfectly, and carries the whole dashboard's authority. `44b4b83` named the exact command in the
+pairing screen, which is prevention. Detection needed something from their side, and `1129be0`
+added it: `GET /session` reports `{"kind":"integration","source":"studygo"}`. This app now asks, at
+the moment the token is redeemed and before anything is stored, and refuses a link that answers
+with any other scope.
+
+**Refused on an answer, never on a silence.** `unknown` — an older nestwatch with no scope to
+report, an unreachable machine, a body this app cannot place — pairs, and says it could not check.
+A household whose link is fine must not be left unable to pair because a verification step could
+not run. The rule is named as `PairingScope.mayBeStored` rather than written as a comparison at the
+call site, because the tempting edit ("refuse `unknown` too, it is safer") is invisible from the
+call site and breaks the one case nobody testing on a current build would ever hit.
+
+**Both fields, not just the kind.** A link minted for a *different* integration is also
+`kind: integration`, and would push happily under that other name with no error anywhere — the
+grant would land, attributed to someone else. Checking the kind alone is a fix that looks complete.
+Nestwatch raised it; it is pinned here as its own test.
+
+**The migration §10 predicted arrived as predicted.** Every session paired before v0.7.0 carries no
+scope and now fails closed with `401`. `e9a88ac` had already separated that from "the integration is
+switched off", so the parent is told to link again rather than to switch on something already on.
+
+**A second problem the same call solved, which §10 did not see.** The only code that ever contacted
+the PC ran *behind the earning bar*: `practice_push.dart` returns `notYetEarned` before opening a
+socket. So a dead pairing was invisible on every day the child practised too little, and announced
+itself as a transient snackbar on the first day they earned time — the one day it cost them
+something. Meanwhile the settings screen said "Linked to <address>" from a local row, indefinitely.
+The scope call runs on that screen too, so the question "is this working" is now answered where it
+is asked.
+
+### 11.1 A wrong claim, recorded because it is re-derivable
+
+This repository told nestwatch their `/session` proposal could not work — that an integration
+calling it would get `403` from their own middleware, since `/session` is not in
+`integration_may_reach`. The allowlist was read correctly. The conclusion does not follow: `/session`
+sits on the **outer** router, and `route_layer(require_auth)` is mounted on the `/api` router only,
+so the allowlist is never consulted for it. They settled it with a test that calls `/session` with
+an integration cookie and passes, rather than by arguing.
+
+Same shape as every other defect in this document's history: a real signal, and a specific claim
+drawn from it that the signal does not carry. Reading a route list tells you what is in the list. It
+tells you nothing about which routes the middleware governs, and the second question is the one that
+was actually being asked. The route enumeration in `nestwatch_contract_test.dart` now records this
+next to `/session`, because the mistake is cheap to make twice.

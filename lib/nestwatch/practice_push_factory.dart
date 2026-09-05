@@ -35,6 +35,42 @@ final class PracticePushFactory {
   /// a pairing row without a stored cookie (cleared, or never finished) can
   /// authenticate nothing, so there is nothing to build.
   Future<PracticePush?> build() async {
+    final client = await clientFor<NestwatchClient>(
+      preferences,
+      sessions,
+      build: NestwatchClient.new,
+    );
+    if (client == null) return null;
+    return PracticePush(
+      client: client,
+      preferences: preferences,
+      engine: engine,
+      newIdempotencyKey: _randomKey,
+    );
+  }
+
+  /// The pinned client for the stored pairing, or null when there is not a
+  /// complete one.
+  ///
+  /// Static, and separate from [build], because the settings screen needs the
+  /// client without needing a [MetricsEngine]: it asks what the pairing is
+  /// allowed to do, which is a question about the credential rather than about
+  /// the child's practice. Extracted rather than copied — a second assembly of
+  /// "authority plus fingerprint plus cookie" is a second place for the
+  /// pairing to be considered complete when it is not.
+  /// Generic over what is built so both callers get the interface they need:
+  /// the push wants a [GrantSink], the pairing screen a [PairingSink], and
+  /// neither should have to accept the whole client to reuse the one place
+  /// that decides a stored pairing is complete.
+  static Future<T?> clientFor<T>(
+    PreferencesStore preferences,
+    NestwatchSessionStore sessions, {
+    required T Function({
+      required String authority,
+      required List<int> fingerprint,
+      String? sessionCookie,
+    }) build,
+  }) async {
     final pairing = await preferences.nestwatchPairing();
     if (pairing == null) return null;
     final cookie = await sessions.load();
@@ -43,16 +79,10 @@ final class PracticePushFactory {
     final fingerprint = PairInvite.decodeFingerprintHex(pairing.fingerprint);
     if (fingerprint == null) return null;
 
-    final client = NestwatchClient(
+    return build(
       authority: pairing.authority,
       fingerprint: fingerprint,
       sessionCookie: cookie,
-    );
-    return PracticePush(
-      client: client,
-      preferences: preferences,
-      engine: engine,
-      newIdempotencyKey: _randomKey,
     );
   }
 

@@ -22,18 +22,38 @@ abstract interface class GrantSink {
   Future<int?> extraMinutesToday();
 }
 
+/// The two things the pairing screen needs from a Nestwatch: redeem a link,
+/// and say what that link is worth.
+///
+/// An interface for the same reason [GrantSink] is one — [NestwatchClient] is
+/// `final`, so a widget test cannot fake it, and the decision worth testing
+/// here is a refusal that must happen *before* a credential is stored. Kept
+/// apart from [GrantSink] rather than merged into it: the push has no business
+/// redeeming links, and the pairing screen has none granting time.
+abstract interface class PairingSink {
+  /// Redeems a one-use pairing token, returning the session cookie or null.
+  Future<String?> redeemPairing(String token);
+
+  /// What the session just established is allowed to do.
+  Future<PairingScope> sessionScope({required String expecting});
+}
+
 /// A small, pinned client for the one Nestwatch this household paired with.
 ///
-/// It speaks exactly three requests: redeem a pairing token, push a grant,
-/// read today's usage back. That narrowness is deliberate — Voortgang has no
-/// business driving screenshots or shutdowns, and a client that cannot express
-/// those cannot be repurposed to. The full dashboard client already exists in
-/// `nestwatch-mobile`; this is not a second copy of it, it is the sliver this
-/// app needs.
+/// It speaks exactly four requests: redeem a pairing token, ask what that
+/// pairing is allowed to do, push a grant, read today's usage back. That
+/// narrowness is deliberate — Voortgang has no business driving screenshots or
+/// shutdowns, and a client that cannot express those cannot be repurposed to.
+/// The full dashboard client already exists in `nestwatch-mobile`; this is not
+/// a second copy of it, it is the sliver this app needs.
+///
+/// **The fourth request does not widen that.** `GET /session` reports what the
+/// caller already holds; it cannot change anything, and asking it is how this
+/// app finds out it was handed a credential *wider* than the sliver above.
 ///
 /// Every call goes through [pinnedHttpClient], so the certificate is verified
 /// against [fingerprint] during the handshake, before any cookie is sent.
-final class NestwatchClient implements GrantSink {
+final class NestwatchClient implements GrantSink, PairingSink {
   /// `host:port`.
   final String authority;
 
@@ -64,6 +84,7 @@ final class NestwatchClient implements GrantSink {
   /// session is only written on the success path. An earlier version of this
   /// comment told the caller to confirm with a real read; no caller did, and
   /// the confirmation turns out to be unnecessary rather than missing.
+  @override
   Future<String?> redeemPairing(String token) async {
     final client = pinnedHttpClient(fingerprint);
     try {
@@ -121,6 +142,95 @@ final class NestwatchClient implements GrantSink {
     } finally {
       client.close(force: true);
     }
+  }
+
+  /// What the paired session is allowed to do, as the server reports it.
+  ///
+  /// **Why this app asks.** Nestwatch mints two kinds of pairing link and they
+  /// are byte-identical in form — the scope lives in `pairing.json` on the PC,
+  /// never in the link — so a parent who runs the shorter command and pastes
+  /// the result here gets an app that works perfectly while holding the whole
+  /// parent dashboard's authority. Naming the right command in the pairing
+  /// screen is prevention; this is the only detection available.
+  ///
+  /// **It is not behind `require_auth`.** `/session` sits on nestwatch's outer
+  /// router, so it needs no entry in the integration allowlist that governs
+  /// `/api/*` — checked against `src/server.rs` and against their own test at
+  /// `1129be0`, after this repository asserted the opposite from reading the
+  /// allowlist alone. Reading a route list correctly says nothing about which
+  /// routes the middleware is mounted on.
+  ///
+  /// [expecting] is the source name this app pushes under. Passed in rather
+  /// than hardcoded so that "is this ours" is decided against the same
+  /// constant the push uses, and so this file holds no second copy of the
+  /// app's identity.
+  @override
+  Future<PairingScope> sessionScope({required String expecting}) async {
+    final client = pinnedHttpClient(fingerprint);
+    try {
+      final request = await client.getUrl(_url('/session'));
+      _authorise(request);
+      final response = await request.close();
+      final body = await response.transform(utf8.decoder).join();
+      return pairingScopeFrom(response.statusCode, body, expecting: expecting);
+    } finally {
+      client.close(force: true);
+    }
+  }
+
+  /// Reads one `GET /session` response.
+  ///
+  /// Pure, and the single place the two scope fields are combined. Nestwatch
+  /// warned that checking `kind` alone is a fix that looks complete: a link
+  /// minted for a *different* integration is also `kind: "integration"`, and
+  /// would push happily under that other name with no error anywhere. So the
+  /// name must match too, and a caller must not be able to check one without
+  /// the other — the same reason [GrantOutcome.kind] exists.
+  static PairingScope pairingScopeFrom(
+    int status,
+    String body, {
+    required String expecting,
+  }) {
+    if (status != HttpStatus.ok) return const PairingScope(PairingScopeKind.unknown);
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(body);
+    } on FormatException {
+      return const PairingScope(PairingScopeKind.unknown);
+    }
+    if (decoded is! Map<String, dynamic>) {
+      return const PairingScope(PairingScopeKind.unknown);
+    }
+    // A session the server no longer knows. Says nothing about the link that
+    // made it — only that pushing under it will now fail.
+    if (decoded['authenticated'] != true) {
+      return const PairingScope(PairingScopeKind.needsPairing);
+    }
+    // **Absent and null mean different things, and nestwatch made them
+    // different on purpose** (`src/auth.rs`, the `scope` note): a missing key
+    // is a build from before scopes existed, which cannot answer the question;
+    // a present null is a *session* from before them, which must be remade.
+    // Collapsing the two would either nag every household on an older
+    // nestwatch, or quietly skip the one session that genuinely needs redoing.
+    if (!decoded.containsKey('scope')) {
+      return const PairingScope(PairingScopeKind.unknown);
+    }
+    final scope = decoded['scope'];
+    if (scope == null) return const PairingScope(PairingScopeKind.needsPairing);
+    if (scope is! Map<String, dynamic>) {
+      return const PairingScope(PairingScopeKind.unknown);
+    }
+    final source = scope['source'];
+    if (scope['kind'] == 'integration' && source == expecting) {
+      return PairingScope(PairingScopeKind.ours, source: source as String);
+    }
+    // Everything else the server can name: the dashboard link, or an
+    // integration link belonging to some other app. Both are real answers and
+    // both are wrong for this app, which is why they share a case.
+    return PairingScope(
+      PairingScopeKind.foreign,
+      source: source is String ? source : null,
+    );
   }
 
   /// Reads `extra_mins` from one `GET /api/usage/today` response.
@@ -329,4 +439,59 @@ enum GrantOutcomeKind {
 
   /// A `200` this app cannot place: neither a grant nor the day latch.
   notUnderstood,
+}
+
+/// What one Nestwatch pairing is allowed to do, as `GET /session` reports it.
+final class PairingScope {
+  final PairingScopeKind kind;
+
+  /// The integration name the server attributes this session to, when it named
+  /// one. Null for the dashboard scope and whenever nothing was reported.
+  ///
+  /// Carried so a wrong link can be described rather than only refused — "this
+  /// link belongs to another app" is a different sentence from "this is the
+  /// dashboard link", and a parent can act on the difference.
+  final String? source;
+
+  const PairingScope(this.kind, {this.source});
+
+  /// Whether a pairing carrying this scope may be kept.
+  ///
+  /// **Only [PairingScopeKind.foreign] is refused, and the asymmetry is the
+  /// point.** `unknown` stores: an older Nestwatch has no scope to report and
+  /// an unreachable one has not declined, so refusing it would leave a
+  /// household whose link is perfectly good unable to pair because a
+  /// verification step could not run. Fail open on the check; fail closed only
+  /// on an answer.
+  ///
+  /// Named here rather than written as a comparison at the call site because
+  /// the tempting edit — "refuse `unknown` too, it is safer" — is wrong in a
+  /// way that is invisible from the call site, and it breaks the one case
+  /// nobody testing on a current build would hit.
+  bool get mayBeStored => kind != PairingScopeKind.foreign;
+}
+
+/// The four things a pairing can turn out to be, exactly one of which is true.
+enum PairingScopeKind {
+  /// An integration scope naming this app's own source. The only one worth
+  /// storing.
+  ours,
+
+  /// A real scope that is not this app's: the parent dashboard link, or a link
+  /// minted for a different integration.
+  ///
+  /// **The one this check exists for.** Storing it would work — and would give
+  /// this app every capability the parent has on that PC.
+  foreign,
+
+  /// The server does not recognise this session, or it predates scopes.
+  /// Either way the remedy is the same: link the phone again.
+  needsPairing,
+
+  /// The server did not say: it could not be reached, it is a build from
+  /// before scopes, or it answered something this app cannot place.
+  ///
+  /// Never treated as a failure. A household whose link is fine must not be
+  /// unable to pair because a verification step could not run.
+  unknown,
 }

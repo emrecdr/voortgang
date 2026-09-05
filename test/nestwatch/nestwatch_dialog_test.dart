@@ -1,7 +1,11 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/nestwatch/earned.dart';
+import 'package:voortgang/nestwatch/nestwatch_client.dart';
+import 'package:voortgang/session/keystore_queue.dart';
 import 'package:voortgang/nestwatch/nestwatch_dialog.dart';
 import 'package:voortgang/nestwatch/nestwatch_session_store.dart';
 import 'package:voortgang/store/database.dart';
@@ -29,17 +33,83 @@ void main() {
   });
   tearDown(() => db.close());
 
-  Future<void> open(WidgetTester tester, {Locale? locale}) async {
+  /// Pumps until the screen has caught up with the keystore.
+  ///
+  /// `pumpAndSettle` alone is not enough here and the reason is worth stating,
+  /// because two tests were written against it and both failed while naming
+  /// the screen instead of the cause. Linking crosses [KeystoreQueue], which
+  /// chains its operations through microtasks that schedule no frame — so a
+  /// settle can return with the save still in flight, and the assertion reads
+  /// a screen that is telling the truth about a moment that has passed.
+  /// `KeystoreQueue.idle` exists for exactly this, and its own doc says so:
+  /// assert the queue drains rather than sampling and hoping.
+  Future<void> settle(WidgetTester tester) async {
+    // Pumped, not awaited. `await KeystoreQueue.idle` is the obvious reading of
+    // that class's own advice and it hangs the test outright: `testWidgets`
+    // runs under `FakeAsync`, so awaiting a future the fake clock has not been
+    // advanced to complete parks forever. Pumping advances that clock *and*
+    // drains the microtasks the queue chains through, which is the same
+    // guarantee reached the way this harness can actually reach it.
+    for (var i = 0; i < 8; i++) {
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> open(
+    WidgetTester tester, {
+    Locale? locale,
+    _FakeNestwatch? server,
+  }) async {
+    // **Here, not in `setUp`, and the difference is a hang.** The dialog now
+    // reads the keystore while loading, so a test that ends with that read in
+    // flight leaves `KeystoreQueue`'s static tail unresolved for every later
+    // test in this file — which is one isolate. Resetting fixes that; resetting
+    // *in `setUp`* replaces it with something worse. `setUp` runs in the real
+    // zone while a `testWidgets` body runs under `FakeAsync`, so a future
+    // created there has its continuations queued on a microtask queue the
+    // fake clock never drains, and the first keystore call of every test
+    // parks forever. `open` runs inside the body, so the fresh tail belongs to
+    // the same zone as the operations that will chain onto it.
+    KeystoreQueue.resetForTest();
     await tester.pumpWidget(localisedApp(
       locale: locale ?? const Locale('en'),
       home: Scaffold(
         body: NestwatchDialog(
           database: db,
           sessions: NestwatchSessionStore(FakeSecureStorage(keychain)),
+          // **Defaulted, not left null.** The dialog now asks the PC what the
+          // stored pairing is worth, so any test with a cookie in the keychain
+          // would otherwise open a real socket — which is how adding that call
+          // broke the unlink test, in a way whose message named the screen
+          // rather than the network. A fake that answers "could not check" is
+          // the honest stand-in for "there is no Nestwatch here".
+          clientBuilder: ({
+            required authority,
+            required fingerprint,
+            sessionCookie,
+          }) =>
+              server ??
+              _FakeNestwatch(
+                cookie: null,
+                scope: const PairingScope(PairingScopeKind.unknown),
+              ),
         ),
       ),
     ));
-    await tester.pumpAndSettle();
+    await settle(tester);
+  }
+
+  /// A link Nestwatch would actually print: token plus the fingerprint
+  /// fragment that makes first contact verified rather than trusted.
+  const validLink = 'https://192.168.31.105:8443/p/9MNTV0MWJ25C36J0'
+      '#fp=D3:CA:F7:C7:0A:2D:50:F3:67:9C:94:A1:A6:67:DE:2E'
+      ':F5:53:EE:25:56:BA:4D:BA:35:FA:56:2B:80:21:5D:65';
+
+  Future<void> pasteAndLink(WidgetTester tester) async {
+    await tester.enterText(find.byType(TextField), validLink);
+    await tester.tap(find.text('Link'));
+    await settle(tester);
   }
 
   group('before anything is linked', () {
@@ -139,6 +209,142 @@ void main() {
 
   });
 
+  group('what the pasted link turns out to be', () {
+    // **The link's kind is invisible until the server is asked.** Nestwatch
+    // mints the parent dashboard link and this app's integration link in the
+    // same form — the scope lives in `pairing.json` on the PC, never in the
+    // link — so a parent who runs the shorter command pastes something that
+    // looks identical and works perfectly, while handing this app every
+    // capability they have on that machine.
+
+    testWidgets('a dashboard link is refused, and nothing is kept',
+        (tester) async {
+      final server = _FakeNestwatch(
+        cookie: 'hh_session=parent-authority',
+        scope: const PairingScope(PairingScopeKind.foreign),
+      );
+      await open(tester, server: server);
+      await pasteAndLink(tester);
+
+      // The screen first, deliberately — same reason the unlink test gives.
+      expect(screenText(tester), contains('was not made for this app'));
+      // The refusal has to land before the credential is stored, or it is
+      // decoration: the cookie in that response is a *working* parent session.
+      expect(keychain, isEmpty, reason: 'the cookie must not be stored');
+      expect(await PreferencesStore(db).nestwatchPairing(), isNull);
+      expect(screenText(tester), contains('Not linked'));
+      // And it must have been asked at all — a refusal that never made the
+      // call would pass the assertions above by doing nothing.
+      expect(server.scopeAsked, isTrue);
+      expect(server.expected, 'studygo',
+          reason: 'the source checked must be the one the push grants under');
+    });
+
+    testWidgets("another app's integration link is refused too",
+        (tester) async {
+      // `kind: integration` is true of this one as well. Checking only the
+      // kind is the fix that looks complete and lets a grant land under
+      // somebody else's name.
+      await open(
+        tester,
+        server: _FakeNestwatch(
+          cookie: 'hh_session=someone-elses',
+          scope: const PairingScope(PairingScopeKind.foreign,
+              source: 'otherapp'),
+        ),
+      );
+      await pasteAndLink(tester);
+      expect(keychain, isEmpty);
+      expect(await PreferencesStore(db).nestwatchPairing(), isNull);
+    });
+
+    testWidgets('this app\'s own link is kept, and says it was checked',
+        (tester) async {
+      await open(
+        tester,
+        server: _FakeNestwatch(
+          cookie: 'hh_session=scoped',
+          scope: const PairingScope(PairingScopeKind.ours, source: 'studygo'),
+        ),
+      );
+      await pasteAndLink(tester);
+
+      expect(screenText(tester), contains('may only add PC time'));
+      expect(keychain['nestwatch_session_v1'], 'hh_session=scoped');
+      expect(await PreferencesStore(db).nestwatchPairing(), isNotNull);
+    });
+
+    testWidgets('a check that could not run still pairs, and says so',
+        (tester) async {
+      // The asymmetry this whole path depends on. An older Nestwatch has no
+      // scope to report and an unreachable one has not declined — refusing
+      // either would leave a household whose link is fine unable to pair
+      // because a verification step could not run.
+      await open(
+        tester,
+        server: _FakeNestwatch(
+          cookie: 'hh_session=unknown-scope',
+          scope: const PairingScope(PairingScopeKind.unknown),
+        ),
+      );
+      await pasteAndLink(tester);
+
+      expect(screenText(tester), contains('Could not check'));
+      expect(await PreferencesStore(db).nestwatchPairing(), isNotNull,
+          reason: 'fail open on the check; fail closed only on an answer');
+    });
+
+    testWidgets('a scope call that throws is not a verdict either',
+        (tester) async {
+      await open(
+        tester,
+        server: _FakeNestwatch(
+          cookie: 'hh_session=throwing',
+          scope: const PairingScope(PairingScopeKind.foreign),
+          throwOnScope: true,
+        ),
+      );
+      await pasteAndLink(tester);
+      // Even though the fake would have answered `foreign`: a socket that
+      // failed says nothing about the link, and treating a transport error as
+      // a refusal would make pairing depend on the network being up twice.
+      expect(screenText(tester), contains('Could not check'));
+      expect(await PreferencesStore(db).nestwatchPairing(), isNotNull);
+    });
+  });
+
+  group('a pairing that has stopped working', () {
+    setUp(() => PreferencesStore(db).setNestwatchPairing(
+          authority: '192.168.31.105:8443',
+          fingerprint: 'D3:CA:F7:C7:0A:2D:50:F3:67:9C:94:A1:A6:67:DE:2E'
+              ':F5:53:EE:25:56:BA:4D:BA:35:FA:56:2B:80:21:5D:65',
+        ));
+
+    testWidgets('says so here, instead of only on the day it is needed',
+        (tester) async {
+      // **The gap this closes.** The only code that ever contacted the PC ran
+      // behind the earning bar in `PracticePush`, so a dead pairing announced
+      // itself as a transient snackbar on the first day the child earned time
+      // — and stayed invisible on every day they did not. Nestwatch's scoped
+      // release made that real rather than theoretical: every session paired
+      // before it now fails closed.
+      keychain['nestwatch_session_v1'] = 'hh_session=predates-scopes';
+      await open(
+        tester,
+        server: _FakeNestwatch(
+          cookie: null,
+          scope: const PairingScope(PairingScopeKind.needsPairing),
+        ),
+      );
+      await settle(tester);
+
+      final text = screenText(tester);
+      // The address still shows — it is still what this app is pointed at.
+      expect(text, contains('192.168.31.105:8443'));
+      expect(text, contains('no longer accepts this link'));
+    });
+  });
+
   testWidgets('it speaks Dutch when the app does', (tester) async {
     await open(tester, locale: const Locale('nl'));
     final text = screenText(tester);
@@ -151,3 +357,36 @@ void main() {
 /// The keychain, as a map. Only the three calls [NestwatchSessionStore] makes
 /// are implemented; the rest throw, so a new call site cannot pass this test
 /// by silently doing nothing.
+
+/// A Nestwatch that answers without a socket.
+///
+/// Implements [PairingSink] rather than faking [NestwatchClient], which is
+/// `final` and cannot be implemented outside its own library — the same reason
+/// `GrantSink` exists for the push side.
+class _FakeNestwatch implements PairingSink {
+  _FakeNestwatch({
+    required this.cookie,
+    required this.scope,
+    this.throwOnScope = false,
+  });
+
+  final String? cookie;
+  final PairingScope scope;
+  final bool throwOnScope;
+
+  /// Recorded so a test can tell "refused after asking" from "never asked" —
+  /// which look identical from the stores alone.
+  bool scopeAsked = false;
+  String? expected;
+
+  @override
+  Future<String?> redeemPairing(String token) async => cookie;
+
+  @override
+  Future<PairingScope> sessionScope({required String expecting}) async {
+    scopeAsked = true;
+    expected = expecting;
+    if (throwOnScope) throw const SocketException('no route to host');
+    return scope;
+  }
+}

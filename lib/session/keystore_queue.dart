@@ -56,6 +56,35 @@ abstract final class KeystoreQueue {
   /// Whether anything is currently queued. Tests only.
   ///
   /// Exposed so a test can assert the queue drains rather than sampling a
-  /// timer and hoping.
+  /// timer and hoping. Note that `await`ing it inside `testWidgets` parks
+  /// forever — that body runs under `FakeAsync`, whose clock only advances
+  /// when the test pumps — so a widget test pumps instead.
   static Future<void> get idle => _tail;
+
+  /// Empties the chain. **Tests only, and specifically `setUp`.**
+  ///
+  /// [_tail] is a `static`, so it is per-isolate — and a test *file* is one
+  /// isolate running many tests. A widget test that ends while a keystore
+  /// operation is still in flight leaves the tail permanently unresolved, and
+  /// every keystore call in every later test in that file chains behind it and
+  /// never runs. There is no error: the futures simply never complete, so the
+  /// failures land on whatever the screen happened to say, one or more tests
+  /// away from the one that caused them.
+  ///
+  /// That is not hypothetical — it is how it was found. Adding a keystore read
+  /// to a screen's load made five tests fail in a file where only one had
+  /// changed, and each of them passed in isolation.
+  ///
+  /// Discarding rather than draining is deliberate: the pending operation
+  /// belongs to a test that has already finished, and waiting for it is the
+  /// hang this exists to prevent.
+  ///
+  /// **Call it inside the test body, never from `setUp`.** `setUp` runs in the
+  /// real zone; a `testWidgets` body runs under `FakeAsync`. A future created
+  /// in the real zone has its continuations queued where the fake clock never
+  /// looks, so every operation chaining onto a tail made there parks forever —
+  /// trading a jam that starts after one bad test for one that starts
+  /// immediately, in every test. Both were measured; the second is worse and
+  /// looks identical from the failure message.
+  static void resetForTest() => _tail = Future<void>.value();
 }

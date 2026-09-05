@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
@@ -6,6 +8,8 @@ import 'earned.dart';
 import 'nestwatch_client.dart';
 import 'nestwatch_session_store.dart';
 import 'pair_invite.dart';
+import 'practice_push.dart';
+import 'practice_push_factory.dart';
 
 /// Link this app to the household's Nestwatch, and set how much practice earns
 /// PC time.
@@ -33,6 +37,7 @@ class NestwatchDialog extends StatefulWidget {
     super.key,
     required this.database,
     this.sessions,
+    this.clientBuilder,
   });
 
   final AppDatabase database;
@@ -43,6 +48,17 @@ class NestwatchDialog extends StatefulWidget {
   /// [SecureSessionStore] offers, for the same reason.
   final NestwatchSessionStore? sessions;
 
+  /// Builds the client used to redeem a pasted link and to ask what it is
+  /// worth. Injected for the same reason [sessions] is, and added when the
+  /// dialog gained a decision worth testing: a link carrying the wrong scope
+  /// must be refused *before* the cookie is stored, and an untested refusal is
+  /// only a comment. Defaults to the real, pinned client.
+  final PairingSink Function({
+    required String authority,
+    required List<int> fingerprint,
+    String? sessionCookie,
+  })? clientBuilder;
+
   @override
   State<NestwatchDialog> createState() => _NestwatchDialogState();
 }
@@ -52,8 +68,17 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
   late final PreferencesStore _preferences = PreferencesStore(widget.database);
   late final NestwatchSessionStore _sessions =
       widget.sessions ?? NestwatchSessionStore();
+  late final _newClient = widget.clientBuilder ?? NestwatchClient.new;
 
   ({String authority, String fingerprint})? _paired;
+
+  /// What the stored pairing turned out to be allowed to do, once asked.
+  ///
+  /// Null while the answer is outstanding, which is why the linked line
+  /// renders without it rather than waiting: the address is known locally and
+  /// instantly, and a settings screen that blocked on a LAN round trip would
+  /// look broken on exactly the machine that is switched off.
+  PairingScope? _scope;
   int _questions = EarnedProgress.defaultQuestions;
   bool _busy = false;
   String? _error;
@@ -77,9 +102,50 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
     if (!mounted) return;
     setState(() {
       _paired = paired;
+      _scope = null;
       _questions = questions ?? EarnedProgress.defaultQuestions;
       _loaded = true;
     });
+    if (paired != null) unawaited(_checkScope());
+  }
+
+  /// Asks the paired Nestwatch what this app's credential is actually allowed
+  /// to do, and shows the answer.
+  ///
+  /// **Why a settings screen makes a network call at all.** Until this, a
+  /// pairing that had stopped working was invisible here — the line said
+  /// "Linked to 192.168.1.40" because a row existed locally, and the only code
+  /// that ever contacted the PC ran *behind the earning bar* in
+  /// [PracticePush]. So a dead link announced itself on the first day the
+  /// child earned time and not before: a transient snackbar, on the one day it
+  /// mattered, instead of on the screen built to answer "is this working".
+  /// Nestwatch's scoped pairing made that concrete rather than theoretical —
+  /// any session paired before it now fails closed.
+  Future<void> _checkScope() async {
+    final client = await PracticePushFactory.clientFor<PairingSink>(
+      _preferences,
+      _sessions,
+      build: _newClient,
+    );
+    if (client == null) return;
+    final scope = await _scopeOf(client);
+    if (!mounted) return;
+    setState(() => _scope = scope);
+  }
+
+  /// [NestwatchClient.sessionScope], with every failure folded into "the
+  /// server did not say".
+  ///
+  /// The type is not inspected, for the reason [_linkNestwatch] gives: an
+  /// unreachable machine, a certificate that did not match the pin and a body
+  /// this app cannot place are one situation to a parent, and none of them is
+  /// evidence about the link itself.
+  Future<PairingScope> _scopeOf(PairingSink client) async {
+    try {
+      return await client.sessionScope(expecting: PracticePush.source);
+    } catch (_) {
+      return const PairingScope(PairingScopeKind.unknown);
+    }
   }
 
   /// Redeems the pasted link, keeps the session cookie, and records the pairing.
@@ -100,7 +166,7 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
     });
     String? cookie;
     try {
-      cookie = await NestwatchClient(
+      cookie = await _newClient(
         authority: invite.authority,
         fingerprint: invite.fingerprint,
       ).redeemPairing(invite.token);
@@ -115,6 +181,36 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
       setState(() {
         _busy = false;
         _error = l.nestwatchLinkRefused;
+      });
+      return;
+    }
+    // **The link is checked before it is kept, because this is the only moment
+    // the answer is cheap to act on.** Nestwatch mints the dashboard link and
+    // this app's integration link in the same form — the scope lives in
+    // `pairing.json` on the PC and never in the link — so the two are
+    // indistinguishable here until the server is asked. A dashboard link
+    // stored now would work perfectly and silently carry every capability the
+    // parent has on that machine.
+    //
+    // **Refused only on a definite wrong answer.** `unknown` pairs: an older
+    // Nestwatch has no scope to report and an unreachable one has not
+    // declined, and a household whose link is fine must not be unable to pair
+    // because a verification step could not run. Fail open on the check, fail
+    // closed on the answer.
+    final scope = await _scopeOf(_newClient(
+      authority: invite.authority,
+      fingerprint: invite.fingerprint,
+      sessionCookie: cookie,
+    ));
+    if (!mounted) return;
+    if (!scope.mayBeStored) {
+      // Nothing is saved, so the wrong credential is not kept. The token is
+      // spent either way — `GET /p/{token}` is one-use — which is why the
+      // message names the command that mints the right one rather than
+      // suggesting a retry with the same link.
+      setState(() {
+        _busy = false;
+        _error = l.nestwatchLinkWrongScope;
       });
       return;
     }
@@ -148,6 +244,19 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
     await _load();
   }
 
+  /// One sentence per scope, chosen where the analyzer can see every case.
+  ///
+  /// A `switch` expression rather than a chain of `if`s for the reason
+  /// [GrantOutcome.kind] gives: a fifth scope should stop this compiling, not
+  /// fall through to whichever branch happens to be last.
+  static String _scopeSentence(AppLocalizations l, PairingScopeKind kind) =>
+      switch (kind) {
+        PairingScopeKind.ours => l.nestwatchScopeVerified,
+        PairingScopeKind.foreign => l.nestwatchScopeWrong,
+        PairingScopeKind.needsPairing => l.nestwatchScopeLapsed,
+        PairingScopeKind.unknown => l.nestwatchScopeUnknown,
+      };
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -171,6 +280,17 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
                         : l.nestwatchLinked(paired.authority),
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
+                  if (paired != null && _scope != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      _scopeSentence(l, _scope!.kind),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: _scope!.kind == PairingScopeKind.ours
+                                ? null
+                                : Theme.of(context).colorScheme.error,
+                          ),
+                    ),
+                  ],
                   const SizedBox(height: 16),
                   if (paired == null) ...[
                     TextField(

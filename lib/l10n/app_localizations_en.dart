@@ -1145,6 +1145,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'Linked. PC time will be added after enough practice.';
 
   @override
+  String get nestwatchLinkWrongScope =>
+      'That link was not made for this app. On the PC, run: nestwatch pair --integration studygo — a dashboard link would give this app far more access than adding PC time needs.';
+
+  @override
+  String get nestwatchScopeVerified =>
+      'Checked: this link may only add PC time.';
+
+  @override
+  String get nestwatchScopeUnknown =>
+      'Could not check what this link may do just now.';
+
+  @override
+  String get nestwatchScopeLapsed =>
+      'The PC no longer accepts this link. Link again to keep earning PC time.';
+
+  @override
+  String get nestwatchScopeWrong =>
+      'This is the wrong kind of link: it gives this app more access than adding PC time needs. Unlink, then link again with the integration link.';
+
+  @override
   String get nestwatchQuestionsNeeded => 'Questions needed each day';
 
   @override

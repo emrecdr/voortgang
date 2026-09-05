@@ -182,6 +182,127 @@ void main() {
     }
   });
 
+  group('GET /session — what this pairing is allowed to do', () {
+    // **Different provenance from the bodies above, and it matters.** These
+    // are not sockets-and-cURL captures; they are nestwatch's own golden
+    // files, which `tests/golden.rs` regenerates by driving the real router
+    // in-process and writing the real handler's output. That is a stronger
+    // source than a capture, and their file argues why: a fixture captured
+    // from a running server records what the server *did*, so renaming a field
+    // on both sides leaves it parsing happily while the seam goes unchecked.
+    //
+    // Two normalisations are theirs, not mine: the `version` value is replaced
+    // with a placeholder (it changes every release and pinning it would fail
+    // on every bump for nothing), and the files are pretty-printed. Keys,
+    // values and nesting are exact; whitespace is not the contract.
+    const signedOutBody =
+        '{"authenticated":false,"scope":null,"version":"<version>"}';
+    const dashboardBody = '{"authenticated":true,'
+        '"scope":{"kind":"dashboard"},"version":"<version>"}';
+
+    // **This one is not from the golden corpus, because there isn't one.**
+    // `tests/golden.rs`'s `session()` exercises signed-out and a password
+    // login — which yields the dashboard scope — and never pairs as an
+    // integration. So the only shape *this* app parses is absent from the
+    // mechanism built to carry shapes across repositories, and is instead
+    // asserted in `tests/pairing_scope.rs:280` and built by a hand-written
+    // `json!` in `auth::me`. Transcribed from that assertion, and reported to
+    // them: the producer half of O86 exists and this shape is outside it.
+    const integrationBody = '{"authenticated":true,'
+        '"scope":{"kind":"integration","source":"studygo"},'
+        '"version":"<version>"}';
+
+    test('this app\'s own integration link is recognised as ours', () {
+      final scope = NestwatchClient.pairingScopeFrom(200, integrationBody,
+          expecting: 'studygo');
+      expect(scope.kind, PairingScopeKind.ours);
+      expect(scope.source, 'studygo');
+    });
+
+    test('the dashboard link is refused, and it is the one that looks fine',
+        () {
+      // The whole reason this endpoint is called. A dashboard link pairs,
+      // authenticates, pushes grants and works — while carrying every
+      // capability the parent has on that PC.
+      final scope = NestwatchClient.pairingScopeFrom(200, dashboardBody,
+          expecting: 'studygo');
+      expect(scope.kind, PairingScopeKind.foreign);
+    });
+
+    test("another integration's link is refused too, not just the dashboard's",
+        () {
+      // Nestwatch's warning, kept executable: checking `kind` alone is a fix
+      // that looks complete. A link minted for a different app is *also*
+      // `kind: integration`, and would push happily under that other name with
+      // no error anywhere — the grant would land, attributed to someone else.
+      final scope = NestwatchClient.pairingScopeFrom(
+        200,
+        '{"authenticated":true,'
+            '"scope":{"kind":"integration","source":"otherapp"},'
+            '"version":"<version>"}',
+        expecting: 'studygo',
+      );
+      expect(scope.kind, PairingScopeKind.foreign);
+      expect(scope.source, 'otherapp',
+          reason: 'the other name is worth carrying: "this link belongs to X" '
+              'is a different sentence from "this is the dashboard link"');
+    });
+
+    test('a session the server no longer knows says so', () {
+      final scope = NestwatchClient.pairingScopeFrom(200, signedOutBody,
+          expecting: 'studygo');
+      expect(scope.kind, PairingScopeKind.needsPairing);
+    });
+
+    test('a missing scope key and a null one mean different things', () {
+      // Nestwatch made these distinct deliberately (`src/auth.rs`, the `scope`
+      // note): absent is a *build* from before scopes, which cannot answer the
+      // question; null is a *session* from before them, which must be remade.
+      //
+      // Collapsing them costs one way or the other — nag every household on an
+      // older nestwatch, or silently skip the one session that genuinely needs
+      // redoing. This app is currently the second case, so it is not
+      // hypothetical: any pairing made before their scoped release is a
+      // present-and-null.
+      expect(
+        NestwatchClient.pairingScopeFrom(
+                200, '{"authenticated":true,"version":"0.6.0"}',
+                expecting: 'studygo')
+            .kind,
+        PairingScopeKind.unknown,
+        reason: 'no scope key: an older build, which has no answer to give',
+      );
+      expect(
+        NestwatchClient.pairingScopeFrom(
+                200, '{"authenticated":true,"scope":null,"version":"0.7.0"}',
+                expecting: 'studygo')
+            .kind,
+        PairingScopeKind.needsPairing,
+        reason: 'a null scope: a session that predates scopes — re-pair',
+      );
+    });
+
+    test('nothing understandable is never mistaken for a verdict', () {
+      // `unknown` is the case that must never harden into a refusal: a
+      // household whose link is fine cannot be left unable to pair because a
+      // check could not run.
+      for (final (status, body) in <(int, String)>[
+        (500, ''),
+        (200, 'not json'),
+        (200, '[]'),
+        (200, '{"authenticated":true,"scope":"integration"}'),
+        (404, '{"authenticated":true,"scope":{"kind":"integration"}}'),
+      ]) {
+        expect(
+          NestwatchClient.pairingScopeFrom(status, body, expecting: 'studygo')
+              .kind,
+          PairingScopeKind.unknown,
+          reason: 'status $status, body "$body"',
+        );
+      }
+    });
+  });
+
   test('the endpoints, enumerated — the other half of the cross-repo contract',
       () {
     // Nestwatch is narrowing what a *paired* session may reach, so a phone
@@ -195,7 +316,23 @@ void main() {
     // Read out of the client's own source, for the same reason the field list
     // below is: a hand-kept list agrees on the day it is written and never
     // again, and this one has to survive being read by another repository.
-    const requested = {'/p/', '/api/extra-time', '/api/usage/today'};
+    // **`/session` is here and does *not* belong in their allowlist**, which
+    // is the one thing a reader of this list must not get backwards. It sits
+    // on nestwatch's outer router; `route_layer(require_auth)` is mounted on
+    // the `/api` router only, so `integration_may_reach` never runs for it.
+    //
+    // This repository asserted the opposite — that an integration would get
+    // `403` verifying its own scope — from reading the allowlist without
+    // reading where the middleware is mounted. Nestwatch settled it with a
+    // test that calls `/session` with an integration cookie and passes.
+    // Recorded because the mistake is re-derivable: a correct reading of a
+    // route list still says nothing about which routes it governs.
+    const requested = {
+      '/p/',
+      '/session',
+      '/api/extra-time',
+      '/api/usage/today',
+    };
 
     final paths = RegExp(r"_url\('([^']*)'\)")
         .allMatches(clientSource)
@@ -224,9 +361,28 @@ void main() {
     // the only version of this test worth having. The same trick nestwatch's
     // own `every_authenticated_route_is_reachable_from_the_dashboard` uses on
     // `server.rs`, for the same reason.
-    const dependedOn = {'ok', 'reason', 'minutes', 'extra_mins'};
+    const dependedOn = {
+      // POST /api/extra-time
+      'ok', 'reason', 'minutes',
+      // GET /api/usage/today
+      'extra_mins',
+      // GET /session, including the two nested inside `scope`
+      'authenticated', 'scope', 'kind', 'source',
+    };
 
-    final read = RegExp(r"decoded\['([a-z_]+)'\]")
+    // **Any receiver, not just one named `decoded`.** This read
+    // `decoded['...']` while every lookup in the client happened to be on a
+    // variable of that name — so it enumerated the fields *and* silently
+    // depended on a local's spelling. The `/session` parse reads two fields off
+    // a nested `scope` map, and under the old pattern both joined the contract
+    // invisibly: the guard would have stayed green while the set it claims to
+    // pin grew by two.
+    //
+    // A guard that only holds while nobody names a variable differently is the
+    // shape of bug this file exists to catch, one level up. Widened rather than
+    // extended with a second pattern, because two regexes would leave the same
+    // question open about the third.
+    final read = RegExp(r"\b[a-z][A-Za-z0-9]*\['([a-z_]+)'\]")
         .allMatches(clientSource)
         .map((m) => m.group(1)!)
         .toSet();
