@@ -488,12 +488,34 @@ class SubjectAccuracyTrends extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Hidden from a screen reader, because the rows below already say
+          // everything it could.
+          //
+          // **This is a deletion, not a label, and that is the point.** The
+          // obvious accessibility fix here is a `semanticLabel` describing the
+          // chart — and it would make things worse, because the chart carries
+          // no fact the rows do not. A reader already hears "Biologie, 40% of
+          // 30 questions, down from 80% of 30 questions", which states the
+          // direction a line can only imply.
+          //
+          // What the chart contributed instead was five orphan fragments —
+          // "1–28 Jul", "29 Jul – 25 Aug", "0%", "50%", "100%" — announced
+          // between the panel's subtitle and its first subject. `fl_chart`
+          // draws axis titles as real `Text`, so they are read as if they were
+          // content. The window is already in the subtitle and the percentages
+          // are scale, so all five are noise standing between a reader and the
+          // numbers.
+          //
+          // Verified by walking the semantics tree rather than assumed; the
+          // test beside it walks the same tree.
           if (bars.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: SizedBox(
-                height: 160,
-                child: LineChart(_slopeChart(context, bars, window)),
+            ExcludeSemantics(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 16),
+                child: SizedBox(
+                  height: 160,
+                  child: LineChart(_slopeChart(context, bars, window)),
+                ),
               ),
             ),
           for (final trend in trends)

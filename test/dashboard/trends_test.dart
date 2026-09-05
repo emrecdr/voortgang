@@ -1,5 +1,6 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/trends.dart';
 import 'package:voortgang/metrics/metric_types.dart';
@@ -702,6 +703,50 @@ void main() {
       );
       expect(find.byType(LineChart), findsNothing);
     });
+
+    testWidgets('a screen reader gets the rows and not the chart furniture',
+        (tester) async {
+      // **The finding this came from was wrong, and the correction is the
+      // interesting part.** The suspicion was that the chart is invisible to a
+      // screen reader and needs a `semanticLabel`. Walking the tree showed the
+      // opposite: every number is already announced, because the rows are the
+      // primary rendering and the chart is a summary of them. A label would
+      // have duplicated what a reader already hears.
+      //
+      // What was actually wrong is smaller. `fl_chart` draws its axis titles
+      // as real `Text`, so five fragments — two date ranges and three
+      // percentages — were read between the subtitle and the first subject, as
+      // if they were content. The window is already in the subtitle; the
+      // percentages are scale.
+      final handle = tester.ensureSemantics();
+      await _pump(
+        tester,
+        SubjectAccuracyTrends(trends: [
+          _comparison(
+            subjectId: 1,
+            subjectName: 'Wiskunde',
+            window: window,
+            recentCorrect: 17,
+            previousCorrect: 13,
+          ),
+        ]),
+      );
+
+      // The chart is on screen — otherwise the rest of this proves nothing.
+      expect(find.byType(LineChart), findsOneWidget);
+
+      final spoken = _spokenText(tester, find.byType(SubjectAccuracyTrends));
+
+      expect(spoken, contains('Wiskunde'));
+      expect(spoken, contains('68% of 25 questions'),
+          reason: 'the numbers a reader needs come from the row, not the line');
+      expect(spoken, isNot(contains('50%')),
+          reason: 'the y-axis scale is furniture, and was being announced');
+      expect(spoken, isNot(contains('29 Jul')),
+          reason: 'the window is already in the subtitle above');
+
+      handle.dispose();
+    });
   });
 
   group('TrendsSection', () {
@@ -992,4 +1037,26 @@ PeriodReport<CalendarDay> _report({
     ),
     recordStartsOn: recordStartsOn,
   );
+}
+
+/// Everything a screen reader would announce under [of], joined in order.
+///
+/// Walked rather than sampled. `find.bySemanticsLabel` answers "is this
+/// present", and the question here is the opposite one — what *else* is read
+/// out, and where in the order it lands. An assertion that something is
+/// absent needs the whole utterance, not a lookup.
+String _spokenText(WidgetTester tester, Finder of) {
+  final spoken = <String>[];
+  void walk(SemanticsNode node) {
+    final data = node.getSemanticsData();
+    final text = data.label.isNotEmpty ? data.label : data.value;
+    if (text.isNotEmpty) spoken.add(text);
+    node.visitChildren((child) {
+      walk(child);
+      return true;
+    });
+  }
+
+  walk(tester.getSemantics(of));
+  return spoken.join(' / ');
 }
