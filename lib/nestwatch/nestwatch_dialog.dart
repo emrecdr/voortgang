@@ -284,10 +284,13 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
                     const SizedBox(height: 4),
                     Text(
                       _scopeSentence(l, _scope!.kind),
+                      // Red for the two the parent must act on, ordinary text
+                      // for the rest. An unreachable PC is not a fault and must
+                      // not be dressed as one — see `needsAttention`.
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: _scope!.kind == PairingScopeKind.ours
-                                ? null
-                                : Theme.of(context).colorScheme.error,
+                            color: _scope!.needsAttention
+                                ? Theme.of(context).colorScheme.error
+                                : null,
                           ),
                     ),
                   ],

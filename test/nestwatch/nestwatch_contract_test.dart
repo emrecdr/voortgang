@@ -282,6 +282,34 @@ void main() {
       );
     });
 
+    test('a PC that is merely switched off is not a fault', () {
+      // The evening state of most households, and of any phone off the LAN.
+      // If "could not check" is dressed as a warning it appears nearly every
+      // time the screen is opened, and a warning that is always there is the
+      // one nobody reads — including on the two occasions it means something.
+      const unreachable = PairingScope(PairingScopeKind.unknown);
+      expect(unreachable.needsAttention, isFalse);
+      expect(unreachable.mayBeStored, isTrue);
+
+      // And the two that will not fix themselves still say so.
+      expect(
+        const PairingScope(PairingScopeKind.needsPairing).needsAttention,
+        isTrue,
+        reason: 'the PC has stopped accepting this link — only re-pairing helps',
+      );
+      expect(
+        const PairingScope(PairingScopeKind.foreign).needsAttention,
+        isTrue,
+        reason: 'the wrong link is stored and carries more than it should',
+      );
+      // Verified is quiet: there is nothing to do about good news.
+      expect(
+        const PairingScope(PairingScopeKind.ours, source: 'studygo')
+            .needsAttention,
+        isFalse,
+      );
+    });
+
     test('nothing understandable is never mistaken for a verdict', () {
       // `unknown` is the case that must never harden into a refusal: a
       // household whose link is fine cannot be left unable to pair because a

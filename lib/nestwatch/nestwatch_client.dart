@@ -469,6 +469,26 @@ final class PairingScope {
   /// way that is invisible from the call site, and it breaks the one case
   /// nobody testing on a current build would hit.
   bool get mayBeStored => kind != PairingScopeKind.foreign;
+
+  /// Whether this is something the parent has to go and fix.
+  ///
+  /// **[PairingScopeKind.unknown] is not, and that is the whole point of
+  /// having this separate from "is it verified".** A Nestwatch PC that is
+  /// switched off is the ordinary evening state of a household, and so is a
+  /// phone that has left the LAN — both answer `unknown`. Marking those as a
+  /// fault would put a warning in front of a parent almost every time they
+  /// opened the screen, which is how a warning stops being read. The two that
+  /// remain are the two that will not fix themselves: a link the PC no longer
+  /// accepts, and a link that was never this app's.
+  ///
+  /// A `switch` rather than a comparison so a fifth scope has to decide which
+  /// side it is on, instead of defaulting to "not urgent" by omission.
+  bool get needsAttention => switch (kind) {
+        PairingScopeKind.ours => false,
+        PairingScopeKind.unknown => false,
+        PairingScopeKind.foreign => true,
+        PairingScopeKind.needsPairing => true,
+      };
 }
 
 /// The four things a pairing can turn out to be, exactly one of which is true.
