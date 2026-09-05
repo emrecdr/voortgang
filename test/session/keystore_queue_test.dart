@@ -106,4 +106,28 @@ void main() {
     await KeystoreQueue.idle;
     expect(true, isTrue);
   });
+
+  test('a reset frees a tail that is never going to complete', () async {
+    // The case the test above cannot reach, and the reason [resetForTest]
+    // exists. Draining works when the outstanding operation finishes; a widget
+    // test that ends while a keystore read is in flight leaves one that never
+    // does, and every later call in that file — one isolate — queues behind it
+    // silently. `idle` is no help there: awaiting it *is* the hang.
+    final stuck = Completer<void>();
+    unawaited(KeystoreQueue.run(() => stuck.future));
+
+    var behind = false;
+    unawaited(KeystoreQueue.run(() async => behind = true));
+    await Future<void>.delayed(Duration.zero);
+    expect(behind, isFalse, reason: 'queued behind an operation that never ends');
+
+    KeystoreQueue.resetForTest();
+    expect(await KeystoreQueue.run(() async => 'after'), 'after');
+    // Still stuck: the reset frees the *queue*, not the operations already
+    // chained onto the discarded tail. That is the honest scope of the fix —
+    // it lets the next test run, it does not rescue the previous one.
+    expect(behind, isFalse);
+
+    stuck.complete();
+  });
 }
