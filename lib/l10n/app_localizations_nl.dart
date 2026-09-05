@@ -798,6 +798,16 @@ class AppLocalizationsNl extends AppLocalizations {
   String get weeklyAim => 'Weekdoel';
 
   @override
+  String syncDidNotFinish(String type) {
+    return 'Het verversen is niet afgerond ($type).\n\nHet debugscherm laat zien wat elke stap deed.';
+  }
+
+  @override
+  String localCopyNotDeleted(String type) {
+    return 'De lokale kopie kon niet verwijderd worden ($type).';
+  }
+
+  @override
   String earnedTimeProgress(int done, int needed) {
     return '$done van $needed vragen voor pc-tijd.';
   }

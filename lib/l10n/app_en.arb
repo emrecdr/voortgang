@@ -837,6 +837,10 @@
     "placeholders": { "minutes": { "type": "int" } }
   },
   "weeklyAim": "Weekly aim",
+  "syncDidNotFinish": "The refresh did not finish ({type}).\n\nThe debug shell shows what each step did.",
+  "@syncDidNotFinish": {"description": "Banner on the dashboard when a sync or parse threw. Names the exception type only — never its message, because a sqlite exception can quote a statement parameter holding a raw StudyGo response body.", "placeholders": {"type": {"type": "String"}}},
+  "localCopyNotDeleted": "The local copy could not be deleted ({type}).",
+  "@localCopyNotDeleted": {"description": "Shown on the cannot-open screen when discarding the unreadable store failed too. Type only, for the same reason as databaseOpenFailed.", "placeholders": {"type": {"type": "String"}}},
   "earnedTimeProgress": "{done} of {needed} questions towards PC time.",
   "@earnedTimeProgress": {"description": "Header line, shown only when a Nestwatch is linked and today's practice has not yet reached the bar. Counts only questions that cleared the pace floor, which is why it can be lower than the day's question total; earnedTimeTooFast explains the gap when there is one.", "placeholders": {"done": {"type": "int"}, "needed": {"type": "int"}}},
   "earnedTimeTooFast": "{skipped} went too fast to count.",

@@ -84,4 +84,56 @@ void main() {
         reason: 'these carry the English text verbatim in app_nl.arb. If a '
             'word is genuinely the same in both, name it in sharedWords');
   });
+
+
+  group('what never reached the bundle at all', () {
+    // **The parity tests above cannot see this.** They compare the two ARB
+    // files against each other, so a sentence that was never a key in either
+    // is invisible to them — it is not missing a translation, it is missing
+    // from the mechanism. Two were: the dashboard's sync-failure banner and
+    // the cannot-open screen's delete failure, both written as English
+    // literals in `main.dart`, both rendered to a household that reads Dutch.
+    //
+    // The second was the telling one. `_databaseError` is set from the bundle
+    // when the *open* fails and was set from a literal when the *delete*
+    // failed — one field, two languages, depending on which way it broke.
+    //
+    // This guards the two fields whose contents `DashboardScreen` renders.
+    // It is deliberately not a general "no string literals in main.dart"
+    // rule: the debug shell is full of them and should be, because it is a
+    // diagnostic surface for whoever is holding the machine.
+
+    /// `main.dart` with its comments removed.
+    ///
+    /// Necessary, and the reason is this file's own subject: the comments
+    /// beside these assignments quote the literals they replaced, so a guard
+    /// matching the raw source finds the quotation and fails on correct code.
+    String codeOfMain() => File('lib/main.dart')
+        .readAsLinesSync()
+        .where((line) => !line.trimLeft().startsWith('//'))
+        .join('\n');
+
+    for (final field in ['_refreshError', '_databaseError']) {
+      test('$field is only ever assigned from the bundle', () {
+        // `=(?!=)` and not a bare `=`: without the lookahead this matches the
+        // first character of `_databaseError == null`, captures `= null)
+        // return`, and fails on correct code. It did, on the first run.
+        final assignments = RegExp('$field\\s*=(?!=)\\s*([^;]*);')
+            .allMatches(codeOfMain())
+            .map((m) => m.group(1)!.trim())
+            .where((value) => value != 'null')
+            .toList();
+
+        expect(assignments, isNotEmpty,
+            reason: 'if this finds nothing the test below is vacuous');
+
+        for (final value in assignments) {
+          expect(value, contains('deviceStrings()'),
+              reason: '$field reaches the dashboard, so its text has to come '
+                  'from the bundle. Add a key to both .arb files rather than '
+                  'writing the sentence here.');
+        }
+      });
+    }
+  });
 }

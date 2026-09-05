@@ -202,8 +202,14 @@ class _HomePageState extends State<HomePage> {
       // reason neither panel prints one.
       if (mounted) {
         setState(() {
-          _refreshError = 'The refresh did not finish (${e.runtimeType}). '
-              'The debug shell shows what each step did.';
+          // Through the bundle, and it was not: this reaches the dashboard
+          // banner, which a Dutch household reads in Dutch, and it was the
+          // one sentence there written in English. `deviceStrings()` rather
+          // than a `BuildContext` for the reason line 365 uses it — this runs
+          // from a `catch`, where there may be no `Localizations` ancestor to
+          // read.
+          _refreshError =
+              deviceStrings().syncDidNotFinish('${e.runtimeType}');
         });
       }
     } finally {
@@ -396,8 +402,11 @@ class _HomePageState extends State<HomePage> {
       deleteAppDatabase(file);
     } catch (e) {
       if (mounted) {
+        // The same field is set from the bundle when the *open* fails, three
+        // dozen lines up, and was set from a literal here. One field, two
+        // languages, depending on which way it broke.
         setState(() => _databaseError =
-            'The local copy could not be deleted (${e.runtimeType}).');
+            deviceStrings().localCopyNotDeleted('${e.runtimeType}'));
       }
       return;
     }

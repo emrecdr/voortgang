@@ -1177,6 +1177,18 @@ abstract class AppLocalizations {
   /// **'Weekly aim'**
   String get weeklyAim;
 
+  /// Banner on the dashboard when a sync or parse threw. Names the exception type only — never its message, because a sqlite exception can quote a statement parameter holding a raw StudyGo response body.
+  ///
+  /// In en, this message translates to:
+  /// **'The refresh did not finish ({type}).\n\nThe debug shell shows what each step did.'**
+  String syncDidNotFinish(String type);
+
+  /// Shown on the cannot-open screen when discarding the unreadable store failed too. Type only, for the same reason as databaseOpenFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'The local copy could not be deleted ({type}).'**
+  String localCopyNotDeleted(String type);
+
   /// Header line, shown only when a Nestwatch is linked and today's practice has not yet reached the bar. Counts only questions that cleared the pace floor, which is why it can be lower than the day's question total; earnedTimeTooFast explains the gap when there is one.
   ///
   /// In en, this message translates to:

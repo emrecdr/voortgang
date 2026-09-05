@@ -793,6 +793,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get weeklyAim => 'Weekly aim';
 
   @override
+  String syncDidNotFinish(String type) {
+    return 'The refresh did not finish ($type).\n\nThe debug shell shows what each step did.';
+  }
+
+  @override
+  String localCopyNotDeleted(String type) {
+    return 'The local copy could not be deleted ($type).';
+  }
+
+  @override
   String earnedTimeProgress(int done, int needed) {
     return '$done of $needed questions towards PC time.';
   }
