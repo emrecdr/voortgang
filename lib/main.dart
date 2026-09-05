@@ -19,6 +19,7 @@ import 'dev/sync_panel.dart';
 import 'dev/response_digest.dart';
 import 'nestwatch/nestwatch_session_store.dart';
 import 'nestwatch/practice_push.dart';
+import 'nestwatch/push_copy.dart';
 import 'nestwatch/practice_push_factory.dart';
 import 'parser/parser_service.dart';
 import 'metrics/metrics.dart';
@@ -252,47 +253,19 @@ class _HomePageState extends State<HomePage> {
         await ParsedEventStore(database).eventsInRange(window.from, window.to);
     final report = await push.pushIfEarned(events, now);
     if (!mounted) return;
-    // The two failures worth interrupting for: the child did the work, and the
-    // PC said no in a way the parent can undo in under a minute. Said every
-    // time it happens rather than once, because the condition is still true
-    // and stops the moment it is fixed.
+    // Which sentence, if any, is `push_copy.dart`'s — exhaustively, so a ninth
+    // `PushResult` is a compile error rather than a silence. All this does is
+    // show it.
     //
-    // They are separate sentences because they have separate remedies, and a
-    // parent sent to the wrong one finds a switch already in the right
-    // position and no reason to doubt the message. Nestwatch `8d5f5c3` made
-    // every pairing that predates it fail closed, so "link again" is the state
-    // an upgraded household lands in — and under one shared message it would
-    // have read as "switch it on", forever.
-    final strings = AppLocalizations.of(context);
-    final sentence = switch (report.result) {
-      PushResult.notConfigured => strings?.earnedTimeNotConfigured,
-      PushResult.needsPairing => strings?.earnedTimeNeedsPairing,
-      _ => null,
-    };
-    if (sentence != null) {
-      ScaffoldMessenger.maybeOf(context)
-          ?.showSnackBar(SnackBar(content: Text(sentence)));
-      return;
-    }
-    if (report.result != PushResult.granted) return;
-    // **Nestwatch's figure, never this app's.** The reward is configured on
-    // the PC, per integration, so the only honest number here is the one the
-    // grant came back with — and when it came back without one there is
-    // nothing to state, so the sentence loses its number rather than
-    // borrowing a default. This read a local `earnMinutes()` that nothing
-    // ever set, so it announced thirty minutes whatever was granted.
-    final minutes = report.grantedMinutes;
-    // Read the messenger and strings only now that `mounted` is freshly
-    // confirmed, so neither `context` use crosses an await.
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    // Read together and only now that `mounted` is freshly confirmed, so
+    // neither `context` use crosses an await.
     final l = AppLocalizations.of(context);
-    if (messenger != null && l != null) {
-      messenger.showSnackBar(SnackBar(
-        content: Text(minutes == null
-            ? l.earnedTimeGrantedUnknown
-            : l.earnedTimeGranted(minutes)),
-      ));
-    }
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    if (l == null || messenger == null) return;
+
+    final sentence = earnedTimeSentence(l, report);
+    if (sentence == null) return;
+    messenger.showSnackBar(SnackBar(content: Text(sentence)));
   }
 
   /// Whether the stored token's own `exp` has already passed.
