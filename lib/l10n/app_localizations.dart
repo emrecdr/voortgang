@@ -1177,6 +1177,18 @@ abstract class AppLocalizations {
   /// **'Weekly aim'**
   String get weeklyAim;
 
+  /// Pairing screen. The link is correct and the session is valid; the integration behind it is installed but disabled, so every grant is refused. Names the remedy and where it is, because the parent is often standing at the PC when they read this.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked, but the StudyGo integration is switched off on the PC. Nothing will be added until somebody switches it on there.'**
+  String get nestwatchScopeSwitchedOff;
+
+  /// Pairing screen. The session is valid but the PC reports no such integration at all — distinct from it being switched off, because the remedy is to add it rather than to enable it.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked, but that PC has no StudyGo integration installed. On the PC, run: nestwatch pair --integration studygo'**
+  String get nestwatchScopeNoIntegration;
+
   /// Banner on the dashboard when a sync or parse threw. Names the exception type only — never its message, because a sqlite exception can quote a statement parameter holding a raw StudyGo response body.
   ///
   /// In en, this message translates to:

@@ -274,6 +274,79 @@ void main() {
       expect(await PreferencesStore(db).nestwatchPairing(), isNotNull);
     });
 
+    testWidgets('a switched-off integration is paired, and named', (tester) async {
+      // **The state that used to read as working.** The link is right, the
+      // session is valid, and every grant under it is refused — so this screen
+      // said "may only add PC time" over a session that would never add any,
+      // and the only way to find out was for a child to clear the bar and get
+      // nothing.
+      await open(
+        tester,
+        server: _FakeNestwatch(
+          cookie: 'hh_session=off',
+          scope: const PairingScope(
+            PairingScopeKind.ours,
+            source: 'studygo',
+            provider: ProviderInstalled(enabled: false, minutes: 30),
+          ),
+        ),
+      );
+      await pasteAndLink(tester);
+
+      final text = screenText(tester);
+      expect(text, contains('switched off on the PC'));
+      expect(text, isNot(contains('may only add PC time')),
+          reason: 'the verified sentence would be the one that misled');
+      // Kept, because the link is not the problem. Refusing it here would be
+      // the mis-routing nestwatch picked 400 over 403 to avoid.
+      expect(await PreferencesStore(db).nestwatchPairing(), isNotNull);
+    });
+
+    testWidgets('a PC with no integration at all says which remedy',
+        (tester) async {
+      // Distinct from switched-off on purpose: one is a switch to flip, the
+      // other is a command to run. A parent sent to the wrong one finds
+      // nothing to change and no reason to doubt the message.
+      await open(
+        tester,
+        server: _FakeNestwatch(
+          cookie: 'hh_session=none',
+          scope: const PairingScope(
+            PairingScopeKind.ours,
+            source: 'studygo',
+            provider: ProviderAbsent(),
+          ),
+        ),
+      );
+      await pasteAndLink(tester);
+
+      final text = screenText(tester);
+      expect(text, contains('no StudyGo integration installed'));
+      expect(text, contains('nestwatch pair --integration studygo'));
+    });
+
+    testWidgets('an older Nestwatch that cannot say is still verified',
+        (tester) async {
+      // The compatibility case. A build without the provider field must look
+      // exactly as it did before — anything else nags every household on an
+      // older PC about a thing they cannot see.
+      await open(
+        tester,
+        server: _FakeNestwatch(
+          cookie: 'hh_session=older',
+          scope: const PairingScope(
+            PairingScopeKind.ours,
+            source: 'studygo',
+            provider: ProviderUnstated(),
+          ),
+        ),
+      );
+      await pasteAndLink(tester);
+
+      expect(screenText(tester), contains('may only add PC time'));
+      expect(screenText(tester), isNot(contains('switched off')));
+    });
+
     testWidgets('a check that could not run still pairs, and says so',
         (tester) async {
       // The asymmetry this whole path depends on. An older Nestwatch has no

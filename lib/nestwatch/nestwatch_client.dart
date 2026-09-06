@@ -222,7 +222,11 @@ final class NestwatchClient implements GrantSink, PairingSink {
     }
     final source = scope['source'];
     if (scope['kind'] == 'integration' && source == expecting) {
-      return PairingScope(PairingScopeKind.ours, source: source as String);
+      return PairingScope(
+        PairingScopeKind.ours,
+        source: source as String,
+        provider: _providerFrom(decoded),
+      );
     }
     // Everything else the server can name: the dashboard link, or an
     // integration link belonging to some other app. Both are real answers and
@@ -230,6 +234,36 @@ final class NestwatchClient implements GrantSink, PairingSink {
     return PairingScope(
       PairingScopeKind.foreign,
       source: source is String ? source : null,
+    );
+  }
+
+  /// What the PC says about the integration this session belongs to.
+  ///
+  /// **Three states, and the middle one is the reason this is not a bool.**
+  /// Nestwatch sends `provider` only for an integration scope, so:
+  ///
+  ///     absent  a nestwatch older than the field, or a scope it does not
+  ///             apply to — nothing was asked and nothing is known
+  ///     null    asked, and this PC has no such integration installed
+  ///     object  installed; `enabled` says whether it will actually grant
+  ///
+  /// Absent and null are the same falsy value in Dart and mean different
+  /// things to a parent — "I cannot tell you" against "there is nothing there".
+  /// Same distinction `scope` already needed, same `containsKey` answer, and
+  /// nestwatch pointed at this file's own reasoning when they shipped it.
+  static ProviderState _providerFrom(Map<String, dynamic> decoded) {
+    if (!decoded.containsKey('provider')) return const ProviderUnstated();
+    final provider = decoded['provider'];
+    if (provider == null) return const ProviderAbsent();
+    if (provider is! Map<String, dynamic>) return const ProviderUnstated();
+    final minutes = provider['minutes'];
+    return ProviderInstalled(
+      // Anything other than an explicit `true` is treated as off. A field this
+      // app cannot read must not be optimistically assumed to mean "will
+      // grant" — the cost of being wrong that way is a child told the rule is
+      // live when nothing lands.
+      enabled: provider['enabled'] == true,
+      minutes: minutes is int ? minutes : null,
     );
   }
 
@@ -453,7 +487,18 @@ final class PairingScope {
   /// dashboard link", and a parent can act on the difference.
   final String? source;
 
-  const PairingScope(this.kind, {this.source});
+  /// What the PC reports about the integration behind this session.
+  ///
+  /// Defaults to [ProviderUnstated], which is what every scope other than
+  /// `ours` gets and what an older Nestwatch gets. Nothing changes until the
+  /// server actually sends the field.
+  final ProviderState provider;
+
+  const PairingScope(
+    this.kind, {
+    this.source,
+    this.provider = const ProviderUnstated(),
+  });
 
   /// Whether a pairing carrying this scope may be kept.
   ///
@@ -483,8 +528,17 @@ final class PairingScope {
   ///
   /// A `switch` rather than a comparison so a fifth scope has to decide which
   /// side it is on, instead of defaulting to "not urgent" by omission.
+  /// **`ours` is no longer automatically fine.** A link can be exactly the
+  /// right kind and still grant nothing, because the integration behind it is
+  /// switched off or was never installed on that PC. Until this asked, the
+  /// screen said "checked: this link may only add PC time" over a session
+  /// whose every grant would be refused, and the only way to find out was for
+  /// a child to clear the bar and receive nothing.
+  ///
+  /// [ProviderState.canGrant] answers true for both states that do not know,
+  /// so a household on an older Nestwatch sees exactly what it saw before.
   bool get needsAttention => switch (kind) {
-        PairingScopeKind.ours => false,
+        PairingScopeKind.ours => !provider.canGrant,
         PairingScopeKind.unknown => false,
         PairingScopeKind.foreign => true,
         PairingScopeKind.needsPairing => true,
@@ -492,6 +546,60 @@ final class PairingScope {
 }
 
 /// The four things a pairing can turn out to be, exactly one of which is true.
+/// What the paired PC says about the integration behind a session.
+///
+/// Sealed rather than a nullable pair, because the three states are not
+/// degrees of the same thing and the app does something different in each.
+/// A `switch` over this has to name all three, which is the same reason
+/// `PushResult` is switched over exhaustively.
+sealed class ProviderState {
+  const ProviderState();
+
+  /// Whether a grant pushed under this session can actually land.
+  ///
+  /// False only for an integration the PC has, and has switched off. The two
+  /// unknowing states answer true: this app must not tell a parent that
+  /// nothing will land when all it really knows is that it was not told.
+  bool get canGrant => switch (this) {
+        ProviderInstalled(:final enabled) => enabled,
+        ProviderAbsent() => false,
+        ProviderUnstated() => true,
+      };
+}
+
+/// The server said nothing about a provider.
+///
+/// An older Nestwatch, or a scope the field does not apply to. Not an answer,
+/// and must not be rendered as one.
+final class ProviderUnstated extends ProviderState {
+  const ProviderUnstated();
+}
+
+/// Asked, and this PC has no such integration installed.
+///
+/// A real answer with a real remedy — add it on the PC — and distinct from
+/// [ProviderUnstated] for exactly that reason.
+final class ProviderAbsent extends ProviderState {
+  const ProviderAbsent();
+}
+
+/// The integration is installed on the PC.
+final class ProviderInstalled extends ProviderState {
+  /// Whether it will grant. False means every push is refused until somebody
+  /// switches it on, while the link itself stays perfectly good — which is why
+  /// this is separate from every [PairingScopeKind].
+  final bool enabled;
+
+  /// Minutes the PC adds when the bar is cleared, as *it* has them configured.
+  ///
+  /// Null when the server did not say. Never this app's number: the reward
+  /// lives in nestwatch's registry, and stating it here is quoting the rule
+  /// rather than predicting tonight.
+  final int? minutes;
+
+  const ProviderInstalled({required this.enabled, this.minutes});
+}
+
 enum PairingScopeKind {
   /// An integration scope naming this app's own source. The only one worth
   /// storing.

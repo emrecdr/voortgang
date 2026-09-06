@@ -798,6 +798,14 @@ class AppLocalizationsNl extends AppLocalizations {
   String get weeklyAim => 'Weekdoel';
 
   @override
+  String get nestwatchScopeSwitchedOff =>
+      'Gekoppeld, maar de StudyGo-integratie staat uit op de pc. Er wordt niets toegevoegd totdat iemand die daar aanzet.';
+
+  @override
+  String get nestwatchScopeNoIntegration =>
+      'Gekoppeld, maar op die pc is geen StudyGo-integratie geïnstalleerd. Voer op de pc uit: nestwatch pair --integration studygo';
+
+  @override
   String syncDidNotFinish(String type) {
     return 'Het verversen is niet afgerond ($type).\n\nHet debugscherm laat zien wat elke stap deed.';
   }

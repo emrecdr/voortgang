@@ -53,11 +53,69 @@ void main() {
       '{"error":"no \'studygo\' integration is installed"}';
   const switchedOffBody =
       '{"error":"the \'studygo\' integration is turned off"}';
-  const usageBody =
-      '{"budget_mins":60,"cert_days_left":825,"cert_expiring":false,'
-      '"day":"2026-09-02","enabled":true,"enforcer_age_secs":25,'
-      '"extra_mins":60,"focus_missing":false,"focused":[],"groups":[],'
-      '"pages":[],"per_app":[],"remaining_mins":60,"used_mins":0}';
+
+  // ---------------------------------------------------------------------
+  // GET /session bodies.
+  //
+  // At main() scope rather than inside the `/session` group, because the
+  // provider tests below need them too and a second copy of a captured body is
+  // the thing this file exists to prevent.
+  //
+  // **Named `session…` on purpose.** The first draft called the switched-off
+  // one `switchedOffBody`, which is already taken four lines above by the
+  // `/api/extra-time` *error* for the same condition. Two captures, two
+  // endpoints, one name — and the compiler would have taken whichever was in
+  // scope.
+  // ---------------------------------------------------------------------
+
+  /// An integration-scoped session on a PC where StudyGo is installed and on.
+  const integrationBody = '{"authenticated":true,'
+      '"scope":{"kind":"integration","source":"studygo"},'
+      '"provider":{"enabled":true,"minutes":30},'
+      '"version":"<version>"}';
+
+  /// The same session, with the integration switched off on the PC.
+  ///
+  /// **The state this app could not see until nestwatch 909c053.** The link is
+  /// perfect, the scope is right, and every grant under it is refused — so the
+  /// pairing screen said "checked: this link may only add PC time" over a
+  /// session that would never add any, and the only way to discover it was for
+  /// a child to clear the bar and receive nothing.
+  const sessionSwitchedOffBody = '{"authenticated":true,'
+      '"scope":{"kind":"integration","source":"studygo"},'
+      '"provider":{"enabled":false,"minutes":30},'
+      '"version":"<version>"}';
+
+  /// Asked, and that PC has no StudyGo integration at all.
+  ///
+  /// `null` rather than an absent key, and the difference is load-bearing:
+  /// absent means a nestwatch too old to answer, null means it answered and
+  /// there is nothing there.
+  const sessionNoProviderBody = '{"authenticated":true,'
+      '"scope":{"kind":"integration","source":"studygo"},'
+      '"provider":null,'
+      '"version":"<version>"}';
+  // **This is the dashboard answer, and this app is not dashboard-scoped.**
+  // Kept because it is a real capture and because parsing it must keep
+  // working — but it is no longer what Voortgang receives. Since nestwatch
+  // 909c053 an integration-scoped `GET /api/usage/today` answers exactly
+  // `{"extra_mins":0}`, one key, always present. The narrowing was theirs and
+  // this app asked for it: fourteen unused fields, including up to forty
+  // window titles a day, were reaching a session that reads one number.
+  //
+  // Seventeen fields, not the fourteen an earlier version of this comment
+  // claimed. `active_routine`, `refused` and `refused_total` were added and
+  // nothing here noticed, which is what a capture with no revalidation looks
+  // like from the inside.
+  const dashboardUsageBody =
+      '{"active_routine":null,"budget_mins":60,"cert_days_left":825,'
+      '"cert_expiring":false,"day":"2026-09-02","enabled":true,'
+      '"enforcer_age_secs":25,"extra_mins":60,"focus_missing":false,'
+      '"focused":[],"groups":[],"pages":[],"per_app":[],"refused":false,'
+      '"refused_total":0,"remaining_mins":60,"used_mins":0}';
+
+  /// What an integration-scoped session actually gets, as of 909c053.
+  const usageBody = '{"extra_mins":60}';
 
   // Read once and shared, like the bodies above: two guards below read this
   // client's own source, and the file already keeps everything they have in
@@ -208,9 +266,8 @@ void main() {
     // asserted in `tests/pairing_scope.rs:280` and built by a hand-written
     // `json!` in `auth::me`. Transcribed from that assertion, and reported to
     // them: the producer half of O86 exists and this shape is outside it.
-    const integrationBody = '{"authenticated":true,'
-        '"scope":{"kind":"integration","source":"studygo"},'
-        '"version":"<version>"}';
+    // Declared at the top of main(), so every group can reach it.
+
 
     test('this app\'s own integration link is recognised as ours', () {
       final scope = NestwatchClient.pairingScopeFrom(200, integrationBody,
@@ -396,6 +453,13 @@ void main() {
       'extra_mins',
       // GET /session, including the two nested inside `scope`
       'authenticated', 'scope', 'kind', 'source',
+      // GET /session again: the provider block nestwatch added at 909c053 so
+      // this app can tell "linked and working" from "linked, switched off".
+      // `minutes` is already above — it is the same word on the way out of
+      // `/api/extra-time` and on the way in here, which is worth noticing
+      // rather than deduplicating away: they are different numbers. The one
+      // sent is always 0 and ignored; the one read is the PC's reward rule.
+      'provider', 'enabled',
     };
 
     // **Any receiver, not just one named `decoded`.** This read
@@ -424,5 +488,98 @@ void main() {
           'the field there, with a body captured from a real server, before '
           'adding it to the client.',
     );
+  });
+
+  group('the provider block', () {
+    // Added by nestwatch at 909c053, because this app asked for it: a session
+    // can be correctly scoped and still grant nothing.
+    PairingScope scopeOf(String body) => NestwatchClient.pairingScopeFrom(
+        200, body, expecting: 'studygo');
+
+    test('an enabled integration is ours, and quiet', () {
+      final scope = scopeOf(integrationBody);
+
+      expect(scope.kind, PairingScopeKind.ours);
+      expect(scope.provider, isA<ProviderInstalled>());
+      expect((scope.provider as ProviderInstalled).enabled, isTrue);
+      expect((scope.provider as ProviderInstalled).minutes, 30);
+      expect(scope.needsAttention, isFalse);
+      expect(scope.mayBeStored, isTrue);
+    });
+
+    test('a switched-off integration is still ours, and is not quiet', () {
+      // Both halves matter. Refusing the link would be the mis-routing
+      // nestwatch chose 400 over 403 to avoid — the link is fine. Staying
+      // silent is what let a child earn nothing and nobody find out.
+      final scope = scopeOf(sessionSwitchedOffBody);
+
+      expect(scope.kind, PairingScopeKind.ours,
+          reason: 'a switched-off integration is not a bad link');
+      expect(scope.mayBeStored, isTrue);
+      expect(scope.needsAttention, isTrue,
+          reason: 'every grant under it will be refused');
+      expect(scope.provider.canGrant, isFalse);
+    });
+
+    test('no integration installed is an answer, not an absence', () {
+      final scope = scopeOf(sessionNoProviderBody);
+
+      expect(scope.provider, isA<ProviderAbsent>());
+      expect(scope.provider.canGrant, isFalse);
+      expect(scope.needsAttention, isTrue);
+    });
+
+    test('an older nestwatch omits the key, and nothing changes for it', () {
+      // The compatibility case, and the reason absent and null are separate.
+      // Every household on a build without this field must see exactly what it
+      // saw before — which means `canGrant` has to answer true when it does
+      // not know, not false.
+      const olderBuild = '{"authenticated":true,'
+          '"scope":{"kind":"integration","source":"studygo"},'
+          '"version":"0.6.0"}';
+
+      final scope = scopeOf(olderBuild);
+
+      expect(scope.provider, isA<ProviderUnstated>());
+      expect(scope.provider.canGrant, isTrue);
+      expect(scope.needsAttention, isFalse);
+    });
+
+    test('a provider that is not an object is unstated, not disabled', () {
+      // A shape nobody planned for must not be read as "switched off" — that
+      // would tell a parent to go and fix something that may be fine.
+      final scope = scopeOf('{"authenticated":true,'
+          '"scope":{"kind":"integration","source":"studygo"},'
+          '"provider":"yes"}');
+
+      expect(scope.provider, isA<ProviderUnstated>());
+      expect(scope.needsAttention, isFalse);
+    });
+
+    test('a missing enabled flag is not read as enabled', () {
+      // The other direction, and the asymmetry is deliberate. Telling a parent
+      // the rule is live when nothing lands costs a child work that did not
+      // count; telling them to check a switch that is already on costs ten
+      // seconds.
+      final scope = scopeOf('{"authenticated":true,'
+          '"scope":{"kind":"integration","source":"studygo"},'
+          '"provider":{"minutes":30}}');
+
+      expect((scope.provider as ProviderInstalled).enabled, isFalse);
+      expect(scope.needsAttention, isTrue);
+    });
+  });
+
+  group('what an integration-scoped usage response now carries', () {
+    test('one field is enough, and is what arrives', () {
+      expect(NestwatchClient.extraMinutesFrom(200, usageBody), 60);
+    });
+
+    test('the dashboard payload still parses, though this app never sees it', () {
+      // Kept as a real capture: nestwatch-mobile is dashboard-scoped and still
+      // receives all seventeen, and a parser that broke on the wider shape
+      // would be a surprise waiting for any future widening.
+      expect(NestwatchClient.extraMinutesFrom(200, dashboardUsageBody), 60);
+    });
   });
 }

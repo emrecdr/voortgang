@@ -793,6 +793,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get weeklyAim => 'Weekly aim';
 
   @override
+  String get nestwatchScopeSwitchedOff =>
+      'Linked, but the StudyGo integration is switched off on the PC. Nothing will be added until somebody switches it on there.';
+
+  @override
+  String get nestwatchScopeNoIntegration =>
+      'Linked, but that PC has no StudyGo integration installed. On the PC, run: nestwatch pair --integration studygo';
+
+  @override
   String syncDidNotFinish(String type) {
     return 'The refresh did not finish ($type).\n\nThe debug shell shows what each step did.';
   }

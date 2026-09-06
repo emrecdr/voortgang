@@ -249,9 +249,29 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
   /// A `switch` expression rather than a chain of `if`s for the reason
   /// [GrantOutcome.kind] gives: a fifth scope should stop this compiling, not
   /// fall through to whichever branch happens to be last.
-  static String _scopeSentence(AppLocalizations l, PairingScopeKind kind) =>
-      switch (kind) {
-        PairingScopeKind.ours => l.nestwatchScopeVerified,
+  /// The one line under "Linked to …" that says whether this will work.
+  ///
+  /// **Takes the whole scope, not just its kind, and that is the change.** A
+  /// link can be exactly the right kind and grant nothing, because the
+  /// integration behind it is switched off or was never installed on that PC.
+  /// This screen used to say "checked: this link may only add PC time" over
+  /// such a session, and the only way to find out otherwise was for a child to
+  /// clear the bar and receive nothing.
+  ///
+  /// The provider only qualifies `ours`. Every other kind has a problem with
+  /// the *link*, which is the more urgent framing and the one whose remedy
+  /// comes first — telling a parent to switch something on for a link that was
+  /// never this app's would send them to the wrong machine.
+  static String _scopeSentence(AppLocalizations l, PairingScope scope) =>
+      switch (scope.kind) {
+        PairingScopeKind.ours => switch (scope.provider) {
+            // Installed and on, or a build too old to say. Both read as
+            // verified, because neither gives a parent anything to do.
+            ProviderInstalled(enabled: true) => l.nestwatchScopeVerified,
+            ProviderUnstated() => l.nestwatchScopeVerified,
+            ProviderInstalled(enabled: false) => l.nestwatchScopeSwitchedOff,
+            ProviderAbsent() => l.nestwatchScopeNoIntegration,
+          },
         PairingScopeKind.foreign => l.nestwatchScopeWrong,
         PairingScopeKind.needsPairing => l.nestwatchScopeLapsed,
         PairingScopeKind.unknown => l.nestwatchScopeUnknown,
@@ -283,7 +303,7 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
                   if (paired != null && _scope != null) ...[
                     const SizedBox(height: 4),
                     Text(
-                      _scopeSentence(l, _scope!.kind),
+                      _scopeSentence(l, _scope!),
                       // Red for the two the parent must act on, ordinary text
                       // for the rest. An unreachable PC is not a fault and must
                       // not be dressed as one — see `needsAttention`.
