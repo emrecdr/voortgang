@@ -40,6 +40,23 @@ class NestwatchDialog extends StatefulWidget {
     this.clientBuilder,
   });
 
+  /// Identifies the one line that reports what the *stored pairing* is worth,
+  /// so a test can read it apart from the rest of the dialog.
+  ///
+  /// **This exists because a screen-wide `contains` cannot tell two widgets
+  /// apart, and one silently did not.** `nestwatchExplain` sits nine lines
+  /// above this sentence and ends with `nestwatch pair --integration studygo`.
+  /// The test named "a PC with no integration at all says which remedy"
+  /// asserted that phrase against [screenText], so it was satisfied by the
+  /// explainer no matter what the remedy line said — verified by deleting the
+  /// remedy clause outright and watching the test still pass. It had been
+  /// green since the day it was written, guarding nothing.
+  ///
+  /// A key rather than a longer literal: matching the whole sentence would
+  /// pin the copy instead of the widget, and every reword would edit a test
+  /// that has no opinion about wording.
+  static const scopeSentenceKey = Key('nestwatch-scope-sentence');
+
   final AppDatabase database;
 
   /// Where the Nestwatch session cookie is kept. Injected so a widget test can
@@ -325,6 +342,7 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
                     const SizedBox(height: 4),
                     Text(
                       _scopeSentence(l, _scope!),
+                      key: NestwatchDialog.scopeSentenceKey,
                       // Red for the two the parent must act on, ordinary text
                       // for the rest. An unreachable PC is not a fault and must
                       // not be dressed as one — see `needsAttention`.

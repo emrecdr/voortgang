@@ -808,7 +808,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get nestwatchScopeNoIntegration =>
-      'Gekoppeld, maar op die pc is geen StudyGo-integratie geïnstalleerd. Voer op de pc uit: nestwatch pair --integration studygo';
+      'Gekoppeld, maar op die pc is geen StudyGo-integratie geïnstalleerd. Voeg StudyGo toe bij Integrations in Nestwatch — opnieuw koppelen installeert hem niet.';
 
   @override
   String syncDidNotFinish(String type) {

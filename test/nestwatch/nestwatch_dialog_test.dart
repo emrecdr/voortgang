@@ -15,6 +15,17 @@ import '../support/screen_text.dart';
 
 import '../support/fake_secure_storage.dart';
 
+/// The one line that reports what the *stored pairing* is worth.
+///
+/// **Every scope assertion below reads this and not [screenText], because a
+/// screen-wide match here is not a guard.** `nestwatchExplain` is on the same
+/// screen and ends with `nestwatch pair --integration studygo`, which is the
+/// exact phrase the no-integration test asserted — so that test passed on the
+/// explainer's copy regardless of what the remedy line said. Deleting the
+/// remedy clause outright left it green.
+String scopeSentence(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(NestwatchDialog.scopeSentenceKey)).data!;
+
 /// The linking dialog, which is the only surface a parent uses to opt in.
 ///
 /// **The keystore is faked, and the first draft of this file wrongly said it
@@ -269,7 +280,7 @@ void main() {
       );
       await pasteAndLink(tester);
 
-      expect(screenText(tester), contains('may only add PC time'));
+      expect(scopeSentence(tester), contains('may only add PC time'));
       expect(keychain['nestwatch_session_v1'], 'hh_session=scoped');
       expect(await PreferencesStore(db).nestwatchPairing(), isNotNull);
     });
@@ -293,7 +304,7 @@ void main() {
       );
       await pasteAndLink(tester);
 
-      final text = screenText(tester);
+      final text = scopeSentence(tester);
       expect(text, contains('switched off on the PC'));
       expect(text, isNot(contains('may only add PC time')),
           reason: 'the verified sentence would be the one that misled');
@@ -305,7 +316,7 @@ void main() {
     testWidgets('a PC with no integration at all says which remedy',
         (tester) async {
       // Distinct from switched-off on purpose: one is a switch to flip, the
-      // other is a command to run. A parent sent to the wrong one finds
+      // other is an integration to add. A parent sent to the wrong one finds
       // nothing to change and no reason to doubt the message.
       await open(
         tester,
@@ -320,9 +331,18 @@ void main() {
       );
       await pasteAndLink(tester);
 
-      final text = screenText(tester);
+      final text = scopeSentence(tester);
       expect(text, contains('no StudyGo integration installed'));
-      expect(text, contains('nestwatch pair --integration studygo'));
+      // Installing is a dashboard action (`POST /api/providers/{name}`), so
+      // the remedy names that card. It used to say `nestwatch pair
+      // --integration studygo`, which mints a credential and installs
+      // nothing — nestwatch's own `print_pairing` doc: a token for an
+      // uninstalled name "grants nothing until the parent installs it from
+      // the dashboard". The parent would have run it, seen a QR, scanned it,
+      // and arrived back at this same sentence.
+      expect(text, contains('Add StudyGo under Integrations'));
+      expect(text, isNot(contains('nestwatch pair')),
+          reason: 'pairing again cannot install what was never installed');
     });
 
     testWidgets('an older Nestwatch that cannot say is still verified',
@@ -343,8 +363,9 @@ void main() {
       );
       await pasteAndLink(tester);
 
-      expect(screenText(tester), contains('may only add PC time'));
-      expect(screenText(tester), isNot(contains('switched off')));
+      final text = scopeSentence(tester);
+      expect(text, contains('may only add PC time'));
+      expect(text, isNot(contains('switched off')));
     });
 
     testWidgets('a check that could not run still pairs, and says so',
@@ -362,7 +383,7 @@ void main() {
       );
       await pasteAndLink(tester);
 
-      expect(screenText(tester), contains('Could not check'));
+      expect(scopeSentence(tester), contains('Could not check'));
       expect(await PreferencesStore(db).nestwatchPairing(), isNotNull,
           reason: 'fail open on the check; fail closed only on an answer');
     });
@@ -381,7 +402,7 @@ void main() {
       // Even though the fake would have answered `foreign`: a socket that
       // failed says nothing about the link, and treating a transport error as
       // a refusal would make pairing depend on the network being up twice.
-      expect(screenText(tester), contains('Could not check'));
+      expect(scopeSentence(tester), contains('Could not check'));
       expect(await PreferencesStore(db).nestwatchPairing(), isNotNull);
     });
   });
@@ -414,7 +435,7 @@ void main() {
       final text = screenText(tester);
       // The address still shows — it is still what this app is pointed at.
       expect(text, contains('192.168.31.105:8443'));
-      expect(text, contains('no longer accepts this link'));
+      expect(scopeSentence(tester), contains('no longer accepts this link'));
     });
   });
 

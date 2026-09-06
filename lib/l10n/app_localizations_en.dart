@@ -803,7 +803,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nestwatchScopeNoIntegration =>
-      'Linked, but that PC has no StudyGo integration installed. On the PC, run: nestwatch pair --integration studygo';
+      'Linked, but that PC has no StudyGo integration installed. Add StudyGo under Integrations in Nestwatch — pairing again will not install it.';
 
   @override
   String syncDidNotFinish(String type) {

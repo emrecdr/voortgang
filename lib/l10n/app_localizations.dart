@@ -1189,10 +1189,10 @@ abstract class AppLocalizations {
   /// **'Linked, but the StudyGo integration is switched off on the PC. Nothing will be added until somebody switches it on there.'**
   String get nestwatchScopeSwitchedOff;
 
-  /// Pairing screen. The session is valid but the PC reports no such integration at all — distinct from it being switched off, because the remedy is to add it rather than to enable it.
+  /// Pairing screen. The session is valid but the PC reports no such integration at all — distinct from it being switched off, because the remedy is to add it rather than to enable it. Names the Integrations card because installing is a dashboard action (POST /api/providers/{name}); the label stays English because the Nestwatch dashboard is lang="en". Until 2026-09-06 this string said 'run: nestwatch pair --integration studygo', which mints a credential rather than installing anything — nestwatch's print_pairing doc: a token for an uninstalled name 'grants nothing until the parent installs it from the dashboard'. The remedy contradicted this very description.
   ///
   /// In en, this message translates to:
-  /// **'Linked, but that PC has no StudyGo integration installed. On the PC, run: nestwatch pair --integration studygo'**
+  /// **'Linked, but that PC has no StudyGo integration installed. Add StudyGo under Integrations in Nestwatch — pairing again will not install it.'**
   String get nestwatchScopeNoIntegration;
 
   /// Banner on the dashboard when a sync or parse threw. Names the exception type only — never its message, because a sqlite exception can quote a statement parameter holding a raw StudyGo response body.
