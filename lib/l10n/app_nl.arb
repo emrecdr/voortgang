@@ -180,7 +180,7 @@
   "earnedTimeGranted": "{minutes} minuten pc-tijd verdiend",
   "weeklyAim": "Weekdoel",
   "earnedTimeProgressReward": "{done} van {needed} vragen voor {minutes} minuten pc-tijd.",
-  "nestwatchScopeSwitchedOff": "Gekoppeld, maar de StudyGo-integratie staat uit op de pc. Er wordt niets toegevoegd totdat iemand die daar aanzet.",
+  "nestwatchScopeSwitchedOff": "Gekoppeld, maar de StudyGo-integratie staat uit op de pc. Er wordt niets toegevoegd totdat iemand die aanzet bij Integrations in Nestwatch.",
   "nestwatchScopeNoIntegration": "Gekoppeld, maar op die pc is geen StudyGo-integratie geïnstalleerd. Voeg StudyGo toe bij Integrations in Nestwatch — opnieuw koppelen installeert hem niet.",
   "syncDidNotFinish": "Het verversen is niet afgerond ({type}).\n\nHet debugscherm laat zien wat elke stap deed.",
   "localCopyNotDeleted": "De lokale kopie kon niet verwijderd worden ({type}).",

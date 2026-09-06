@@ -1183,10 +1183,10 @@ abstract class AppLocalizations {
   /// **'{done} of {needed} questions towards {minutes} minutes of PC time.'**
   String earnedTimeProgressReward(int done, int needed, int minutes);
 
-  /// Pairing screen. The link is correct and the session is valid; the integration behind it is installed but disabled, so every grant is refused. Names the remedy and where it is, because the parent is often standing at the PC when they read this.
+  /// Pairing screen. The link is correct and the session is valid; the integration behind it is installed but disabled, so every grant is refused. Names the remedy and where it is. Said "switches it on there" until 2026-09-06, which pointed at the PC: the integration runs there, but the on/off toggle is the dashboard's (saveProvider posts {enabled, minutes} to POST /api/providers/{name} from the Integrations card), so a parent could act from the phone they are holding. Third string in this file to name the PC for an action that was always a dashboard one — see nestwatchScopeNoIntegration and nestwatchExplain.
   ///
   /// In en, this message translates to:
-  /// **'Linked, but the StudyGo integration is switched off on the PC. Nothing will be added until somebody switches it on there.'**
+  /// **'Linked, but the StudyGo integration is switched off on the PC. Nothing will be added until somebody switches it on under Integrations in Nestwatch.'**
   String get nestwatchScopeSwitchedOff;
 
   /// Pairing screen. The session is valid but the PC reports no such integration at all — distinct from it being switched off, because the remedy is to add it rather than to enable it. Names the Integrations card because installing is a dashboard action (POST /api/providers/{name}); the label stays English because the Nestwatch dashboard is lang="en". Until 2026-09-06 this string said 'run: nestwatch pair --integration studygo', which mints a credential rather than installing anything — nestwatch's print_pairing doc: a token for an uninstalled name 'grants nothing until the parent installs it from the dashboard'. The remedy contradicted this very description.

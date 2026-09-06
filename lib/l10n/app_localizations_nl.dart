@@ -804,7 +804,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get nestwatchScopeSwitchedOff =>
-      'Gekoppeld, maar de StudyGo-integratie staat uit op de pc. Er wordt niets toegevoegd totdat iemand die daar aanzet.';
+      'Gekoppeld, maar de StudyGo-integratie staat uit op de pc. Er wordt niets toegevoegd totdat iemand die aanzet bij Integrations in Nestwatch.';
 
   @override
   String get nestwatchScopeNoIntegration =>

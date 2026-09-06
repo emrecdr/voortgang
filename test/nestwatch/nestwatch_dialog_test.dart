@@ -306,6 +306,12 @@ void main() {
 
       final text = scopeSentence(tester);
       expect(text, contains('switched off on the PC'));
+      // The remedy, which went unasserted while its sibling three tests down
+      // was being repaired: deleting this clause outright left the test green.
+      // The state is on the PC and the switch is the dashboard's — a parent
+      // holding a phone can fix it without walking anywhere.
+      expect(text, contains('under Integrations in Nestwatch'),
+          reason: 'naming the state without the remedy is half a message');
       expect(text, isNot(contains('may only add PC time')),
           reason: 'the verified sentence would be the one that misled');
       // Kept, because the link is not the problem. Refusing it here would be
@@ -435,7 +441,42 @@ void main() {
       final text = screenText(tester);
       // The address still shows — it is still what this app is pointed at.
       expect(text, contains('192.168.31.105:8443'));
-      expect(scopeSentence(tester), contains('no longer accepts this link'));
+      final sentence = scopeSentence(tester);
+      expect(sentence, contains('no longer accepts this link'));
+      // And what to do about it. Asserted because the sibling states proved
+      // the state clause and the remedy clause fail independently: deleting a
+      // remedy left two of these tests green.
+      expect(sentence, contains('Link again'),
+          reason: 'a dead pairing that does not say to re-link is a dead end');
+    });
+
+    testWidgets('a stored link that turns out to be the wrong kind says which',
+        (tester) async {
+      // **The branch nothing reached.** `_scopeSentence` has answered
+      // `PairingScopeKind.foreign` since it was written, and every foreign
+      // fixture in this file goes through the *paste* path, where the link is
+      // refused and never stored. This is the other way in: a pairing that was
+      // accepted, and a later check that says it is not this app's after all.
+      // Reachable whenever the PC's answer changes under a stored credential.
+      keychain['nestwatch_session_v1'] = 'hh_session=was-ours-once';
+      await open(
+        tester,
+        server: _FakeNestwatch(
+          cookie: 'hh_session=was-ours-once',
+          scope: const PairingScope(PairingScopeKind.foreign),
+        ),
+      );
+      await settle(tester);
+
+      final sentence = scopeSentence(tester);
+      expect(sentence, contains('wrong kind of link'));
+      // The remedy is two taps in this app, not an errand on the PC — and
+      // both halves are named, because unlinking alone stops the earning.
+      expect(sentence, contains('Unlink'));
+      expect(sentence, contains('link again'));
+      // Kept, so there is something to unlink. Dropping it here would leave a
+      // parent reading "unlink" beside a screen with nothing to unlink from.
+      expect(await PreferencesStore(db).nestwatchPairing(), isNotNull);
     });
   });
 

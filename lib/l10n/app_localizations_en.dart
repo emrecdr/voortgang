@@ -799,7 +799,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nestwatchScopeSwitchedOff =>
-      'Linked, but the StudyGo integration is switched off on the PC. Nothing will be added until somebody switches it on there.';
+      'Linked, but the StudyGo integration is switched off on the PC. Nothing will be added until somebody switches it on under Integrations in Nestwatch.';
 
   @override
   String get nestwatchScopeNoIntegration =>
