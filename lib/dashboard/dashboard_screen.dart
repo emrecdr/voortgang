@@ -162,6 +162,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// earns, on [EarnedProgress.defaultQuestions]. Only [_nestwatchLinked]
   /// decides whether any of this is on screen.
   int? _earnBar;
+
+  /// The PC's reward, as Nestwatch last reported it, or null when it has not
+  /// said. Cached by the pairing screen; see `nestwatch_dialog.dart`.
+  int? _earnReward;
+
   bool _nestwatchLinked = false;
 
   Object? _error;
@@ -194,12 +199,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // all of them, so the header cannot render a bar against a stale event
       // list and report a number nobody could reproduce.
       final earnBar = await preferences.earnQuestions();
+      final earnReward = await preferences.earnMinutes();
       final linked = await preferences.nestwatchPairing() != null;
       if (mounted) {
         setState(() {
           _events = events;
           _goal = goal;
           _earnBar = earnBar;
+          _earnReward = earnReward;
           _nestwatchLinked = linked;
           _error = null;
         });
@@ -507,6 +514,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   DateTime? _cachedMinute;
   PracticeGoal? _cachedGoal;
   int? _cachedEarnBar;
+  int? _cachedEarnReward;
   bool? _cachedLinked;
 
   /// Everything one frame needs, computed once — and once per *frame* was the
@@ -578,6 +586,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         // ticked over, which is the worst kind of stale, because it fixes
         // itself before anyone can report it.
         _earnBar == _cachedEarnBar &&
+        _earnReward == _cachedEarnReward &&
         _nestwatchLinked == _cachedLinked) {
       return cached;
     }
@@ -613,6 +622,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _cachedMinute = minute;
     _cachedGoal = _goal;
     _cachedEarnBar = _earnBar;
+    _cachedEarnReward = _earnReward;
     _cachedLinked = _nestwatchLinked;
     return _cached = _DashboardView(
       report: report,
@@ -672,6 +682,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         // pace floor rejected some of it. Passed rather than re-derived: it
         // is already on the report.
         questionsToday: daily.summary.questionsAttempted,
+        // Null until the pairing screen has heard a figure from the PC, which
+        // renders the sentence without a reward rather than one with a guess.
+        rewardMinutes: _nestwatchLinked ? _earnReward : null,
       );
       final trends = TrendsSection(
         report: report,

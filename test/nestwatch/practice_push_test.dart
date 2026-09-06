@@ -271,7 +271,7 @@ void main() {
 
   test('a household bar is honoured; the reward is not the phone\'s to set',
       () async {
-    await prefs.setEarnRule(questions: 5);
+    await prefs.setEarnQuestions(5);
     final sink = _FakeSink(() => const GrantOutcome.granted_());
     // 8 honest questions clears a bar of 5.
     final report =

@@ -77,6 +77,9 @@ void main() {
           earned: EarnedProgress.on(
               engine, fixtureEvents(observedAt), CalendarDay(2026, 8, 23)),
           questionsToday: daily.summary.questionsAttempted,
+          // With a reward, so the longer of the two PC-time sentences is
+          // the one whose contrast and wrapping get checked.
+          rewardMinutes: 30,
         ),
         const SizedBox(height: 8),
         // **Wired as `DashboardScreen` wires it, which it was not.** `onStep`

@@ -190,6 +190,7 @@ class DashboardHeader extends StatelessWidget {
     this.goal,
     this.earned,
     this.questionsToday = 0,
+    this.rewardMinutes,
   });
 
   /// The day being reported on. Normally today; the header says which day it
@@ -251,6 +252,15 @@ class DashboardHeader extends StatelessWidget {
   /// same screen with nothing to reconcile them.
   final int questionsToday;
 
+  /// Minutes the paired PC adds when the bar is cleared, as Nestwatch last
+  /// reported them, or null when it has not said.
+  ///
+  /// **Null renders the shorter sentence rather than a guess.** The reward is
+  /// configured on the PC per integration; this app has never had a right to
+  /// invent it, and the one time it tried — reading a local `earnMinutes` that
+  /// nothing ever set — it announced thirty minutes whatever was granted.
+  final int? rewardMinutes;
+
   @override
   Widget build(BuildContext context) {
     // Two panels rather than three text blocks separated by rules. The rules
@@ -282,7 +292,8 @@ class DashboardHeader extends StatelessWidget {
                     report: report,
                     freshness: freshness,
                     earned: earned,
-                    questionsToday: questionsToday),
+                    questionsToday: questionsToday,
+                    rewardMinutes: rewardMinutes),
                 _Streaks(
                     streak: report.standing.streak,
                     reference: report.reference),
@@ -314,12 +325,14 @@ class _TodayStatus extends StatelessWidget {
     required this.freshness,
     required this.earned,
     required this.questionsToday,
+    required this.rewardMinutes,
   });
 
   final DailyReport report;
   final SyncFreshness freshness;
   final EarnedProgress? earned;
   final int questionsToday;
+  final int? rewardMinutes;
 
   @override
   Widget build(BuildContext context) {
@@ -406,10 +419,15 @@ class _TodayStatus extends StatelessWidget {
     if (progress == null) return null;
     if (progress.earned) return l.earnedTimeReached;
 
-    final line = l.earnedTimeProgress(
-      progress.honestQuestions,
-      progress.required,
-    );
+    // The reward when the PC has said what it is, and the shorter sentence
+    // when it has not. Stating "towards 25 minutes of PC time" is quoting the
+    // rule, not promising tonight — which is the distinction that lets this
+    // appear at all in an app that reports rather than predicts.
+    final reward = rewardMinutes;
+    final line = reward == null
+        ? l.earnedTimeProgress(progress.honestQuestions, progress.required)
+        : l.earnedTimeProgressReward(
+            progress.honestQuestions, progress.required, reward);
     final skipped = questionsToday - progress.honestQuestions;
     return skipped > 0 ? '$line ${l.earnedTimeTooFast(skipped)}' : line;
   }

@@ -796,11 +796,38 @@ class PreferencesStore {
   Future<int?> earnMinutes() async => (await _row())?.earnMinutes;
 
   /// Sets the earning rule. Null resets a field to its default.
-  Future<void> setEarnRule({int? questions, int? minutes}) =>
+  /// Sets the daily question bar, leaving the reward alone.
+  ///
+  /// **Two setters, because one with two optional parameters wrote both
+  /// columns whatever you passed.** `setEarnRule(questions: 15)` set the
+  /// minutes to null, and `setEarnRule(minutes: 30)` set the bar to null —
+  /// silently, because Dart cannot tell an omitted optional parameter from one
+  /// passed as null, so `Value(minutes)` was `Value(null)` either way.
+  ///
+  /// It never bit: nothing wrote the minutes until nestwatch began reporting
+  /// the PC's reward, and the first call to do so would have wiped a
+  /// household's bar on the next pairing check. Measured before splitting it —
+  /// questions went 15 -> null.
+  ///
+  /// Separate methods rather than a sentinel, so the mistake cannot be written
+  /// rather than merely being documented as available.
+  Future<void> setEarnQuestions(int? questions) =>
       _db.into(_db.preferences).insertOnConflictUpdate(
             PreferencesCompanion.insert(
               id: const Value(Preferences.singletonId),
               earnQuestions: Value(questions),
+            ),
+          );
+
+  /// Records the reward the PC reports, leaving the bar alone.
+  ///
+  /// Nestwatch's figure, never this app's — the reward is configured on the PC
+  /// per integration, and this is a cached copy of what `GET /session` last
+  /// said so the dashboard can state the rule without a request.
+  Future<void> setEarnMinutes(int? minutes) =>
+      _db.into(_db.preferences).insertOnConflictUpdate(
+            PreferencesCompanion.insert(
+              id: const Value(Preferences.singletonId),
               earnMinutes: Value(minutes),
             ),
           );

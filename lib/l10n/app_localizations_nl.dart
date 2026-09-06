@@ -798,6 +798,11 @@ class AppLocalizationsNl extends AppLocalizations {
   String get weeklyAim => 'Weekdoel';
 
   @override
+  String earnedTimeProgressReward(int done, int needed, int minutes) {
+    return '$done van $needed vragen voor $minutes minuten pc-tijd.';
+  }
+
+  @override
   String get nestwatchScopeSwitchedOff =>
       'Gekoppeld, maar de StudyGo-integratie staat uit op de pc. Er wordt niets toegevoegd totdat iemand die daar aanzet.';
 

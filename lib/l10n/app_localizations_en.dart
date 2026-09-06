@@ -793,6 +793,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get weeklyAim => 'Weekly aim';
 
   @override
+  String earnedTimeProgressReward(int done, int needed, int minutes) {
+    return '$done of $needed questions towards $minutes minutes of PC time.';
+  }
+
+  @override
   String get nestwatchScopeSwitchedOff =>
       'Linked, but the StudyGo integration is switched off on the PC. Nothing will be added until somebody switches it on there.';
 

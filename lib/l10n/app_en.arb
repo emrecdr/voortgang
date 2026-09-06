@@ -837,6 +837,8 @@
     "placeholders": { "minutes": { "type": "int" } }
   },
   "weeklyAim": "Weekly aim",
+  "earnedTimeProgressReward": "{done} of {needed} questions towards {minutes} minutes of PC time.",
+  "@earnedTimeProgressReward": {"description": "Same as earnedTimeProgress, but with the reward the PC reports. Used only when Nestwatch has told this app what the integration grants; otherwise the shorter sentence is used, because the number belongs to the PC and this app must not invent one. States the rule, not a promise about tonight.", "placeholders": {"done": {"type": "int"}, "needed": {"type": "int"}, "minutes": {"type": "int"}}},
   "nestwatchScopeSwitchedOff": "Linked, but the StudyGo integration is switched off on the PC. Nothing will be added until somebody switches it on there.",
   "@nestwatchScopeSwitchedOff": {"description": "Pairing screen. The link is correct and the session is valid; the integration behind it is installed but disabled, so every grant is refused. Names the remedy and where it is, because the parent is often standing at the PC when they read this."},
   "nestwatchScopeNoIntegration": "Linked, but that PC has no StudyGo integration installed. On the PC, run: nestwatch pair --integration studygo",

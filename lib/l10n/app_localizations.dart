@@ -1177,6 +1177,12 @@ abstract class AppLocalizations {
   /// **'Weekly aim'**
   String get weeklyAim;
 
+  /// Same as earnedTimeProgress, but with the reward the PC reports. Used only when Nestwatch has told this app what the integration grants; otherwise the shorter sentence is used, because the number belongs to the PC and this app must not invent one. States the rule, not a promise about tonight.
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {needed} questions towards {minutes} minutes of PC time.'**
+  String earnedTimeProgressReward(int done, int needed, int minutes);
+
   /// Pairing screen. The link is correct and the session is valid; the integration behind it is installed but disabled, so every grant is refused. Names the remedy and where it is, because the parent is often standing at the PC when they read this.
   ///
   /// In en, this message translates to:

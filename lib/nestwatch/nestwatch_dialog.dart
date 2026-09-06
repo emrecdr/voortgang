@@ -129,8 +129,29 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
     );
     if (client == null) return;
     final scope = await _scopeOf(client);
+    await _rememberReward(scope);
     if (!mounted) return;
     setState(() => _scope = scope);
+  }
+
+  /// Caches the PC's reward so the dashboard can state the rule offline.
+  ///
+  /// **Written only when the server actually said a number.** The dashboard
+  /// header says "3 of 20 questions towards 25 minutes of PC time", and the
+  /// 25 is Nestwatch's figure — the reward is configured on the PC per
+  /// integration and this app has never had a right to invent it. So the two
+  /// unknowing provider states leave the stored value alone rather than
+  /// clearing it: an older Nestwatch, or one that could not be reached,
+  /// is not evidence that the reward changed.
+  ///
+  /// A cache and therefore stale-able. It refreshes whenever this screen is
+  /// opened, and nothing depends on it being current — the granted sentence
+  /// still quotes what the grant itself returned. The worst case is a header
+  /// stating last week's rule until somebody opens this screen.
+  Future<void> _rememberReward(PairingScope scope) async {
+    if (scope.provider case ProviderInstalled(:final int minutes)) {
+      await _preferences.setEarnMinutes(minutes);
+    }
   }
 
   /// [NestwatchClient.sessionScope], with every failure folded into "the
@@ -335,7 +356,7 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
                       enabled: !_busy,
                       onChanged: (value) async {
                         setState(() => _questions = value);
-                        await _preferences.setEarnRule(questions: value);
+                        await _preferences.setEarnQuestions(value);
                       },
                     ),
                   ],

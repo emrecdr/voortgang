@@ -179,6 +179,7 @@
   "earnedTimeGrantedUnknown": "Pc-tijd verdiend",
   "earnedTimeGranted": "{minutes} minuten pc-tijd verdiend",
   "weeklyAim": "Weekdoel",
+  "earnedTimeProgressReward": "{done} van {needed} vragen voor {minutes} minuten pc-tijd.",
   "nestwatchScopeSwitchedOff": "Gekoppeld, maar de StudyGo-integratie staat uit op de pc. Er wordt niets toegevoegd totdat iemand die daar aanzet.",
   "nestwatchScopeNoIntegration": "Gekoppeld, maar op die pc is geen StudyGo-integratie geïnstalleerd. Voer op de pc uit: nestwatch pair --integration studygo",
   "syncDidNotFinish": "Het verversen is niet afgerond ({type}).\n\nHet debugscherm laat zien wat elke stap deed.",

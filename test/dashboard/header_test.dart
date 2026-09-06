@@ -132,6 +132,7 @@ void main() {
     PracticeWeek? week,
     EarnedProgress? earned,
     int questionsToday = 0,
+    int? rewardMinutes,
   }) => tester.pumpWidget(
     localisedApp(
       theme: ThemeData(useMaterial3: true),
@@ -157,6 +158,7 @@ void main() {
             goal: goal,
             earned: earned,
             questionsToday: questionsToday,
+            rewardMinutes: rewardMinutes,
           ),
         ),
       ),
@@ -891,6 +893,41 @@ void main() {
       expect(find.textContaining('12 of 20 questions towards PC time'),
           findsOneWidget);
       expect(find.textContaining('18 went too fast to count'), findsOneWidget);
+    });
+
+
+    testWidgets('when the PC has said what it grants, the line says so',
+        (tester) async {
+      await pump(
+        tester,
+        reportOf(summary: summaryFor(today, attempts: 2,
+            time: const Duration(minutes: 9), questions: 12, correct: 6)),
+        earned: const EarnedProgress(honestQuestions: 12, required: 20),
+        questionsToday: 12,
+        rewardMinutes: 25,
+      );
+
+      expect(find.textContaining('12 of 20 questions towards 25 minutes'),
+          findsOneWidget);
+    });
+
+    testWidgets('when it has not, the sentence loses the reward rather than '
+        'guessing one', (tester) async {
+      // The rule this app has broken once already: it read a local
+      // `earnMinutes` that nothing ever set and announced thirty minutes
+      // whatever was granted. The reward is the PC's number, and silence about
+      // it is honest where a default is not.
+      await pump(
+        tester,
+        reportOf(summary: summaryFor(today, attempts: 2,
+            time: const Duration(minutes: 9), questions: 12, correct: 6)),
+        earned: const EarnedProgress(honestQuestions: 12, required: 20),
+        questionsToday: 12,
+      );
+
+      final text = screenText(tester);
+      expect(text, contains('12 of 20 questions towards PC time'));
+      expect(text, isNot(contains('minutes of PC time')));
     });
 
     testWidgets('cleared, it says enough practice — not time added',

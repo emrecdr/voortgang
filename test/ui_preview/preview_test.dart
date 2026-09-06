@@ -285,6 +285,10 @@ void main() {
           // triggers it and is covered in `header_test.dart`.
           earned: EarnedProgress.on(engine, all, CalendarDay(2026, 8, 23)),
           questionsToday: daily.summary.questionsAttempted,
+          // Nestwatch's figure, as the pairing screen cached it. Shot with
+          // one because the sentence that carries a reward is the richer of
+          // the two and the one worth looking at.
+          rewardMinutes: 30,
         ),
         const SizedBox(height: 8),
         TrendsSection(
@@ -331,6 +335,10 @@ void main() {
           // triggers it and is covered in `header_test.dart`.
           earned: EarnedProgress.on(engine, all, CalendarDay(2026, 8, 23)),
           questionsToday: daily.summary.questionsAttempted,
+          // Nestwatch's figure, as the pairing screen cached it. Shot with
+          // one because the sentence that carries a reward is the richer of
+          // the two and the one worth looking at.
+          rewardMinutes: 30,
         ),
         const SizedBox(height: 8),
         TrendsSection(
@@ -379,6 +387,10 @@ void main() {
           // triggers it and is covered in `header_test.dart`.
           earned: EarnedProgress.on(engine, all, CalendarDay(2026, 8, 23)),
           questionsToday: daily.summary.questionsAttempted,
+          // Nestwatch's figure, as the pairing screen cached it. Shot with
+          // one because the sentence that carries a reward is the richer of
+          // the two and the one worth looking at.
+          rewardMinutes: 30,
         ),
         const SizedBox(height: 8),
         TrendsSection(
@@ -425,6 +437,10 @@ void main() {
           // triggers it and is covered in `header_test.dart`.
           earned: EarnedProgress.on(engine, all, CalendarDay(2026, 8, 23)),
           questionsToday: daily.summary.questionsAttempted,
+          // Nestwatch's figure, as the pairing screen cached it. Shot with
+          // one because the sentence that carries a reward is the richer of
+          // the two and the one worth looking at.
+          rewardMinutes: 30,
         ),
         const SizedBox(height: 8),
         IntrinsicHeight(

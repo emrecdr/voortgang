@@ -417,6 +417,36 @@ void main() {
       expect(await store.earnGrantedOn(), isNull);
     });
 
+    test('setting one half of the earn rule leaves the other alone', () async {
+      // **This was one method with two optional parameters and it wrote both
+      // columns whatever you passed.** Dart cannot tell an omitted optional
+      // from one passed as null, so `Value(minutes)` was `Value(null)` on a
+      // call that never mentioned minutes.
+      //
+      // It never bit, because nothing wrote the minutes until nestwatch began
+      // reporting the PC's reward — and the first call to do so would have
+      // wiped the household's question bar on the next pairing check, silently
+      // and on a screen showing "3 of 20".
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      final store = PreferencesStore(database);
+
+      await store.setEarnQuestions(15);
+      await store.setEarnMinutes(30);
+
+      expect(await store.earnQuestions(), 15,
+          reason: 'writing the reward must not clear the bar');
+      expect(await store.earnMinutes(), 30);
+
+      // And the other order, because a bug that only runs one way is a bug
+      // waiting for the other.
+      await store.setEarnQuestions(25);
+
+      expect(await store.earnMinutes(), 30,
+          reason: 'writing the bar must not clear the reward');
+      expect(await store.earnQuestions(), 25);
+    });
+
     test('a database arriving from v3 is not given the columns twice',
         () async {
       // Same guard shape as v5, same failure it prevents: `createTable` emits
