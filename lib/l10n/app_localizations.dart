@@ -1753,10 +1753,10 @@ abstract class AppLocalizations {
   /// **'PC time'**
   String get nestwatchTitle;
 
-  /// Dialog body explaining what linking does. States plainly that the reward is set on the PC, not here.
+  /// Dialog body explaining what linking does. States plainly that the reward is set on the PC, not here. Named the CLI (nestwatch pair --integration studygo) until nestwatch f6ce83d shipped POST /api/providers/{name}/pair on 2026-09-06 — before that a parent had to walk to the child's PC and open an administrator console, which their own route doc calls the reason the feature went unused. Integrations and Pair stay English in every locale: their dashboard is lang="en".
   ///
   /// In en, this message translates to:
-  /// **'When enough practice is done, this app can add PC time on the computer Nestwatch is watching. Nestwatch decides how many minutes. On the PC, run: nestwatch pair --integration studygo. A plain pairing link is meant for the dashboard app and would give this app far more access than it needs.'**
+  /// **'When enough practice is done, this app can add PC time on the computer Nestwatch is watching. Nestwatch decides how many minutes. In Nestwatch, open Integrations and press Pair on the StudyGo row. A plain pairing link is meant for the dashboard app and would give this app far more access than it needs.'**
   String get nestwatchExplain;
 
   /// Label for the field taking the https://.../p/TOKEN#fp=... pairing link.
@@ -1807,10 +1807,10 @@ abstract class AppLocalizations {
   /// **'Linked. PC time will be added after enough practice.'**
   String get nestwatchLinkedNow;
 
-  /// Shown when a pasted link pairs successfully but turns out to carry the wrong scope, so nothing is saved.
+  /// Shown when a pasted link pairs successfully but turns out to carry the wrong scope, so nothing is saved. Names the same dashboard route as nestwatchExplain; see that key for why the CLI wording was dropped. Distinct from nestwatchScopeNoIntegration, whose remedy is to INSTALL the integration rather than to pair with it.
   ///
   /// In en, this message translates to:
-  /// **'That link was not made for this app. On the PC, run: nestwatch pair --integration studygo — a dashboard link would give this app far more access than adding PC time needs.'**
+  /// **'That link was not made for this app. In Nestwatch, open Integrations and press Pair on the StudyGo row — a dashboard link would give this app far more access than adding PC time needs.'**
   String get nestwatchLinkWrongScope;
 
   /// Pairing health line when the server confirms this app's own integration scope.

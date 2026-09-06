@@ -1154,7 +1154,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get nestwatchExplain =>
-      'Als er genoeg geoefend is, kan deze app pc-tijd toevoegen op de computer waar Nestwatch op let. Nestwatch bepaalt hoeveel minuten. Voer op de pc uit: nestwatch pair --integration studygo. Een gewone koppelingslink is bedoeld voor de dashboard-app en zou deze app veel meer toegang geven dan nodig is.';
+      'Als er genoeg geoefend is, kan deze app pc-tijd toevoegen op de computer waar Nestwatch op let. Nestwatch bepaalt hoeveel minuten. Open in Nestwatch de kaart Integrations en druk op Pair bij de rij StudyGo. Een gewone koppelingslink is bedoeld voor de dashboard-app en zou deze app veel meer toegang geven dan nodig is.';
 
   @override
   String get nestwatchPasteLink => 'Plak de integratielink';
@@ -1187,7 +1187,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get nestwatchLinkWrongScope =>
-      'Die link is niet voor deze app gemaakt. Voer op de pc uit: nestwatch pair --integration studygo — een dashboardlink zou deze app veel meer toegang geven dan nodig is om pc-tijd toe te voegen.';
+      'Die link is niet voor deze app gemaakt. Open in Nestwatch de kaart Integrations en druk op Pair bij de rij StudyGo — een dashboardlink zou deze app veel meer toegang geven dan nodig is om pc-tijd toe te voegen.';
 
   @override
   String get nestwatchScopeVerified =>

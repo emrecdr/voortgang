@@ -1149,7 +1149,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nestwatchExplain =>
-      'When enough practice is done, this app can add PC time on the computer Nestwatch is watching. Nestwatch decides how many minutes. On the PC, run: nestwatch pair --integration studygo. A plain pairing link is meant for the dashboard app and would give this app far more access than it needs.';
+      'When enough practice is done, this app can add PC time on the computer Nestwatch is watching. Nestwatch decides how many minutes. In Nestwatch, open Integrations and press Pair on the StudyGo row. A plain pairing link is meant for the dashboard app and would give this app far more access than it needs.';
 
   @override
   String get nestwatchPasteLink => 'Paste the integration link';
@@ -1182,7 +1182,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nestwatchLinkWrongScope =>
-      'That link was not made for this app. On the PC, run: nestwatch pair --integration studygo — a dashboard link would give this app far more access than adding PC time needs.';
+      'That link was not made for this app. In Nestwatch, open Integrations and press Pair on the StudyGo row — a dashboard link would give this app far more access than adding PC time needs.';
 
   @override
   String get nestwatchScopeVerified =>
