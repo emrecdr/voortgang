@@ -242,6 +242,13 @@ void main() {
       // moment this screen rendered one.
       final painted = screenText(tester);
       expect(painted, isNot(contains('DRIEHOEK-TYPED-BY-THE-CHILD')));
+      // The model answer too. The fixture has always carried both sentinels
+      // and this assertion spent one of them; `events_test`'s
+      // "leaks neither the given nor the expected answer" is the standard
+      // this file was half of. A summary screen showing the right answer
+      // would be a spoiler rather than a privacy breach, which is why it is
+      // asserted beside the other and not instead of it.
+      expect(painted, isNot(contains('THE-MODEL-ANSWER')));
     });
   });
 
