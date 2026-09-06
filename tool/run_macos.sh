@@ -56,4 +56,24 @@ if [ -n "$NEWEST" ]; then
 else
   echo "running: code built $(stat -f '%Sm' "$KERNEL"), newer than every file in lib/"
 fi
-echo "process: $(ps -eo lstart,comm | grep '[s]tudygo_tracker' | head -1)"
+# Matched on $APP, not on a second spelling of the app's name.
+#
+# **This line said "process:" and nothing else for six days.** It grepped for
+# `studygo_tracker`, which is what the binary was called until b8b12af renamed
+# the project — and b8b12af is also the last commit that touched this file, so
+# the rename edited the script and missed the name inside it. An empty value
+# after a successful build reads as "nothing to report" rather than "the check
+# found nothing", which is the failure this whole script exists to prevent,
+# committed by the script itself.
+#
+# $APP is what `pkill` already matches on, so the two cannot drift apart again;
+# a rename that broke this would break the kill first, loudly.
+RUNNING=$(ps -eo lstart,comm | grep "[^ ]*${APP#build/}" | head -1)
+if [ -n "$RUNNING" ]; then
+  echo "process: $RUNNING"
+else
+  # Not a build failure — the app exists, it just is not up. Said plainly,
+  # because the whole point of the line is that a silence must not pass for a
+  # confirmation.
+  echo "process: NOT RUNNING (open failed, or it exited immediately)"
+fi
