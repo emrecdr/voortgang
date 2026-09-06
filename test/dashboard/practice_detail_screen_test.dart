@@ -99,12 +99,19 @@ void main() {
     // Twice: once in the overview at the top and once on the topic itself.
     // With a single topic those are the same numbers, which is the point —
     // the detail has to add up to the total it was opened from.
+    //
+    // **All three count, and two of them did not.** `6 minutes` and
+    // `2 exercises` were `findsWidgets`, which is satisfied by one copy — so
+    // the invariant the comment above states was enforced for the question
+    // total and merely described for the other two. Checked rather than
+    // assumed: asserting one copy reports "Found 2 widgets", so the count is
+    // real and a screen that dropped the overview line would now fail here.
     expect(
       find.textContaining('12 of 15 questions right'),
       findsNWidgets(2),
     );
-    expect(find.textContaining('6 minutes'), findsWidgets);
-    expect(find.textContaining('2 exercises'), findsWidgets);
+    expect(find.textContaining('6 minutes'), findsNWidgets(2));
+    expect(find.textContaining('2 exercises'), findsNWidgets(2));
   });
 
   testWidgets('lists each exercise with the wall-clock time it finished',
