@@ -69,9 +69,21 @@ void main() {
   // ---------------------------------------------------------------------
 
   /// An integration-scoped session on a PC where StudyGo is installed and on.
+  ///
+  /// **Read off nestwatch's own source at 3cfc72e, not transcribed from a
+  /// message.** `src/auth.rs` builds `json!({authenticated, version, scope})`
+  /// and then assigns `answer["provider"]`, guarded by
+  /// `if let Some(Scope::Integration { source })` — which is why a dashboard
+  /// session has no such key at all.
+  ///
+  /// Keys are alphabetical because `serde_json::Map` is a BTreeMap and that
+  /// crate is declared without `preserve_order`; their own
+  /// `tests/golden/session-signed-in.json` shows the same. The first version
+  /// of these constants put `provider` after `scope`, which is the order it is
+  /// written in the Rust and not the order it leaves the socket in.
   const integrationBody = '{"authenticated":true,'
-      '"scope":{"kind":"integration","source":"studygo"},'
       '"provider":{"enabled":true,"minutes":30},'
+      '"scope":{"kind":"integration","source":"studygo"},'
       '"version":"<version>"}';
 
   /// The same session, with the integration switched off on the PC.
@@ -82,8 +94,8 @@ void main() {
   /// session that would never add any, and the only way to discover it was for
   /// a child to clear the bar and receive nothing.
   const sessionSwitchedOffBody = '{"authenticated":true,'
-      '"scope":{"kind":"integration","source":"studygo"},'
       '"provider":{"enabled":false,"minutes":30},'
+      '"scope":{"kind":"integration","source":"studygo"},'
       '"version":"<version>"}';
 
   /// Asked, and that PC has no StudyGo integration at all.
@@ -92,8 +104,8 @@ void main() {
   /// absent means a nestwatch too old to answer, null means it answered and
   /// there is nothing there.
   const sessionNoProviderBody = '{"authenticated":true,'
-      '"scope":{"kind":"integration","source":"studygo"},'
       '"provider":null,'
+      '"scope":{"kind":"integration","source":"studygo"},'
       '"version":"<version>"}';
   // **This is the dashboard answer, and this app is not dashboard-scoped.**
   // Kept because it is a real capture and because parsing it must keep
@@ -205,7 +217,18 @@ void main() {
     });
   });
 
-  group('GET /api/usage/today — one field out of fourteen', () {
+  group('GET /api/usage/today — one field, and now only one field', () {
+    // **Named "one field out of fourteen" until nestwatch 3cfc72e**, and the
+    // fourteen was wrong before that: `active_routine`, `refused` and
+    // `refused_total` had been added and the capture here never noticed, which
+    // is what a fixture with no revalidation looks like from the inside. It
+    // was seventeen.
+    //
+    // The count is now a historical note rather than a live fact. An
+    // integration-scoped session receives exactly `{"extra_mins":n}` —
+    // `INTEGRATION_USAGE_FIELDS` in their `src/auth.rs`, absent fields omitted
+    // rather than sent as null. The dashboard still gets all seventeen, and
+    // this app is not dashboard-scoped.
     test('extra_mins is read and the rest is ignored', () {
       expect(NestwatchClient.extraMinutesFrom(200, usageBody), 60);
     });
