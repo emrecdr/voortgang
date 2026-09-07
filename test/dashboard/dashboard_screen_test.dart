@@ -1,14 +1,10 @@
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/dashboard_screen.dart';
 import 'package:voortgang/metrics/goal.dart';
 import 'package:voortgang/dashboard/trends.dart';
-import 'package:voortgang/parser/events.dart';
-import 'package:voortgang/parser/parser_service.dart';
 import 'package:voortgang/store/database.dart';
-import '../support/captured.dart';
-import '../support/seed_snapshot.dart';
+import '../support/seeded_database.dart';
 import '../support/screen_text.dart';
 import '../support/localised.dart';
 import '../support/real_fonts.dart';
@@ -19,42 +15,6 @@ import '../support/real_fonts.dart';
 /// own behaviour when there is nothing to assemble — which is the state a new
 /// user actually meets first, and the one where three empty panels would read
 /// as breakage rather than as an empty record.
-/// A database holding one attempt, observed [observedAt].
-///
-/// The screen renders its header only when there is something to age — an
-/// empty store gets `_firstRun` instead — so a banner test needs at least one
-/// event in the table, descended from a real snapshot row.
-///
-/// The snapshot used to be omitted, on the grounds that foreign keys were not
-/// enforced. They are now, and this is the state the store can actually hold.
-Future<AppDatabase> databaseWithOneAttempt(DateTime observedAt) async {
-  final database = AppDatabase(NativeDatabase.memory());
-  final attempt = ExerciseAttempt(
-    exerciseId: 1,
-    topicId: capturedTopicId,
-    topicTitle: capturedTopicTitle,
-    chapterId: capturedChapterId,
-    chapterTitle: capturedChapterTitle,
-    subjectId: capturedSubjectId,
-    subjectName: capturedSubjectName,
-    finishedAt: observedAt,
-    elapsedSeconds: 60,
-    questionsTotal: 10,
-    correctCount: 5,
-    incorrectCount: 5,
-    percentage: 50,
-    localizedGrade: null,
-    targetGrade: null,
-    observedAt: observedAt,
-  );
-  await database.into(database.parsedEvents).insert(
-        EventCodec.toCompanion(attempt,
-            snapshotId: await seedSnapshot(database),
-            parserVersion: ParserVersion.current),
-      );
-  return database;
-}
-
 void main() {
   Future<void> pump(WidgetTester tester, Widget child) async {
     await tester.pumpWidget(localisedApp(home: child));

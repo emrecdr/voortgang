@@ -82,7 +82,14 @@ class _SkeletonAppState extends State<SkeletonApp> {
 
 
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.onLanguageLoaded});
+  const HomePage({
+    super.key,
+    this.onLanguageLoaded,
+    this.sessionStore,
+    this.httpClient,
+    this.openStore,
+    this.clock,
+  });
 
   /// Reports the stored language up to [SkeletonApp], which owns the locale.
   ///
@@ -92,13 +99,47 @@ class HomePage extends StatefulWidget {
   /// events.
   final void Function(Locale?)? onLanguageLoaded;
 
+  /// The four things this widget would otherwise build for itself.
+  ///
+  /// **These exist so the composition root can be reached by a test at all.**
+  /// Every one of its decisions — whether the sync affordance is live, whether
+  /// the session-dead banner shows on a cold launch — was unreachable, because
+  /// `_HomePageState` constructed its own store, client and clock. A mutation
+  /// sweep of this file's four decision points survived all four: nothing
+  /// failed when the operators were flipped, which is not the same as the
+  /// operators being right.
+  ///
+  /// Null means production: each falls back to what this file built before,
+  /// so the shipped path is unchanged and a test that injects nothing behaves
+  /// exactly as the app does.
+  ///
+  /// [httpClient] is *owned* once passed — [dispose] closes it, as it closes
+  /// the one it makes. A caller that wants to reuse a client across pumps
+  /// should hand over a fresh one each time.
+  final SessionStore? sessionStore;
+  final http.Client? httpClient;
+
+  /// Opens the snapshot store, returning it with the file it lives in.
+  ///
+  /// A single seam rather than two, because [_openDatabase] needs the file as
+  /// well as the database and splitting them would let a test supply a
+  /// database that does not match the file beside it.
+  final Future<(AppDatabase, File)> Function()? openStore;
+
+  /// Reads the wall clock. The composition root is the only place allowed to,
+  /// which is what makes one injection point enough.
+  final DateTime Function()? clock;
+
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
 class _HomePageState extends State<HomePage> {
-  final SessionStore _store = SecureSessionStore();
-  final http.Client _httpClient = http.Client();
+  late final SessionStore _store = widget.sessionStore ?? SecureSessionStore();
+  late final http.Client _httpClient = widget.httpClient ?? http.Client();
+
+  /// The one reading of the wall clock in this file.
+  DateTime _now() => (widget.clock ?? DateTime.now)();
   /// Seeded from the catalogue rather than from a literal, for the reason
   /// [EndpointSweep] gives: a path this app can call belongs in `Endpoints`.
   final TextEditingController _pathController =
@@ -183,7 +224,7 @@ class _HomePageState extends State<HomePage> {
     });
     setState(() {
       _refreshError = null;
-      _refreshStartedAt = DateTime.now();
+      _refreshStartedAt = _now();
     });
     try {
       final report = await StoreRefresh(
@@ -254,7 +295,7 @@ class _HomePageState extends State<HomePage> {
     //
     // The window itself belongs to `PracticePush`, next to the rule that
     // defines which attempts count.
-    final now = DateTime.now();
+    final now = _now();
     final window = PracticePush.windowContaining(now);
     final events =
         await ParsedEventStore(database).eventsInRange(window.from, window.to);
@@ -289,7 +330,7 @@ class _HomePageState extends State<HomePage> {
   /// ten days is a distinction without a difference.
   bool get _sessionTokenExpired =>
       TokenInfo.parse(_session?.values[StudyGoClient.authCookieName])
-          .isExpiredAt(DateTime.now());
+          .isExpiredAt(_now());
 
   /// Whether the Phase 1-4 debug shell is showing instead of the dashboard.
   ///
@@ -332,15 +373,19 @@ class _HomePageState extends State<HomePage> {
   /// it a database that cannot be created — a read-only support directory, a
   /// file left behind by a newer schema — would first report itself in the
   /// middle of a backfill, as a failed sync rather than as what it is.
+  /// The production [HomePage.openStore]: the real file, really encrypted.
+  static Future<(AppDatabase, File)> _openStoreOnDisk() async {
+    final file = await appDatabaseFile();
+    return (await openEncryptedStore(file), file);
+  }
+
   Future<void> _openDatabase() async {
     try {
-      final file = await appDatabaseFile();
-
       // Key, convert, connect, force — in `openEncryptedStore`, which is also
       // what `encryption_test.dart` drives. These four lines used to be here,
       // and the test that exists to pin their order re-typed them instead of
       // calling them, so reordering this would not have failed anything.
-      final database = await openEncryptedStore(file);
+      final (database, file) = await (widget.openStore ?? _openStoreOnDisk)();
       if (!mounted) {
         // Disposed while the file was opening. Closing is not tidiness: the
         // background isolate drift spawned outlives this widget otherwise.
@@ -582,7 +627,7 @@ class _HomePageState extends State<HomePage> {
     if (captured == null) return 'auth token: ABSENT';
     if (captured.isEmpty) return 'auth token: present but EMPTY';
     return 'auth token: '
-        '${TokenInfo.parse(captured).describeShapeAt(DateTime.now())}';
+        '${TokenInfo.parse(captured).describeShapeAt(_now())}';
   }
 
   @override

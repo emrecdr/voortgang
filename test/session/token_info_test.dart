@@ -1,24 +1,7 @@
-import 'dart:convert';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/session/token_info.dart';
 
-/// A JWT with the given payload. The signature is nonsense on purpose:
-/// [TokenInfo] does not verify, and a test that supplied a real one would
-/// imply it did.
-String jwt(Map<String, dynamic> payload) {
-  String seg(Map<String, dynamic> m) =>
-      base64Url.encode(utf8.encode(jsonEncode(m))).replaceAll('=', '');
-  return '${seg({'alg': 'HS256', 'typ': 'JWT'})}.${seg(payload)}.not-a-signature';
-}
-
-/// Shaped like the real captured token: HS256, with these four claims.
-String realShapedToken(DateTime expiry) => jwt({
-      'user': 189369520,
-      'exp': expiry.millisecondsSinceEpoch ~/ 1000,
-      'refresh_token': 'opaque',
-      'can_access_admin_frontend': false,
-    });
+import '../support/tokens.dart';
 
 void main() {
   final now = DateTime.utc(2026, 8, 25, 12);
