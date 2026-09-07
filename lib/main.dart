@@ -26,6 +26,7 @@ import 'metrics/metrics.dart';
 import 'refresh.dart';
 import 'session/login_page.dart';
 import 'session/session_cookies.dart';
+import 'session/session_liveness.dart';
 import 'session/session_store.dart';
 import 'session/token_info.dart';
 import 'store/database.dart';
@@ -614,8 +615,10 @@ class _HomePageState extends State<HomePage> {
             // token's expiry is the one available before any request has been
             // made; both mean the same thing to a parent, and the banner says
             // the same thing to both.
-            sessionExpired:
-                (_lastReport?.sessionExpired ?? false) || _sessionTokenExpired,
+            sessionExpired: sessionIsUnusable(
+              sawExpiredResponse: _lastReport?.sessionExpired,
+              storedTokenExpired: _sessionTokenExpired,
+            ),
             syncError: _refreshError,
             syncElapsed: startedAt == null
                 ? null
