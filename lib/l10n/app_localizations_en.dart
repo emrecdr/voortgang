@@ -1286,4 +1286,9 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get questionIncludedDrawing =>
       'This question included a drawing, which the app does not fetch. StudyGo shows it in full.';
+
+  @override
+  String sessionCouldNotBeRead(String type) {
+    return 'The saved sign-in could not be read from this Mac\'s keychain ($type).\n\nSigning in again may fix it. If it keeps happening, the keychain itself is refusing — nothing has been lost from StudyGo.';
+  }
 }

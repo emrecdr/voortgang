@@ -1974,6 +1974,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This question included a drawing, which the app does not fetch. StudyGo shows it in full.'**
   String get questionIncludedDrawing;
+
+  /// A keystore fault, which otherwise looks exactly like never having signed in. The exception TYPE only, never its message: the session store decodes stored JSON, so a FormatException there quotes the token itself.
+  ///
+  /// In en, this message translates to:
+  /// **'The saved sign-in could not be read from this Mac\'s keychain ({type}).\n\nSigning in again may fix it. If it keeps happening, the keychain itself is refusing — nothing has been lost from StudyGo.'**
+  String sessionCouldNotBeRead(String type);
 }
 
 class _AppLocalizationsDelegate

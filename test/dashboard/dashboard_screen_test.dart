@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/dashboard_screen.dart';
 import 'package:voortgang/metrics/goal.dart';
+import 'package:voortgang/dashboard/header.dart';
 import 'package:voortgang/dashboard/trends.dart';
 import 'package:voortgang/store/database.dart';
 import '../support/seeded_database.dart';
@@ -526,6 +527,39 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('a keystore fault is explained, not shown as a blank slate',
+        (tester) async {
+      // `main.dart`'s `_loadSession` catch says in its own comment that a
+      // keystore fault "must not look identical to 'no session saved yet'",
+      // and then wrote only to `_dump`, which the debug shell alone renders.
+      // It looked identical: the parent got the ordinary sign-in prompt, and
+      // pressed it, and pressed it again, with nothing explaining why it
+      // never took.
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      await tester.pumpWidget(localisedApp(
+        home: DashboardScreen(
+          database: database,
+          onLogin: () async {},
+          sessionError: 'The saved sign-in could not be read (PlatformError).',
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(screenText(tester), contains('could not be read'));
+      // And the way forward is still offered — the remedy may well work.
+      expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+    });
+
+    testWidgets('says nothing about the keychain when nothing is wrong',
+        (tester) async {
+      // The control. Without it the test above is satisfied by a message
+      // that is permanently up, which says nothing when it is up.
+      await pumpFirstRun(tester, onLogin: () async {});
+
+      expect(screenText(tester), isNot(contains('could not be read')));
+    });
+
     testWidgets('offers a way to sign in, not only a way to debug',
         (tester) async {
       var signedIn = false;
@@ -661,6 +695,35 @@ void main() {
 
       expect(find.textContaining('Nothing to show yet'), findsNothing);
       expect(screenText(tester), contains('minutes'));
+    });
+  });
+
+
+  group('on a desktop', () {
+    testWidgets('the dashboard can be selected and copied', (tester) async {
+      // Nothing on this screen could be copied — not a topic name, not a date
+      // range, not "18 minutes · 24 questions". The only `SelectableText` in
+      // the whole app was in the debug shell. A parent wanting to paste a
+      // figure into a mail to a teacher had to retype it, on a platform where
+      // selecting text is an expectation rather than a feature.
+      final database = await databaseWithOneAttempt(DateTime.utc(2026, 9, 1));
+      addTearDown(database.close);
+
+      await tester.pumpWidget(localisedApp(home: DashboardScreen(
+        database: database,
+        clock: () => DateTime.utc(2026, 9, 1, 20),
+      )));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(SelectionArea), findsOneWidget);
+      // It must cover the content, not merely exist beside it.
+      expect(
+        find.descendant(
+          of: find.byType(SelectionArea),
+          matching: find.byType(DashboardHeader),
+        ),
+        findsOneWidget,
+      );
     });
   });
 

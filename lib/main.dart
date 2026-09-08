@@ -157,6 +157,14 @@ class _HomePageState extends State<HomePage> {
   /// a backfill to expose it.
   AppDatabase? _database;
 
+  /// Why the saved sign-in could not be read, or null.
+  ///
+  /// Held beside [_databaseError] and for the same reason: `_loadSession`'s
+  /// catch said in its own comment that a keystore fault "must not look
+  /// identical to 'no session saved yet'", and then wrote only to `_dump`,
+  /// which the debug shell alone renders. It looked identical.
+  String? _sessionError;
+
   /// Why the store could not be opened, or null.
   ///
   /// Held beside [_database] rather than only in [_dump], because `_dump` is
@@ -361,9 +369,14 @@ class _HomePageState extends State<HomePage> {
       // missing, or Android auto-backup corrupted the wrapping key) must
       // not look identical to "no session saved yet".
       if (mounted) {
-        setState(
-          () => _dump = 'Failed to load saved session: ${e.runtimeType}',
-        );
+        setState(() {
+          _dump = 'Failed to load saved session: ${e.runtimeType}';
+          // Through the bundle, and to the dashboard, for the reason
+          // `_databaseError` is: a Dutch household reads this one too, and a
+          // fault nobody is told about is a fault they keep re-trying.
+          _sessionError =
+              deviceStrings().sessionCouldNotBeRead('${e.runtimeType}');
+        });
       }
     }
   }
@@ -691,6 +704,7 @@ class _HomePageState extends State<HomePage> {
             // reaches the screen that actually decides what "today" is
             // rather than stopping at the root that merely holds it.
             clock: _now,
+            sessionError: _sessionError,
             onLogin: _login,
             onOpenDebugShell: () => setState(() => _showDebugShell = true),
           );

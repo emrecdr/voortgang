@@ -1292,4 +1292,9 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get questionIncludedDrawing =>
       'Bij deze vraag hoorde een tekening, die de app niet ophaalt. StudyGo laat hem volledig zien.';
+
+  @override
+  String sessionCouldNotBeRead(String type) {
+    return 'De opgeslagen login kon niet uit de sleutelhanger van deze Mac gelezen worden ($type).\n\nOpnieuw inloggen helpt mogelijk. Blijft het gebeuren, dan weigert de sleutelhanger zelf — er is niets verloren bij StudyGo.';
+  }
 }

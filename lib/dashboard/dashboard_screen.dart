@@ -37,6 +37,7 @@ class DashboardScreen extends StatefulWidget {
     this.onDiscardStore,
     this.onLanguageChanged,
     this.onLogin,
+    this.sessionError,
     this.onOpenDebugShell,
     this.onSync,
     this.syncing = false,
@@ -77,6 +78,20 @@ class DashboardScreen extends StatefulWidget {
 
   /// Null while the database file is opening, or after opening it failed.
   final AppDatabase? database;
+
+  /// Why the saved sign-in could not be read, or null.
+  ///
+  /// **A keystore fault looked exactly like never having signed in.**
+  /// `main.dart`'s `_loadSession` catch says, in its own comment, that it
+  /// "must not look identical to 'no session saved yet'" — and then set only
+  /// `_dump`, which the debug shell alone renders. So the entitlement
+  /// failure and the corrupted wrapping key that comment names both showed a
+  /// parent the ordinary sign-in prompt, which they would press, and press
+  /// again, with nothing ever explaining why it did not take.
+  ///
+  /// Its sibling `databaseError` had the same shape and was given a screen;
+  /// this is that correction applied to the other half.
+  final String? sessionError;
 
   /// Opens StudyGo's own login page, or null where there is no way to.
   ///
@@ -361,13 +376,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // true of every state below — a failed refresh over yesterday's numbers
       // and a failed refresh over an empty store both need saying, and only
       // one of those has a body to put it in.
-      body: Column(
-        children: [
-          if (widget.syncError != null) _SyncError(widget.syncError!),
-          if (elapsed != null &&
-              elapsed >= DashboardScreen.explainRefreshAfter)
-            _SyncProgress(elapsed),
-          Expanded(
+      // **Selectable, because this is a Mac.** Nothing on this screen could be
+      // copied: not a topic name, not a date range, not "18 minutes · 24
+      // questions" — the only `SelectableText` in the app was in the debug
+      // shell. A parent wanting to paste a figure into a mail to a teacher
+      // had to retype it, on a platform where selecting text is not a feature
+      // but an expectation.
+      //
+      // `SelectionArea` rather than swapping every `Text`: it retrofits
+      // selection, copy and the native context menu across the whole subtree,
+      // and leaves the taps and drags underneath it working.
+      body: SelectionArea(
+        child: Column(
+          children: [
+            if (widget.syncError != null) _SyncError(widget.syncError!),
+            if (elapsed != null &&
+                elapsed >= DashboardScreen.explainRefreshAfter)
+              _SyncProgress(elapsed),
+            Expanded(
             child: RefreshIndicator(
               // **Sync, not re-read.** This called `_load`, which re-queries
               // the database already open and never touches StudyGo — so the
@@ -386,8 +412,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
               onRefresh: widget.onSync ?? _load,
               child: view?.body ?? _placeholder(context),
             ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -845,6 +872,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Text(l.nothingToShowYet,
               style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 12),
+          // Above the steps, because step 1 is "sign in" and this says why
+          // signing in has not been sticking.
+          if (widget.sessionError case final reason?) ...[
+            Card(
+              color: Theme.of(context).colorScheme.errorContainer,
+              child: Padding(
+                padding: const EdgeInsets.all(Gap.section),
+                child: Text(
+                  reason,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                        color: Theme.of(context).colorScheme.onErrorContainer,
+                      ),
+                ),
+              ),
+            ),
+            const SizedBox(height: Gap.section),
+          ],
           Text(l.firstRunIntro),
           const SizedBox(height: Gap.inner),
           _Step(1, l.stepSignIn, l.stepSignInDetail),
