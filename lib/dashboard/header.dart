@@ -263,6 +263,7 @@ class DashboardHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     // Two panels rather than three text blocks separated by rules. The rules
     // were doing the grouping a container does better: a horizontal line
     // drawn across a reading column reads as an interruption, where a filled
@@ -272,6 +273,33 @@ class DashboardHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // **Above the numbers it invalidates**, which is what the rule at the
+        // top of this file asks for and what the placement below did not
+        // give it.
+        //
+        // The two comments in this file were not in agreement. "Staleness is
+        // a headline, not a footnote" sits at line 37; `_LastSynced` is
+        // placed "outside the panel and quieter than everything in it". Both
+        // are right about different things, and separating them is the fix:
+        // the *age* of the data qualifies the screen and can stay quiet
+        // underneath, but a store nobody has refreshed in twelve hours, or a
+        // session that can no longer refresh one, means the figures below may
+        // be wrong — and a caveat read after the number it invalidates has
+        // already failed.
+        //
+        // The realistic session is a parent opening this after five days.
+        // They get "No practice today" in the largest type on the screen and
+        // a muted line below the card saying it is five days old. This is the
+        // order that answer has to be read in.
+        if (freshness.sessionExpired || freshness.isStale) ...[
+          _Interrupt(
+            icon: freshness.sessionExpired
+                ? Icons.error_outline
+                : Icons.schedule,
+            text: freshness.sessionExpired ? l.sessionExpired : l.staleWarning,
+          ),
+          const SizedBox(height: Gap.inner),
+        ],
         Card(
           child: Padding(
             padding: const EdgeInsets.all(Gap.section),
@@ -748,6 +776,55 @@ class _DayMark extends StatelessWidget {
 }
 
 /// The age of the store, and anything the last run could not do.
+/// A sentence that has to be read before the figures under it.
+///
+/// Deliberately not a [_Note], which is the quiet icon-and-text row used for
+/// caveats *inside* a panel. This is the opposite job: it sits above the
+/// panel, on a filled error surface, because it says the numbers below it may
+/// not be what they look like.
+///
+/// Still a sentence rather than an alarm — no exclamation, no colour beyond
+/// the scheme's own error container, and it disappears the moment a sync
+/// makes it untrue. The tone rule at the top of this file applies to bad news
+/// as much as to good: this reports, it does not nag.
+class _Interrupt extends StatelessWidget {
+  const _Interrupt({required this.icon, required this.text});
+
+  final IconData icon;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: Gap.section,
+        vertical: Gap.inner + Gap.tight,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: scheme.onErrorContainer),
+          const SizedBox(width: Gap.inner),
+          Expanded(
+            child: Text(
+              text,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: scheme.onErrorContainer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _LastSynced extends StatelessWidget {
   const _LastSynced({required this.freshness});
 
@@ -767,25 +844,16 @@ class _LastSynced extends StatelessWidget {
           age == null ? l.neverSynced : l.syncedAgo(describeAge(l, age)),
           style: theme.textTheme.bodyMedium?.copyWith(color: muted),
         ),
-        if (freshness.isStale) ...[
-          const SizedBox(height: 6),
-          _Note(
-            icon: Icons.schedule,
-            text: l.staleWarning,
-            colour: theme.colorScheme.error,
-          ),
-        ],
-        // sessionExpired is the specific cause of an incomplete run, and
-        // SyncReport sets both. Saying "did not get everything" underneath
-        // "the session expired" adds a sentence and no information.
-        if (freshness.sessionExpired) ...[
-          const SizedBox(height: 6),
-          _Note(
-            icon: Icons.error_outline,
-            text: l.sessionExpired,
-            colour: theme.colorScheme.error,
-          ),
-        ] else if (freshness.incomplete) ...[
+        // Staleness and expiry are said above the panel now, where they
+        // qualify the figures before those figures are read. Repeating them
+        // here would be the same sentence twice on one screen.
+        //
+        // `incomplete` stays: it describes a gap in what was fetched rather
+        // than a reason to distrust everything on screen, and it is only
+        // shown when an expiry has not already explained it — SyncReport sets
+        // both, and "did not get everything" underneath "the session expired"
+        // adds a sentence and no information.
+        if (!freshness.sessionExpired && freshness.incomplete) ...[
           const SizedBox(height: 6),
           _Note(
             icon: Icons.info_outline,

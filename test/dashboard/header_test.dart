@@ -973,4 +973,86 @@ void main() {
       }
     });
   });
+
+  group('a caveat that has to be read first', () {
+    // **This file said one thing and did another.** Its own doc, at the top:
+    // "Staleness is a headline, not a footnote." Its own layout: `_LastSynced`
+    // placed "outside the panel and quieter than everything in it".
+    //
+    // Both sentences are right about different things — the *age* of the data
+    // qualifies the screen and can stay quiet underneath — but a store nobody
+    // has refreshed in twelve hours means the figures may be wrong, and a
+    // caveat read after the number it invalidates has already failed. The
+    // realistic session is a parent opening this after five days: they get
+    // "No practice today" in the largest type on the screen, and the line
+    // saying it is five days old sits below the card.
+    //
+    // Asserting geometry rather than presence. The warning was always there;
+    // where it sat was the whole defect, so `findsOneWidget` would have
+    // passed against the version this replaces.
+
+    SyncFreshness staleBy(Duration age) => SyncFreshness.observed(
+          newest: reference.subtract(age),
+          reference: reference,
+        );
+
+    double yOf(WidgetTester tester, Finder finder) =>
+        tester.getTopLeft(finder.first).dy;
+
+    testWidgets('a stale store is said above the numbers it invalidates',
+        (tester) async {
+      await pump(tester, reportOf(),
+          freshness: staleBy(const Duration(days: 5)));
+
+      final warning = find.textContaining('not on this screen');
+      expect(warning, findsOneWidget);
+      expect(
+        yOf(tester, warning),
+        lessThan(yOf(tester, find.byType(Card).first)),
+        reason: 'the caveat must precede the panel it qualifies',
+      );
+    });
+
+    testWidgets('an expired session outranks the numbers too', (tester) async {
+      await pump(
+        tester,
+        reportOf(),
+        freshness: SyncFreshness.observed(
+          newest: reference.subtract(const Duration(hours: 1)),
+          reference: reference,
+          sessionExpired: true,
+        ),
+      );
+
+      final warning = find.textContaining('session has expired');
+      expect(warning, findsOneWidget);
+      expect(yOf(tester, warning),
+          lessThan(yOf(tester, find.byType(Card).first)));
+    });
+
+    testWidgets('a fresh store interrupts with nothing at all', (tester) async {
+      // The control. Without it the two above would be satisfied by a banner
+      // that is permanently up — which says nothing when it is up, the same
+      // failure the session-expiry tests guard against elsewhere.
+      await pump(tester, reportOf(),
+          freshness: staleBy(const Duration(minutes: 5)));
+
+      expect(find.textContaining('not on this screen'), findsNothing);
+      expect(find.textContaining('session has expired'), findsNothing);
+    });
+
+    testWidgets('the age itself stays a footnote', (tester) async {
+      // The other half of the split: promoting staleness must not drag the
+      // ordinary "synced 5 minutes ago" line up with it. That one qualifies
+      // without alarming, and belongs where it was.
+      await pump(tester, reportOf(),
+          freshness: staleBy(const Duration(minutes: 5)));
+
+      final age = find.textContaining('Synced');
+      expect(age, findsOneWidget);
+      expect(yOf(tester, age),
+          greaterThan(yOf(tester, find.byType(Card).first)));
+    });
+  });
+
 }
