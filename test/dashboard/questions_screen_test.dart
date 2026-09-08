@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/questions_screen.dart';
 import 'package:voortgang/metrics/metrics.dart';
@@ -158,6 +159,45 @@ void main() {
     handle.dispose();
   });
 
+
+  testWidgets('a screen reader can reach the toggle, not just the verdict',
+      (tester) async {
+    // **The fix this file exists to pin.** The row's `Semantics` wrapped the
+    // whole `Row` with `excludeSemantics: true`, which drops every descendant
+    // node in favour of the one label — and took `_QuestionDetail`'s toggle
+    // with it. A parent using VoiceOver heard "Wrong: …" for every miss and
+    // could never reach the only control that shows what the child actually
+    // answered, on the one screen that exists to show it.
+    //
+    // Asserting the *action*, not the text: a label alone would be satisfied
+    // by a caption, and what was missing was something to press.
+    final handle = tester.ensureSemantics();
+    await pump(tester, [
+      attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+      outcome(questionId: 1, title: 'Bereken de afstand'),
+    ]);
+
+    final toggle = find.bySemanticsLabel(RegExp('Show'));
+    expect(toggle, findsOneWidget,
+        reason: 'the detail toggle must be its own reachable node');
+
+    // The property that was missing. `excludeSemantics` did not merely rename
+    // the node — it removed it, so there was nothing carrying a tap action
+    // for a screen reader to activate.
+    expect(
+      tester.getSemantics(toggle).getSemanticsData().hasAction(
+            SemanticsAction.tap,
+          ),
+      isTrue,
+      reason: 'a label with no action is a caption, not a control',
+    );
+
+    // And the verdict is still its own node rather than having merged into
+    // the toggle's — the failure mode the `container: true` above prevents.
+    expect(find.bySemanticsLabel('Wrong: Bereken de afstand'), findsOneWidget);
+
+    handle.dispose();
+  });
   testWidgets('heads each exercise only when there is more than one',
       (tester) async {
     await pump(tester, [

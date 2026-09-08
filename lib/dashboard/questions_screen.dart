@@ -179,18 +179,43 @@ class _QuestionRowState extends State<_QuestionRow> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: Gap.inner),
-      child: Semantics(
-        label: '$state: $label',
-        excludeSemantics: true,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, size: 18, color: colour),
-            const SizedBox(width: Gap.inner),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: colour),
+          const SizedBox(width: Gap.inner),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // **The label covers what is read, not what is pressed.**
+                // This `Semantics` used to wrap the whole row, and
+                // `excludeSemantics` drops every descendant node in favour of
+                // the one label — which took the toggle below with it. A
+                // parent using VoiceOver heard "Wrong: …" for every miss and
+                // could never reach the only control that shows what the
+                // child actually answered, on the one screen that exists to
+                // show it.
+                //
+                // Two nodes now: this one says what the question was and how
+                // it went, and `_QuestionDetail` keeps its own actionable
+                // node. The same correction `_RunRow` in
+                // `practice_detail_screen.dart` already documents — merging
+                // below the tap target rather than over it.
+                Semantics(
+                  // `container: true` is load-bearing here and was not needed
+                  // before. A bare `Semantics` annotates the nearest node
+                  // rather than creating one, which was harmless while this
+                  // wrapped the whole row and had nothing to merge with —
+                  // now that the toggle is a sibling, without this the two
+                  // labels join into a single node and neither is findable
+                  // on its own.
+                  container: true,
+                  label: '$state: $label',
+                  excludeSemantics: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                   // The heading grows rather than repeating itself. Closed,
                   // it is one line of the question — StudyGo's own label for
                   // it names nothing, since a live account calls four
@@ -214,17 +239,19 @@ class _QuestionRowState extends State<_QuestionRow> {
                       state,
                       style: theme.textTheme.bodySmall?.copyWith(color: colour),
                     ),
-                  if (question.hasDetail)
-                    _QuestionDetail(
-                      question: question,
-                      open: _open,
-                      onToggle: () => setState(() => _open = !_open),
-                    ),
-                ],
-              ),
+                    ],
+                  ),
+                ),
+                if (question.hasDetail)
+                  _QuestionDetail(
+                    question: question,
+                    open: _open,
+                    onToggle: () => setState(() => _open = !_open),
+                  ),
+              ],
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
