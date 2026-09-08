@@ -134,6 +134,13 @@ class SyncService {
       // happened as much as it needs the flag.
       draft.sessionExpired = true;
       draft.incomplete = true;
+    } on _Refused {
+      // Recorded like an expiry rather than rethrown, and for the same
+      // reason: the counters from before it happened are worth as much as the
+      // flag. `incomplete` is the honest summary — the run stopped early and
+      // the store has a gap — and the refusing path is already in the failure
+      // list with its status beside it.
+      draft.incomplete = true;
     } on _BudgetExhausted {
       // Not a failure and not an error: the run did exactly as much as it was
       // allowed to and stopped on a boundary it chose. Everything fetched
@@ -395,6 +402,31 @@ class SyncService {
       draft.fail(path, 401, 'session expired');
       throw const _SessionExpired();
     }
+    // **A refusal stops the run, the same way an expiry does.**
+    //
+    // Only 401 used to. Everything else was recorded and the loop went on to
+    // the next request — and because a rejected topic never reaches
+    // `markSynced`, no bookmark advances, so the next "Sync now" repeats the
+    // identical climb. Up to 150 requests, back to back, against a server
+    // that has already said no, with no growth in the interval between
+    // attempts and nothing telling the parent that pressing again is
+    // counter-productive.
+    //
+    // That is the one place this app's own constraint — access stays at "one
+    // family reading their own data" — had a hole: a single account-level
+    // refusal became a standing, repeatable full-budget hammer.
+    //
+    // **403 and 429 only, and 404 deliberately not.** These two mean the
+    // server is refusing *this client*, so every later request in the run is
+    // answered before it is sent. A 404 means one resource is gone — a topic
+    // deleted since it was last listed — which is ordinary, affects nothing
+    // else, and stopping on it would let one missing topic abort every sync
+    // forever. 5xx stays per-request for the same reason: it is transient and
+    // usually specific to what was asked for.
+    if (response.statusCode == 403 || response.statusCode == 429) {
+      draft.fail(path, response.statusCode, 'refused');
+      throw const _Refused();
+    }
     if (!response.isSuccess) {
       draft.fail(path, response.statusCode, 'HTTP ${response.statusCode}');
       return null;
@@ -590,6 +622,16 @@ class _RecentTopic {
 /// that cannot succeed. A sentinel makes that correctness property depend on
 /// every future caller of `_fetchAndRecord` remembering to check it; an
 /// exception makes forgetting impossible.
+/// StudyGo refused this client, rather than this request.
+///
+/// Its own type rather than reusing [_SessionExpired]: telling a parent the
+/// session expired when the server said 403 sends them to re-sign-in for a
+/// fault that signing in will not fix, and an expiry has a remedy they can
+/// apply while a refusal does not.
+class _Refused implements Exception {
+  const _Refused();
+}
+
 class _SessionExpired implements Exception {
   const _SessionExpired();
 }

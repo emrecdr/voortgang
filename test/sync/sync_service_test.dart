@@ -470,6 +470,64 @@ void main() {
       expect(report.failed, 1);
     });
 
+    test('a 403 aborts the run, rather than spending the whole budget',
+        () async {
+      // **The etiquette hole, and the one place this app's own constraint had
+      // one.** Only 401 stopped a run. A 403 was recorded and the loop went
+      // on — and because a rejected topic never reaches `markSynced`, no
+      // bookmark advances, so the next "Sync now" repeats the identical
+      // climb: up to 150 requests back to back against a server that has
+      // already said no, with nothing telling the parent that pressing again
+      // is counter-productive.
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1780: 1787590467, 1620: 1787500000, 1618: 1787400000}),
+      );
+      api.serve(Endpoints.topic(1780), 'Forbidden', status: 403);
+      api.serve(Endpoints.topic(1620), topicBody(1620, []));
+      api.serve(Endpoints.topic(1618), topicBody(1618, []));
+
+      final report = await buildService().sync();
+
+      expect(api.requests, [...fixedCalls, Endpoints.topic(1780)],
+          reason: 'nothing may be requested after a refusal');
+      expect(report.incomplete, isTrue);
+      expect(report.failed, 1);
+      expect(report.sessionExpired, isFalse,
+          reason: 'a refusal is not an expiry — signing in again fixes one '
+              'and not the other');
+    });
+
+    test('a 429 aborts too, for the same reason', () async {
+      api.serve(Endpoints.userData, 'Too Many Requests', status: 429);
+
+      final report = await buildService().sync();
+
+      expect(api.requests, [Endpoints.userData]);
+      expect(report.incomplete, isTrue);
+      expect(report.requested, 1);
+    });
+
+    test('a 404 does NOT abort — one missing topic is not a refusal',
+        () async {
+      // The control, and the reason the rule names two statuses rather than
+      // "any 4xx". A topic deleted since it was last listed is ordinary and
+      // affects nothing else; stopping on it would let one missing resource
+      // abort every sync from then on.
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1780: 1787590467, 1620: 1787500000}),
+      );
+      api.serve(Endpoints.topic(1780), 'Not Found', status: 404);
+      api.serve(Endpoints.topic(1620), topicBody(1620, []));
+
+      final report = await buildService().sync();
+
+      expect(api.requests, contains(Endpoints.topic(1620)),
+          reason: 'the traversal must continue past a missing topic');
+      expect(report.failed, 1);
+    });
+
     test('a 401 on the very first call issues nothing else', () async {
       api.serve(Endpoints.userData, 'Unauthorized', status: 401);
 
