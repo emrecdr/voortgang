@@ -38,6 +38,20 @@ void main() {
       expect(await pragma(db, 'foreign_keys'), '1');
     });
 
+    test('a busy database is waited for, not failed on', () async {
+      // sqlite's default `busy_timeout` is **zero**, so a second connection
+      // touching the file returns SQLITE_BUSY at once rather than waiting the
+      // milliseconds the first needs to finish.
+      //
+      // The failure does not degrade gracefully. `SnapshotStore.record` sits
+      // outside the try that wraps the fetch, and `sync()` catches only its
+      // own two sentinels, so a busy error unwinds past `_traverse` and
+      // `draft.build()` never runs — no report at all, where a StudyGo 500
+      // would still have produced a partial one. A local hiccup degraded
+      // worse than a remote failure.
+      expect(await pragma(db, 'busy_timeout'), '5000');
+    });
+
     test('a row referencing a snapshot that does not exist is rejected',
         () async {
       // The property, rather than the setting that produces it. `beforeOpen`
@@ -108,4 +122,6 @@ void main() {
           reason: 'the sidecars must be counted, not just the main file');
     });
   });
+
+
 }

@@ -492,6 +492,24 @@ class AppDatabase extends _$AppDatabase {
           // inside a transaction. `customStatement` issues them directly.
           await customStatement('pragma foreign_keys = ON;');
           await customStatement('pragma journal_mode = WAL;');
+          // Wait for a lock rather than failing on it. sqlite's default
+          // `busy_timeout` is **zero**: a second connection touching this
+          // file returns `SQLITE_BUSY` immediately rather than waiting the
+          // few milliseconds the first one needs to finish.
+          //
+          // That matters because the failure does not degrade gracefully.
+          // `SnapshotStore.record` sits outside the try that wraps the fetch,
+          // and `sync()` catches only its own two sentinels, so a busy error
+          // unwinds past `_traverse` entirely and `draft.build()` never runs
+          // — no report at all, where a StudyGo 500 would have produced a
+          // partial one. A local hiccup degraded worse than a remote failure.
+          //
+          // Five seconds is far longer than any write here takes and far
+          // shorter than a person's patience. It cannot mask a real deadlock:
+          // nothing in this app holds a write transaction open across an
+          // await, so a lock that outlives this is a second process, which is
+          // the case the wait exists for.
+          await customStatement('pragma busy_timeout = 5000;');
         },
         onUpgrade: (m, from, to) async {
           if (from < 2) await m.createTable(topicStates);
@@ -711,12 +729,8 @@ class PreferencesStore {
   /// `PracticeGoal.fromStored` validates rather than asserts — asserts do not
   /// run in release, and a hand-edited database should degrade to "no goal"
   /// rather than to a crash on launch.
-  Future<PracticeGoal?> practiceGoal() async {
-    final row = await (_db.select(_db.preferences)
-          ..where((p) => p.id.equals(Preferences.singletonId)))
-        .getSingleOrNull();
-    return PracticeGoal.fromStored(row?.practiceDaysPerWeek);
-  }
+  Future<PracticeGoal?> practiceGoal() async =>
+      PracticeGoal.fromStored((await _row())?.practiceDaysPerWeek);
 
   /// The stored language tag, or null to follow the device.
   ///
@@ -843,6 +857,42 @@ class PreferencesStore {
               earnGrantedOn: Value(day),
             ),
           );
+
+  /// Everything one screen reads from this row, in one query.
+  ///
+  /// **The row is a singleton and was being fetched four times to build one
+  /// frame.** `practiceGoal`, `earnQuestions`, `earnMinutes` and
+  /// `nestwatchPairing` each ran the same `where id = singleton` select, so
+  /// `DashboardScreen._load` made four sequential round-trips for four fields
+  /// of the same record — on every load, every pull-to-refresh, and after
+  /// every completed sync.
+  ///
+  /// Sequential, not merely plural: drift runs these on a background isolate,
+  /// so each is a real message round-trip and `Future.wait` would only
+  /// overlap them. Reading the row once removes three outright, which is why
+  /// this is a new method rather than a rewrite of the call site.
+  ///
+  /// The single-field accessors stay. They are the honest shape for a caller
+  /// that wants one thing — `PracticePush` reads `earnGrantedOn` and nothing
+  /// else — and a screen that wants four now has a way to say so.
+  Future<
+      ({
+        PracticeGoal? goal,
+        int? earnQuestions,
+        int? earnMinutes,
+        bool nestwatchLinked,
+      })> dashboardSettings() async {
+    final row = await _row();
+    return (
+      goal: PracticeGoal.fromStored(row?.practiceDaysPerWeek),
+      earnQuestions: row?.earnQuestions,
+      earnMinutes: row?.earnMinutes,
+      // The same rule `nestwatchPairing` applies: an authority without a pin
+      // would mean connecting unpinned, so both are required for "linked".
+      nestwatchLinked:
+          row?.nestwatchAuthority != null && row?.nestwatchFingerprint != null,
+    );
+  }
 
   Future<Preference?> _row() => (_db.select(_db.preferences)
         ..where((p) => p.id.equals(Preferences.singletonId)))

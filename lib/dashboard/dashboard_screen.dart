@@ -242,21 +242,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() => _loading = true);
     try {
       final events = await ParsedEventStore(database).allEvents();
-      final preferences = PreferencesStore(database);
-      final goal = await preferences.practiceGoal();
       // Read beside the events for the reason the goal is: one load answers
       // all of them, so the header cannot render a bar against a stale event
       // list and report a number nobody could reproduce.
-      final earnBar = await preferences.earnQuestions();
-      final earnReward = await preferences.earnMinutes();
-      final linked = await preferences.nestwatchPairing() != null;
+      //
+      // One query rather than four. These are four fields of the same
+      // singleton row, and each accessor ran its own `where id = singleton`
+      // select — four sequential round-trips to drift's background isolate,
+      // on every load, every pull-to-refresh and after every sync.
+      final settings = await PreferencesStore(database).dashboardSettings();
       if (mounted) {
         setState(() {
           _events = events;
-          _goal = goal;
-          _earnBar = earnBar;
-          _earnReward = earnReward;
-          _nestwatchLinked = linked;
+          _goal = settings.goal;
+          _earnBar = settings.earnQuestions;
+          _earnReward = settings.earnMinutes;
+          _nestwatchLinked = settings.nestwatchLinked;
           _errorType = null;
         });
       }

@@ -574,4 +574,58 @@ void main() {
       expect(await PreferencesStore(db).practiceGoal(), isNull);
     });
   });
+
+  group('dashboardSettings', () {
+    // Four fields of one singleton row were fetched by four accessors, each
+    // running its own `where id = singleton` select — four sequential
+    // round-trips to drift's background isolate to build one frame.
+    //
+    // These assert the *values* rather than the query count, because the
+    // count is not observable from here and the values are what a wrong
+    // consolidation would get wrong: reading four fields off one row is
+    // exactly where a mis-mapped field goes unnoticed.
+
+    late AppDatabase db;
+    late PreferencesStore prefs;
+    setUp(() {
+      db = AppDatabase(NativeDatabase.memory());
+      prefs = PreferencesStore(db);
+    });
+    tearDown(() => db.close());
+
+    test('agrees with the single-field accessors it replaces', () async {
+      await prefs.setPracticeGoal(PracticeGoal.fromStored(4));
+      await prefs.setEarnQuestions(20);
+      await prefs.setEarnMinutes(25);
+      await prefs.setNestwatchPairing(authority: 'pc:8443', fingerprint: 'ab');
+
+      final settings = await prefs.dashboardSettings();
+
+      expect(settings.goal, await prefs.practiceGoal());
+      expect(settings.earnQuestions, await prefs.earnQuestions());
+      expect(settings.earnMinutes, await prefs.earnMinutes());
+      expect(settings.nestwatchLinked, await prefs.nestwatchPairing() != null);
+    });
+
+    test('an untouched store reads as nothing set, not as zero', () async {
+      final settings = await prefs.dashboardSettings();
+
+      expect(settings.goal, isNull);
+      expect(settings.earnQuestions, isNull);
+      expect(settings.earnMinutes, isNull);
+      expect(settings.nestwatchLinked, isFalse);
+    });
+
+    test('an authority without a pin is not linked', () async {
+      // The rule `nestwatchPairing` applies, restated here because this
+      // method derives the boolean itself rather than calling it: an
+      // authority without a fingerprint would mean connecting unpinned.
+      await prefs.setNestwatchPairing(authority: 'pc:8443', fingerprint: 'ab');
+      await prefs.setNestwatchPairing(authority: null, fingerprint: null);
+
+      final settings = await prefs.dashboardSettings();
+      expect(settings.nestwatchLinked, isFalse);
+    });
+  });
+
 }
