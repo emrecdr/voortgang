@@ -44,7 +44,28 @@ class DashboardScreen extends StatefulWidget {
     this.sessionExpired = false,
     this.syncError,
     this.syncElapsed,
+    this.clock,
   });
+
+  /// Reads the reference instant, or null to read the device's.
+  ///
+  /// **The seam stopped one layer short of where time is decided.** `HomePage`
+  /// gained an injectable clock so the composition root's decisions could be
+  /// driven by a test; this screen kept calling `DateTime.now()` directly,
+  /// while its own class doc called *itself* the composition root. Two files
+  /// disagreed about which was, and the injectable one was not where the
+  /// clock was read.
+  ///
+  /// This one is not a provenance stamp like the `DateTime.now()` calls in
+  /// `api`, `parser` and `sync`, which nothing branches on. It decides which
+  /// day is today, where the period cursor defaults, and what "5 days ago"
+  /// means — so every date-dependent thing a parent actually sees was
+  /// unreachable from a test, and the tests that did exist carried latent
+  /// midnight and month-boundary flakiness.
+  ///
+  /// `ExportButton` already takes its `now` as a parameter, so the pattern
+  /// was in this directory before this used it.
+  final DateTime Function()? clock;
 
   /// How long a refresh runs before the screen starts explaining itself.
   ///
@@ -616,7 +637,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // One reference instant for the whole screen. Two calls to DateTime.now()
     // in one build can straddle midnight and render a day against the wrong
     // comparison — rare, and impossible to reproduce when reported.
-    final now = DateTime.now();
+    final now = (widget.clock ?? DateTime.now)();
     const engine = MetricsEngine.device();
     final cursor = _cursor ??= PeriodCursor.now(engine.buckets, now);
 

@@ -687,6 +687,10 @@ class _HomePageState extends State<HomePage> {
             onSync: _session != null && _database != null ? _refresh : null,
             // The front door. Same method the shell's own button calls —
             // one login path, two ways in, rather than a second copy.
+            // The same clock the rest of this state reads, so the seam
+            // reaches the screen that actually decides what "today" is
+            // rather than stopping at the root that merely holds it.
+            clock: _now,
             onLogin: _login,
             onOpenDebugShell: () => setState(() => _showDebugShell = true),
           );

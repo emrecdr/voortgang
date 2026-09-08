@@ -618,4 +618,50 @@ void main() {
     });
   });
 
+
+  group('the reference instant', () {
+    // Before the seam reached here, every one of these was unreachable: the
+    // screen read `DateTime.now()` directly while its own doc called itself
+    // the composition root, and the root that actually had an injectable
+    // clock was one layer up. So "did he practise today", the streak, and
+    // where the period cursor lands could only be tested against whatever
+    // day the suite happened to run on — which is also how a test passes for
+    // eleven months and fails at a month boundary.
+
+    Future<void> pumpAt(WidgetTester tester, DateTime now) async {
+      final database = await databaseWithOneAttempt(DateTime.utc(2026, 9, 1));
+      addTearDown(database.close);
+      await tester.pumpWidget(localisedApp(
+        home: DashboardScreen(database: database, clock: () => now),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is the injected one, not the device clock', (tester) async {
+      // The attempt is on 1 September. Read from 3 September the screen must
+      // describe it as two days old; the assertion is that the *given*
+      // instant decides that, so the same fixture read from a different day
+      // says something different.
+      await pumpAt(tester, DateTime.utc(2026, 9, 3, 12));
+      final onThird = screenText(tester);
+
+      await pumpAt(tester, DateTime.utc(2026, 10, 20, 12));
+      final muchLater = screenText(tester);
+
+      expect(onThird, isNot(muchLater),
+          reason: 'the screen must read the clock it was given');
+    });
+
+    testWidgets('a day with practice on it is not reported as empty',
+        (tester) async {
+      // The positive half. Two differing strings would also be satisfied by
+      // two error screens, so this pins that the earlier one is a real
+      // dashboard built from the seeded attempt.
+      await pumpAt(tester, DateTime.utc(2026, 9, 1, 20));
+
+      expect(find.textContaining('Nothing to show yet'), findsNothing);
+      expect(screenText(tester), contains('minutes'));
+    });
+  });
+
 }
