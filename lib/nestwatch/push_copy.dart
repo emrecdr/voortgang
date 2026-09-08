@@ -38,6 +38,16 @@ String? earnedTimeSentence(AppLocalizations l, PushReport report) =>
           null => l.earnedTimeGrantedUnknown,
         },
 
+      // The same good news, with the day named. A grant for practice that
+      // finished last night lands on today's budget — the wire cannot express
+      // a grant for a past day — so a sentence reading "practised today"
+      // would be telling a parent something they may know to be false, on the
+      // one screen whose whole worth is that it does not do that.
+      PushResult.grantedForYesterday => switch (report.grantedMinutes) {
+          final int minutes => l.earnedTimeGrantedYesterday(minutes),
+          null => l.earnedTimeGrantedYesterdayUnknown,
+        },
+
       // The two failures worth interrupting for: the child did the work, and
       // the PC said no in a way the parent can undo in under a minute.
       //

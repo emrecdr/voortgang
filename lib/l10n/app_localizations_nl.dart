@@ -790,6 +790,15 @@ class AppLocalizationsNl extends AppLocalizations {
   String get earnedTimeGrantedUnknown => 'Pc-tijd verdiend';
 
   @override
+  String earnedTimeGrantedYesterday(int minutes) {
+    return 'Het oefenen van gisteren leverde $minutes extra minuten op de pc op. Ze zijn bij vandaag opgeteld.';
+  }
+
+  @override
+  String get earnedTimeGrantedYesterdayUnknown =>
+      'Het oefenen van gisteren leverde extra tijd op de pc op. Die is bij vandaag opgeteld.';
+
+  @override
   String earnedTimeGranted(int minutes) {
     return '$minutes minuten pc-tijd verdiend';
   }

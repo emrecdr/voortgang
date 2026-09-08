@@ -81,7 +81,12 @@ void main() {
   });
   tearDown(() => db.close());
 
-  List<StudyGoEvent> attempts({required int questions, required int seconds}) => [
+  List<StudyGoEvent> attempts({
+    required int questions,
+    required int seconds,
+    DateTime? finishedAt,
+  }) =>
+      [
         ExerciseAttempt(
           exerciseId: capturedExerciseId,
           topicId: capturedTopicId,
@@ -90,7 +95,7 @@ void main() {
           chapterTitle: capturedChapterTitle,
           subjectId: capturedSubjectId,
           subjectName: capturedSubjectName,
-          finishedAt: DateTime.utc(2026, 8, 24, 10),
+          finishedAt: finishedAt ?? DateTime.utc(2026, 8, 24, 10),
           elapsedSeconds: seconds,
           questionsTotal: questions,
           correctCount: 0,
@@ -311,4 +316,102 @@ void main() {
       }
     }
   });
+
+  group('practice that finished before midnight', () {
+    // **The gap this group exists for.** A child practises from 23:47 to
+    // 23:58; the parent opens the app at 07:30 the next morning. `now` is a
+    // new day by then, so yesterday's attempts bucket to yesterday, today has
+    // nothing, and the old code answered `notYetEarned` — which
+    // `push_copy.dart` maps to *no sentence at all*. The work simply vanished:
+    // no error, no banner, and no way to notice without comparing timestamps
+    // by hand. It is the one failure in this app whose cost lands on the
+    // child rather than the parent.
+    //
+    // The zone is +2, so a local time is UTC + 2.
+    final lateLastNight = DateTime.utc(2026, 8, 24, 21, 50); // 23:50 local
+    final nextMorning = DateTime.utc(2026, 8, 25, 5, 30); // 07:30 local
+
+    test('is granted the next morning rather than lost', () async {
+      final sink = _FakeSink(() => const GrantOutcome.granted_(minutes: 25));
+      final report = await push(sink).pushIfEarned(
+        attempts(questions: 20, seconds: 600, finishedAt: lateLastNight),
+        nextMorning,
+      );
+
+      expect(report.result, PushResult.grantedForYesterday);
+      expect(report.grantedMinutes, 25);
+      expect(sink.calls, hasLength(1), reason: 'the grant was actually sent');
+    });
+
+    test('records the day it was sent, not the day it was earned', () async {
+      // The record bounds the retry — "this app already got a 200 today" —
+      // and the server credited *its* today, because a grant for a past day
+      // is not something the wire can express.
+      final sink = _FakeSink(() => const GrantOutcome.granted_());
+      await push(sink).pushIfEarned(
+        attempts(questions: 20, seconds: 600, finishedAt: lateLastNight),
+        nextMorning,
+      );
+
+      expect(await prefs.earnGrantedOn(), '2026-08-25');
+    });
+
+    test('is not paid twice when yesterday already got its grant', () async {
+      await prefs.setEarnGrantedOn('2026-08-24');
+      final sink = _FakeSink(() => const GrantOutcome.granted_());
+      final report = await push(sink).pushIfEarned(
+        attempts(questions: 20, seconds: 600, finishedAt: lateLastNight),
+        nextMorning,
+      );
+
+      expect(report.result, PushResult.notYetEarned);
+      expect(sink.calls, isEmpty, reason: 'yesterday was already paid');
+    });
+
+    test('reaches back one day and no further', () async {
+      // One unopened week must not spend itself on the morning somebody
+      // finally looks. "You practised last Tuesday" is not a reason for the
+      // PC to unlock now.
+      final twoNightsAgo = DateTime.utc(2026, 8, 23, 21, 50);
+      final sink = _FakeSink(() => const GrantOutcome.granted_());
+      final report = await push(sink).pushIfEarned(
+        attempts(questions: 20, seconds: 600, finishedAt: twoNightsAgo),
+        nextMorning,
+      );
+
+      expect(report.result, PushResult.notYetEarned);
+      expect(sink.calls, isEmpty);
+    });
+
+    test("today's own practice is still reported as today's", () async {
+      // The control that stops the case above from swallowing the ordinary
+      // one: when today has cleared the bar, nothing about yesterday is
+      // consulted and the sentence says today.
+      final thisMorning = DateTime.utc(2026, 8, 25, 5); // 07:00 local
+      final sink = _FakeSink(() => const GrantOutcome.granted_());
+      final report = await push(sink).pushIfEarned(
+        attempts(questions: 20, seconds: 600, finishedAt: thisMorning),
+        nextMorning,
+      );
+
+      expect(report.result, PushResult.granted);
+    });
+
+    test('a day already granted still skips the network entirely', () async {
+      // The server owns "once per day" (design §5: a day boundary supplied by
+      // another machine is not a fact Nestwatch can trust). This asserts the
+      // local record has not quietly started deciding more than it did — it
+      // still only ever *skips*.
+      await prefs.setEarnGrantedOn('2026-08-25');
+      final sink = _FakeSink(() => const GrantOutcome.granted_());
+      final report = await push(sink).pushIfEarned(
+        attempts(questions: 20, seconds: 600, finishedAt: lateLastNight),
+        nextMorning,
+      );
+
+      expect(report.result, PushResult.alreadyGrantedToday);
+      expect(sink.calls, isEmpty);
+    });
+  });
+
 }

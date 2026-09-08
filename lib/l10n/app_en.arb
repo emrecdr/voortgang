@@ -830,6 +830,16 @@
   "earnedTimeNotConfigured": "Practice done, but PC time was not added — switch the StudyGo integration on in Nestwatch.",
   "@earnedTimeNotConfigured": { "description": "Shown when the child cleared the bar but Nestwatch refused because the integration is missing or off. Names the remedy, which is on the PC." },
   "earnedTimeGrantedUnknown": "Earned PC time",
+  "earnedTimeGrantedYesterday": "Yesterday's practice earned {minutes} extra minutes on the PC. They have been added to today.",
+  "@earnedTimeGrantedYesterday": {
+    "description": "A grant for practice that finished before midnight and had never been paid. The minutes land on today because a grant for a past day is not something the wire can express — so the sentence names the day rather than implying the child practised today.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "earnedTimeGrantedYesterdayUnknown": "Yesterday's practice earned extra time on the PC. It has been added to today.",
   "@earnedTimeGrantedUnknown": { "description": "Shown when a grant succeeded but the server reported no minutes figure. Says the true thing without inventing a number." },
   "earnedTimeGranted": "Earned {minutes} minutes of PC time",
   "@earnedTimeGranted": {

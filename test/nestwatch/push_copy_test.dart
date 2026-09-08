@@ -77,7 +77,7 @@ void main() {
     // The first is already a compile error — verified by adding a ninth case
     // and watching `non_exhaustive_switch_expression` fire — so this asserts
     // the count, which is what tells a reader the list below is complete.
-    expect(PushResult.values, hasLength(8));
+    expect(PushResult.values, hasLength(9));
 
     for (final result in PushResult.values) {
       // Every one must be reachable without throwing. A `switch` missing a
@@ -88,16 +88,37 @@ void main() {
   });
 
   test('nothing quiet is quiet by accident', () {
-    // Exactly three results say something. If a fourth starts to, that is a
+    // Exactly four results say something. If a fifth starts to, that is a
     // decision about interrupting a parent and should be made on purpose.
+    //
+    // The fourth is [PushResult.grantedForYesterday], and it speaks for the
+    // same reason [PushResult.granted] does: the child did the work and the
+    // minutes have landed. It is a separate case rather than the same one
+    // because the sentence must not say "today" about last night — this
+    // screen's whole worth is that it does not claim things a parent may
+    // know to be false.
     final speaking = PushResult.values
         .where((r) => sentenceFor(r, minutes: 25) != null)
         .toSet();
 
     expect(speaking, {
       PushResult.granted,
+      PushResult.grantedForYesterday,
       PushResult.notConfigured,
       PushResult.needsPairing,
     });
+  });
+
+  test('a late grant names the day rather than implying today', () {
+    // The distinction the separate case exists for. Both sentences report the
+    // same minutes on the same budget; only one of them would be a lie about
+    // when the child practised.
+    final today = sentenceFor(PushResult.granted, minutes: 25);
+    final late = sentenceFor(PushResult.grantedForYesterday, minutes: 25);
+
+    expect(late, isNot(today));
+    expect(late, contains('25'));
+    expect(late, contains('Yesterday'));
+    expect(today, isNot(contains('Yesterday')));
   });
 }

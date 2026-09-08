@@ -785,6 +785,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get earnedTimeGrantedUnknown => 'Earned PC time';
 
   @override
+  String earnedTimeGrantedYesterday(int minutes) {
+    return 'Yesterday\'s practice earned $minutes extra minutes on the PC. They have been added to today.';
+  }
+
+  @override
+  String get earnedTimeGrantedYesterdayUnknown =>
+      'Yesterday\'s practice earned extra time on the PC. It has been added to today.';
+
+  @override
   String earnedTimeGranted(int minutes) {
     return 'Earned $minutes minutes of PC time';
   }

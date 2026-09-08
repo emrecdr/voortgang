@@ -79,11 +79,12 @@ final class PracticePush {
   ) async {
     final today = engine.buckets.dayOf(now);
     final todayKey = _dayKey(today);
+    final grantedOn = await preferences.earnGrantedOn();
 
     // Already granted here today? Believe the local record only to *skip*,
     // never to grant — skipping wrongly costs nothing, the parent sees the
     // same budget.
-    if (await preferences.earnGrantedOn() == todayKey) {
+    if (grantedOn == todayKey) {
       return const PushReport(PushResult.alreadyGrantedToday);
     }
 
@@ -97,7 +98,43 @@ final class PracticePush {
       today,
       required: required,
     );
-    if (!progress.earned) return const PushReport(PushResult.notYetEarned);
+
+    // **Yesterday, when today has nothing yet.** A child who practises at
+    // 23:50 and a parent who opens the app the next morning was the whole
+    // gap: `now` is a new day by then, yesterday's attempts bucket to
+    // yesterday, and nothing ever asked whether that day had gone unpaid.
+    // `notYetEarned` says nothing to anybody, so the work simply vanished —
+    // the one failure in this app whose cost lands on the child.
+    //
+    // Yesterday only, and never further back. One unopened week should not
+    // spend itself on the morning somebody finally looks; "you practised
+    // last Tuesday" is not a reason for the PC to unlock now.
+    //
+    // **This does not move the day boundary onto the phone.** §5 of the
+    // design puts that on Nestwatch deliberately — the *Change the time
+    // zone* right is granted to Users, so a day supplied by another machine
+    // is not a fact the PC can trust — and it still holds: the server's own
+    // once-per-day latch bounds the outcome however this decides to ask. All
+    // that is decided here is *whether to ask*, which is the phone's
+    // question. The worst a wrong answer buys is one grant the server was
+    // willing to give anyway.
+    final late = !progress.earned;
+    final yesterday = today.addDays(-1);
+    if (late) {
+      final yesterdayKey = _dayKey(yesterday);
+      final missed = EarnedProgress.on(
+        engine,
+        events,
+        yesterday,
+        required: required,
+      );
+      // `grantedOn` rather than a second field: the record already means "the
+      // last day this app got a 200 for", so a yesterday that equals it was
+      // paid and a yesterday that does not was not.
+      if (!missed.earned || grantedOn == yesterdayKey) {
+        return const PushReport(PushResult.notYetEarned);
+      }
+    }
 
     final GrantOutcome outcome;
     try {
@@ -137,7 +174,8 @@ final class PracticePush {
       GrantOutcomeKind.refused => PushResult.notConfigured,
       GrantOutcomeKind.pairingRejected => PushResult.needsPairing,
       GrantOutcomeKind.unreached => PushResult.unreached,
-      GrantOutcomeKind.granted => PushResult.granted,
+      GrantOutcomeKind.granted =>
+        late ? PushResult.grantedForYesterday : PushResult.granted,
       GrantOutcomeKind.alreadyGrantedToday => PushResult.alreadyGrantedToday,
       GrantOutcomeKind.notUnderstood => PushResult.notUnderstood,
     };
@@ -154,8 +192,14 @@ final class PracticePush {
     // record bounds the retry for all three. That is their guarantee, not this
     // app's inference: if that handler ever grows a non-terminal 200, this is
     // the line that has to change.
+    // Today's key even for a late grant. The record bounds the retry — "this
+    // app already got a 200 today" — and the server credited *its* today,
+    // because a grant for a past day is not something the wire can express.
     await preferences.setEarnGrantedOn(todayKey);
-    if (result != PushResult.granted) return PushReport(result);
+    if (result != PushResult.granted &&
+        result != PushResult.grantedForYesterday) {
+      return PushReport(result);
+    }
 
     // **Read the grant back before announcing it.** A `200 {ok: true}` is what
     // the server *said*; today's budget is what actually happened, and the two
@@ -177,13 +221,13 @@ final class PracticePush {
       try {
         actual = await client.extraMinutesToday();
       } catch (_) {
-        return PushReport(PushResult.granted, grantedMinutes: claimed);
+        return PushReport(result, grantedMinutes: claimed);
       }
       if (actual != null && actual < claimed) {
         return const PushReport(PushResult.notGrantedToday);
       }
     }
-    return PushReport(PushResult.granted, grantedMinutes: claimed);
+    return PushReport(result, grantedMinutes: claimed);
   }
 
   /// `yyyy-mm-dd` in the same local calendar the metrics use, so the local
@@ -214,6 +258,13 @@ final class PushReport {
 enum PushResult {
   /// Minutes were added to the PC's budget just now.
   granted,
+
+  /// The same grant, for practice that finished *yesterday* and had never
+  /// been paid. Separate from [granted] because the sentence a parent reads
+  /// must not claim the child practised today when they did not — and because
+  /// making it a distinct case is what forces `push_copy.dart` to say so
+  /// rather than silently reusing today's wording.
+  grantedForYesterday,
 
   /// The bar was already cleared and today's grant already landed.
   alreadyGrantedToday,

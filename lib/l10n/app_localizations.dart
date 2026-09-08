@@ -1165,6 +1165,18 @@ abstract class AppLocalizations {
   /// **'Earned PC time'**
   String get earnedTimeGrantedUnknown;
 
+  /// A grant for practice that finished before midnight and had never been paid. The minutes land on today because a grant for a past day is not something the wire can express — so the sentence names the day rather than implying the child practised today.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday\'s practice earned {minutes} extra minutes on the PC. They have been added to today.'**
+  String earnedTimeGrantedYesterday(int minutes);
+
+  /// No description provided for @earnedTimeGrantedYesterdayUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday\'s practice earned extra time on the PC. It has been added to today.'**
+  String get earnedTimeGrantedYesterdayUnknown;
+
   /// Snackbar shown when a practice session just earned bonus PC time on the paired Nestwatch.
   ///
   /// In en, this message translates to:
