@@ -36,6 +36,55 @@ abstract final class DatabaseEncryption {
   /// a key — and should delete it.
   static const String backupSuffix = '.plaintext-backup';
 
+  /// Every name this copy-aside has ever been given, newest first.
+  ///
+  /// **A list rather than a constant, because a rename orphaned a file that
+  /// nothing could then see.** The suffix used to be `.pre-encryption-backup`.
+  /// When it changed, [backupSuffix] stopped matching the copies already on
+  /// disk — and since the delete below only ever removes the backup its *own
+  /// run* created, no code path in the tree could name them again. One was
+  /// still sitting in Application Support months later, plaintext, mode 644,
+  /// holding a child's full practice history including their typed answers.
+  ///
+  /// So the historical names stay here forever. Adding a name is cheap;
+  /// forgetting one leaves an unreadable-by-nobody copy of the very data this
+  /// class exists to encrypt.
+  static const List<String> backupSuffixes = [
+    backupSuffix,
+    '.pre-encryption-backup',
+  ];
+
+  /// Deletes any copy-aside left beside [file] by an earlier run.
+  ///
+  /// **Startup-scoped, where the delete inside [encryptInPlace] is
+  /// run-scoped.** That one closes the backup it just took; this one closes
+  /// every backup anybody ever took, which is the difference between clearing
+  /// an instance and clearing the class. A run killed between the copy and
+  /// the delete used to leave a plaintext store behind permanently.
+  ///
+  /// Only safe to call once the store has been opened and read, which is why
+  /// [openEncryptedStore] calls it last: until then the copy is the safety
+  /// net, and deleting it is exactly the wrong move.
+  ///
+  /// Failures are swallowed deliberately. A backup that cannot be deleted --
+  /// a permission, a file held open -- is a thing to try again next launch,
+  /// not a reason to refuse a store that has already proven itself readable.
+  static int sweepStaleBackups(File file) {
+    var removed = 0;
+    for (final suffix in backupSuffixes) {
+      final stale = File('${file.path}$suffix');
+      try {
+        if (stale.existsSync()) {
+          stale.deleteSync();
+          removed++;
+        }
+      } catch (_) {
+        // Next launch.
+      }
+    }
+    return removed;
+  }
+
   /// sqlite's file magic, which an encrypted database does not have.
   ///
   /// The whole header is enciphered, so the first sixteen bytes of an

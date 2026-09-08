@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/store/database.dart';
+import 'package:voortgang/store/database_encryption.dart';
 import 'package:voortgang/store/database_file.dart';
 
 /// The on-disk half of the store, which every earlier test avoided.
@@ -170,5 +171,29 @@ void main() {
         '${file.path}-shm',
       ]);
     });
+
+    test('a stale backup is deleted but not counted as store size', () {
+      // The distinction the list split exists for, and it was nearly lost:
+      // folding backups into `databaseParts` made the deleter right and the
+      // size reader wrong, because that figure is one a parent reads. A
+      // plaintext leftover is not part of how big their history is.
+      final dir = Directory.systemTemp.createTempSync('voortgang_backup');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = databaseFileIn(dir);
+
+      file.writeAsStringSync('0123456789'); // 10 bytes of "store"
+      final backup =
+          File('${file.path}${DatabaseEncryption.backupSuffix}')
+            ..writeAsStringSync('0123456789012345678901234567890123456789');
+
+      expect(databaseParts(file).map((f) => f.path), isNot(contains(backup.path)),
+          reason: 'a backup is not part of what the store occupies');
+
+      deleteAppDatabase(file);
+      expect(backup.existsSync(), isFalse,
+          reason: 'but it must still be deleted with the store');
+      expect(file.existsSync(), isFalse);
+    });
+
   });
 }

@@ -60,5 +60,13 @@ Future<AppDatabase> openEncryptedStore(
   // as a failed sync rather than as what it is. It also forces any pending
   // migration to run here, where the caller is still holding the error path.
   await database.customSelect('select 1').getSingle();
+
+  // Last, and only now. Up to this line a copy-aside is the safety net; past
+  // it the store has proven itself readable under its key, so anything still
+  // wearing a backup suffix is a leftover from a run that died -- or from a
+  // build that spelled the suffix differently. Either way it is a plaintext
+  // copy of the whole history, which is the one thing encryption at rest is
+  // for.
+  DatabaseEncryption.sweepStaleBackups(file);
   return database;
 }

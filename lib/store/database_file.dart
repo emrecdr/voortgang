@@ -18,6 +18,7 @@ import 'package:drift/native.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'database.dart';
+import 'database_encryption.dart';
 
 /// The single file every snapshot is written to.
 ///
@@ -131,6 +132,25 @@ List<File> databaseParts(File file) => [
       File('${file.path}-shm'),
     ];
 
+/// The copy-aside the encryption conversion takes, under every name it has
+/// ever had.
+///
+/// **Deliberately not part of [databaseParts].** That list answers "what does
+/// the store occupy", and `databaseBytesOnDisk` adds it up for a figure a
+/// parent reads — a stale plaintext leftover is not part of how big their
+/// history is, and folding it in would inflate that number for a file that
+/// should not exist at all.
+///
+/// [deleteAppDatabase] takes both, because "what must go" and "what counts"
+/// are different questions and were being answered by one list. Without this,
+/// discarding an unreadable store deleted the *encrypted* file and left the
+/// *plaintext* one beside it — so the recovery a parent is offered when
+/// something is wrong made the exposure worse.
+List<File> databaseBackups(File file) => [
+      for (final suffix in DatabaseEncryption.backupSuffixes)
+        File('${file.path}$suffix'),
+    ];
+
 /// Deletes the store and everything sqlite keeps beside it.
 ///
 /// **Only for a store that cannot be opened.** There is no other reason to
@@ -145,7 +165,7 @@ List<File> databaseParts(File file) => [
 /// database at the same path, and an async delete would let that begin while
 /// the old files were still going away.
 void deleteAppDatabase(File file) {
-  for (final part in databaseParts(file)) {
+  for (final part in [...databaseParts(file), ...databaseBackups(file)]) {
     if (part.existsSync()) part.deleteSync();
   }
 }

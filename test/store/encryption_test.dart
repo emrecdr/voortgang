@@ -397,6 +397,100 @@ void main() {
       await after.close();
     });
   });
+
+  group('a backup an earlier run left behind', () {
+    // The file that was still on disk when this was written.
+    //
+    // Application Support held `studygo_snapshots.sqlite.pre-encryption-
+    // backup`: 3.1 MB, mode 644, magic `SQLite format 3` — a complete
+    // plaintext copy of the history including the child's typed answers,
+    // sitting beside a store that was correctly encrypted.
+    //
+    // It survived because the suffix had been renamed. `backupSuffix` became
+    // `.plaintext-backup`, and the delete inside `encryptInPlace` only ever
+    // removes the backup its own run created — so nothing in the tree could
+    // name the old file again. Encryption at rest was working perfectly and
+    // being bypassed by a file next to it.
+    const historical = '.pre-encryption-backup';
+
+    late Directory dir;
+    late File store;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('sweep');
+      store = databaseFileIn(dir);
+    });
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    test('is removed even under a suffix no current code writes', () {
+      final stale = File('${store.path}$historical')
+        ..writeAsStringSync('SQLite format 3');
+
+      expect(DatabaseEncryption.sweepStaleBackups(store), 1);
+      expect(stale.existsSync(), isFalse);
+    });
+
+    test('is removed under the current suffix too', () {
+      final stale = File('${store.path}${DatabaseEncryption.backupSuffix}')
+        ..writeAsStringSync('SQLite format 3');
+
+      expect(DatabaseEncryption.sweepStaleBackups(store), 1);
+      expect(stale.existsSync(), isFalse);
+    });
+
+    test('the store itself is never touched', () {
+      // The negative control. A sweep that deleted the database would satisfy
+      // every assertion above just as well.
+      store.writeAsStringSync('the encrypted store');
+      File('${store.path}$historical').writeAsStringSync('plaintext');
+
+      DatabaseEncryption.sweepStaleBackups(store);
+
+      expect(store.existsSync(), isTrue);
+      expect(store.readAsStringSync(), 'the encrypted store');
+    });
+
+    test('a store with nothing beside it loses nothing', () {
+      store.writeAsStringSync('the encrypted store');
+      expect(DatabaseEncryption.sweepStaleBackups(store), 0);
+      expect(store.existsSync(), isTrue);
+    });
+
+    test('every historical suffix is swept, not just the current one', () {
+      // The guard on the list itself: adding a name to `backupSuffixes` and
+      // forgetting to sweep it is the same defect one level up.
+      for (final suffix in DatabaseEncryption.backupSuffixes) {
+        File('${store.path}$suffix').writeAsStringSync('plaintext');
+      }
+
+      expect(DatabaseEncryption.sweepStaleBackups(store),
+          DatabaseEncryption.backupSuffixes.length);
+
+      for (final suffix in DatabaseEncryption.backupSuffixes) {
+        expect(File('${store.path}$suffix').existsSync(), isFalse,
+            reason: suffix);
+      }
+    });
+
+    test('discarding an unreadable store takes the plaintext copy with it',
+        () {
+      // The inversion this closes. `databaseParts` listed the database and
+      // sqlite's three sidecars and no backup, so "Delete the local copy and
+      // start again" — the remedy a parent is offered when the store cannot
+      // be opened — removed the encrypted file and left the readable one.
+      store.writeAsStringSync('encrypted');
+      File('${store.path}-wal').writeAsStringSync('wal');
+      final plaintext = File('${store.path}$historical')
+        ..writeAsStringSync('SQLite format 3');
+
+      deleteAppDatabase(store);
+
+      expect(store.existsSync(), isFalse);
+      expect(plaintext.existsSync(), isFalse,
+          reason: 'the readable copy must not outlive the encrypted one');
+    });
+  });
+
 }
 
 /// The keystore, as a map.
