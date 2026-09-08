@@ -63,13 +63,43 @@ final class NestwatchClient implements GrantSink, PairingSink {
   /// The session cookie header value to replay, or null before pairing.
   final String? sessionCookie;
 
+  /// How long one exchange may take before it is abandoned.
+  ///
+  /// Far tighter than the StudyGo client's bound, because the far end is on
+  /// the same LAN: a healthy answer arrives in milliseconds, so five seconds
+  /// is already three orders of magnitude of headroom.
+  ///
+  /// The fault it exists for is a PC that is *asleep rather than off*. An off
+  /// machine refuses the connection and fails immediately; a sleeping one can
+  /// accept and then never speak, and every push here runs inside the same
+  /// try block as a StudyGo sync — so without this, a sleeping Nestwatch
+  /// hangs a sync that had nothing to do with it.
+  final Duration timeout;
+
   const NestwatchClient({
     required this.authority,
     required this.fingerprint,
     this.sessionCookie,
+    this.timeout = const Duration(seconds: 5),
   });
 
   Uri _url(String path) => Uri.parse('https://$authority$path');
+
+  /// Runs one pinned exchange under [timeout], closing the client after.
+  ///
+  /// **One place rather than four.** Every request below needs the same
+  /// pinned client, the same bound and the same `close(force: true)`, and
+  /// four copies of that is four chances to omit the bound — which is how the
+  /// hang this fixes would come back. A fifth request cannot forget it,
+  /// because the only way to get a client here is through this method.
+  Future<T> _exchange<T>(Future<T> Function(HttpClient) send) async {
+    final client = pinnedHttpClient(fingerprint, connectTimeout: timeout);
+    try {
+      return await send(client).timeout(timeout);
+    } finally {
+      client.close(force: true);
+    }
+  }
 
   /// Redeems a one-use pairing token and returns the session cookie the
   /// server set, or null if the token was refused.
@@ -85,18 +115,13 @@ final class NestwatchClient implements GrantSink, PairingSink {
   /// comment told the caller to confirm with a real read; no caller did, and
   /// the confirmation turns out to be unnecessary rather than missing.
   @override
-  Future<String?> redeemPairing(String token) async {
-    final client = pinnedHttpClient(fingerprint);
-    try {
-      final request = await client.getUrl(_url('/p/$token'));
-      request.followRedirects = false;
-      final response = await request.close();
-      await response.drain<void>();
-      return _sessionCookieFrom(response);
-    } finally {
-      client.close(force: true);
-    }
-  }
+  Future<String?> redeemPairing(String token) => _exchange((client) async {
+        final request = await client.getUrl(_url('/p/$token'));
+        request.followRedirects = false;
+        final response = await request.close();
+        await response.drain<void>();
+        return _sessionCookieFrom(response);
+      });
 
   /// Pushes an earned grant of [minutes] with the given [source] and returns
   /// the server's decision.
@@ -109,21 +134,17 @@ final class NestwatchClient implements GrantSink, PairingSink {
     required int minutes,
     required String source,
     required String idempotencyKey,
-  }) async {
-    final client = pinnedHttpClient(fingerprint);
-    try {
-      final request = await client.postUrl(_url('/api/extra-time'));
-      _authorise(request);
-      request.headers.contentType = ContentType.json;
-      request.headers.set('Idempotency-Key', idempotencyKey);
-      request.write(jsonEncode({'minutes': minutes, 'source': source}));
-      final response = await request.close();
-      final body = await response.transform(utf8.decoder).join();
-      return GrantOutcome.fromResponse(response.statusCode, body);
-    } finally {
-      client.close(force: true);
-    }
-  }
+  }) =>
+      _exchange((client) async {
+        final request = await client.postUrl(_url('/api/extra-time'));
+        _authorise(request);
+        request.headers.contentType = ContentType.json;
+        request.headers.set('Idempotency-Key', idempotencyKey);
+        request.write(jsonEncode({'minutes': minutes, 'source': source}));
+        final response = await request.close();
+        final body = await response.transform(utf8.decoder).join();
+        return GrantOutcome.fromResponse(response.statusCode, body);
+      });
 
   /// Today's extra-minutes figure, for reading a grant back after pushing it.
   ///
@@ -131,18 +152,13 @@ final class NestwatchClient implements GrantSink, PairingSink {
   /// but did not move `extra_mins` is a lie worth catching, and this is how
   /// the caller catches it.
   @override
-  Future<int?> extraMinutesToday() async {
-    final client = pinnedHttpClient(fingerprint);
-    try {
-      final request = await client.getUrl(_url('/api/usage/today'));
-      _authorise(request);
-      final response = await request.close();
-      final body = await response.transform(utf8.decoder).join();
-      return extraMinutesFrom(response.statusCode, body);
-    } finally {
-      client.close(force: true);
-    }
-  }
+  Future<int?> extraMinutesToday() => _exchange((client) async {
+        final request = await client.getUrl(_url('/api/usage/today'));
+        _authorise(request);
+        final response = await request.close();
+        final body = await response.transform(utf8.decoder).join();
+        return extraMinutesFrom(response.statusCode, body);
+      });
 
   /// What the paired session is allowed to do, as the server reports it.
   ///
@@ -165,18 +181,15 @@ final class NestwatchClient implements GrantSink, PairingSink {
   /// constant the push uses, and so this file holds no second copy of the
   /// app's identity.
   @override
-  Future<PairingScope> sessionScope({required String expecting}) async {
-    final client = pinnedHttpClient(fingerprint);
-    try {
-      final request = await client.getUrl(_url('/session'));
-      _authorise(request);
-      final response = await request.close();
-      final body = await response.transform(utf8.decoder).join();
-      return pairingScopeFrom(response.statusCode, body, expecting: expecting);
-    } finally {
-      client.close(force: true);
-    }
-  }
+  Future<PairingScope> sessionScope({required String expecting}) =>
+      _exchange((client) async {
+        final request = await client.getUrl(_url('/session'));
+        _authorise(request);
+        final response = await request.close();
+        final body = await response.transform(utf8.decoder).join();
+        return pairingScopeFrom(response.statusCode, body,
+            expecting: expecting);
+      });
 
   /// Reads one `GET /session` response.
   ///

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -170,6 +171,76 @@ void main() {
           reason: 'the later fetch must sort after the earlier one — this is '
               'what "so snapshots can be ordered" means, and what the store '
               'relies on when it picks the most recent response for a topic');
+    });
+
+    group('a server that stops answering', () {
+      /// The failure a `connectionTimeout` would not have caught.
+      ///
+      /// These use a socket that *connects and then goes quiet* — a
+      /// never-completing future — because that is the real shape of the
+      /// fault: a Mac entering sleep mid-sync, a captive portal, a VPN
+      /// switching over. `HttpClient.connectionTimeout` bounds only the
+      /// connect phase and would have left every one of these hanging.
+      ///
+      /// A short timeout rather than [StudyGoClient.defaultTimeout] so the
+      /// suite does not wait twenty seconds to learn a bound exists, and a
+      /// real one rather than `FakeAsync` so this exercises the same
+      /// `.timeout` the app runs.
+      http.Client neverAnswers() =>
+          MockClient((_) => Completer<http.Response>().future);
+
+      test('is abandoned rather than waited on forever', () async {
+        final client = StudyGoClient(
+          httpClient: neverAnswers(),
+          session: SessionCookies(const {}),
+          timeout: const Duration(milliseconds: 50),
+        );
+
+        await expectLater(
+          client.fetch('/api/v3/get_user_data'),
+          throwsA(isA<TimeoutException>()),
+        );
+      });
+
+      test('gives up close to its bound, not at some other time', () async {
+        // The assertion the one above cannot make. `throwsA` would be just as
+        // satisfied by a timeout of an hour that happened to fire, or by a
+        // TimeoutException thrown from somewhere else entirely — so this
+        // pins that the duration passed in is the duration honoured.
+        final started = DateTime.now();
+        final client = StudyGoClient(
+          httpClient: neverAnswers(),
+          session: SessionCookies(const {}),
+          timeout: const Duration(milliseconds: 120),
+        );
+
+        await client.fetch('/api/v3/get_user_data').catchError(
+              (_) => RawResponse(
+                endpoint: '',
+                statusCode: 0,
+                body: '',
+                fetchedAt: DateTime.now(),
+              ),
+            );
+
+        final waited = DateTime.now().difference(started);
+        expect(waited, greaterThanOrEqualTo(const Duration(milliseconds: 100)));
+        expect(waited, lessThan(const Duration(seconds: 5)));
+      });
+
+      test('a healthy response is untouched by the bound', () async {
+        // So the two above cannot pass by the client having become unable to
+        // fetch anything at all.
+        final client = StudyGoClient(
+          httpClient: MockClient((_) async => http.Response('{"ok":1}', 200)),
+          session: SessionCookies(const {}),
+          timeout: const Duration(milliseconds: 50),
+        );
+
+        final response = await client.fetch('/api/v3/get_user_data');
+        expect(response.statusCode, 200);
+        expect(response.body, '{"ok":1}');
+      });
     });
   });
 }

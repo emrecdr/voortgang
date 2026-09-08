@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:voortgang/nestwatch/nestwatch_client.dart';
 import 'package:voortgang/nestwatch/pinned_client.dart';
 
 /// What `pinnedHttpClient` promises, against a real TLS server.
@@ -252,6 +254,72 @@ N0OjEau8fU5QAwv4M5KJFAnZgd7BXUMtThkgE9d6OtGrMrtF3gqN29aU
           reason: 'checking the pin after connecting sends the cookie first');
     });
   });
+
+  group('a Nestwatch that is asleep rather than off', () {
+    /// The fault `connectionTimeout` alone does not catch.
+    ///
+    /// An *off* machine refuses the connection and fails at once. A sleeping
+    /// one can complete the TLS handshake and then never speak — so the
+    /// socket is open, the connect phase succeeded, and the future never
+    /// completes. This binds a real TLS server that accepts and answers
+    /// nothing, because a mock cannot reproduce "connected, then silent".
+    ///
+    /// It matters beyond Nestwatch: the earned-time push runs inside the same
+    /// try block as a StudyGo sync, so before this bound a sleeping PC hung a
+    /// sync that had nothing to do with it.
+    late HttpServer silent;
+
+    setUp(() async {
+      final context = SecurityContext()
+        ..useCertificateChainBytes(utf8.encode(certPem))
+        ..usePrivateKeyBytes(utf8.encode(keyPem));
+      silent = await HttpServer.bindSecure(
+          InternetAddress.loopbackIPv4, 0, context);
+      // Accept, then never respond. There is deliberately no `close()` here.
+      silent.listen((_) {});
+    });
+
+    tearDown(() async => silent.close(force: true));
+
+    NestwatchClient sleeping() => NestwatchClient(
+          authority: '${InternetAddress.loopbackIPv4.address}:${silent.port}',
+          fingerprint: trustedPin,
+          sessionCookie: 'nw_session=whatever',
+          timeout: const Duration(milliseconds: 200),
+        );
+
+    test('a grant gives up instead of hanging', () async {
+      await expectLater(
+        sleeping()
+            .grant(minutes: 25, source: 'studygo', idempotencyKey: 'k-1'),
+        throwsA(isA<TimeoutException>()),
+      );
+    });
+
+    test('reading today back gives up instead of hanging', () async {
+      await expectLater(
+        sleeping().extraMinutesToday(),
+        throwsA(isA<TimeoutException>()),
+      );
+    });
+
+    test('the scope check gives up instead of hanging', () async {
+      // The one a parent meets first: it runs while the pairing dialog is
+      // open, so before this bound that spinner had no end either.
+      await expectLater(
+        sleeping().sessionScope(expecting: 'studygo'),
+        throwsA(isA<TimeoutException>()),
+      );
+    });
+
+    test('redeeming a pairing gives up instead of hanging', () async {
+      await expectLater(
+        sleeping().redeemPairing('tok-1'),
+        throwsA(isA<TimeoutException>()),
+      );
+    });
+  });
+
 }
 
 /// The credential a leak would carry. Distinctive so a failure message names

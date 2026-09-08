@@ -28,8 +28,17 @@ import 'package:crypto/crypto.dart';
 /// it would fail authentication under any trust store anyway; the empty store
 /// is what guarantees that stays true if the server is ever fronted by
 /// something with a real certificate.
-HttpClient pinnedHttpClient(List<int> pinnedSha256) {
+/// [connectTimeout] bounds only the *connect* phase, and is deliberately not
+/// the whole story. It says nothing about a socket that completes its
+/// handshake and then goes quiet — which is precisely how a sleeping PC on
+/// the LAN presents — so [NestwatchClient] also bounds the exchange itself.
+/// Both are needed; neither is sufficient.
+HttpClient pinnedHttpClient(
+  List<int> pinnedSha256, {
+  Duration? connectTimeout,
+}) {
   final client = HttpClient(context: SecurityContext(withTrustedRoots: false));
+  client.connectionTimeout = connectTimeout;
   client.badCertificateCallback = (cert, host, port) =>
       _constantTimeEquals(_sha256OfDer(cert.der), pinnedSha256);
   return client;
