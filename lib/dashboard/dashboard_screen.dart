@@ -347,7 +347,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
             _SyncProgress(elapsed),
           Expanded(
             child: RefreshIndicator(
-              onRefresh: _load,
+              // **Sync, not re-read.** This called `_load`, which re-queries
+              // the database already open and never touches StudyGo — so the
+              // one gesture everybody uses to mean "get me current data"
+              // returned the identical stale numbers with nothing to say it
+              // had not asked. A parent who pulls down and sees the same
+              // figures reasonably concludes those figures are current.
+              //
+              // Falls back to `_load` when there is no session to sync with,
+              // for the same reason the sync button vanishes then: re-reading
+              // is the most this can honestly do, and a gesture that threw
+              // would be worse than one that under-delivers.
+              //
+              // `_refresh` re-checks its own lock, so a pull during a running
+              // sync is a no-op rather than a second run.
+              onRefresh: widget.onSync ?? _load,
               child: view?.body ?? _placeholder(context),
             ),
           ),

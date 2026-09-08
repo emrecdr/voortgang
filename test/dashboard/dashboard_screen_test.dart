@@ -569,4 +569,53 @@ void main() {
     });
   });
 
+
+  group('pull to refresh', () {
+    // It was wired to `_load`, which re-queries the database already open and
+    // never contacts StudyGo. So the universal "get me current data" gesture
+    // returned the same stale numbers with no signal that nothing had been
+    // fetched — the worst shape of wrong, because it looks like it worked.
+
+    Future<void> pullDown(WidgetTester tester) async {
+      await tester.fling(
+          find.byType(RefreshIndicator), const Offset(0, 320), 1000);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('asks StudyGo, rather than re-reading the same rows',
+        (tester) async {
+      var synced = false;
+      final database = await databaseWithOneAttempt(DateTime.utc(2026, 9, 1));
+      addTearDown(database.close);
+
+      await tester.pumpWidget(localisedApp(
+        home: DashboardScreen(
+          database: database,
+          onSync: () async => synced = true,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await pullDown(tester);
+
+      expect(synced, isTrue);
+    });
+
+    testWidgets('still works when there is no session to sync with',
+        (tester) async {
+      // The fallback. Without a session the sync control is not offered at
+      // all, and a gesture that threw would be worse than one that only
+      // re-reads — which is the most it can honestly do.
+      final database = await databaseWithOneAttempt(DateTime.utc(2026, 9, 1));
+      addTearDown(database.close);
+
+      await tester.pumpWidget(localisedApp(home: DashboardScreen(
+        database: database,
+      )));
+      await tester.pumpAndSettle();
+      await pullDown(tester);
+
+      expect(tester.takeException(), isNull);
+    });
+  });
+
 }
