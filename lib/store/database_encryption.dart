@@ -52,6 +52,17 @@ abstract final class DatabaseEncryption {
   static const List<String> backupSuffixes = [
     backupSuffix,
     '.pre-encryption-backup',
+    // Not this class's copy-aside at all: a *schema* backup, taken before the
+    // v5 migration by a build that is no longer in the tree. Nothing here
+    // creates it and nothing anywhere names it, so it is an orphan by the
+    // same mechanism as the one above — found beside the store while
+    // verifying that fix, still 3.1 MB, encrypted rather than plaintext and
+    // therefore harmless but permanently unreachable.
+    //
+    // Swept here because the question this list answers is "what backups can
+    // be left beside the store", and the answer does not depend on which
+    // feature took them.
+    '.pre-v5-backup',
   ];
 
   /// Deletes any copy-aside left beside [file] by an earlier run.
