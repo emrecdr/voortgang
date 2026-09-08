@@ -136,4 +136,83 @@ void main() {
       });
     }
   });
+
+  test('no parent-facing screen writes its own English', () {
+    // **The rule the two guards above cannot reach.** They compare the .arb
+    // files to each other, so a sentence that never became a key is invisible
+    // to both: `app_nl.arb` is complete and the screen still speaks English.
+    //
+    // Ten literals were found this way, across three screens a parent reaches
+    // in ordinary use — the sign-in page's three controls, and prose on the
+    // practice-detail and questions screens including a hand-rolled plural
+    // the app already had ICU support for. The worst sat on the show/hide
+    // toggle a parent taps on every question opened while reading it *with*
+    // their child: Dutch around it, English on the control.
+    //
+    // Deliberately narrow. It looks for prose — a capitalised word followed
+    // by lowercase words — inside single quotes, and only in the directories
+    // whose output a parent reads. `lib/dev/` is excluded because the debug
+    // shell is full of English on purpose, which is the same distinction
+    // `_refreshError` above draws.
+    final prose = RegExp(r"'([A-Z][a-z]+(?: [a-z']+){1,})");
+
+    /// Lines that may hold an English sentence, with a reason each.
+    const allowed = {
+      // The Phase 1 diagnostic: it names which cookies were seen, which is
+      // the one fact that screen exists to discover. A diagnostic surface,
+      // like the debug shell, and held to the same rule as one.
+      'lib/session/login_page.dart',
+      // `_exportSubject` is the generic label standing in for a child's name
+      // in an exported report — deliberately not his name, and deliberately
+      // the same word as the file it names. Localising it would also have to
+      // put the locale into `_buildView`'s memo key, which is currently
+      // (events, cursor, minute, goal, bar, reward, linked): without that a
+      // language switch would leave the old subject cached.
+      'lib/dashboard/dashboard_screen.dart',
+    };
+
+    final offenders = <String>[];
+    for (final dir in ['lib/dashboard', 'lib/session', 'lib/nestwatch']) {
+      final sources = Directory(dir)
+          .listSync(recursive: true)
+          .whereType<File>()
+          .where((f) => f.path.endsWith('.dart'))
+          .where((f) => !allowed.contains(f.path));
+      for (final source in sources) {
+        final lines = source.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final trimmed = lines[i].trimLeft();
+          if (trimmed.startsWith('//')) continue;
+          if (!prose.hasMatch(lines[i])) continue;
+          offenders.add('${source.path}:${i + 1}\n      ${lines[i].trim()}');
+        }
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason: 'A parent reads these screens in Dutch. Add a key to both .arb '
+          'files rather than writing the sentence here.\n\n'
+          '${offenders.join('\n')}',
+    );
+  });
+
+  test('the English guard can actually see a sentence', () {
+    // The negative control, for the reason `pinned_client_test.dart` gives:
+    // an empty offender list is only evidence of a clean tree if a dirty one
+    // would have filled it.
+    final prose = RegExp(r"'([A-Z][a-z]+(?: [a-z']+){1,})");
+    for (final shape in [
+      "        title: const Text('Sign in to StudyGo'),",
+      "            'No exercises finished in this period.',",
+      "                    (false, false) => 'Show his answer',",
+    ]) {
+      expect(prose.hasMatch(shape), isTrue, reason: shape);
+    }
+    // And that a key reference is not itself flagged, so the guard cannot be
+    // satisfied by avoiding capital letters.
+    expect(prose.hasMatch('            l.noExercisesInPeriod,'), isFalse);
+  });
+
 }

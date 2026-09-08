@@ -74,12 +74,7 @@ class QuestionsScreen extends StatelessWidget {
                 if (known.length != runs.length) ...[
                   const SizedBox(height: Gap.inner),
                   Text(
-                    runs.length - known.length == 1
-                        ? 'One other exercise on this topic has not had its '
-                            'questions fetched, so it is not listed.'
-                        : '${runs.length - known.length} other exercises on '
-                            'this topic have not had their questions fetched, '
-                            'so they are not listed.',
+                    l.otherExercisesNotFetched(runs.length - known.length),
                     style: theme.textTheme.bodySmall
                         ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
@@ -103,8 +98,7 @@ class QuestionsScreen extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(Gap.section),
           child: Text(
-            'The questions for this topic have not been fetched yet. '
-            'Sync again and they will appear here.',
+            AppLocalizations.of(context)!.questionsNotFetched,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -301,10 +295,10 @@ class _QuestionDetail extends StatelessWidget {
                   // "Show the question" over a block that cannot show one is
                   // a promise the screen does not keep.
                   switch ((open, question.questionTextKnown)) {
-                    (true, true) => 'Hide the question',
-                    (false, true) => 'Show the question',
-                    (true, false) => 'Hide his answer',
-                    (false, false) => 'Show his answer',
+                    (true, true) => l.hideTheQuestion,
+                    (false, true) => l.showTheQuestion,
+                    (true, false) => l.hideHisAnswer,
+                    (false, false) => l.showHisAnswer,
                   },
                   style: theme.textTheme.bodySmall
                       ?.copyWith(color: theme.colorScheme.primary),
@@ -323,9 +317,7 @@ class _QuestionDetail extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: Gap.tight),
               child: Text(
-                'The question itself was not kept when this was last read. '
-                'Sync once and it will be recovered from what is already '
-                'stored.',
+                AppLocalizations.of(context)!.questionTextNotKept,
                 style: muted,
               ),
             ),
@@ -337,7 +329,10 @@ class _QuestionDetail extends StatelessWidget {
             // a complete question when they are not.
             Padding(
               padding: const EdgeInsets.only(bottom: Gap.inner),
-              child: Text(HtmlText.imageNotice, style: muted),
+              child: Text(
+                AppLocalizations.of(context)!.questionIncludedDrawing,
+                style: muted,
+              ),
             ),
           // Every option StudyGo offered, always — a question shown without
           // its alternatives cannot be understood after the fact, and a
@@ -366,8 +361,8 @@ class _QuestionDetail extends StatelessWidget {
             // rather than an empty answer, and the two read differently.
             value: question.givenAnswer == null
                 ? question.wasSkipped
-                    ? 'nothing — this one was skipped'
-                    : 'by drawing, so there is no text to show'
+                    ? l.answeredNothingSkipped
+                    : l.answeredByDrawing
                 : plainText(question.givenAnswer!),
             emphasis: !question.wasCorrect && !question.wasSkipped,
           ),
@@ -476,7 +471,7 @@ class _OptionRow extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(left: Gap.tight),
               child: Text(
-                '· given',
+                AppLocalizations.of(context)!.givenSuffix,
                 style: theme.textTheme.bodySmall?.copyWith(color: colour),
               ),
             ),

@@ -295,5 +295,21 @@
   "language": "Taal",
   "languageFollowDevice": "Volg het apparaat",
   "languageEnglish": "Engels",
-  "languageDutch": "Nederlands"
+  "languageDutch": "Nederlands",
+  "noExercisesInPeriod": "Geen oefeningen afgerond in deze periode.",
+  "otherExercisesNotFetched": "{count, plural, =1{Van één andere oefening bij dit onderwerp zijn de vragen niet opgehaald, dus die staat er niet bij.} other{Van {count} andere oefeningen bij dit onderwerp zijn de vragen niet opgehaald, dus die staan er niet bij.}}",
+  "questionsNotFetched": "De vragen bij dit onderwerp zijn nog niet opgehaald. Synchroniseer opnieuw, dan verschijnen ze hier.",
+  "hideTheQuestion": "Verberg de vraag",
+  "showTheQuestion": "Toon de vraag",
+  "hideHisAnswer": "Verberg zijn antwoord",
+  "showHisAnswer": "Toon zijn antwoord",
+  "questionTextNotKept": "De vraag zelf is niet bewaard toen dit voor het laatst werd gelezen. Synchroniseer één keer, dan wordt hij hersteld uit wat er al is opgeslagen.",
+  "answeredNothingSkipped": "niets — deze is overgeslagen",
+  "answeredByDrawing": "met een tekening, dus er is geen tekst om te tonen",
+  "givenSuffix": "· gegeven",
+  "signInToStudyGo": "Inloggen bij StudyGo",
+  "iHaveSignedIn": "Ik ben ingelogd",
+  "doneSigningIn": "Klaar",
+  "sessionCaptured": "Ingelogd. Je kunt deze pagina sluiten.",
+  "questionIncludedDrawing": "Bij deze vraag hoorde een tekening, die de app niet ophaalt. StudyGo laat hem volledig zien."
 }

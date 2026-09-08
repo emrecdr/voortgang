@@ -16,7 +16,10 @@ import '../format/html.dart';
 /// and figure rules. This file is only the last step: a run becomes a span.
 /// They were two independent readers once and had already drifted three ways.
 ///
-/// Images are named, not fetched. See [imageNotice].
+/// Images are named, not fetched — see the `questionIncludedDrawing` key in
+/// the .arb files, which carries the reasoning and the sentence a parent
+/// reads. It lived here as a `static const` English literal, which is how a
+/// bilingual app ends up with one screen speaking the wrong language.
 class HtmlText extends StatelessWidget {
   const HtmlText(this.html, {super.key, this.style});
 
@@ -25,16 +28,6 @@ class HtmlText extends StatelessWidget {
   /// The base style everything is rendered relative to. Emphasis and the rest
   /// are applied on top, so the caller keeps control of size and colour.
   final TextStyle? style;
-
-  /// What a caller should say when [html] carried an image.
-  ///
-  /// The image is not fetched. Doing so would be a fresh request against
-  /// StudyGo's servers for every question a parent opens, on a schedule this
-  /// app does not control, for content StudyGo already shows in full — and
-  /// this project fetches only what it has observed its own client fetch.
-  static const String imageNotice =
-      'This question included a drawing, which the app does not fetch. '
-      'StudyGo shows it in full.';
 
   @override
   Widget build(BuildContext context) {

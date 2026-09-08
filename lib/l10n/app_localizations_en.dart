@@ -1225,4 +1225,65 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get languageDutch => 'Dutch';
+
+  @override
+  String get noExercisesInPeriod => 'No exercises finished in this period.';
+
+  @override
+  String otherExercisesNotFetched(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count other exercises on this topic have not had their questions fetched, so they are not listed.',
+      one:
+          'One other exercise on this topic has not had its questions fetched, so it is not listed.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get questionsNotFetched =>
+      'The questions for this topic have not been fetched yet. Sync again and they will appear here.';
+
+  @override
+  String get hideTheQuestion => 'Hide the question';
+
+  @override
+  String get showTheQuestion => 'Show the question';
+
+  @override
+  String get hideHisAnswer => 'Hide his answer';
+
+  @override
+  String get showHisAnswer => 'Show his answer';
+
+  @override
+  String get questionTextNotKept =>
+      'The question itself was not kept when this was last read. Sync once and it will be recovered from what is already stored.';
+
+  @override
+  String get answeredNothingSkipped => 'nothing — this one was skipped';
+
+  @override
+  String get answeredByDrawing => 'by drawing, so there is no text to show';
+
+  @override
+  String get givenSuffix => '· given';
+
+  @override
+  String get signInToStudyGo => 'Sign in to StudyGo';
+
+  @override
+  String get iHaveSignedIn => 'I\'ve signed in';
+
+  @override
+  String get doneSigningIn => 'Done';
+
+  @override
+  String get sessionCaptured => 'Signed in. You can close this page.';
+
+  @override
+  String get questionIncludedDrawing =>
+      'This question included a drawing, which the app does not fetch. StudyGo shows it in full.';
 }

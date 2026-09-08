@@ -1878,6 +1878,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Dutch'**
   String get languageDutch;
+
+  /// The practice-detail screen when the chosen period holds no finished exercise.
+  ///
+  /// In en, this message translates to:
+  /// **'No exercises finished in this period.'**
+  String get noExercisesInPeriod;
+
+  /// Named rather than silently omitted: a topic whose second exercise failed to fetch would otherwise show one exercise and look complete.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{One other exercise on this topic has not had its questions fetched, so it is not listed.} other{{count} other exercises on this topic have not had their questions fetched, so they are not listed.}}'**
+  String otherExercisesNotFetched(int count);
+
+  /// No description provided for @questionsNotFetched.
+  ///
+  /// In en, this message translates to:
+  /// **'The questions for this topic have not been fetched yet. Sync again and they will appear here.'**
+  String get questionsNotFetched;
+
+  /// No description provided for @hideTheQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the question'**
+  String get hideTheQuestion;
+
+  /// No description provided for @showTheQuestion.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the question'**
+  String get showTheQuestion;
+
+  /// No description provided for @hideHisAnswer.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide his answer'**
+  String get hideHisAnswer;
+
+  /// Used where the stored record has answers but no question text, so 'Show the question' would be a promise the screen cannot keep.
+  ///
+  /// In en, this message translates to:
+  /// **'Show his answer'**
+  String get showHisAnswer;
+
+  /// No description provided for @questionTextNotKept.
+  ///
+  /// In en, this message translates to:
+  /// **'The question itself was not kept when this was last read. Sync once and it will be recovered from what is already stored.'**
+  String get questionTextNotKept;
+
+  /// No description provided for @answeredNothingSkipped.
+  ///
+  /// In en, this message translates to:
+  /// **'nothing — this one was skipped'**
+  String get answeredNothingSkipped;
+
+  /// A drawing question carries no text answer. Named rather than left blank, which would read as an empty answer.
+  ///
+  /// In en, this message translates to:
+  /// **'by drawing, so there is no text to show'**
+  String get answeredByDrawing;
+
+  /// No description provided for @givenSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'· given'**
+  String get givenSuffix;
+
+  /// No description provided for @signInToStudyGo.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to StudyGo'**
+  String get signInToStudyGo;
+
+  /// The manual fallback for a session not picked up automatically. Named for what the parent has done rather than for the mechanism — it read 'Capture cookies now'.
+  ///
+  /// In en, this message translates to:
+  /// **'I\'ve signed in'**
+  String get iHaveSignedIn;
+
+  /// No description provided for @doneSigningIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get doneSigningIn;
+
+  /// Confirms the session was picked up. The page deliberately stays open so endpoints can be observed, which left a parent with no sign that anything had happened.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in. You can close this page.'**
+  String get sessionCaptured;
+
+  /// Shown where a question's body carried an image. The image is deliberately not fetched — that would be a fresh request against StudyGo for every question a parent opens.
+  ///
+  /// In en, this message translates to:
+  /// **'This question included a drawing, which the app does not fetch. StudyGo shows it in full.'**
+  String get questionIncludedDrawing;
 }
 
 class _AppLocalizationsDelegate

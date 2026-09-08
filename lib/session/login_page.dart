@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../l10n/app_localizations.dart';
 import 'session_cookies.dart';
 
 /// Verified: this path 301-redirects to the locale-specific login page
@@ -90,6 +91,21 @@ class _LoginPageState extends State<LoginPage> {
   void _capture(SessionCookies cookies) {
     _captured = true;
     widget.onSessionCaptured(cookies);
+    // **Said, rather than left to be inferred.** This page deliberately does
+    // not close itself — staying open is how endpoints get discovered — so
+    // from the parent's side sign-in succeeded and nothing visibly happened.
+    // The last thing they saw was a diagnostic naming cookies, which is a
+    // sentence about the mechanism rather than about them, and they then had
+    // to guess that "Done" was now the right button.
+    if (!mounted) return;
+    final l = AppLocalizations.of(context);
+    if (l == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(l.sessionCaptured),
+        duration: const Duration(seconds: 6),
+      ));
   }
 
   /// Automatic check fired on navigation events. Only captures when one of
@@ -134,20 +150,26 @@ class _LoginPageState extends State<LoginPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Sign in to StudyGo'),
+        title: Text(l.signInToStudyGo),
         actions: [
           TextButton(
+            // Named for what the parent has done, not for the mechanism. It
+            // read "Capture cookies now" — implementation vocabulary on the
+            // highest-stakes screen in the app, beside a "Done" of equal
+            // weight, when its own doc describes it as a rare fallback for a
+            // session the automatic check missed.
             onPressed: _captureNow,
-            child: const Text('Capture cookies now'),
+            child: Text(l.iHaveSignedIn),
           ),
           // The page deliberately does NOT close itself once the session is
           // captured: staying here is how endpoints get discovered. Browse to
           // the progress pages, then close manually.
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Done'),
+            child: Text(l.doneSigningIn),
           ),
         ],
       ),

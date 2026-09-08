@@ -82,7 +82,7 @@ class PracticeDetailScreen extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(Gap.section),
           child: Text(
-            'No exercises finished in this period.',
+            AppLocalizations.of(context)!.noExercisesInPeriod,
             style: Theme.of(context).textTheme.bodyLarge?.copyWith(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                 ),

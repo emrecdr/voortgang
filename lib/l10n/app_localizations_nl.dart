@@ -1230,4 +1230,66 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get languageDutch => 'Nederlands';
+
+  @override
+  String get noExercisesInPeriod => 'Geen oefeningen afgerond in deze periode.';
+
+  @override
+  String otherExercisesNotFetched(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          'Van $count andere oefeningen bij dit onderwerp zijn de vragen niet opgehaald, dus die staan er niet bij.',
+      one:
+          'Van één andere oefening bij dit onderwerp zijn de vragen niet opgehaald, dus die staat er niet bij.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get questionsNotFetched =>
+      'De vragen bij dit onderwerp zijn nog niet opgehaald. Synchroniseer opnieuw, dan verschijnen ze hier.';
+
+  @override
+  String get hideTheQuestion => 'Verberg de vraag';
+
+  @override
+  String get showTheQuestion => 'Toon de vraag';
+
+  @override
+  String get hideHisAnswer => 'Verberg zijn antwoord';
+
+  @override
+  String get showHisAnswer => 'Toon zijn antwoord';
+
+  @override
+  String get questionTextNotKept =>
+      'De vraag zelf is niet bewaard toen dit voor het laatst werd gelezen. Synchroniseer één keer, dan wordt hij hersteld uit wat er al is opgeslagen.';
+
+  @override
+  String get answeredNothingSkipped => 'niets — deze is overgeslagen';
+
+  @override
+  String get answeredByDrawing =>
+      'met een tekening, dus er is geen tekst om te tonen';
+
+  @override
+  String get givenSuffix => '· gegeven';
+
+  @override
+  String get signInToStudyGo => 'Inloggen bij StudyGo';
+
+  @override
+  String get iHaveSignedIn => 'Ik ben ingelogd';
+
+  @override
+  String get doneSigningIn => 'Klaar';
+
+  @override
+  String get sessionCaptured => 'Ingelogd. Je kunt deze pagina sluiten.';
+
+  @override
+  String get questionIncludedDrawing =>
+      'Bij deze vraag hoorde een tekening, die de app niet ophaalt. StudyGo laat hem volledig zien.';
 }

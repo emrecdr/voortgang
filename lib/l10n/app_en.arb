@@ -1178,5 +1178,47 @@
     "description": "The default. Named as a choice rather than shown as an absence, the same way 'No aim' is."
   },
   "languageEnglish": "English",
-  "languageDutch": "Dutch"
+  "languageDutch": "Dutch",
+  "noExercisesInPeriod": "No exercises finished in this period.",
+  "@noExercisesInPeriod": {
+    "description": "The practice-detail screen when the chosen period holds no finished exercise."
+  },
+  "otherExercisesNotFetched": "{count, plural, =1{One other exercise on this topic has not had its questions fetched, so it is not listed.} other{{count} other exercises on this topic have not had their questions fetched, so they are not listed.}}",
+  "@otherExercisesNotFetched": {
+    "description": "Named rather than silently omitted: a topic whose second exercise failed to fetch would otherwise show one exercise and look complete.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "questionsNotFetched": "The questions for this topic have not been fetched yet. Sync again and they will appear here.",
+  "hideTheQuestion": "Hide the question",
+  "showTheQuestion": "Show the question",
+  "hideHisAnswer": "Hide his answer",
+  "showHisAnswer": "Show his answer",
+  "@showHisAnswer": {
+    "description": "Used where the stored record has answers but no question text, so 'Show the question' would be a promise the screen cannot keep."
+  },
+  "questionTextNotKept": "The question itself was not kept when this was last read. Sync once and it will be recovered from what is already stored.",
+  "answeredNothingSkipped": "nothing — this one was skipped",
+  "answeredByDrawing": "by drawing, so there is no text to show",
+  "@answeredByDrawing": {
+    "description": "A drawing question carries no text answer. Named rather than left blank, which would read as an empty answer."
+  },
+  "givenSuffix": "· given",
+  "signInToStudyGo": "Sign in to StudyGo",
+  "iHaveSignedIn": "I've signed in",
+  "@iHaveSignedIn": {
+    "description": "The manual fallback for a session not picked up automatically. Named for what the parent has done rather than for the mechanism — it read 'Capture cookies now'."
+  },
+  "doneSigningIn": "Done",
+  "sessionCaptured": "Signed in. You can close this page.",
+  "@sessionCaptured": {
+    "description": "Confirms the session was picked up. The page deliberately stays open so endpoints can be observed, which left a parent with no sign that anything had happened."
+  },
+  "questionIncludedDrawing": "This question included a drawing, which the app does not fetch. StudyGo shows it in full.",
+  "@questionIncludedDrawing": {
+    "description": "Shown where a question's body carried an image. The image is deliberately not fetched — that would be a fresh request against StudyGo for every question a parent opens."
+  }
 }
