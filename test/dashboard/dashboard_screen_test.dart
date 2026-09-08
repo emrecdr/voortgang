@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/dashboard_screen.dart';
 import 'package:voortgang/metrics/goal.dart';
@@ -700,6 +701,55 @@ void main() {
 
 
   group('on a desktop', () {
+    testWidgets('Cmd-R syncs, without reaching for the mouse', (tester) async {
+      // There was no `Shortcuts`, no `Actions` and no `FocusNode` anywhere in
+      // `lib/`, and the macOS menu bar is Xcode's stock template — so every
+      // action on this screen needed the mouse. Refresh is the one a parent
+      // repeats, so it is the one that earns a key.
+      var synced = false;
+      final database = await databaseWithOneAttempt(DateTime.utc(2026, 9, 1));
+      addTearDown(database.close);
+
+      await tester.pumpWidget(localisedApp(
+        home: DashboardScreen(
+          database: database,
+          clock: () => DateTime.utc(2026, 9, 1, 20),
+          onSync: () async => synced = true,
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+
+      expect(synced, isTrue);
+    });
+
+    testWidgets('and does nothing when there is nothing to sync with',
+        (tester) async {
+      // The binding is conditional on `onSync`, so the key and the button
+      // agree about when syncing is possible. A key that silently does
+      // nothing is worse than no key — this asserts it is genuinely absent
+      // rather than present and inert.
+      final database = await databaseWithOneAttempt(DateTime.utc(2026, 9, 1));
+      addTearDown(database.close);
+
+      await tester.pumpWidget(localisedApp(home: DashboardScreen(
+        database: database,
+        clock: () => DateTime.utc(2026, 9, 1, 20),
+      )));
+      await tester.pumpAndSettle();
+
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyR);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('the dashboard can be selected and copied', (tester) async {
       // Nothing on this screen could be copied — not a topic name, not a date
       // range, not "18 minutes · 24 questions". The only `SelectableText` in

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../format/copy.dart';
 import '../l10n/app_localizations.dart';
@@ -300,6 +301,37 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final view = _buildView();
     final elapsed = widget.syncElapsed;
 
+    // **⌘R, because this is a Mac.** Every action on this screen needed the
+    // mouse: there was no `Shortcuts`, no `Actions` and no `FocusNode`
+    // anywhere in `lib/`, and the stock menu bar offers nothing but Xcode's
+    // template. Refresh is the one a parent repeats, so it is the one that
+    // earns a key.
+    //
+    // `meta` rather than `control`: this app ships on macOS and Android, and
+    // Android has no keyboard to speak of. Bound only when there is a session
+    // to sync with, so the shortcut and the button agree about when syncing
+    // is possible — a key that silently does nothing is worse than no key.
+    return CallbackShortcuts(
+      bindings: {
+        if (widget.onSync != null && !widget.syncing)
+          const SingleActivator(LogicalKeyboardKey.keyR, meta: true): () async {
+            await widget.onSync!();
+            await _load();
+          },
+      },
+      child: Focus(
+        autofocus: true,
+        child: _scaffold(context, l, view, elapsed),
+      ),
+    );
+  }
+
+  Widget _scaffold(
+    BuildContext context,
+    AppLocalizations l,
+    _DashboardView? view,
+    Duration? elapsed,
+  ) {
     return Scaffold(
       appBar: AppBar(
         title: Text(l.appTitle),

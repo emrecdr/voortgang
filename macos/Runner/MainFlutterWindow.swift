@@ -8,6 +8,18 @@ class MainFlutterWindow: NSWindow {
     self.contentViewController = flutterViewController
     self.setFrame(windowFrame, display: true)
 
+    // A floor, because there was none. The window could be dragged down to a
+    // strip, and the dashboard's own accessibility tests already establish
+    // that 320 logical pixels is the narrowest width its layout was designed
+    // and measured against — below that it is not degrading, it is simply
+    // being asked to do something nobody checked.
+    //
+    // 480 x 600 rather than 320: the two-column layout starts at 840
+    // (`wideLayoutWidth`), so this is comfortably a single column with room
+    // for the header's three blocks stacked, which is the smallest shape the
+    // screen is actually meant to take on a desktop.
+    self.contentMinSize = NSSize(width: 480, height: 600)
+
     RegisterGeneratedPlugins(registry: flutterViewController)
 
     super.awakeFromNib()
