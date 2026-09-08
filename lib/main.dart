@@ -361,7 +361,9 @@ class _HomePageState extends State<HomePage> {
       // missing, or Android auto-backup corrupted the wrapping key) must
       // not look identical to "no session saved yet".
       if (mounted) {
-        setState(() => _dump = 'Failed to load saved session: $e');
+        setState(
+          () => _dump = 'Failed to load saved session: ${e.runtimeType}',
+        );
       }
     }
   }
@@ -410,7 +412,7 @@ class _HomePageState extends State<HomePage> {
           // The shell keeps the full text; the dashboard gets the type only,
           // for the reason the refresh error gives — a sqlite exception can
           // quote a statement parameter holding a raw response body.
-          _dump = 'Failed to open the snapshot store: $e';
+          _dump = 'Failed to open the snapshot store: ${e.runtimeType}';
           // Built from the app's own bundle rather than the widget tree's:
           // this runs from `initState`, before any `BuildContext` here has a
           // `Localizations` ancestor to read.
@@ -488,7 +490,7 @@ class _HomePageState extends State<HomePage> {
           try {
             await _store.save(cookies);
           } catch (e) {
-            saveError = e.toString();
+            saveError = e.runtimeType.toString();
           }
           if (!mounted) return;
           setState(() {
@@ -552,7 +554,7 @@ class _HomePageState extends State<HomePage> {
       // ClientException, etc. all throw before reaching the line above.
       // Without this catch the button visibly does nothing.
       if (!mounted) return;
-      setState(() => _dump = '$path -> failed: ${e.runtimeType}: $e');
+      setState(() => _dump = '$path -> failed: ${e.runtimeType}');
     }
   }
 
@@ -609,7 +611,7 @@ class _HomePageState extends State<HomePage> {
       // entry that was never actually cleared, and mistake that for I2
       // having regressed.
       if (mounted) {
-        setState(() => _dump = 'Failed to clear session: $e');
+        setState(() => _dump = 'Failed to clear session: ${e.runtimeType}');
       }
     }
   }
@@ -636,6 +638,16 @@ class _HomePageState extends State<HomePage> {
     // problem gets diagnosed. Keeping both, with the shell one tap away
     // rather than deleted, is deliberate — a dashboard cannot show what it
     // cannot parse, and every unknown so far was found in the shell.
+    //
+    // **The shell reports exception types, not messages, for the same reason
+    // the dashboard does.** It used to keep the full text on the grounds that
+    // only a developer reads it. That was wrong twice over: there is no
+    // release gate on this screen, and it is the remedy two error screens
+    // *recommend* — so a parent reaches it by following the app's own advice.
+    // `_store.load()` decodes stored JSON and `_store.save()` serialises a
+    // cookie, so a message here can quote the session token itself. Every
+    // unknown found in the shell so far was identified by an exception's type
+    // and the operation that threw it, which is what is still printed.
     if (!_showDebugShell) {
       // Listening to the lock rather than reading it once. `_busy` is a
       // notifier and this state never subscribed to it, so `syncing` was

@@ -52,7 +52,14 @@ class _MetricsPanelState extends State<MetricsPanel> {
       if (mounted) setState(() => _readout = text);
     } catch (error) {
       if (mounted) {
-        setState(() => _readout = 'Could not build a report: $error');
+        // The type, matching `sync_panel.dart` and `parse_panel.dart`, which
+        // this panel was the odd one out against. It is not a consistency
+        // nit: `allEvents()` above decodes every stored payload, and a
+        // `FormatException` from that quotes the source it choked on — the
+        // column holding a child's own answers.
+        setState(
+          () => _readout = 'Could not build a report: ${error.runtimeType}',
+        );
       }
     } finally {
       if (mounted) setState(() => _running = false);

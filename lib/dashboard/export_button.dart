@@ -116,8 +116,16 @@ class _ExportButtonState extends State<ExportButton> {
       if (!mounted) return;
       // Named rather than swallowed. An export that silently does nothing is
       // indistinguishable from one that worked and hid the file.
+      //
+      // The type, never the message, and this is the one place in this app
+      // where that rule guards something other than sqlite: both exporters
+      // deliberately take the whole event stream *including answers*, so that
+      // a test can prove none comes out. A `FormatException` raised while
+      // walking that stream quotes the source it choked on — which would put
+      // an answer in a snackbar, past redaction the exporters themselves
+      // enforce perfectly.
       messenger.showSnackBar(
-        SnackBar(content: Text(l.exportFailed('$error'))),
+        SnackBar(content: Text(l.exportFailed('${error.runtimeType}'))),
       );
     } finally {
       if (mounted) setState(() => _busy = false);

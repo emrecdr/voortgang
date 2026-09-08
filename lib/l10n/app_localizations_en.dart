@@ -841,7 +841,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get openingDatabase => 'Opening the local database…';
 
   @override
-  String get couldNotReadEvents => 'Could not read stored events.';
+  String couldNotReadEvents(String type) {
+    return 'The stored practice could not be read ($type).';
+  }
 
   @override
   String get loading => 'Loading…';
@@ -903,14 +905,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get cannotBeReadBody =>
-      'Nothing has happened to the StudyGo account. This app keeps its own copy of what it has fetched, and it is that copy which cannot be opened.';
+      'Nothing has happened to the StudyGo account. This app keeps its own copy of what it has fetched, and it is that copy which cannot be read.';
 
   @override
   String get deleteLocalCopy => 'Delete the local copy and start again';
 
   @override
   String databaseOpenFailed(String type) {
-    return 'The local database could not be opened ($type).\n\nNothing has been lost from StudyGo — this app keeps its own copy, and the copy is what could not be read. The debug shell says more.';
+    return 'The local database could not be opened ($type).\n\nNothing has been lost from StudyGo — this app keeps its own copy, and the copy is what could not be read. Deleting it and syncing again rebuilds it.';
   }
 
   @override

@@ -1249,11 +1249,11 @@ abstract class AppLocalizations {
   /// **'Opening the local database…'**
   String get openingDatabase;
 
-  /// No description provided for @couldNotReadEvents.
+  /// The exception TYPE, never its message. A jsonDecode failure quotes the source it choked on, and that source is the stored payload holding a child's own answers.
   ///
   /// In en, this message translates to:
-  /// **'Could not read stored events.'**
-  String get couldNotReadEvents;
+  /// **'The stored practice could not be read ({type}).'**
+  String couldNotReadEvents(String type);
 
   /// No description provided for @loading.
   ///
@@ -1360,7 +1360,7 @@ abstract class AppLocalizations {
   /// No description provided for @cannotBeReadBody.
   ///
   /// In en, this message translates to:
-  /// **'Nothing has happened to the StudyGo account. This app keeps its own copy of what it has fetched, and it is that copy which cannot be opened.'**
+  /// **'Nothing has happened to the StudyGo account. This app keeps its own copy of what it has fetched, and it is that copy which cannot be read.'**
   String get cannotBeReadBody;
 
   /// No description provided for @deleteLocalCopy.
@@ -1372,7 +1372,7 @@ abstract class AppLocalizations {
   /// The exception TYPE, never its message: a sqlite exception can quote the statement parameter holding a raw response body.
   ///
   /// In en, this message translates to:
-  /// **'The local database could not be opened ({type}).\n\nNothing has been lost from StudyGo — this app keeps its own copy, and the copy is what could not be read. The debug shell says more.'**
+  /// **'The local database could not be opened ({type}).\n\nNothing has been lost from StudyGo — this app keeps its own copy, and the copy is what could not be read. Deleting it and syncing again rebuilds it.'**
   String databaseOpenFailed(String type);
 
   /// No description provided for @finishedAtRight.

@@ -377,6 +377,14 @@ class SyncService {
       // A transport failure produced no body, so there is nothing to store —
       // the request is only visible in the report. Recorded as a path plus a
       // message; no header, and therefore no token, can reach here.
+      //
+      // redaction-ok: the whole message, deliberately, and the only such
+      // place in the app. Nothing has been read out of the store or the
+      // response on this path — the request never returned one — so the
+      // exception describes the network and nothing else. `SocketException`
+      // and `TimeoutException` differ in ways a type alone loses, and
+      // distinguishing "the Wi-Fi is off" from "StudyGo stopped answering"
+      // is the whole value of the failure list this feeds.
       draft.fail(path, null, error.toString());
       return null;
     }

@@ -857,7 +857,15 @@
   "daysAWeekToAimFor": "Days a week to aim for",
   "noAim": "No aim",
   "openingDatabase": "Opening the local database…",
-  "couldNotReadEvents": "Could not read stored events.",
+  "couldNotReadEvents": "The stored practice could not be read ({type}).",
+  "@couldNotReadEvents": {
+    "description": "The exception TYPE, never its message. A jsonDecode failure quotes the source it choked on, and that source is the stored payload holding a child's own answers.",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "loading": "Loading…",
   "practiceReport": "Practice report",
   "nothingToShowYet": "Nothing to show yet",
@@ -882,9 +890,9 @@
   "keepIt": "Keep it",
   "deleteAndStartAgain": "Delete and start again",
   "cannotBeReadTitle": "The local copy cannot be read",
-  "cannotBeReadBody": "Nothing has happened to the StudyGo account. This app keeps its own copy of what it has fetched, and it is that copy which cannot be opened.",
+  "cannotBeReadBody": "Nothing has happened to the StudyGo account. This app keeps its own copy of what it has fetched, and it is that copy which cannot be read.",
   "deleteLocalCopy": "Delete the local copy and start again",
-  "databaseOpenFailed": "The local database could not be opened ({type}).\n\nNothing has been lost from StudyGo — this app keeps its own copy, and the copy is what could not be read. The debug shell says more.",
+  "databaseOpenFailed": "The local database could not be opened ({type}).\n\nNothing has been lost from StudyGo — this app keeps its own copy, and the copy is what could not be read. Deleting it and syncing again rebuilds it.",
   "@databaseOpenFailed": {
     "description": "The exception TYPE, never its message: a sqlite exception can quote the statement parameter holding a raw response body.",
     "placeholders": {

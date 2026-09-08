@@ -846,7 +846,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get openingDatabase => 'Bezig met openen van de lokale database…';
 
   @override
-  String get couldNotReadEvents => 'Kon opgeslagen gegevens niet lezen.';
+  String couldNotReadEvents(String type) {
+    return 'De opgeslagen oefengegevens konden niet worden gelezen ($type).';
+  }
 
   @override
   String get loading => 'Bezig met laden…';
@@ -908,14 +910,14 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get cannotBeReadBody =>
-      'Er is niets gebeurd met het StudyGo-account. Deze app bewaart een eigen kopie van wat hij heeft opgehaald, en het is die kopie die niet geopend kan worden.';
+      'Er is niets gebeurd met het StudyGo-account. Deze app bewaart een eigen kopie van wat hij heeft opgehaald, en het is die kopie die niet gelezen kan worden.';
 
   @override
   String get deleteLocalCopy => 'Verwijder de lokale kopie en begin opnieuw';
 
   @override
   String databaseOpenFailed(String type) {
-    return 'De lokale database kon niet geopend worden ($type).\n\nEr is niets verloren bij StudyGo — deze app bewaart een eigen kopie, en het is die kopie die niet gelezen kon worden. Het debugscherm zegt er meer over.';
+    return 'De lokale database kon niet geopend worden ($type).\n\nEr is niets verloren bij StudyGo — deze app bewaart een eigen kopie, en het is die kopie die niet gelezen kon worden. Hem verwijderen en opnieuw synchroniseren bouwt hem weer op.';
   }
 
   @override

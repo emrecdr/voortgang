@@ -124,6 +124,10 @@ class SweepRow {
   /// One line, aligned enough to scan a column at a time.
   @override
   String toString() {
+    // redaction-ok: [error] is a `String?` that only ever holds a type. It is
+    // filled at one site — `SweepRow.of(path, error: '${error.runtimeType}')`
+    // below — so the redaction has already happened by the time this renders,
+    // and the name is the only thing here that looks like an exception.
     if (error != null) return '$endpoint  —  failed: $error';
     // Three states, not two. An empty body and a body that failed to parse
     // are different findings — the first is an endpoint with nothing to say,

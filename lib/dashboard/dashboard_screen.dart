@@ -169,7 +169,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   bool _nestwatchLinked = false;
 
-  Object? _error;
+  /// The *type* of whatever stopped the last read, or null.
+  ///
+  /// **A type, never the object.** This field held the raw `Object` and was
+  /// interpolated straight into the screen below, which is the one place this
+  /// file broke the rule it states forty lines up for [databaseError].
+  ///
+  /// The leak is not hypothetical and not sqlite-specific. `EventCodec.decode`
+  /// calls `jsonDecode` on [ParsedEvents.payload]; Dart's `FormatException`
+  /// quotes the source it choked on; and that source is the column holding
+  /// the free text a child typed into an exercise. One corrupt byte printed a
+  /// child's answer onto the parent's dashboard. Narrowing the field to a
+  /// String at the point of capture is what makes that unsayable, rather than
+  /// leaving it to whoever next writes the render line to remember.
+  String? _errorType;
   bool _loading = false;
 
   @override
@@ -208,11 +221,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _earnBar = earnBar;
           _earnReward = earnReward;
           _nestwatchLinked = linked;
-          _error = null;
+          _errorType = null;
         });
       }
     } catch (error) {
-      if (mounted) setState(() => _error = error);
+      if (mounted) {
+        setState(() => _errorType = error.runtimeType.toString());
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -499,8 +514,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (widget.database == null) {
       return _message(l.openingDatabase);
     }
-    if (_error != null) {
-      return _message('${l.couldNotReadEvents}\n\n$_error');
+    if (_errorType case final type?) {
+      // The same screen the *open* failure gets, rather than two lines of
+      // bare text. Both faults mean "the local copy is unreadable", both are
+      // survivable, and both have the same way out — so a parent who meets
+      // this one should not be handed less than the parent who meets the
+      // other, which is what a bare message left them with.
+      return _CannotOpen(
+        reason: l.couldNotReadEvents(type),
+        onDiscard: widget.onDiscardStore,
+        onOpenDebugShell: widget.onOpenDebugShell,
+      );
     }
     if (_events == null) return _message(l.loading);
     return _firstRun(context);
@@ -554,7 +578,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   _DashboardView? _buildView() {
     final events = _events;
     if (widget.database == null ||
-        _error != null ||
+        _errorType != null ||
         events == null ||
         events.isEmpty) {
       return null;
