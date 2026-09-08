@@ -1,3 +1,4 @@
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/dashboard_screen.dart';
@@ -497,4 +498,75 @@ void main() {
               'that is what it should do before adding another.');
     });
   });
+
+  group('the first-run screen', () {
+    // **A parent could not start this app from its own front door.**
+    // `_login` had one call site, inside the debug shell's controls, and
+    // `DashboardScreen` had no sign-in callback at all — so a fresh install
+    // rendered "Sign in" as step 1 in inert text and offered exactly one
+    // pressable control: *Open the debug shell*. Following the app's own
+    // instructions led to a raw session, endpoint and response inspector.
+
+    Future<void> pumpFirstRun(
+      WidgetTester tester, {
+      Future<void> Function()? onLogin,
+      VoidCallback? onOpenDebugShell,
+    }) async {
+      // An empty store is what routes here: `_buildView` returns null and
+      // `_placeholder` falls through to `_firstRun`.
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      await tester.pumpWidget(localisedApp(
+        home: DashboardScreen(
+          database: database,
+          onLogin: onLogin,
+          onOpenDebugShell: onOpenDebugShell,
+        ),
+      ));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('offers a way to sign in, not only a way to debug',
+        (tester) async {
+      var signedIn = false;
+      await pumpFirstRun(
+        tester,
+        onLogin: () async => signedIn = true,
+        onOpenDebugShell: () {},
+      );
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tester.pumpAndSettle();
+
+      expect(signedIn, isTrue);
+    });
+
+    testWidgets('draws no sign-in button when there is no way to sign in',
+        (tester) async {
+      // Same rule `onSync` follows: a control that cannot work is not
+      // offered. Without this, the test above would pass against a button
+      // that is always drawn.
+      await pumpFirstRun(tester, onOpenDebugShell: () {});
+
+      expect(find.widgetWithText(FilledButton, 'Sign in'), findsNothing);
+    });
+
+    testWidgets('the debug shell is no longer the primary action',
+        (tester) async {
+      // It stays reachable — every unknown so far was found in it — but
+      // while it was the only button on the screen it read as the way in.
+      await pumpFirstRun(
+        tester,
+        onLogin: () async {},
+        onOpenDebugShell: () {},
+      );
+
+      expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Open the debug shell'),
+          findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Open the debug shell'),
+          findsNothing);
+    });
+  });
+
 }

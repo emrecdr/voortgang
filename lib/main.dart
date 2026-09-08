@@ -685,6 +685,9 @@ class _HomePageState extends State<HomePage> {
             // than it vanishing mid-sync — a control that disappeared would
             // read as the app having lost the session.
             onSync: _session != null && _database != null ? _refresh : null,
+            // The front door. Same method the shell's own button calls —
+            // one login path, two ways in, rather than a second copy.
+            onLogin: _login,
             onOpenDebugShell: () => setState(() => _showDebugShell = true),
           );
         },

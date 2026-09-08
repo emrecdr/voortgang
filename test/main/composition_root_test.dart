@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/main.dart';
@@ -170,4 +172,34 @@ void main() {
       );
     });
   });
+
+  group('a first run', () {
+    /// An open store with nothing in it, which is what routes to the
+    /// three-step screen: `DashboardScreen._buildView` returns null on an
+    /// empty event list and `_placeholder` falls through to `_firstRun`.
+    Future<(AppDatabase, File)> emptyStore() async => (
+          AppDatabase(NativeDatabase.memory()),
+          File('composition-root-test.sqlite'),
+        );
+
+    testWidgets('can be signed in to without opening the debug shell',
+        (tester) async {
+      // **The wiring, not the widget.** `dashboard_screen_test.dart` proves
+      // the button appears when it is given an `onLogin`; this proves the
+      // composition root gives it one. Before, `_login` had exactly one call
+      // site — inside `_controls()`, the debug shell — so a fresh install
+      // showed "Sign in" as inert text and offered only *Open the debug
+      // shell*. Both halves are needed: a button nothing wires up and a wire
+      // with no button are the same bug from two sides.
+      await launch(
+        tester,
+        sessionStore: InMemorySessionStore(),
+        at: expiry.subtract(const Duration(days: 2)),
+        openStore: emptyStore,
+      );
+
+      expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
+    });
+  });
+
 }

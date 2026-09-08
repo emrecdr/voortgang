@@ -36,6 +36,7 @@ class DashboardScreen extends StatefulWidget {
     this.databaseError,
     this.onDiscardStore,
     this.onLanguageChanged,
+    this.onLogin,
     this.onOpenDebugShell,
     this.onSync,
     this.syncing = false,
@@ -55,6 +56,20 @@ class DashboardScreen extends StatefulWidget {
 
   /// Null while the database file is opening, or after opening it failed.
   final AppDatabase? database;
+
+  /// Opens StudyGo's own login page, or null where there is no way to.
+  ///
+  /// **Added because the app could not be started from its own front door.**
+  /// `_login` lived at one call site, inside `_controls()` — the debug shell.
+  /// This screen had no sign-in callback at all, so the first-run screen
+  /// listed "Sign in" as step 1 as inert text and offered exactly one
+  /// pressable control: *Open the debug shell*. A parent following the app's
+  /// own instructions arrived at a raw session, endpoint and response
+  /// inspector, because that was the only door.
+  ///
+  /// Nullable for the same reason [onSync] is: a screen with no way to sign
+  /// in must not draw a button that cannot work.
+  final Future<void> Function()? onLogin;
 
   /// Why the store could not be opened, or null if that has not happened.
   ///
@@ -799,13 +814,28 @@ class _DashboardScreenState extends State<DashboardScreen> {
           _Step(1, l.stepSignIn, l.stepSignInDetail),
           _Step(2, l.stepSync, l.stepSyncDetail),
           _Step(3, l.stepParse, l.stepParseDetail),
-          const SizedBox(height: 20),
-          if (widget.onOpenDebugShell != null)
-            OutlinedButton.icon(
+          const SizedBox(height: Gap.panel),
+          // Step 1, made pressable. The three steps above are a description
+          // of what will happen; this is the only one the parent has to
+          // start, and it used to be a sentence with no door behind it.
+          if (widget.onLogin case final signIn?)
+            FilledButton.icon(
+              onPressed: signIn,
+              icon: const Icon(Icons.login),
+              label: Text(l.stepSignIn),
+            ),
+          if (widget.onOpenDebugShell != null) ...[
+            const SizedBox(height: Gap.inner),
+            // Text rather than outlined, and second. The shell stays one tap
+            // away on purpose — every unknown so far was found in it — but it
+            // is a diagnostic, and while it was the only button on this
+            // screen it read as the way in.
+            TextButton.icon(
               onPressed: widget.onOpenDebugShell,
               icon: const Icon(Icons.build_outlined),
               label: Text(l.openDebugShell),
             ),
+          ],
         ],
       );
   }
