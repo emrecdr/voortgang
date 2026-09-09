@@ -91,6 +91,7 @@ class HomePage extends StatefulWidget {
     this.httpClient,
     this.openStore,
     this.clock,
+    this.pickBackup,
   });
 
   /// Reports the stored language up to [SkeletonApp], which owns the locale.
@@ -131,6 +132,20 @@ class HomePage extends StatefulWidget {
   /// Reads the wall clock. The composition root is the only place allowed to,
   /// which is what makes one injection point enough.
   final DateTime Function()? clock;
+
+  /// Chooses the file to restore from, or returns null when nobody picks one.
+  ///
+  /// The sixth seam, added for the reason the first five were: `_restore` is
+  /// the most stateful operation in this file — it closes the database,
+  /// replaces the store on disk and resets the state describing it — and
+  /// none of that was reachable by a test, because the picker was called
+  /// directly and no test can drive a native file dialog. The bug that
+  /// prompted this was a reset the path forgot to do, which is precisely the
+  /// failure an unreachable path produces.
+  ///
+  /// Null means production: the real picker, filtered to this app's own
+  /// extension.
+  final Future<XFile?> Function()? pickBackup;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -195,6 +210,26 @@ class _HomePageState extends State<HomePage> {
   /// it.
   SyncReport? _lastReport;
 
+  /// Whether the last sync was refused with a 401, or null before any ran.
+  ///
+  /// **Session state, which is why it is not read back out of [_lastReport]
+  /// even though it arrives inside one.** The two facts a report carries have
+  /// different lifetimes: whether the store has a gap describes *this* store
+  /// and dies with it, where a 401 describes the login and outlives any
+  /// number of stores. Restoring a backup replaces the store and everything
+  /// the last sync learned about it; it does not sign anybody back in.
+  ///
+  /// Held together they cannot both be right — clearing the report on a
+  /// restore took the 401 with it and quietly retracted the banner
+  /// explaining why the dashboard was empty, and keeping the report kept a
+  /// completeness claim about a database that no longer exists.
+  ///
+  /// Null until a sync has run, deliberately: that is the cold-launch input
+  /// [sessionIsUnusable] documents as the interesting one, where the token's
+  /// own expiry is the only evidence there is. Last-write rather than sticky,
+  /// so a good sync after signing back in clears it.
+  bool? _sessionRefused;
+
   /// Why the last dashboard refresh threw, or null.
   ///
   /// Separate from [_lastReport]: a report describes a run that finished and
@@ -224,6 +259,20 @@ class _HomePageState extends State<HomePage> {
   /// no second copy to fall out of step. Cleared at the start of every run,
   /// which is what stops one Stop from cancelling the next sync too.
   bool _stopRequested = false;
+
+  /// Record what a finished sync said, wherever it was started from.
+  ///
+  /// One method rather than the two assignments repeated at each call site,
+  /// because [_lastReport] and [_sessionRefused] have to be written together
+  /// and the reason they are two fields at all is that a path forgot which
+  /// half it owned. A caller that sets only one is the bug this prevents.
+  void _recordReport(SyncReport report) {
+    if (!mounted) return;
+    setState(() {
+      _lastReport = report;
+      _sessionRefused = report.sessionExpired;
+    });
+  }
 
   /// Fetch and derive, as the one press a parent means by "Sync now".
   ///
@@ -255,7 +304,7 @@ class _HomePageState extends State<HomePage> {
         httpClient: _httpClient,
         shouldCancel: () => _stopRequested,
       ).run();
-      if (mounted) setState(() => _lastReport = report);
+      _recordReport(report);
       // A snackbar rather than a banner, because this confirms an action
       // instead of describing a state: the parent pressed Stop and the one
       // thing they cannot see is whether stopping threw away the part that
@@ -364,6 +413,19 @@ class _HomePageState extends State<HomePage> {
   /// it, and reopened afterwards whatever happened — a failed restore leaves
   /// the old file exactly where it was, so reopening is the right move on
   /// both paths.
+  /// The real file dialog, filtered to this app's backups.
+  ///
+  /// The filter is here rather than at the seam so a test never has to
+  /// restate it: what a test replaces is *which file comes back*, not what a
+  /// native dialog is willing to offer.
+  Future<XFile?> _pickBackupFromDisk() {
+    const group = XTypeGroup(
+      label: 'Voortgang backup',
+      extensions: [StoreBackup.extension],
+    );
+    return openFile(acceptedTypeGroups: const [group]);
+  }
+
   Future<void> _restore() async {
     // Re-checked rather than trusted to the hidden button, for the reason
     // `_refresh` re-checks: an affordance is not an invariant. This one
@@ -372,11 +434,7 @@ class _HomePageState extends State<HomePage> {
     if (_busy.value != null) return;
     final l = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
-    const group = XTypeGroup(
-      label: 'Voortgang backup',
-      extensions: [StoreBackup.extension],
-    );
-    final picked = await openFile(acceptedTypeGroups: const [group]);
+    final picked = await (widget.pickBackup ?? _pickBackupFromDisk)();
     if (picked == null || !mounted) return;
 
     final passphrase = await BackupFlow.askForPassphrase(
@@ -418,6 +476,17 @@ class _HomePageState extends State<HomePage> {
     // has no opinion about the lock, and a failure below must not leave the
     // store permanently owned by a job that has finished.
     _busy.value = null;
+
+    // Only on success, and only the report. `restoreInto` copies to a scratch
+    // file and verifies it before renaming, so a failure leaves the original
+    // store untouched and the last sync still describes it accurately —
+    // clearing here would throw away a true warning. On success the report
+    // describes a database that no longer exists, and the dashboard would go
+    // on saying "the last sync did not get everything" about it.
+    //
+    // [_sessionRefused] deliberately survives both: a restored backup is not
+    // a fresh login. See its own note.
+    if (failure == null && mounted) setState(() => _lastReport = null);
 
     // Either way. On success this opens the restored history; on failure it
     // reopens the store that was never replaced.
@@ -768,7 +837,7 @@ class _HomePageState extends State<HomePage> {
             // made; both mean the same thing to a parent, and the banner says
             // the same thing to both.
             sessionExpired: sessionIsUnusable(
-              sawExpiredResponse: _lastReport?.sessionExpired,
+              sawExpiredResponse: _sessionRefused,
               storedTokenExpired: _sessionTokenExpired,
             ),
             syncError: _refreshError,
@@ -832,9 +901,7 @@ class _HomePageState extends State<HomePage> {
       onSessionCleared: () {
         if (mounted) setState(() => _session = null);
       },
-      onReport: (SyncReport report) {
-        if (mounted) setState(() => _lastReport = report);
-      },
+      onReport: _recordReport,
     );
   }
 }
