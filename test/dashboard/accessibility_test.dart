@@ -100,7 +100,11 @@ void main() {
           onStep: (_) {},
         ),
         const SizedBox(height: 8),
-        FocusPanel(standing: daily.standing),
+        // Collapsed, as a phone shows it. Every width this file pumps is
+        // below `wideLayoutWidth`, so the app would fold these sections here
+        // — and the folded header is the new tap target, which is exactly
+        // what the guidelines below are for.
+        FocusPanel(standing: daily.standing, collapsible: true),
       ],
     );
   }

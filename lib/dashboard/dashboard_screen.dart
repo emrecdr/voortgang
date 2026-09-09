@@ -903,7 +903,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 _cursor = PeriodCursor.now(engine.buckets, now)
                     .withPeriod(cursor.period)),
       );
-      final focus = FocusPanel(standing: daily.standing);
+      // Collapsible on a phone only. The wide layout has a second column
+      // and no long scroll to fix; see FocusPanel.collapsible.
+      final focus = FocusPanel(
+        standing: daily.standing,
+        collapsible: !wide,
+      );
 
       // **The week the cursor is on, which is often not this one.** The
       // header's strip is always the current week; a card on a screen showing

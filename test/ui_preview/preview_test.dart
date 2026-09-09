@@ -298,7 +298,7 @@ void main() {
           onStep: (_) {},
         ),
         const SizedBox(height: 8),
-        FocusPanel(standing: daily.standing),
+        FocusPanel(standing: daily.standing, collapsible: true),
       ],
     ), locale: const Locale('nl'));
   }, tags: 'preview');
@@ -348,7 +348,7 @@ void main() {
             onStep: (_) {},
           ),
         const SizedBox(height: 8),
-        FocusPanel(standing: daily.standing),
+        FocusPanel(standing: daily.standing, collapsible: true),
       ],
     ));
   });
@@ -400,7 +400,7 @@ void main() {
             onStep: (_) {},
           ),
         const SizedBox(height: 8),
-        FocusPanel(standing: daily.standing),
+        FocusPanel(standing: daily.standing, collapsible: true),
       ],
     ), theme: AppTheme.dark());
   });
@@ -454,7 +454,7 @@ void main() {
             onStep: (_) {},
           )),
               const SizedBox(width: 16),
-              Expanded(child: FocusPanel(standing: daily.standing)),
+              Expanded(child: FocusPanel(standing: daily.standing, collapsible: false)),
             ],
           ),
         ),

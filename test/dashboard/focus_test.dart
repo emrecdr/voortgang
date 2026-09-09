@@ -1565,6 +1565,102 @@ void main() {
     });
   });
 
+  group('folded on a phone', () {
+    // **Five sections of up to five rows is a long scroll.** The panel
+    // measured 992dp against an 811dp viewport before the empty case was
+    // gated out, and 528dp after — still most of a screen before the analysis
+    // starts. On a laptop there is a second column and nothing to fix, which
+    // is why this is a parameter rather than a `LayoutBuilder`: the panel
+    // occupies half of a wide screen and would read its own constraints as
+    // narrow.
+
+    testWidgets('shows the first section and folds the rest', (tester) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            weakSpots: [weakSpot(topicId: 1620, title: 'Aanzichten', seen: 7)],
+            // No tutoring, so weak spots is the first section this household
+            // has — "open the first" means the first it actually renders.
+            tutoringSeen: false,
+          ),
+          collapsible: true,
+        ),
+      );
+
+      // Every header is present; only the first section's body is.
+      expect(find.text('Weak spots'), findsOneWidget);
+      expect(find.text('Worth going back to'), findsOneWidget);
+      expect(find.text('Aanzichten'), findsOneWidget);
+      expect(find.text('Nothing due a revisit.'), findsNothing);
+    });
+
+    testWidgets('opening one closes the other', (tester) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            weakSpots: [weakSpot(topicId: 1620, title: 'Aanzichten', seen: 7)],
+            // No tutoring, so weak spots is the first section this household
+            // has — "open the first" means the first it actually renders.
+            tutoringSeen: false,
+          ),
+          collapsible: true,
+        ),
+      );
+
+      await tester.tap(find.text('Worth going back to'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Aanzichten'), findsNothing,
+          reason: 'the section that was open is now folded');
+    });
+
+    testWidgets('a folded section says how many rows are behind it',
+        (tester) async {
+      // A closed header that says nothing gives no reason to open it. The
+      // number is the rows behind *this* header, not the list total — the
+      // total is stated inside by "showing the 5 highest-ranked of 12", and
+      // two different numbers out here would read as a disagreement.
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            weakSpots: [
+              weakSpot(topicId: 1, title: 'Breuken', seen: 7),
+              weakSpot(topicId: 2, title: 'Procenten', seen: 7),
+            ],
+            tutoringSeen: false,
+          ),
+          collapsible: true,
+        ),
+      );
+
+      // Weak spots is first and therefore open; fold it by opening another,
+      // and its header should then account for the two rows behind it.
+      await tester.tap(find.text('Worth going back to'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('2'), findsOneWidget);
+    });
+
+    testWidgets('and the wide layout is untouched', (tester) async {
+      // The control. Everything renders at once, as it always did.
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            weakSpots: [weakSpot(topicId: 1620, title: 'Aanzichten', seen: 7)],
+            tutoringSeen: false,
+          ),
+        ),
+      );
+
+      expect(find.text('Aanzichten'), findsOneWidget);
+      expect(find.text('Nothing due a revisit.'), findsOneWidget);
+    });
+  });
+
   group('what a parent reads first', () {
     testWidgets('lessons come before the analysis', (tester) async {
       // Operational before analytical. A lesson happens on Thursday whether

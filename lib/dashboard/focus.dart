@@ -71,7 +71,7 @@ import 'theme.dart';
 ///
 /// The three sections are separately public so Task 5 can place them in two
 /// columns on a laptop without this widget having to know about layout.
-class FocusPanel extends StatelessWidget {
+class FocusPanel extends StatefulWidget {
   const FocusPanel({
     super.key,
     required this.standing,
@@ -79,7 +79,22 @@ class FocusPanel extends StatelessWidget {
     this.fadedLimit = _defaultLimit,
     this.lessonLimit = _defaultLimit,
     this.suggestionLimit = _defaultLimit,
+    this.collapsible = false,
   });
+
+  /// Fold the sections behind their headers, one open at a time.
+  ///
+  /// **Narrow layouts only, and the wide one is untouched.** Five sections of
+  /// up to five rows is a long scroll on a phone — the panel measured 992dp
+  /// against an 811dp viewport before the empty case was gated out, and 528dp
+  /// after, which is still most of a screen before the analysis starts. On a
+  /// laptop there is a second column and no problem to solve.
+  ///
+  /// An accordion rather than the two-segment "Lessons / Topics" switch the
+  /// audit offered as an alternative: a household that has never had a
+  /// tutoring lesson renders no lesson sections at all, so that switch would
+  /// have a dead segment on exactly the screens it was meant to tidy.
+  final bool collapsible;
 
   /// How many rows a section shows before it says how many it is hiding.
   ///
@@ -99,72 +114,118 @@ class FocusPanel extends StatelessWidget {
   final int suggestionLimit;
 
   @override
+  State<FocusPanel> createState() => _FocusPanelState();
+}
+
+class _FocusPanelState extends State<FocusPanel> {
+  /// Which section is open, by its position among the ones being rendered.
+  ///
+  /// Held here so it survives the dashboard rebuilding around it — a parent
+  /// who opens *Weak spots*, pulls to refresh and finds it closed again would
+  /// reasonably stop opening it. Not persisted: it is a reading position, and
+  /// after a restart the honest default is the first section again.
+  int _open = 0;
+
+  /// The sections this household actually has, in order.
+  ///
+  /// Built as a list rather than rendered inline because the accordion has to
+  /// count them, and the count changes: a household that has never had a
+  /// tutoring lesson gets three sections, not five, and "open the first one"
+  /// has to mean the first one *it* has.
+  List<Widget Function(SectionCollapse?)> _sections(AppLocalizations l) {
+    final standing = widget.standing;
+    return [
+      // **Lessons first, analysis after.** They used to sit third, below the
+      // weak spots and the fading topics, and the catalogue landed at the
+      // bottom of a panel measured at 992dp against an 811dp phone viewport —
+      // the thing a parent came to look up, two screens down.
+      //
+      // The two kinds of content answer different sorts of question. A lesson
+      // is operational and perishable: it happens on Thursday at four whether
+      // or not anybody looked, and a sign-up closes. Weak spots and fading
+      // topics are analytical and stable — they were true last week and will
+      // be true tomorrow, and nothing is lost by reading them second.
+      //
+      // Gated on [StandingMetrics.tutoringSeen] rather than on the lists
+      // being non-empty: a household that uses tutoring and has nothing on
+      // this week is asking "is anything booked?", and deserves the answer. A
+      // household that has never had a lesson is not asking, and would
+      // otherwise carry two permanent cards saying nothing at the top of its
+      // screen — the same failure as hiding them, inverted.
+      if (standing.tutoringSeen) ...[
+        (collapse) => UpcomingLessonsSection(
+              lessons: standing.upcoming,
+              referenceDay: standing.referenceDay,
+              strings: l,
+              limit: widget.lessonLimit,
+              collapse: collapse,
+            ),
+        (collapse) => OfferedLessonsSection(
+              lessons: standing.offered,
+              referenceDay: standing.referenceDay,
+              strings: l,
+              limit: widget.lessonLimit,
+              collapse: collapse,
+            ),
+      ],
+      (collapse) => WeakSpotsSection(
+            weakSpots: standing.weakSpots,
+            referenceDay: standing.referenceDay,
+            strings: l,
+            limit: widget.weakSpotLimit,
+            collapse: collapse,
+          ),
+      (collapse) => FadedTopicsSection(
+            topics: standing.fading,
+            referenceDay: standing.referenceDay,
+            strings: l,
+            limit: widget.fadedLimit,
+            collapse: collapse,
+          ),
+      (collapse) => SuggestedPracticeSection(
+            topics: standing.notStarted,
+            limit: widget.suggestionLimit,
+            collapse: collapse,
+          ),
+    ];
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
+    final sections = _sections(l);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // **Lessons first, analysis after.** They used to sit third, below
-        // the weak spots and the fading topics, and the catalogue landed at
-        // the bottom of a panel measured at 992dp against an 811dp phone
-        // viewport — the thing a parent came to look up, two screens down.
-        //
-        // The two kinds of content answer different sorts of question. A
-        // lesson is operational and perishable: it happens on Thursday at
-        // four whether or not anybody looked, and a sign-up closes. Weak
-        // spots and fading topics are analytical and stable — they were true
-        // last week and will be true tomorrow, and nothing is lost by
-        // reading them second. Dashboard practice puts the time-sensitive,
-        // actionable half above the analytical half for exactly that reason.
-        //
-        // Gated on [StandingMetrics.tutoringSeen] rather than on the lists
-        // being non-empty: a household that uses tutoring and has nothing on
-        // this week is asking "is anything booked?", and deserves the answer.
-        // A household that has never had a lesson is not asking, and would
-        // otherwise carry two permanent cards saying nothing at the top of
-        // its screen — which is the same failure as hiding them, inverted.
-        if (standing.tutoringSeen) ...[
-          UpcomingLessonsSection(
-            lessons: standing.upcoming,
-            referenceDay: standing.referenceDay,
-            strings: l,
-            limit: lessonLimit,
+        for (var i = 0; i < sections.length; i++) ...[
+          // `Gap.section` between sections, and `Gap.inner` in the one place
+          // the old inline version used it: between the booked lessons and
+          // the ones merely recommended, which are a pair and are spaced
+          // tighter to read as one. Flattening this to a single gap moved the
+          // laptop golden, which is how it was caught.
+          if (i > 0)
+            SizedBox(
+              height: widget.standing.tutoringSeen && i == 1
+                  ? Gap.inner
+                  : Gap.section,
+            ),
+          sections[i](
+            widget.collapsible
+                ? SectionCollapse(
+                    expanded: i == _open,
+                    // Tapping the open one closes nothing: an accordion where
+                    // every section can be shut leaves a screen of headers
+                    // and no content, which reads as the panel having failed
+                    // to load.
+                    onToggle: () => setState(() => _open = i),
+                  )
+                : null,
           ),
-          // Directly below the two lists it is the remainder of, and sharing
-          // their limit: the three read as one question asked three ways —
-          // committed to, suggested, merely available — and a different
-          // truncation on the third would make the last of them look like a
-          // different kind of thing.
-          const SizedBox(height: Gap.inner),
-          OfferedLessonsSection(
-            lessons: standing.offered,
-            referenceDay: standing.referenceDay,
-            strings: l,
-            limit: lessonLimit,
-          ),
-          const SizedBox(height: Gap.section),
         ],
-        WeakSpotsSection(
-          weakSpots: standing.weakSpots,
-          referenceDay: standing.referenceDay,
-          strings: l,
-          limit: weakSpotLimit,
-        ),
-        const SizedBox(height: Gap.section),
-        FadedTopicsSection(
-          topics: standing.fading,
-          referenceDay: standing.referenceDay,
-          strings: l,
-          limit: fadedLimit,
-        ),
-        const SizedBox(height: Gap.section),
-        SuggestedPracticeSection(
-          topics: standing.notStarted,
-          limit: suggestionLimit,
-        ),
       ],
     );
   }
+
 }
 
 /// Topics with recent wrong or skipped answers, in layer 5's order.
@@ -179,7 +240,11 @@ class WeakSpotsSection extends StatelessWidget {
     required this.referenceDay,
     required this.strings,
     this.limit = FocusPanel._defaultLimit,
+    this.collapse,
   });
+
+  /// Null on a wide layout. See [SectionCollapse].
+  final SectionCollapse? collapse;
 
   /// Ranked worst first by `MetricsEngine.weakSpots`. Not re-sorted here.
   final List<TopicWeakSpot> weakSpots;
@@ -197,6 +262,7 @@ class WeakSpotsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _SectionCard(
+      collapse: collapse,
       // Questions, which is what the ranking is built from. Not a warning
       // triangle: these are topics to look at, not faults to be alarmed by.
       icon: Icons.quiz_outlined,
@@ -335,7 +401,11 @@ class FadedTopicsSection extends StatelessWidget {
     required this.referenceDay,
     required this.strings,
     this.limit = FocusPanel._defaultLimit,
+    this.collapse,
   });
+
+  /// Null on a wide layout. See [SectionCollapse].
+  final SectionCollapse? collapse;
 
   /// Ranked most-faded first by `MetricsEngine.fadingTopics`, and disjoint
   /// from the weak spots above it by construction. Not re-sorted here.
@@ -352,6 +422,7 @@ class FadedTopicsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _SectionCard(
+      collapse: collapse,
       // A clock rather than a fading or warning glyph: the fact on this card
       // is elapsed time, and nothing here is a fault.
       icon: Icons.history_outlined,
@@ -445,7 +516,11 @@ class UpcomingLessonsSection extends StatelessWidget {
     required this.referenceDay,
     required this.strings,
     this.limit = FocusPanel._defaultLimit,
+    this.collapse,
   });
+
+  /// Null on a wide layout. See [SectionCollapse].
+  final SectionCollapse? collapse;
 
   /// Sorted soonest-first by `MetricsEngine.upcomingLessons`. Not re-sorted.
   final List<UpcomingLesson> lessons;
@@ -475,6 +550,7 @@ class UpcomingLessonsSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SectionCard(
+          collapse: collapse,
           // A diary entry, because that is literally what these are.
           icon: Icons.event_available_outlined,
           title: strings.bookedLessons,
@@ -520,6 +596,10 @@ class UpcomingLessonsSection extends StatelessWidget {
         // parent was reading.
         const SizedBox(height: Gap.inner),
         _SectionCard(
+          // The same handle as the card above: these two are one question
+          // asked twice — committed to, and merely suggested — and a header
+          // that folded one without the other would split a pair.
+          collapse: collapse,
           icon: Icons.event_outlined,
           title: strings.recommendedNotBooked,
           subtitle: strings.recommendedNotBookedSubtitle,
@@ -677,7 +757,11 @@ class OfferedLessonsSection extends StatelessWidget {
     required this.referenceDay,
     required this.strings,
     this.limit = FocusPanel._defaultLimit,
+    this.collapse,
   });
+
+  /// Null on a wide layout. See [SectionCollapse].
+  final SectionCollapse? collapse;
 
   /// Sorted soonest-first by `MetricsEngine.offeredLessons`. Not re-sorted.
   final List<OfferedLesson> lessons;
@@ -687,6 +771,7 @@ class OfferedLessonsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _SectionCard(
+        collapse: collapse,
         // An open calendar rather than the ticked one bookings get: nothing
         // here is an appointment yet.
         icon: Icons.event_note_outlined,
@@ -793,7 +878,11 @@ class SuggestedPracticeSection extends StatelessWidget {
     super.key,
     required this.topics,
     this.limit = FocusPanel._defaultLimit,
+    this.collapse,
   });
+
+  /// Null on a wide layout. See [SectionCollapse].
+  final SectionCollapse? collapse;
 
   /// Sorted flagged-difficult first, then shortest-remaining first, by
   /// `MetricsEngine.notStartedTopics`. Not re-sorted here.
@@ -805,6 +894,7 @@ class SuggestedPracticeSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
     return _SectionCard(
+      collapse: collapse,
       // Material to work through. Not a lightbulb, which would make StudyGo's
       // suggestion sound like an insight of the app's own.
       icon: Icons.menu_book_outlined,
@@ -883,6 +973,19 @@ class NotStartedTile extends StatelessWidget {
 /// at most. [emptyHeadline] non-null is what puts the card in its empty
 /// state; the caller decides, since only it knows which list it was looking
 /// at.
+/// Whether a section is open, and how to ask for the other thing.
+///
+/// One object rather than three parameters threaded through five section
+/// widgets, none of which has an opinion about collapsing — they only pass it
+/// down. Null means "not collapsible", which is the wide layout and every
+/// existing test.
+class SectionCollapse {
+  const SectionCollapse({required this.expanded, required this.onToggle});
+
+  final bool expanded;
+  final VoidCallback onToggle;
+}
+
 class _SectionCard extends StatelessWidget {
   const _SectionCard({
     required this.icon,
@@ -892,7 +995,12 @@ class _SectionCard extends StatelessWidget {
     required this.emptyDetail,
     required this.shownOf,
     required this.children,
+    this.collapse,
   });
+
+  /// Null on a wide layout, where all five sections are shown at once and
+  /// there is room for them.
+  final SectionCollapse? collapse;
 
   /// A navigational anchor, not a mood.
   ///
@@ -921,6 +1029,38 @@ class _SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final headline = emptyHeadline;
+    final folding = collapse;
+    final open = folding == null || folding.expanded;
+
+    final heading = Row(
+      children: [
+        Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(width: Gap.inner),
+        Expanded(
+          child: Text(title, style: theme.textTheme.titleMedium),
+        ),
+        if (folding != null) ...[
+          // The number of rows behind the header, so a closed section still
+          // says whether opening it is worth the tap. Not the total — when a
+          // list is truncated the total is stated inside, by `shownOf`, and
+          // repeating a different number out here would read as a
+          // disagreement.
+          if (!open && children.isNotEmpty)
+            Text(
+              '${children.length}',
+              style: theme.textTheme.labelLarge?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          Icon(
+            open ? Icons.expand_less : Icons.expand_more,
+            size: 20,
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ],
+      ],
+    );
+
     return Card(
       clipBehavior: Clip.antiAlias,
       child: Padding(
@@ -928,15 +1068,23 @@ class _SectionCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
-                const SizedBox(width: Gap.inner),
-                Expanded(
-                  child: Text(title, style: theme.textTheme.titleMedium),
+            if (folding == null)
+              heading
+            else
+              // The whole heading is the target, not the chevron: a 20px
+              // glyph is under the 48dp minimum and a header that looks
+              // tappable should be.
+              InkWell(
+                onTap: folding.onToggle,
+                child: Semantics(
+                  button: true,
+                  expanded: open,
+                  child: SizedBox(height: 48, child: heading),
                 ),
-              ],
-            ),
+              ),
+            if (!open) ...[
+              const SizedBox.shrink(),
+            ] else ...[
             const SizedBox(height: 2),
             Text(
               subtitle,
@@ -964,6 +1112,7 @@ class _SectionCard extends StatelessWidget {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+            ],
             ],
           ],
         ),
