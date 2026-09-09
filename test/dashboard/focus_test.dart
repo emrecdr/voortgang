@@ -1644,6 +1644,47 @@ void main() {
       expect(find.text('2'), findsOneWidget);
     });
 
+    testWidgets('still shows something when the sections get fewer',
+        (tester) async {
+      // **The store can be replaced underneath this widget.** Restoring a
+      // backup, or starting again, can take a household from five sections to
+      // three while this State survives — and an index left pointing at the
+      // fifth would then match nothing, leaving a screen of headers with
+      // no content under it. That is the state the toggle refuses to let
+      // anybody reach by tapping, so it must not be reachable by arithmetic
+      // either.
+      Widget panel({required bool tutoring}) => FocusPanel(
+            standing: standing(
+              weakSpots: [
+                weakSpot(topicId: 1620, title: 'Aanzichten', seen: 7),
+              ],
+              upcoming: const [],
+              tutoringSeen: tutoring,
+            ),
+            collapsible: true,
+          );
+
+      await pump(tester, panel(tutoring: true));
+      // Open the last section, which only exists while there is tutoring.
+      // `ensureVisible` first: with five headers the last one sits below an
+      // 800x600 test viewport, and `tap` only *warns* when it misses — so
+      // the first version of this test silently did nothing and passed
+      // against the bug it was written for.
+      final last = find.text('Suggested practice');
+      await tester.ensureVisible(last);
+      await tester.pumpAndSettle();
+      await tester.tap(last);
+      await tester.pumpAndSettle();
+      expect(find.text('Nothing waiting.'), findsOneWidget,
+          reason: 'the tap has to have landed for the rest to mean anything');
+
+      // The same widget position, now with two fewer sections.
+      await pump(tester, panel(tutoring: false));
+
+      expect(find.text('Aanzichten'), findsOneWidget,
+          reason: 'it falls back to the first section rather than none');
+    });
+
     testWidgets('and the wide layout is untouched', (tester) async {
       // The control. Everything renders at once, as it always did.
       await pump(

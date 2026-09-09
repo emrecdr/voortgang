@@ -194,6 +194,15 @@ class _FocusPanelState extends State<FocusPanel> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final sections = _sections(l);
+    // **Clamped, because the number of sections can fall.**
+    // `tutoringSeen` is "any lesson event ever", so it normally only goes
+    // false to true — but the store can be replaced underneath this widget by
+    // a restore or by starting again, and a household whose backup has no
+    // tutoring in it drops from five sections to three while this State
+    // survives. An `_open` of 4 would then match no section at all and leave
+    // a screen of headers with nothing under it, which is the exact state the
+    // toggle below refuses to let anybody reach by tapping.
+    final open = _open < sections.length ? _open : 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -212,7 +221,7 @@ class _FocusPanelState extends State<FocusPanel> {
           sections[i](
             widget.collapsible
                 ? SectionCollapse(
-                    expanded: i == _open,
+                    expanded: i == open,
                     // Tapping the open one closes nothing: an accordion where
                     // every section can be shut leaves a screen of headers
                     // and no content, which reads as the panel having failed
