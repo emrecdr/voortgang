@@ -954,6 +954,26 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shareThisWeek => 'Share';
 
   @override
+  String get practiceOverTime => 'Practice over time';
+
+  @override
+  String get practiceOverTimeSubtitle =>
+      'One bar per week. Weeks with nothing in them are shown as gaps rather than skipped.';
+
+  @override
+  String get volumeMinutes => 'Minutes';
+
+  @override
+  String get volumeQuestions => 'Questions';
+
+  @override
+  String get notEnoughWeeks => 'Not enough weeks yet.';
+
+  @override
+  String get notEnoughWeeksDetail =>
+      'Two weeks of practice on record is the least that can show a change. One bar is a number, not a shape.';
+
+  @override
   String get notNow => 'Not now';
 
   @override

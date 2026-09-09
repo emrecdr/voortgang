@@ -9,6 +9,7 @@ import 'package:voortgang/dashboard/header.dart';
 import 'package:voortgang/dashboard/practice_detail_screen.dart';
 import 'package:voortgang/dashboard/questions_screen.dart';
 import 'package:voortgang/dashboard/trends.dart';
+import 'package:voortgang/dashboard/volume.dart';
 import 'package:voortgang/metrics/goal.dart';
 import 'package:voortgang/nestwatch/earned.dart';
 import 'package:voortgang/metrics/metrics.dart';
@@ -298,6 +299,8 @@ void main() {
           onStep: (_) {},
         ),
         const SizedBox(height: 8),
+        VolumeSection(weeks: engine.weeklySummaries(all)),
+        const SizedBox(height: 8),
         FocusPanel(standing: daily.standing, collapsible: true),
       ],
     ), locale: const Locale('nl'));
@@ -347,6 +350,8 @@ void main() {
             onSeeDetail: () {},
             onStep: (_) {},
           ),
+        const SizedBox(height: 8),
+        VolumeSection(weeks: engine.weeklySummaries(all)),
         const SizedBox(height: 8),
         FocusPanel(standing: daily.standing, collapsible: true),
       ],
@@ -399,6 +404,8 @@ void main() {
             onSeeDetail: () {},
             onStep: (_) {},
           ),
+        const SizedBox(height: 8),
+        VolumeSection(weeks: engine.weeklySummaries(all)),
         const SizedBox(height: 8),
         FocusPanel(standing: daily.standing, collapsible: true),
       ],
@@ -454,6 +461,14 @@ void main() {
             onStep: (_) {},
           )),
               const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    VolumeSection(weeks: engine.weeklySummaries(all)),
+                  ],
+                ),
+              ),
               Expanded(child: FocusPanel(standing: daily.standing, collapsible: false)),
             ],
           ),

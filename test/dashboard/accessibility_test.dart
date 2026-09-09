@@ -10,6 +10,8 @@ import 'package:voortgang/metrics/metrics.dart';
 import 'package:voortgang/nestwatch/earned.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
 
+import 'package:voortgang/dashboard/volume.dart';
+
 import '../support/fixture_events.dart';
 import '../support/real_fonts.dart';
 import '../support/localised.dart';
@@ -99,6 +101,8 @@ void main() {
           onSeeDetail: () {},
           onStep: (_) {},
         ),
+        const SizedBox(height: 8),
+        VolumeSection(weeks: engine.weeklySummaries(fixtureEvents(observedAt))),
         const SizedBox(height: 8),
         // Collapsed, as a phone shows it. Every width this file pumps is
         // below `wideLayoutWidth`, so the app would fold these sections here

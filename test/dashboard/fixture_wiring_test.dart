@@ -33,7 +33,17 @@ void main() {
     'the accessibility harness': 'test/dashboard/accessibility_test.dart',
   };
 
-  const panels = ['DashboardHeader', 'TrendsSection', 'FocusPanel'];
+  // `VolumeSection` joined the list on 2026-09-09, and the reason is worth
+  // recording: adding a panel to the app changed no golden, because the
+  // harnesses compose their own column and simply did not have it. This file
+  // checks the *arguments* a panel is given, so a panel nobody passes at all
+  // is exactly the gap it was written about, one level up.
+  const panels = [
+    'DashboardHeader',
+    'TrendsSection',
+    'FocusPanel',
+    'VolumeSection',
+  ];
 
   /// Arguments a fixture may leave out, and why.
   ///

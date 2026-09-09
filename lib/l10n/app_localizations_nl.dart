@@ -959,6 +959,26 @@ class AppLocalizationsNl extends AppLocalizations {
   String get shareThisWeek => 'Delen';
 
   @override
+  String get practiceOverTime => 'Oefenen door de tijd heen';
+
+  @override
+  String get practiceOverTimeSubtitle =>
+      'Eén balk per week. Weken zonder oefenwerk staan er als gat in, niet overgeslagen.';
+
+  @override
+  String get volumeMinutes => 'Minuten';
+
+  @override
+  String get volumeQuestions => 'Vragen';
+
+  @override
+  String get notEnoughWeeks => 'Nog niet genoeg weken.';
+
+  @override
+  String get notEnoughWeeksDetail =>
+      'Twee weken met oefenwerk is het minste dat een verandering kan laten zien. Één balk is een getal, geen vorm.';
+
+  @override
   String get notNow => 'Niet nu';
 
   @override

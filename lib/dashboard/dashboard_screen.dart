@@ -18,6 +18,7 @@ import 'focus.dart';
 import 'theme.dart';
 import 'header.dart';
 import 'trends.dart';
+import 'volume.dart';
 import 'week_summary.dart';
 
 /// The screen the parent opens.
@@ -903,6 +904,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 _cursor = PeriodCursor.now(engine.buckets, now)
                     .withPeriod(cursor.period)),
       );
+      // How much practice there was, week by week — the question the
+      // accuracy panel cannot answer, since it says how well practice went
+      // and is silent about whether there was any. Built from the same
+      // events the rest of this frame is.
+      final volume = VolumeSection(weeks: engine.weeklySummaries(events));
+
       // Collapsible on a phone only. The wide layout has a second column
       // and no long scroll to fix; see FocusPanel.collapsible.
       final focus = FocusPanel(
@@ -949,7 +956,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(child: trends),
+                      // Under the accuracy chart, in the same column: the two
+                      // are the analytical half and answer the same question
+                      // from opposite sides — how well, and how much.
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            trends,
+                            const SizedBox(height: Gap.inner),
+                            volume,
+                          ],
+                        ),
+                      ),
                       const SizedBox(width: Gap.inner),
                       Expanded(child: focus),
                     ],
@@ -964,6 +983,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   const SizedBox(height: Gap.inner),
                 ],
                 trends,
+                const SizedBox(height: Gap.inner),
+                volume,
                 const SizedBox(height: Gap.inner),
                 focus,
               ],

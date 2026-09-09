@@ -898,6 +898,15 @@ const _subjectPaletteDark = <Color>[
   Color(0xFFB86A93), // pink, stepped down from CC79A7
 ];
 
+/// The hue a single-series magnitude chart uses.
+///
+/// Index 0 of the same validated palette, exposed so `volume.dart` does not
+/// carry a second copy of a colour that took a lightness band and a CVD check
+/// to choose. It marks nothing — one series per plot means the title does the
+/// naming — so any of the six would do, and taking the first keeps the two
+/// files from drifting to different blues.
+Color volumeHue(Brightness brightness) => _subjectPaletteFor(brightness).first;
+
 /// The palette for [brightness].
 List<Color> _subjectPaletteFor(Brightness brightness) =>
     brightness == Brightness.dark

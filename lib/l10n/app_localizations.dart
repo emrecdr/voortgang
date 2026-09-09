@@ -1435,6 +1435,42 @@ abstract class AppLocalizations {
   /// **'Share'**
   String get shareThisWeek;
 
+  /// Title of the weekly volume chart. 'Over time' rather than 'trend', which this app reserves for the accuracy panel where a direction is actually computed and qualified in words.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice over time'**
+  String get practiceOverTime;
+
+  /// Says the thing a reader cannot see: an absent week is a real zero, not a week the app has no record of. `dailySummaries` is documented as sparse for exactly this reason, so the dense series is built here.
+  ///
+  /// In en, this message translates to:
+  /// **'One bar per week. Weeks with nothing in them are shown as gaps rather than skipped.'**
+  String get practiceOverTimeSubtitle;
+
+  /// No description provided for @volumeMinutes.
+  ///
+  /// In en, this message translates to:
+  /// **'Minutes'**
+  String get volumeMinutes;
+
+  /// Label for the second of two stacked charts. Two charts rather than two lines on one: minutes and questions are different scales, and a second y-axis is the most reliable way to make a chart say something untrue.
+  ///
+  /// In en, this message translates to:
+  /// **'Questions'**
+  String get volumeQuestions;
+
+  /// No description provided for @notEnoughWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'Not enough weeks yet.'**
+  String get notEnoughWeeks;
+
+  /// Empty state for the volume chart, phrased as what is missing rather than as a fault.
+  ///
+  /// In en, this message translates to:
+  /// **'Two weeks of practice on record is the least that can show a change. One bar is a number, not a shape.'**
+  String get notEnoughWeeksDetail;
+
   /// Dismisses the backup and restore dialogs. Not 'Cancel': this file labels dialog actions by what they do -- see keepIt beside deleteAndStartAgain -- and neither of these dialogs cancels anything, they are simply not done yet.
   ///
   /// In en, this message translates to:
