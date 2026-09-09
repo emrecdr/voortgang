@@ -36,6 +36,15 @@ class ExportService {
         // ignore: prefer_initializing_formals
         _share = share;
 
+  /// Where files this app hands to the parent are written.
+  ///
+  /// Exposed because a backup is not written from bytes: `vacuum into` needs
+  /// a path to write to itself. Reusing this rather than asking
+  /// `path_provider` again at the call site keeps one answer to "where do
+  /// files go", which the comment on [write] argues is a sandbox question
+  /// rather than a tidiness one.
+  Future<Directory> directory() => _directory();
+
   /// Writes [bytes] as [filename] and returns the file.
   ///
   /// The app's own documents directory, which is writable under every

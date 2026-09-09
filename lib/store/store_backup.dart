@@ -211,11 +211,29 @@ class StoreBackup {
   /// Doubles single quotes, so a value cannot end the string literal it sits
   /// in.
   ///
-  /// **Pragmas cannot be parameterised**, so these statements are built by
-  /// concatenation and this is the only thing standing between a passphrase
-  /// and the rest of the statement. A parent typing an apostrophe is the
-  /// ordinary case, not the adversarial one, and without this it would end
-  /// the literal and fail with a syntax error against their own data.
+  /// **This is the one place in the app that bends a rule stated in
+  /// `database_key.dart`**, and it is bent deliberately rather than
+  /// overlooked. That file explains why the device key is hex: every
+  /// character is `[0-9a-f]`, so nothing can terminate the statement early,
+  /// and it says outright that "nothing builds SQL by concatenation" is a
+  /// cheaper rule to keep than an argument about which strings are safe.
+  ///
+  /// A passphrase cannot be hex. The reason to want one at all is the
+  /// cipher's own PBKDF2, and that is reachable only through `pragma key` and
+  /// `pragma rekey` with text — `hexkey` takes 32 raw bytes and derives
+  /// nothing. Pragmas cannot be parameterised, so the choice is between this
+  /// and deriving a key here by hand, which would mean writing PBKDF2
+  /// against `crypto`'s HMAC and getting the salt and the iteration count
+  /// right with nothing to check them against. A wrong KDF is silent and
+  /// weakens every backup; a wrong escape is a syntax error on the first
+  /// apostrophe. The failure modes are not comparable and the cheaper risk
+  /// was taken.
+  ///
+  /// The value here is also not the shape the rule is written against.
+  /// Nothing attacker-influenced reaches it: it is typed by the owner of the
+  /// device, into their own app, to lock their own file. The ordinary case is
+  /// a parent whose passphrase has an apostrophe in it, and there is a test
+  /// with one.
   static String _escape(String value) => value.replaceAll("'", "''");
 }
 

@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:file_selector/file_selector.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:http/http.dart' as http;
@@ -31,6 +33,10 @@ import 'session/session_store.dart';
 import 'session/token_info.dart';
 import 'store/database.dart';
 import 'store/database_file.dart';
+import 'store/database_key.dart';
+import 'store/store_backup.dart';
+import 'dashboard/backup_flow.dart';
+import 'export/export_service.dart';
 import 'store/open_store.dart';
 import 'sync/sync_service.dart';
 
@@ -293,6 +299,115 @@ class _HomePageState extends State<HomePage> {
       // Last, and the rebuild it triggers is what clears the strip above.
       _busy.value = null;
     }
+  }
+
+  /// Writes a passphrase-locked copy of the store and offers to share it.
+  ///
+  /// The store keeps running throughout: `StoreBackup.write` snapshots through
+  /// an ordinary reader, so nothing here closes the database or waits for a
+  /// sync. See `store_backup.dart` for why that is safe.
+  Future<void> _backUp() async {
+    final file = _databaseFile;
+    if (file == null) return;
+    final passphrase = await BackupFlow.askForNewPassphrase(context);
+    if (passphrase == null || !mounted) return;
+
+    final l = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final export = ExportService();
+    try {
+      final directory = await export.directory();
+      final destination = File('${directory.path}'
+          '${Platform.pathSeparator}${backupFilename(_now())}');
+      // The same key the store is already open under. `loadOrCreate` returns
+      // the existing entry; it only creates one when there is none, which
+      // cannot be the case here because the store opened.
+      final deviceKey = await DatabaseKeyStore().loadOrCreate();
+      // Off the UI thread. A `vacuum into` of a few megabytes is milliseconds,
+      // but it is synchronous sqlite and the size is the parent's history
+      // rather than a number this app chose.
+      await Future(() => StoreBackup.write(
+            store: file,
+            deviceKey: deviceKey,
+            passphrase: passphrase,
+            destination: destination,
+          ));
+      if (!mounted) return;
+      messenger.showSnackBar(SnackBar(
+        content: Text(l.backUpDone),
+        action: SnackBarAction(
+          label: l.share,
+          onPressed: () => export.share(destination, subject: l.backUp),
+        ),
+      ));
+    } catch (e) {
+      // The type, never the message: the statement that failed has the
+      // passphrase in it.
+      if (mounted) {
+        messenger.showSnackBar(
+          SnackBar(content: Text(l.backUpFailed('${e.runtimeType}'))),
+        );
+      }
+    }
+  }
+
+  /// Replaces the store with a backup the parent picks.
+  ///
+  /// Offered only from the first-run screen, so this always runs against an
+  /// empty store. Restoring over a history that already exists is a different
+  /// and far more dangerous action, and nothing in this app needs it.
+  ///
+  /// The database is closed first, because this replaces the file underneath
+  /// it, and reopened afterwards whatever happened — a failed restore leaves
+  /// the old file exactly where it was, so reopening is the right move on
+  /// both paths.
+  Future<void> _restore() async {
+    final l = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    const group = XTypeGroup(
+      label: 'Voortgang backup',
+      extensions: [StoreBackup.extension],
+    );
+    final picked = await openFile(acceptedTypeGroups: const [group]);
+    if (picked == null || !mounted) return;
+
+    final passphrase = await BackupFlow.askForPassphrase(
+      context,
+      title: l.restore,
+      body: l.restoreExplain,
+      action: l.restore,
+    );
+    if (passphrase == null || !mounted) return;
+
+    final store = _databaseFile ?? await appDatabaseFile();
+    final deviceKey = await DatabaseKeyStore().loadOrCreate();
+    // Closed before the file is touched. drift's isolate holds it open, and a
+    // rename underneath a live connection is how a store becomes unreadable.
+    await _database?.close();
+    if (mounted) setState(() => _database = null);
+
+    String? failure;
+    try {
+      await Future(() => StoreBackup.restoreInto(
+            backup: File(picked.path),
+            store: store,
+            passphrase: passphrase,
+            deviceKey: deviceKey,
+          ));
+    } on BackupPassphraseRejected {
+      failure = l.restoreWrongPassphrase;
+    } catch (e) {
+      // The type only, for the reason every other handler here gives.
+      failure = l.restoreFailed('${e.runtimeType}');
+    }
+
+    // Either way. On success this opens the restored history; on failure it
+    // reopens the store that was never replaced.
+    await _openDatabase();
+    if (!mounted) return;
+    messenger.showSnackBar(
+      SnackBar(content: Text(failure ?? l.restoreDone)),
+    );
   }
 
   /// Asks the running sync to stop at its next request boundary.
@@ -809,6 +924,11 @@ class _HomePageState extends State<HomePage> {
             clock: _now,
             sessionError: _sessionError,
             onLogin: _login,
+            // Only where there is a store to copy, and only where there is
+            // not one to overwrite: back up from the dashboard's settings,
+            // restore from the first-run screen.
+            onBackUp: _databaseFile != null ? _backUp : null,
+            onRestore: _restore,
             onOpenDebugShell: () => setState(() => _showDebugShell = true),
           );
         },

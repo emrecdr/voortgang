@@ -1,0 +1,226 @@
+import 'package:flutter/material.dart';
+
+import '../l10n/app_localizations.dart';
+import '../store/store_backup.dart';
+import 'theme.dart';
+
+/// The two screens either side of [StoreBackup]: asking for a passphrase, and
+/// saying what happened.
+///
+/// Its own file rather than more of `dashboard_screen.dart` or `main.dart`,
+/// both of which the audit already calls too big. Nothing here knows where the
+/// store is or how a file is shared — the composition root passes those in —
+/// so this stays testable by pumping a dialog rather than by having a
+/// database and a keystore.
+class BackupFlow {
+  BackupFlow._();
+
+  /// The shortest passphrase the dialog will accept.
+  ///
+  /// Eight, and not a strength meter. This locks a file a parent keeps in
+  /// their own storage, not a login anybody can hammer at over a network; the
+  /// cipher's own PBKDF2 is what makes a short one expensive to attack. A
+  /// meter here would be theatre with a rejection attached.
+  static const int minimumPassphrase = 8;
+
+  /// Asks for a passphrase twice and returns it, or null if the parent
+  /// backed out.
+  ///
+  /// Twice, because there is no way to check it later: the passphrase is not
+  /// stored, so a typo becomes a file nobody can open, discovered on the day
+  /// it was needed. Confirming is the only defence available.
+  static Future<String?> askForNewPassphrase(BuildContext context) =>
+      showDialog<String>(
+        context: context,
+        builder: (_) => const _NewPassphraseDialog(),
+      );
+
+  /// Asks for the passphrase an existing backup was locked with.
+  ///
+  /// Once, not twice: this one is checked immediately by trying to open the
+  /// file, so a typo answers itself.
+  static Future<String?> askForPassphrase(
+    BuildContext context, {
+    required String title,
+    required String body,
+    required String action,
+  }) =>
+      showDialog<String>(
+        context: context,
+        builder: (_) => _PassphraseDialog(
+          title: title,
+          body: body,
+          action: action,
+        ),
+      );
+}
+
+/// Two fields and the warning, because the passphrase cannot be recovered.
+class _NewPassphraseDialog extends StatefulWidget {
+  const _NewPassphraseDialog();
+
+  @override
+  State<_NewPassphraseDialog> createState() => _NewPassphraseDialogState();
+}
+
+class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
+  final _first = TextEditingController();
+  final _second = TextEditingController();
+
+  /// Null until the parent has tried once.
+  ///
+  /// Validating on every keystroke would put "those two do not match" under a
+  /// field they are still halfway through typing, which is the one message
+  /// guaranteed to be true at that moment and useless.
+  String? _error;
+
+  @override
+  void dispose() {
+    _first.dispose();
+    _second.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final l = AppLocalizations.of(context)!;
+    final value = _first.text;
+    if (value.length < BackupFlow.minimumPassphrase) {
+      setState(() => _error = l.passphraseTooShort);
+      return;
+    }
+    if (value != _second.text) {
+      setState(() => _error = l.passphraseMismatch);
+      return;
+    }
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(l.backUp),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l.backUpExplain),
+            const SizedBox(height: Gap.section),
+            TextField(
+              controller: _first,
+              autofocus: true,
+              obscureText: true,
+              decoration: InputDecoration(
+                labelText: l.passphrase,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: Gap.inner),
+            TextField(
+              controller: _second,
+              obscureText: true,
+              onSubmitted: (_) => _submit(),
+              decoration: InputDecoration(
+                labelText: l.passphraseAgain,
+                border: const OutlineInputBorder(),
+                errorText: _error,
+              ),
+            ),
+            const SizedBox(height: Gap.section),
+            // The same strip the rest of the app uses for something the
+            // parent has to take in, rather than a fourth kind of notice.
+            Interrupt.panel(
+              icon: Icons.error_outline,
+              text: l.passphraseWarning,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l.notNow),
+        ),
+        FilledButton(onPressed: _submit, child: Text(l.backUp)),
+      ],
+    );
+  }
+}
+
+/// One field, for a passphrase the file itself will check.
+class _PassphraseDialog extends StatefulWidget {
+  const _PassphraseDialog({
+    required this.title,
+    required this.body,
+    required this.action,
+  });
+
+  final String title;
+  final String body;
+  final String action;
+
+  @override
+  State<_PassphraseDialog> createState() => _PassphraseDialogState();
+}
+
+class _PassphraseDialogState extends State<_PassphraseDialog> {
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_controller.text.isEmpty) return;
+    Navigator.of(context).pop(_controller.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(widget.body),
+            const SizedBox(height: Gap.section),
+            TextField(
+              controller: _controller,
+              autofocus: true,
+              obscureText: true,
+              onSubmitted: (_) => _submit(),
+              decoration: InputDecoration(
+                labelText: l.passphrase,
+                border: const OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l.notNow),
+        ),
+        FilledButton(onPressed: _submit, child: Text(widget.action)),
+      ],
+    );
+  }
+}
+
+/// Where a backup is written before it is handed to the share sheet.
+///
+/// Dated rather than fixed, so making a second one does not silently replace
+/// the first — a parent with two phones, or one who backs up before each
+/// change, ends up with two files rather than one they have to trust.
+String backupFilename(DateTime now) {
+  String two(int v) => v.toString().padLeft(2, '0');
+  return 'voortgang-${now.year}-${two(now.month)}-${two(now.day)}'
+      '.${StoreBackup.extension}';
+}

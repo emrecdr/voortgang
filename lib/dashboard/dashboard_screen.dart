@@ -46,6 +46,8 @@ class DashboardScreen extends StatefulWidget {
     this.sessionExpired = false,
     this.syncError,
     this.onStopSync,
+    this.onBackUp,
+    this.onRestore,
     this.syncStopping = false,
     this.syncElapsed,
     this.clock,
@@ -190,6 +192,20 @@ class DashboardScreen extends StatefulWidget {
   /// opposite times, and one control that changed meaning mid-run is how a
   /// parent presses Stop and starts a second sync instead.
   final VoidCallback? onStopSync;
+
+  /// Writes a passphrase-locked copy of the store, or null to hide the item.
+  ///
+  /// In the settings menu beside the aim and the language, because it is a
+  /// thing a parent does twice a year rather than a thing they do.
+  final Future<void> Function()? onBackUp;
+
+  /// Puts a backup back, or null to hide the button.
+  ///
+  /// On the first-run screen only. That screen is the state in which there is
+  /// nothing to lose, which is the only state where restoring is a safe
+  /// offer — over an existing history it would be a destructive action
+  /// wearing a helpful label.
+  final Future<void> Function()? onRestore;
 
   /// True once Stop has been pressed and before the run has ended.
   ///
@@ -394,6 +410,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     label: l.weeklyAim,
                   ),
                 ),
+                if (widget.onBackUp case final backUp?)
+                  PopupMenuItem(
+                    value: () => backUp(),
+                    // A downward arrow into a tray: this takes a copy out of
+                    // the app, where the aim and the language change things
+                    // inside it.
+                    child: _MenuRow(
+                      icon: Icons.save_alt_outlined,
+                      label: l.backUp,
+                    ),
+                  ),
                 PopupMenuItem(
                   value: _editLanguage,
                   child: _MenuRow(
@@ -965,6 +992,17 @@ class _DashboardScreenState extends State<DashboardScreen> {
               icon: const Icon(Icons.login),
               label: Text(l.stepSignIn),
             ),
+          if (widget.onRestore case final restore?) ...[
+            const SizedBox(height: Gap.inner),
+            // Text rather than filled, and below Sign in: restoring is the
+            // uncommon way to arrive at a full app, and offering it as
+            // prominently as signing in would suggest most people need it.
+            TextButton.icon(
+              onPressed: () => restore(),
+              icon: const Icon(Icons.settings_backup_restore_outlined),
+              label: Text(l.restore),
+            ),
+          ],
           if (widget.onOpenDebugShell != null) ...[
             const SizedBox(height: Gap.inner),
             // Text rather than outlined, and second. The shell stays one tap

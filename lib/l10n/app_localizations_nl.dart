@@ -931,6 +931,60 @@ class AppLocalizationsNl extends AppLocalizations {
       'Synchroniseren gestopt. Wat er al binnen was, is bewaard.';
 
   @override
+  String get notNow => 'Niet nu';
+
+  @override
+  String get backUp => 'Back-up maken';
+
+  @override
+  String get backUpExplain =>
+      'Maakt een kopie van alles wat deze app heeft vastgelegd, met een wachtwoordzin van jou op slot. De kopie kan op een ander apparaat geopend worden; dit apparaat kan hem zonder die zin ook niet openen.\n\nHandig voordat je van telefoon wisselt, opnieuw installeert of het toestel wist. Synchroniseren haalt de oefengeschiedenis daarna terug, maar niet wat deze app wist over de momenten waarop er niets veranderd was — dat kun je alleen weten door het toen gevraagd te hebben.';
+
+  @override
+  String get passphrase => 'Wachtwoordzin';
+
+  @override
+  String get passphraseAgain => 'Nog een keer';
+
+  @override
+  String get passphraseMismatch => 'Deze twee zijn niet gelijk.';
+
+  @override
+  String get passphraseTooShort => 'Gebruik minstens acht tekens.';
+
+  @override
+  String get passphraseWarning =>
+      'Deze wachtwoordzin kan hier door niets teruggehaald worden. Zonder die zin gaat de back-up voor niemand meer open.';
+
+  @override
+  String get backUpDone =>
+      'Back-up gemaakt. Bewaar hem ergens waar je hem nog hebt als dit apparaat weg is.';
+
+  @override
+  String backUpFailed(String type) {
+    return 'De back-up kon niet gemaakt worden ($type).';
+  }
+
+  @override
+  String get restore => 'Back-up terugzetten';
+
+  @override
+  String get restoreExplain =>
+      'Opent een back-up die deze app heeft gemaakt, op dit of een ander apparaat. Je hebt de wachtwoordzin nodig waarmee hij op slot ging.\n\nDit vervangt wat er nu op dit apparaat staat.';
+
+  @override
+  String get restoreWrongPassphrase =>
+      'Met die wachtwoordzin gaat deze back-up niet open.';
+
+  @override
+  String restoreFailed(String type) {
+    return 'Dat bestand kon niet teruggezet worden ($type).';
+  }
+
+  @override
+  String get restoreDone => 'Back-up teruggezet.';
+
+  @override
   String get startAgainTitle => 'De lokale kopie opnieuw beginnen?';
 
   @override

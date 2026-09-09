@@ -931,6 +931,46 @@
     "description": "Shown after a cancelled run. Says the thing a parent is actually unsure of after pressing Stop mid-fetch: that stopping did not throw away the part that had already downloaded. Deliberately not phrased as a failure — the run is incomplete, but they asked for that, and syncIncomplete would describe their own choice back to them as a fault.",
     "placeholders": {}
   },
+  "notNow": "Not now",
+  "@notNow": {
+    "description": "Dismisses the backup and restore dialogs. Not 'Cancel': this file labels dialog actions by what they do -- see keepIt beside deleteAndStartAgain -- and neither of these dialogs cancels anything, they are simply not done yet."
+  },
+  "backUp": "Back up",
+  "@backUp": {
+    "description": "Settings menu item, and the confirm button on its dialog. Names the thing rather than the mechanism: not 'Export encrypted database'."
+  },
+  "backUpExplain": "Makes a copy of everything this app has recorded, locked with a passphrase you choose. The copy can be opened on another device; this one cannot open it without the passphrase either.\n\nWorth doing before you change phones, reinstall, or reset. A sync afterwards fetches the practice history back, but not the record of when this app checked and found nothing had changed — that can only be known by having asked at the time.",
+  "@backUpExplain": {
+    "description": "The dialog body. Says what it is for and, in the second paragraph, the exact thing a re-sync cannot rebuild, which is the reason a backup is worth the trouble at all."
+  },
+  "passphrase": "Passphrase",
+  "passphraseAgain": "Type it again",
+  "passphraseMismatch": "Those two do not match.",
+  "@passphraseMismatch": {"description": "Validation under the second field."},
+  "passphraseTooShort": "Use at least eight characters.",
+  "@passphraseTooShort": {"description": "Validation under the first field. Eight rather than a strength meter: the file is one a parent keeps, not a login anybody can hammer at."},
+  "passphraseWarning": "Nothing here can recover this passphrase. Without it the backup cannot be opened, by anyone.",
+  "@passphraseWarning": {
+    "description": "Under the fields on the backup dialog. Said plainly because it is the one irreversible thing about the feature, and because the app deliberately has no recovery path — see database_key.dart."
+  },
+  "backUpDone": "Backup made. Keep it somewhere you will still have it if this device is gone.",
+  "@backUpDone": {"description": "Snackbar after a successful backup, with the share action beside it."},
+  "backUpFailed": "The backup could not be made ({type}).",
+  "@backUpFailed": {
+    "description": "The exception TYPE only, for the reason every other error string in this app gives: a sqlite message can quote a statement parameter, and here that parameter is the passphrase.",
+    "placeholders": {"type": {"type": "String"}}
+  },
+  "restore": "Restore a backup",
+  "@restore": {"description": "First-run screen, under the sign-in step. Only offered there: restoring over a store that already has history is a different and more dangerous action, and this app does not need it."},
+  "restoreExplain": "Opens a backup made by this app on this or another device. You will need the passphrase it was locked with.\n\nThis replaces whatever is on this device now.",
+  "restoreWrongPassphrase": "That passphrase does not open this backup.",
+  "@restoreWrongPassphrase": {"description": "By far the likeliest failure, and the only one the parent can act on — so it is told apart from a damaged file rather than folded into one message."},
+  "restoreFailed": "That file could not be restored ({type}).",
+  "@restoreFailed": {
+    "description": "Anything that is not a wrong passphrase: a file that is not a backup, a damaged one, a disk that is full. TYPE only, as everywhere else.",
+    "placeholders": {"type": {"type": "String"}}
+  },
+  "restoreDone": "Backup restored.",
   "startAgainTitle": "Start the local copy again?",
   "startAgainBody": "This deletes the copy on this device. It does not touch anything on StudyGo.\n\nA sync afterwards fetches the practice history back — that is where it came from. What does not come back is the record of when this app checked and found nothing had changed, because that can only be established by having asked at the time.\n\nThere is no undo.",
   "keepIt": "Keep it",

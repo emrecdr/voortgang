@@ -578,6 +578,7 @@ void main() {
       WidgetTester tester, {
       Future<void> Function()? onLogin,
       VoidCallback? onOpenDebugShell,
+      Future<void> Function()? onRestore,
     }) async {
       // An empty store is what routes here: `_buildView` returns null and
       // `_placeholder` falls through to `_firstRun`.
@@ -587,6 +588,7 @@ void main() {
         home: DashboardScreen(
           database: database,
           onLogin: onLogin,
+          onRestore: onRestore,
           onOpenDebugShell: onOpenDebugShell,
         ),
       ));
@@ -645,6 +647,30 @@ void main() {
       await pumpFirstRun(tester, onLogin: () async {});
 
       expect(screenText(tester), isNot(contains('could not be read')));
+    });
+
+    testWidgets('offers to restore a backup, since there is nothing to lose',
+        (tester) async {
+      // Only here. This screen is the state in which the store is empty, and
+      // that is the only state where restoring is a safe offer -- over an
+      // existing history it would be a destructive action wearing a helpful
+      // label.
+      var restored = false;
+      await pumpFirstRun(
+        tester,
+        onLogin: () async {},
+        onRestore: () async => restored = true,
+      );
+
+      await tester.tap(find.widgetWithText(TextButton, 'Restore a backup'));
+      await tester.pumpAndSettle();
+      expect(restored, isTrue);
+    });
+
+    testWidgets('and does not when no restore is wired', (tester) async {
+      // The control.
+      await pumpFirstRun(tester, onLogin: () async {});
+      expect(find.widgetWithText(TextButton, 'Restore a backup'), findsNothing);
     });
 
     testWidgets('teaches two steps, not the app\'s internals', (tester) async {

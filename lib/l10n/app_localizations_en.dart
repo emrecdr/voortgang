@@ -926,6 +926,60 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sync stopped. What had arrived by then has been kept.';
 
   @override
+  String get notNow => 'Not now';
+
+  @override
+  String get backUp => 'Back up';
+
+  @override
+  String get backUpExplain =>
+      'Makes a copy of everything this app has recorded, locked with a passphrase you choose. The copy can be opened on another device; this one cannot open it without the passphrase either.\n\nWorth doing before you change phones, reinstall, or reset. A sync afterwards fetches the practice history back, but not the record of when this app checked and found nothing had changed — that can only be known by having asked at the time.';
+
+  @override
+  String get passphrase => 'Passphrase';
+
+  @override
+  String get passphraseAgain => 'Type it again';
+
+  @override
+  String get passphraseMismatch => 'Those two do not match.';
+
+  @override
+  String get passphraseTooShort => 'Use at least eight characters.';
+
+  @override
+  String get passphraseWarning =>
+      'Nothing here can recover this passphrase. Without it the backup cannot be opened, by anyone.';
+
+  @override
+  String get backUpDone =>
+      'Backup made. Keep it somewhere you will still have it if this device is gone.';
+
+  @override
+  String backUpFailed(String type) {
+    return 'The backup could not be made ($type).';
+  }
+
+  @override
+  String get restore => 'Restore a backup';
+
+  @override
+  String get restoreExplain =>
+      'Opens a backup made by this app on this or another device. You will need the passphrase it was locked with.\n\nThis replaces whatever is on this device now.';
+
+  @override
+  String get restoreWrongPassphrase =>
+      'That passphrase does not open this backup.';
+
+  @override
+  String restoreFailed(String type) {
+    return 'That file could not be restored ($type).';
+  }
+
+  @override
+  String get restoreDone => 'Backup restored.';
+
+  @override
   String get startAgainTitle => 'Start the local copy again?';
 
   @override

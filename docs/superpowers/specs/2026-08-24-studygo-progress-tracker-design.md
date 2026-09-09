@@ -500,6 +500,7 @@ fails when the two disagree.
 | Charts | `fl_chart` | ^1.2.0 | MIT. Degrades above ~5k points; our volumes are far below |
 | PDF reports | `pdf` | ^3.13.0 | **Without `printing`.** That package exists to display or print a document and pulls platform plugins to do it; composing bytes and writing a file needs neither |
 | Sharing a file | `share_plus` | ^13.3.0 | |
+| Picking a backup to restore | `file_selector` | ^1.1.0 | The Flutter team's own, from `flutter/packages`, with maintained Android and macOS implementations. Needed because a backup has to come back *in*: `share_plus` only sends, and on Android the app documents directory is private, so a parent cannot put a file where the app could find it. Chosen over `file_picker`, which is third-party and pulls a far wider surface for the one dialog this uses |
 | Dutch and English | `flutter_localizations` | sdk | Ships with the SDK; no native surface. Brings `intl`, which is why the hand-written month and weekday tables in `copy.dart` are gone — see 8.5 |
 | Plural rules | `intl` | any | Arrives with `flutter_localizations` and is named because generated code under `lib/l10n/` imports it directly. `any` rather than a range, because the SDK pins it and a second constraint could only conflict |
 

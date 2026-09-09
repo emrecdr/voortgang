@@ -1387,6 +1387,96 @@ abstract class AppLocalizations {
   /// **'Sync stopped. What had arrived by then has been kept.'**
   String get syncStopped;
 
+  /// Dismisses the backup and restore dialogs. Not 'Cancel': this file labels dialog actions by what they do -- see keepIt beside deleteAndStartAgain -- and neither of these dialogs cancels anything, they are simply not done yet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get notNow;
+
+  /// Settings menu item, and the confirm button on its dialog. Names the thing rather than the mechanism: not 'Export encrypted database'.
+  ///
+  /// In en, this message translates to:
+  /// **'Back up'**
+  String get backUp;
+
+  /// The dialog body. Says what it is for and, in the second paragraph, the exact thing a re-sync cannot rebuild, which is the reason a backup is worth the trouble at all.
+  ///
+  /// In en, this message translates to:
+  /// **'Makes a copy of everything this app has recorded, locked with a passphrase you choose. The copy can be opened on another device; this one cannot open it without the passphrase either.\n\nWorth doing before you change phones, reinstall, or reset. A sync afterwards fetches the practice history back, but not the record of when this app checked and found nothing had changed — that can only be known by having asked at the time.'**
+  String get backUpExplain;
+
+  /// No description provided for @passphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'Passphrase'**
+  String get passphrase;
+
+  /// No description provided for @passphraseAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Type it again'**
+  String get passphraseAgain;
+
+  /// Validation under the second field.
+  ///
+  /// In en, this message translates to:
+  /// **'Those two do not match.'**
+  String get passphraseMismatch;
+
+  /// Validation under the first field. Eight rather than a strength meter: the file is one a parent keeps, not a login anybody can hammer at.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least eight characters.'**
+  String get passphraseTooShort;
+
+  /// Under the fields on the backup dialog. Said plainly because it is the one irreversible thing about the feature, and because the app deliberately has no recovery path — see database_key.dart.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing here can recover this passphrase. Without it the backup cannot be opened, by anyone.'**
+  String get passphraseWarning;
+
+  /// Snackbar after a successful backup, with the share action beside it.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup made. Keep it somewhere you will still have it if this device is gone.'**
+  String get backUpDone;
+
+  /// The exception TYPE only, for the reason every other error string in this app gives: a sqlite message can quote a statement parameter, and here that parameter is the passphrase.
+  ///
+  /// In en, this message translates to:
+  /// **'The backup could not be made ({type}).'**
+  String backUpFailed(String type);
+
+  /// First-run screen, under the sign-in step. Only offered there: restoring over a store that already has history is a different and more dangerous action, and this app does not need it.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore a backup'**
+  String get restore;
+
+  /// No description provided for @restoreExplain.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens a backup made by this app on this or another device. You will need the passphrase it was locked with.\n\nThis replaces whatever is on this device now.'**
+  String get restoreExplain;
+
+  /// By far the likeliest failure, and the only one the parent can act on — so it is told apart from a damaged file rather than folded into one message.
+  ///
+  /// In en, this message translates to:
+  /// **'That passphrase does not open this backup.'**
+  String get restoreWrongPassphrase;
+
+  /// Anything that is not a wrong passphrase: a file that is not a backup, a damaged one, a disk that is full. TYPE only, as everywhere else.
+  ///
+  /// In en, this message translates to:
+  /// **'That file could not be restored ({type}).'**
+  String restoreFailed(String type);
+
+  /// No description provided for @restoreDone.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup restored.'**
+  String get restoreDone;
+
   /// No description provided for @startAgainTitle.
   ///
   /// In en, this message translates to:
