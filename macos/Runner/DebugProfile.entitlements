@@ -10,5 +10,11 @@
 	<true/>
 	<key>com.apple.security.network.server</key>
 	<true/>
+	<!-- Inert here, because this profile switches the sandbox off. Declared
+	     anyway so the two files agree about what the app needs: the release
+	     build requires it for the restore picker, and a permission that
+	     exists in only one of them is one development never exercises. -->
+	<key>com.apple.security.files.user-selected.read-only</key>
+	<true/>
 </dict>
 </plist>
