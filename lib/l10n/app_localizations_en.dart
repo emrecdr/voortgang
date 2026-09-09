@@ -926,6 +926,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sync stopped. What had arrived by then has been kept.';
 
   @override
+  String get whyStreaksDiffer => 'Why the two numbers differ';
+
+  @override
+  String get close => 'Close';
+
+  @override
   String get notNow => 'Not now';
 
   @override

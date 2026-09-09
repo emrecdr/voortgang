@@ -1387,6 +1387,18 @@ abstract class AppLocalizations {
   /// **'Sync stopped. What had arrived by then has been kept.'**
   String get syncStopped;
 
+  /// Tooltip and title of the info affordance beside the Streak label. The sentence behind it used to be a paragraph rendered under the streak on every open — the longest text on a phone's first screen, saying the same thing every day, pushing 'Synced 3 hours ago' below the fold. It is an explanation somebody wants once, not a caption they want daily.
+  ///
+  /// In en, this message translates to:
+  /// **'Why the two numbers differ'**
+  String get whyStreaksDiffer;
+
+  /// Dismisses an informational dialog that asks nothing. Not 'Not now', which is for an action being declined.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get close;
+
   /// Dismisses the backup and restore dialogs. Not 'Cancel': this file labels dialog actions by what they do -- see keepIt beside deleteAndStartAgain -- and neither of these dialogs cancels anything, they are simply not done yet.
   ///
   /// In en, this message translates to:

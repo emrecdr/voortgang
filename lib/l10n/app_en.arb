@@ -931,6 +931,12 @@
     "description": "Shown after a cancelled run. Says the thing a parent is actually unsure of after pressing Stop mid-fetch: that stopping did not throw away the part that had already downloaded. Deliberately not phrased as a failure — the run is incomplete, but they asked for that, and syncIncomplete would describe their own choice back to them as a fault.",
     "placeholders": {}
   },
+  "whyStreaksDiffer": "Why the two numbers differ",
+  "@whyStreaksDiffer": {
+    "description": "Tooltip and title of the info affordance beside the Streak label. The sentence behind it used to be a paragraph rendered under the streak on every open — the longest text on a phone's first screen, saying the same thing every day, pushing 'Synced 3 hours ago' below the fold. It is an explanation somebody wants once, not a caption they want daily."
+  },
+  "close": "Close",
+  "@close": {"description": "Dismisses an informational dialog that asks nothing. Not 'Not now', which is for an action being declined."},
   "notNow": "Not now",
   "@notNow": {
     "description": "Dismisses the backup and restore dialogs. Not 'Cancel': this file labels dialog actions by what they do -- see keepIt beside deleteAndStartAgain -- and neither of these dialogs cancels anything, they are simply not done yet."

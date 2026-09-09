@@ -504,12 +504,57 @@ class _Streaks extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          l.streak,
-          style: theme.textTheme.labelSmall?.copyWith(
-            color: muted,
-            letterSpacing: 1.2,
-          ),
+        // The label and the way to the explanation, on one line.
+        //
+        // **The explanation used to be a paragraph under the streak, drawn on
+        // every open.** It is four sentences of which exactly one applies,
+        // it says the same thing every day, and on a phone it was the longest
+        // text on the first screen — enough of the viewport that "Synced 3
+        // hours ago" started below the fold. Nobody needs to be told daily
+        // why two numbers differ; they need to be able to find out once.
+        //
+        // Behind a tap rather than shown on a change of direction, which was
+        // the other option: an explanation that appears and disappears on its
+        // own is one nobody can go back to, and the state it would need is a
+        // stored copy of last time's divergence.
+        Row(
+          children: [
+            Text(
+              l.streak,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: muted,
+                letterSpacing: 1.2,
+              ),
+            ),
+            // A tap target rather than a `Tooltip`: a tooltip on a phone
+            // needs a long press, which is not an affordance anybody goes
+            // looking for.
+            IconButton(
+              tooltip: l.whyStreaksDiffer,
+              icon: Icon(Icons.info_outline, size: 16, color: muted),
+              // A 16px glyph in a 48dp target. The first version shrank the
+              // target with the icon and `accessibility_test.dart` caught it
+              // on both platform guidelines — Android's 48dp is the stricter
+              // and this app ships there. The row is taller than the label
+              // alone needs, and still far shorter than the paragraph this
+              // replaced.
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              padding: EdgeInsets.zero,
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (dialogContext) => AlertDialog(
+                  title: Text(l.whyStreaksDiffer),
+                  content: Text(divergenceSentence(l, streak)),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(dialogContext).pop(),
+                      child: Text(l.close),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 4),
         if (reported == null)
@@ -542,11 +587,6 @@ class _Streaks extends StatelessWidget {
         Text(
           streakRunLine(l, ours),
           style: theme.textTheme.titleMedium,
-        ),
-        const SizedBox(height: 6),
-        Text(
-          divergenceSentence(l, streak),
-          style: theme.textTheme.bodyMedium?.copyWith(color: muted),
         ),
       ],
     );

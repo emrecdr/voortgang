@@ -931,6 +931,12 @@ class AppLocalizationsNl extends AppLocalizations {
       'Synchroniseren gestopt. Wat er al binnen was, is bewaard.';
 
   @override
+  String get whyStreaksDiffer => 'Waarom de twee getallen verschillen';
+
+  @override
+  String get close => 'Sluiten';
+
+  @override
   String get notNow => 'Niet nu';
 
   @override

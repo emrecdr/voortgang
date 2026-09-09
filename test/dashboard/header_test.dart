@@ -322,6 +322,18 @@ void main() {
   });
 
   group('streaks', () {
+    /// Opens the explanation behind the info affordance beside the label.
+    ///
+    /// It used to be a paragraph on the header, drawn on every open: four
+    /// sentences of which one applies, saying the same thing every day, and
+    /// on a phone long enough to push "Synced 3 hours ago" below the fold.
+    /// The sentences below are unchanged; what changed is that somebody has
+    /// to ask for them.
+    Future<void> openWhyTheyDiffer(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('Why the two numbers differ'));
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('agreeing counts are still shown as two numbers', (
       tester,
     ) async {
@@ -329,6 +341,8 @@ void main() {
 
       expect(find.text('3 days'), findsOneWidget);
       expect(find.text('3 days in the exercises this app can see'), findsOneWidget);
+
+      await openWhyTheyDiffer(tester);
       expect(
         find.text("StudyGo's count agrees with this one."), findsOneWidget);
     });
@@ -339,6 +353,8 @@ void main() {
 
       expect(find.text('No streak'), findsOneWidget);
       expect(find.text('No run in the exercises this app can see'), findsOneWidget);
+
+      await openWhyTheyDiffer(tester);
       expect(
         find.text('StudyGo agrees there is no run going.'),
         findsOneWidget,
@@ -352,6 +368,8 @@ void main() {
 
       expect(find.text('13 days'), findsOneWidget);
       expect(find.text('3 days in the exercises this app can see'), findsOneWidget);
+
+      await openWhyTheyDiffer(tester);
       expect(
         find.text(
           'The 10 days of difference is practice outside exercises — word '
@@ -368,6 +386,7 @@ void main() {
     testWidgets('a one-day gap is named in the singular', (tester) async {
       await pump(tester, reportOf(streak: streakStatus(ours: 3, theirs: 4)));
 
+      await openWhyTheyDiffer(tester);
       expect(find.textContaining('The 1 day of difference'), findsOneWidget);
     });
 
@@ -377,6 +396,8 @@ void main() {
 
       expect(find.text('1 day'), findsOneWidget);
       expect(find.text('3 days in the exercises this app can see'), findsOneWidget);
+
+      await openWhyTheyDiffer(tester);
       expect(
         find.text(
           'This app counts more days than StudyGo does, which practice it '
@@ -393,6 +414,8 @@ void main() {
 
       expect(find.text('Not synced'), findsOneWidget);
       expect(find.text('3 days in the exercises this app can see'), findsOneWidget);
+
+      await openWhyTheyDiffer(tester);
       expect(
         find.text(
           "StudyGo's own count has not been synced, so there is nothing "
