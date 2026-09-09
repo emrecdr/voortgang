@@ -82,7 +82,21 @@ SessionProvider  lib/session    WebView login -> cookies
 
 Two directories sit outside that stack on purpose. `lib/dev` is the debug
 shell, which reaches across layers by design because diagnosing a problem is
-exactly when the abstraction is in the way. `lib/format` is **not** a layer:
+exactly when the abstraction is in the way. It is now literally that: the
+screen is `dev/debug_shell.dart`, and the one file in there a parent could see
+the output of — the rule deciding whether the headline says "Practised" or "A
+short session" — moved to `lib/dashboard/` on 2026-09-09, which is where it is
+rendered.
+
+**One import crosses the stack upward, and it is deliberate.**
+`store/database.dart` imports `metrics/goal.dart` for `PracticeGoal`. That
+looks like the store reaching into the layer above it and is not: `PracticeGoal`
+is a validated value type whose own doc calls `fromStored` "the parsing seam"
+for a value read back from storage, and the range check exists precisely
+because a hand-edited database should yield "no goal" rather than an assertion
+that does not run in release. Returning a bare `int?` and validating in each
+caller was considered and rejected — it moves an invariant off the boundary it
+was written for, and puts it somewhere a future caller can forget it. `lib/format` is **not** a layer:
 `html.dart` imports nothing and sits below the metrics, while `copy.dart`
 imports five metrics files and sits above them. Reading the layering off the
 directory names therefore suggests a cycle between `format` and `metrics`;

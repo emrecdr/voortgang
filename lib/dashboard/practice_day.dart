@@ -8,6 +8,17 @@ import '../metrics/metric_types.dart';
 /// This holds an opinion. Keeping it outside means the opinion stays visible
 /// and adjustable rather than buried in a pure function nobody re-reads.
 ///
+/// **In `lib/dashboard/` since 2026-09-09, and it was in `lib/dev/`.** The
+/// paragraph above argued where it should *not* live and never said why it
+/// was there, which is how a rule the parent reads — whether the headline
+/// says "Practised" or "A short session" — ended up in the directory
+/// `README` describes as "the debug shell". That description became exactly
+/// true when the shell moved into `debug_shell.dart`, leaving this the only
+/// thing in `lib/dev/` a parent can see the output of. It renders on the
+/// dashboard, so it lives with the dashboard; `metrics_panel.dart` still
+/// reads it, which is fine, because the debug shell is allowed to reach
+/// across layers and that is the whole point of it.
+///
 /// [DailySummary.practised] already answers the arithmetic question,
 /// `attemptCount > 0`. What it cannot answer is whether one 40-second tap at
 /// a single question is a day of practice.

@@ -4,7 +4,7 @@ import '../metrics/metric_types.dart';
 import '../metrics/metrics.dart';
 import '../parser/parser_service.dart';
 import '../store/database.dart';
-import 'practice_day.dart';
+import '../dashboard/practice_day.dart';
 
 /// A plain-text readout of today, this week and this month.
 ///

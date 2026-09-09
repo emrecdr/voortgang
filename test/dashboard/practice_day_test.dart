@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:voortgang/dev/practice_day.dart';
+import 'package:voortgang/dashboard/practice_day.dart';
 import 'package:voortgang/metrics/metric_types.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
 

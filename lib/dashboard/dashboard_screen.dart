@@ -9,8 +9,8 @@ import '../nestwatch/nestwatch_dialog.dart';
 import '../metrics/metrics.dart';
 import '../metrics/reports.dart';
 import '../parser/events.dart';
-import '../parser/parser_service.dart';
 import '../store/database.dart';
+import 'dashboard_loader.dart';
 import 'export_button.dart';
 import 'period_cursor.dart';
 import 'practice_detail_screen.dart';
@@ -232,42 +232,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// the composition root is the only place allowed to.
   PeriodCursor? _cursor;
 
-  List<StudyGoEvent>? _events;
-
-  /// The weekly aim, or null when none is set. Read from the store beside the
-  /// events, so one load answers both and the header cannot render a goal
-  /// against a stale event list.
-  PracticeGoal? _goal;
-
-  /// The daily question bar, and whether there is a PC to earn time on.
+  /// Views onto [_data], so the render code below reads the same as it did
+  /// when these were six independent fields.
   ///
-  /// Two fields rather than one nullable, because they answer different
-  /// questions and the wrong conflation is tempting: a household that has
-  /// linked a Nestwatch but never set a bar has `_earnBar == null` and still
-  /// earns, on [EarnedProgress.defaultQuestions]. Only [_nestwatchLinked]
-  /// decides whether any of this is on screen.
-  int? _earnBar;
+  /// Accessors rather than copies: there is one source of truth for "what the
+  /// store said", and a field that could be updated on its own is exactly how
+  /// the header came to be able to render a goal against a stale event list.
+  /// Null events means "not read yet", which is a different screen from an
+  /// empty list and has to stay distinguishable.
+  List<StudyGoEvent>? get _events => _data?.events;
+  PracticeGoal? get _goal => _data?.goal;
+  int? get _earnBar => _data?.earnBar;
+  int? get _earnReward => _data?.earnReward;
+  bool get _nestwatchLinked => _data?.nestwatchLinked ?? false;
+  String? get _errorType => _data?.errorType;
 
-  /// The PC's reward, as Nestwatch last reported it, or null when it has not
-  /// said. Cached by the pairing screen; see `nestwatch_dialog.dart`.
-  int? _earnReward;
-
-  bool _nestwatchLinked = false;
-
-  /// The *type* of whatever stopped the last read, or null.
+  /// The last store read, or null before the first one has finished.
   ///
-  /// **A type, never the object.** This field held the raw `Object` and was
-  /// interpolated straight into the screen below, which is the one place this
-  /// file broke the rule it states forty lines up for [databaseError].
-  ///
-  /// The leak is not hypothetical and not sqlite-specific. `EventCodec.decode`
-  /// calls `jsonDecode` on [ParsedEvents.payload]; Dart's `FormatException`
-  /// quotes the source it choked on; and that source is the column holding
-  /// the free text a child typed into an exercise. One corrupt byte printed a
-  /// child's answer onto the parent's dashboard. Narrowing the field to a
-  /// String at the point of capture is what makes that unsayable, rather than
-  /// leaving it to whoever next writes the render line to remember.
-  String? _errorType;
+  /// One record rather than the five separate mutable fields this held until
+  /// 2026-09-09 — the events, the goal, the earn bar, the reward and the
+  /// linked flag, each set by its own line of one `setState`. They are five
+  /// answers to a single question, "what does the store say", and holding
+  /// them apart is what made every new thing the screen needed another field
+  /// on a widget already past twelve hundred lines. See [DashboardLoader],
+  /// which also owns the error taxonomy and the reason it is a type.
+  DashboardData? _data;
   bool _loading = false;
 
   @override
@@ -289,33 +278,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final database = widget.database;
     if (database == null || _loading) return;
     setState(() => _loading = true);
-    try {
-      final events = await ParsedEventStore(database).allEvents();
-      // Read beside the events for the reason the goal is: one load answers
-      // all of them, so the header cannot render a bar against a stale event
-      // list and report a number nobody could reproduce.
-      //
-      // One query rather than four. These are four fields of the same
-      // singleton row, and each accessor ran its own `where id = singleton`
-      // select — four sequential round-trips to drift's background isolate,
-      // on every load, every pull-to-refresh and after every sync.
-      final settings = await PreferencesStore(database).dashboardSettings();
-      if (mounted) {
-        setState(() {
-          _events = events;
-          _goal = settings.goal;
-          _earnBar = settings.earnQuestions;
-          _earnReward = settings.earnMinutes;
-          _nestwatchLinked = settings.nestwatchLinked;
-          _errorType = null;
-        });
-      }
-    } catch (error) {
-      if (mounted) {
-        setState(() => _errorType = error.runtimeType.toString());
-      }
-    } finally {
-      if (mounted) setState(() => _loading = false);
+    // No try/catch here any more: `DashboardLoader.load` is documented never
+    // to throw, and reducing a failure to its type is its job rather than
+    // this widget's. See the note on `DashboardData.errorType`.
+    final data = await DashboardLoader(database).load();
+    if (mounted) {
+      setState(() {
+        _data = data;
+        _loading = false;
+      });
     }
   }
 

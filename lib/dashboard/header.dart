@@ -55,7 +55,7 @@ import '../format/copy.dart';
 import '../l10n/app_localizations.dart';
 import 'theme.dart';
 
-import '../dev/practice_day.dart';
+import 'practice_day.dart';
 import '../metrics/goal.dart';
 import '../nestwatch/earned.dart';
 import '../metrics/metric_types.dart';
