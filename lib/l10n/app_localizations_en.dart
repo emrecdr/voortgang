@@ -864,6 +864,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get earnedTimeReached => 'Enough practice for PC time today.';
 
   @override
+  String get diagnostics => 'Diagnostics';
+
+  @override
   String get debugShell => 'Debug shell';
 
   @override

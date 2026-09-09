@@ -227,6 +227,42 @@ class _DebugShellState extends State<DebugShell> {
     }
   }
 
+  /// Asks before clearing, because this screen is one a parent is *sent* to.
+  ///
+  /// Two error screens recommend the shell by name, so somebody arrives here
+  /// following the app's own advice, on a screen full of English buttons that
+  /// act the moment they are pressed. This one signs them out of StudyGo and
+  /// empties the browser's cookie jar; the next sync then cannot run until
+  /// they have signed in again, which on a phone means finding the password.
+  ///
+  /// Only this one. *Probe* and *Sweep* are reads, and the audit's own note
+  /// groups them together — but a read that returns a wall of JSON costs a
+  /// scroll, where this costs a login.
+  Future<void> _confirmClearSession() async {
+    final agreed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Clear the session?'),
+        content: const Text(
+          'Signs out of StudyGo on this device and empties the browser '
+          'cookies, so the next sign-in is a cold one. Nothing already '
+          'stored is deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Keep it'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Clear session'),
+          ),
+        ],
+      ),
+    );
+    if (agreed ?? false) await _clearSession();
+  }
+
   Future<void> _clearSession() async {
     try {
       await widget.sessionStore.clear();
@@ -375,7 +411,7 @@ class _DebugShellState extends State<DebugShell> {
                 },
                 child: Text(shortcut.replaceFirst('/api/v3', ''))),
           ElevatedButton(
-              onPressed: _clearSession,
+              onPressed: _confirmClearSession,
               child: const Text('Clear session')),
         ]),
         const Divider(),

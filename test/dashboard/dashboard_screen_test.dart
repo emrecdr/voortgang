@@ -178,10 +178,17 @@ void main() {
       ),
     );
 
-    // The shell is reachable from the app bar even before any data exists;
-    // it is the only surface that can explain why there is none.
-    await tester.tap(find.byIcon(Icons.build_outlined));
-    await tester.pump();
+    // **The shell is reachable from the app bar even before any data exists**,
+    // because it is the only surface that can explain why there is none.
+    //
+    // Through the settings menu since 2026-09-09, and that move nearly took
+    // this away: the menu was gated on `database != null`, so relocating the
+    // tool icon into it would have removed the affordance in exactly the
+    // state it exists for. The menu is now gated on having something in it.
+    await tester.tap(find.byIcon(Icons.tune_outlined));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Diagnostics'));
+    await tester.pumpAndSettle();
     expect(opened, isTrue);
   });
 

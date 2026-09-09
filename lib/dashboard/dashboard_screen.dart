@@ -364,12 +364,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // language and the PC-time link are things a parent sets twice a
           // year, where Sync and Export are things they do. A menu says that
           // difference; five equal icons said they were all the same.
-          if (widget.database != null)
+          // **Gated on the menu having something in it, not on the store
+          // being open.** Every item below except Diagnostics needs a
+          // database to write to, and this used to be gated on that — so
+          // when the store was still opening, or had failed, the menu
+          // vanished and took the way into the shell with it. That is
+          // precisely the state the shell exists to explain, and it is how
+          // moving the tool icon in here would have removed the affordance
+          // it was meant to relocate.
+          if (widget.database != null || widget.onOpenDebugShell != null)
             PopupMenuButton<VoidCallback>(
               tooltip: l.settings,
               icon: const Icon(Icons.tune_outlined),
               onSelected: (action) => action(),
               itemBuilder: (context) => [
+                if (widget.database != null)
                 PopupMenuItem(
                   value: _editGoal,
                   // A repeating calendar, because the aim is "how many days a
@@ -392,6 +401,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       label: l.backUp,
                     ),
                   ),
+                if (widget.database != null)
                 PopupMenuItem(
                   value: _editLanguage,
                   child: _MenuRow(
@@ -399,6 +409,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     label: l.language,
                   ),
                 ),
+                if (widget.database != null)
                 PopupMenuItem(
                   value: _editNestwatch,
                   // A monitor, because what this configures happens on a
@@ -409,14 +420,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     label: l.nestwatchTitle,
                   ),
                 ),
+                if (widget.onOpenDebugShell case final open?)
+                  PopupMenuItem(
+                    value: open,
+                    // Last in the menu, and in the menu at all: it was a
+                    // fourth icon in the bar beside Sync and Export, which
+                    // read as an equal of the two things a parent actually
+                    // does. It is a place they are *sent* by an error
+                    // screen, and the first-run screen keeps its own button
+                    // for exactly that reason.
+                    child: _MenuRow(
+                      icon: Icons.build_outlined,
+                      label: l.diagnostics,
+                    ),
+                  ),
               ],
             ),
-          if (widget.onOpenDebugShell != null)
-            IconButton(
-              tooltip: l.debugShell,
-              onPressed: widget.onOpenDebugShell,
-              icon: const Icon(Icons.build_outlined),
-            ),
+
         ],
       ),
       // The error sits above the body rather than inside it because it is

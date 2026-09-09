@@ -1279,6 +1279,12 @@ abstract class AppLocalizations {
   /// **'Enough practice for PC time today.'**
   String get earnedTimeReached;
 
+  /// The settings-menu route into the debug shell. Named for what a parent would be looking for rather than for what the screen is: they reach it because an error screen told them to, not because they wanted to debug. The bar it left holds three actions — Sync, Export, Settings — where a fourth tool icon sat beside them looking like an equal.
+  ///
+  /// In en, this message translates to:
+  /// **'Diagnostics'**
+  String get diagnostics;
+
   /// No description provided for @debugShell.
   ///
   /// In en, this message translates to:

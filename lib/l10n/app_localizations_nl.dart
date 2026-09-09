@@ -869,6 +869,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get earnedTimeReached => 'Genoeg geoefend voor pc-tijd vandaag.';
 
   @override
+  String get diagnostics => 'Diagnose';
+
+  @override
   String get debugShell => 'Debugscherm';
 
   @override

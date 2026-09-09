@@ -242,7 +242,12 @@ void main() {
 
     /// Opens the shell, types [path] into the endpoint box and probes it.
     Future<void> probe(WidgetTester tester, String path) async {
-      await tester.tap(find.byIcon(Icons.build_outlined));
+      // Through the settings menu since 2026-09-09. The shell used to have a
+      // fourth icon in the app bar beside Sync and Export, which read as an
+      // equal of the two things a parent actually does.
+      await tester.tap(find.byIcon(Icons.tune_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Diagnostics'));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, path);
       await tester.tap(find.widgetWithText(ElevatedButton, 'Probe'));
@@ -402,6 +407,65 @@ void main() {
   });
 
 
+  group('clearing the session', () {
+    /// Records whether anything asked it to forget the session.
+    late List<String> calls;
+
+    SessionStore recordingStore(String token) {
+      calls = [];
+      return _RecordingSessionStore(calls, SessionCookies({
+        StudyGoClient.authCookieName: token,
+      }));
+    }
+
+    Future<void> openShellAndPressClear(WidgetTester tester) async {
+      await tester.tap(find.byIcon(Icons.tune_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Diagnostics'));
+      await tester.pumpAndSettle();
+      // The shell's controls scroll; on an 800x600 test viewport this button
+      // sits below the fold.
+      final clear = find.widgetWithText(ElevatedButton, 'Clear session');
+      await tester.ensureVisible(clear);
+      await tester.pumpAndSettle();
+      await tester.tap(clear);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('asks first', (tester) async {
+      // **This screen is one a parent is sent to.** Two error screens
+      // recommend it by name, so somebody arrives following the app's own
+      // advice and meets a row of English buttons that act on the press.
+      // This one signs them out of StudyGo and empties the cookie jar, so
+      // the next sync cannot run until they have found the password again.
+      await launch(
+        tester,
+        sessionStore: recordingStore(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+      );
+
+      await openShellAndPressClear(tester);
+
+      expect(find.text('Clear the session?'), findsOneWidget);
+      expect(calls, isEmpty, reason: 'nothing happens until they say so');
+    });
+
+    testWidgets('and does nothing when the answer is no', (tester) async {
+      await launch(
+        tester,
+        sessionStore: recordingStore(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+      );
+
+      await openShellAndPressClear(tester);
+      await tester.tap(find.widgetWithText(TextButton, 'Keep it'));
+      await tester.pumpAndSettle();
+
+      expect(calls, isEmpty);
+      expect(find.text('Clear the session?'), findsNothing);
+    });
+  });
+
   test('the wall clock is read in exactly one place', () {
     // **The seam is only a seam while nothing goes around it.** `_now()`
     // says in its own doc comment that it is "the one reading of the wall
@@ -469,4 +533,28 @@ class _RefusingSessionStore implements SessionStore {
 
   @override
   Future<void> clear() async {}
+}
+
+/// A store that remembers what was asked of it, so a test can tell "refused"
+/// and "never asked" apart from "done".
+class _RecordingSessionStore implements SessionStore {
+  _RecordingSessionStore(this.calls, this.held);
+
+  final List<String> calls;
+  SessionCookies? held;
+
+  @override
+  Future<void> save(SessionCookies cookies) async {
+    calls.add('save');
+    held = cookies;
+  }
+
+  @override
+  Future<SessionCookies?> load() async => held;
+
+  @override
+  Future<void> clear() async {
+    calls.add('clear');
+    held = null;
+  }
 }

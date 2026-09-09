@@ -884,6 +884,10 @@
   "@earnedTimeTooFast": {"description": "Appended to earnedTimeProgress when some of today's questions were answered faster than the pace floor allows. Without it the two question counts on the same screen disagree with no explanation.", "placeholders": {"skipped": {"type": "int"}}},
   "earnedTimeReached": "Enough practice for PC time today.",
   "@earnedTimeReached": {"description": "Header line, shown when today's practice has cleared the bar. Says the practice is enough, not that the PC has been told — the grant is reported separately, and claiming delivery here would be a promise this line cannot keep."},
+  "diagnostics": "Diagnostics",
+  "@diagnostics": {
+    "description": "The settings-menu route into the debug shell. Named for what a parent would be looking for rather than for what the screen is: they reach it because an error screen told them to, not because they wanted to debug. The bar it left holds three actions — Sync, Export, Settings — where a fourth tool icon sat beside them looking like an equal."
+  },
   "debugShell": "Debug shell",
   "daysAWeekToAimFor": "Days a week to aim for",
   "noAim": "No aim",
