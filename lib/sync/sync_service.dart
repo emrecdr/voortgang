@@ -67,6 +67,28 @@ class SyncService {
   /// is positive at all.
   static const int defaultMaxRequests = 150;
 
+  /// Transport failures in a row before the run gives up on the network.
+  ///
+  /// A separate ceiling from [defaultMaxRequests] because it bounds a
+  /// different thing: that one bounds how much this app asks of StudyGo, and
+  /// this one bounds how long a parent watches a spinner for a run that
+  /// cannot succeed.
+  ///
+  /// **Without it a dead connection costs the full budget.** A transport
+  /// failure is recorded and the traversal continues to the next request, so
+  /// with the Wi-Fi off, or a connection that accepts and never answers,
+  /// every one of the 150 requests is attempted. At `StudyGoClient`'s 20
+  /// second timeout that is fifty minutes of "Sync now" before the report
+  /// arrives, and the report says only that everything failed — which was
+  /// knowable after the third attempt.
+  ///
+  /// Three, and *consecutive*, so one flaky endpoint cannot end a healthy
+  /// run: each request in the traversal addresses a different path, so three
+  /// in a row failing at the transport is the network and not the resource.
+  /// The counter resets on any response at all, including a 500 — a server
+  /// that answers with an error is a server that can be reached.
+  static const int maxConsecutiveTransportFailures = 3;
+
   /// How many pages of `recent_items` one run will walk.
   ///
   /// Ten, against a page of 20 and an observed `total_count` of 105 — six
@@ -140,6 +162,14 @@ class SyncService {
       // flag. `incomplete` is the honest summary — the run stopped early and
       // the store has a gap — and the refusing path is already in the failure
       // list with its status beside it.
+      draft.incomplete = true;
+    } on _NetworkLost {
+      // Recorded like a refusal, not rethrown, and for the reason each of the
+      // three above gives: whatever was fetched before the connection went is
+      // stored and bookmarked, and the counters describing it are worth as
+      // much as the flag. The transport failures are already in the failure
+      // list with their messages, which is where "the Wi-Fi is off" and
+      // "StudyGo stopped answering" are told apart.
       draft.incomplete = true;
     } on _BudgetExhausted {
       // Not a failure and not an error: the run did exactly as much as it was
@@ -424,8 +454,16 @@ class SyncService {
       // distinguishing "the Wi-Fi is off" from "StudyGo stopped answering"
       // is the whole value of the failure list this feeds.
       draft.fail(path, null, error.toString());
+      if (++draft.consecutiveTransportFailures >=
+          maxConsecutiveTransportFailures) {
+        throw const _NetworkLost();
+      }
       return null;
     }
+
+    // Reset on the response rather than on a 2xx: reaching this line means
+    // something answered, so whatever was wrong with the connection is over.
+    draft.consecutiveTransportFailures = 0;
 
     await _snapshots.record(response);
 
@@ -607,8 +645,23 @@ class SyncService {
   ///
   /// `topic.exercise_id` sits next to this list and is deliberately not
   /// followed: spec §4 records it as the next or in-progress attempt, so it
-  /// has no results to fetch and asking for them would spend two requests per
-  /// topic per sync on a pair of 404s.
+  /// has no results to fetch yet.
+  ///
+  /// **The cost of following it is expected, not measured.** This said the
+  /// two requests would come back "a pair of 404s" until 2026-09-09, which
+  /// read as an observation and is not one — nothing in this repository
+  /// records that request ever being made. The only 404 on record is
+  /// `PHASE1-HANDOVER.md`'s, and it is about the 2016 WRTS `/results` and
+  /// `/lists` paths, which are a different question entirely. What is
+  /// actually known is the shape of the capture: in `topic_detail.json` the
+  /// topic carrying `exercise_id: 409016547` has no matching entry in
+  /// `exercises`, so there is no `finished_at` for it and nothing for the
+  /// results endpoint to describe.
+  ///
+  /// Settling it costs one request against a live account with an exercise
+  /// part-finished. Until somebody makes it, the reason to skip the id is
+  /// that an unfinished attempt has no result worth two requests a topic —
+  /// not that the server has been seen refusing.
   List<int> _readExerciseIds(String body, _ReportDraft draft) {
     final Object? decoded;
     try {
@@ -737,6 +790,18 @@ class _SessionExpired implements Exception {
   const _SessionExpired();
 }
 
+/// Thrown when [SyncService.maxConsecutiveTransportFailures] requests in a row
+/// never reached a server.
+///
+/// An exception rather than a flag checked by the loops, for the reason
+/// [_BudgetExhausted] gives: unwinding skips the `markSynced` of the topic in
+/// progress, so a run cut off mid-topic leaves it unbookmarked and the next
+/// run finishes it. A `break` would have to decide what a half-traversed
+/// topic means; not arriving there cannot get that wrong.
+class _NetworkLost implements Exception {
+  const _NetworkLost();
+}
+
 /// Thrown when a run has issued as many requests as it was allowed.
 ///
 /// An exception for the same reason [_SessionExpired] is one: the ceiling can
@@ -785,6 +850,14 @@ class _ReportDraft {
   int unreadableItems = 0;
   int recentItemsReceived = 0;
   int recentItemsTotal = 0;
+
+  /// Requests since the last response of any kind. See
+  /// [SyncService.maxConsecutiveTransportFailures].
+  ///
+  /// Not on the report: it is scaffolding for one decision during the run,
+  /// and after the run the failure list says everything about it that is
+  /// true afterwards.
+  int consecutiveTransportFailures = 0;
   bool incomplete = false;
   bool sessionExpired = false;
   bool budgetExhausted = false;

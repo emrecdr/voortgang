@@ -552,6 +552,27 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
     });
 
+    testWidgets('and is explained on a dashboard that has data too',
+        (tester) async {
+      // **The half the test above could not see.** `sessionError` was
+      // rendered inside `_firstRun`, and `_firstRun` shows only when the
+      // store is empty — so the message reached households that had never
+      // synced and no others. The household whose keychain has had time to
+      // start refusing is, by definition, one with weeks of data.
+      final database = await databaseWithOneAttempt(DateTime.now());
+      addTearDown(database.close);
+      await tester.pumpWidget(localisedApp(
+        home: DashboardScreen(
+          database: database,
+          onLogin: () async {},
+          sessionError: 'The saved sign-in could not be read (PlatformError).',
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(screenText(tester), contains('could not be read'));
+    });
+
     testWidgets('says nothing about the keychain when nothing is wrong',
         (tester) async {
       // The control. Without it the test above is satisfied by a message

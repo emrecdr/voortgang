@@ -103,7 +103,12 @@ void main() {
     // when the *open* fails and was set from a literal when the *delete*
     // failed — one field, two languages, depending on which way it broke.
     //
-    // This guards the two fields whose contents `DashboardScreen` renders.
+    // This guards the three fields whose contents `DashboardScreen` renders.
+    // It guarded two until 2026-09-09, and the rule it stated was already
+    // "the fields the dashboard renders" — `_sessionError` was simply missed,
+    // and the miss was not free: the save side of it was being set from an
+    // English literal into `_dump` alone, which is the exact defect described
+    // above, in the same file, one field over.
     // It is deliberately not a general "no string literals in main.dart"
     // rule: the debug shell is full of them and should be, because it is a
     // diagnostic surface for whoever is holding the machine.
@@ -118,7 +123,7 @@ void main() {
         .where((line) => !line.trimLeft().startsWith('//'))
         .join('\n');
 
-    for (final field in ['_refreshError', '_databaseError']) {
+    for (final field in ['_refreshError', '_databaseError', '_sessionError']) {
       test('$field is only ever assigned from the bundle', () {
         // `=(?!=)` and not a bare `=`: without the lookahead this matches the
         // first character of `_databaseError == null`, captures `= null)

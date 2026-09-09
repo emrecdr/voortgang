@@ -2022,6 +2022,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The saved sign-in could not be read from this Mac\'s keychain ({type}).\n\nSigning in again may fix it. If it keeps happening, the keychain itself is refusing — nothing has been lost from StudyGo.'**
   String sessionCouldNotBeRead(String type);
+
+  /// The write side of sessionCouldNotBeRead, and a different remedy: nothing is broken now, so the message must not send a parent to sign in again — they just did, and it worked. What it has to say is that the session is memory-only, because the symptom (being asked to sign in on every launch) otherwise looks like the app losing the session for no reason. The exception TYPE only, for the reason sessionCouldNotBeRead gives.
+  ///
+  /// In en, this message translates to:
+  /// **'Signed in, but the sign-in could not be stored in this Mac\'s keychain ({type}).\n\nSyncing works until the app closes. After that it will ask you to sign in again, every time, until the keychain accepts it.'**
+  String sessionCouldNotBeSaved(String type);
 }
 
 class _AppLocalizationsDelegate

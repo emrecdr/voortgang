@@ -421,6 +421,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: SelectionArea(
         child: Column(
           children: [
+            // Above `syncError` because it is upstream of it: a sign-in
+            // that did not stick is why the sync then failed, and reading
+            // the consequence first sends a parent to the wrong remedy.
+            //
+            // **Here rather than in `_firstRun`, which is where it used to
+            // be.** That screen renders only when the store is empty, so
+            // the message reached exactly the households that had never
+            // synced and never the ones who had been using the app for
+            // weeks — which is the population whose keychain has had time
+            // to start refusing. Same reasoning as the comment above: it is
+            // true of every state below, so it belongs above all of them.
+            if (widget.sessionError case final reason?)
+              Interrupt.banner(icon: Icons.error_outline, text: reason),
             if (widget.syncError case final message?)
               Interrupt.banner(icon: Icons.sync_problem, text: message),
             if (elapsed != null &&
@@ -906,20 +919,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Text(l.nothingToShowYet,
               style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 12),
-          // Above the steps, because step 1 is "sign in" and this says why
-          // signing in has not been sticking.
-          if (widget.sessionError case final reason?) ...[
-            // The same strip the header uses, rather than a third hand-rolled
-            // error card. It was one: a `Card` on `errorContainer` with no
-            // icon, which made the app's three alerts differ in radius, in
-            // type size and in whether they had a glyph at all.
-            //
-            // `error_outline` because the header already uses it for an
-            // expired session, and this is that fault's sibling — the sign-in
-            // did not stick.
-            Interrupt.panel(icon: Icons.error_outline, text: reason),
-            const SizedBox(height: Gap.section),
-          ],
+          // `sessionError` used to be rendered here, above the steps,
+          // because step 1 is "sign in" and it says why signing in has not
+          // been sticking. It still appears above them — as the banner over
+          // this whole screen, which is the only place it also reaches a
+          // household whose store is not empty. See `build`.
           Text(l.firstRunIntro),
           const SizedBox(height: Gap.inner),
           _Step(1, l.stepSignIn, l.stepSignInDetail),

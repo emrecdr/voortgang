@@ -3,11 +3,15 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/main.dart';
 import 'package:voortgang/session/session_cookies.dart';
 import 'package:voortgang/session/session_store.dart';
 import 'package:voortgang/store/database.dart';
+
+import 'package:voortgang/session/login_page.dart';
 
 import '../support/localised.dart';
 import '../support/screen_text.dart';
@@ -36,6 +40,8 @@ import '../support/tokens.dart';
 /// | `_refresh` guard | `\|\|` → `&&` | killed |
 /// | sync affordance | `&&` → `\|\|` | killed |
 /// | injected clock | `_now()` → `DateTime.now()` | killed |
+/// | probe host filter | `isStudyGoHost` → `true` | killed |
+/// | save-failure report | `_sessionError = …` → `null` | killed |
 /// | endpoint observer | `&&` → `\|\|` | **survives** |
 ///
 /// The last one is left uncovered on purpose. `_endpoints.add(endpoint) &&
@@ -45,6 +51,19 @@ import '../support/tokens.dart';
 /// responses. Saying so here is worth more than a test that pretends
 /// otherwise: an uncovered line somebody chose is different from one nobody
 /// noticed.
+///
+/// The WebView is now driven for one case regardless — the sign-in whose save
+/// the keychain refuses — by calling `onSessionCaptured` on the real page
+/// `_login` pushed and draining the platform assertion its subtree throws.
+/// That reaches the callback without pretending the web view works, which is
+/// the only part of it any of this depends on.
+///
+/// The clock row is enforced twice over: `_now()` is what the tests inject,
+/// and a source guard at the bottom of this file asserts that `main.dart`
+/// reads the wall clock in exactly one place. The reading `syncElapsed` did
+/// behind the seam's back was invisible in production, where both calls
+/// return the same instant, and no behavioural test would ever have found
+/// it.
 void main() {
   /// The captured token's real expiry, which passed on 2026-09-03.
   final expiry = DateTime.utc(2026, 9, 3, 22, 8, 25);
@@ -75,12 +94,14 @@ void main() {
     required SessionStore sessionStore,
     required DateTime at,
     Future<(AppDatabase, File)> Function()? openStore,
+    http.Client? httpClient,
   }) async {
     await tester.pumpWidget(localisedApp(
       home: HomePage(
         sessionStore: sessionStore,
         openStore: openStore ?? seededStore,
         clock: () => at,
+        httpClient: httpClient,
       ),
     ));
     await tester.pumpAndSettle();
@@ -202,4 +223,235 @@ void main() {
     });
   });
 
+
+  group('the debug shell probe', () {
+    /// Every URL the app actually requested, and a 200 for each.
+    ///
+    /// The recorder is the assertion. "The screen said no" is worth little
+    /// on its own — what matters is that nothing left the machine, and only
+    /// the client can say that.
+    late List<Uri> requested;
+
+    http.Client recorder() {
+      requested = [];
+      return MockClient((request) async {
+        requested.add(request.url);
+        return http.Response('{"ok":true}', 200);
+      });
+    }
+
+    /// Opens the shell, types [path] into the endpoint box and probes it.
+    Future<void> probe(WidgetTester tester, String path) async {
+      await tester.tap(find.byIcon(Icons.build_outlined));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, path);
+      await tester.tap(find.widgetWithText(ElevatedButton, 'Probe'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('will not send the session token to another host',
+        (tester) async {
+      // **The credential leak this box was.** `StudyGoClient.fetch` attaches
+      // `__Host-token-master` as a cookie *and* as `x-auth-token` to whatever
+      // base URL it was built with, and this field built that base URL from
+      // any absolute URL pasted into it. No attack was needed: a URL copied
+      // out of a bug report is enough, and the field is a plain TextField on
+      // a screen whose whole purpose is pasting URLs into it.
+      final client = recorder();
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+        httpClient: client,
+      );
+
+      await probe(tester, 'https://studygo.com.example.net/api/v3/get_user_data');
+
+      expect(requested, isEmpty,
+          reason: 'the token must not reach a host StudyGo does not own');
+      expect(screenText(tester), contains('refused'));
+    });
+
+    testWidgets('will not send it in the clear either', (tester) async {
+      // `startsWith('http')` matched both schemes, so the same field would
+      // address plain HTTP — on a real StudyGo host, which makes it the
+      // plausible mistake rather than the exotic one. A token in the clear is
+      // a token anyone on the path has.
+      final client = recorder();
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+        httpClient: client,
+      );
+
+      await probe(tester, 'http://api.studygo.com/api/v3/get_user_data');
+
+      expect(requested, isEmpty);
+      expect(screenText(tester), contains('refused'));
+    });
+
+    testWidgets('still probes a StudyGo subdomain, query and all',
+        (tester) async {
+      // The control that stops the two above passing for the wrong reason: a
+      // guard that refused everything would satisfy them both.
+      //
+      // The query is here because it used to be dropped. `observableEndpoint`
+      // preserves parameter *names* precisely so an undocumented `?page=2`
+      // can be tried, and this box then threw the query away — so the one
+      // discovery the observer exists to enable could not be acted on.
+      final client = recorder();
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+        httpClient: client,
+      );
+
+      await probe(tester, 'https://learn.studygo.com/api/v3/recent_items?page=2');
+
+      expect(requested.single.toString(),
+          'https://learn.studygo.com/api/v3/recent_items?page=2');
+    });
+  });
+
+
+  group('a sign-in the keychain refuses to keep', () {
+    /// A store that accepts nothing and holds nothing, which is what a Mac
+    /// with a broken keychain entitlement behaves like.
+    ///
+    /// [FileSystemException] rather than a bespoke type: the point of the
+    /// code under test is that it reports the exception's *type* and never
+    /// its message, so the type has to be a real one to be worth naming.
+    late List<SessionCookies> refused;
+
+    /// An empty store, so the screen offering *Sign in* is the one rendered.
+    /// A save failure is at its most consequential on a first install, which
+    /// is exactly this state.
+    Future<(AppDatabase, File)> emptyStore() async => (
+          AppDatabase(NativeDatabase.memory()),
+          File('composition-root-test.sqlite'),
+        );
+
+    SessionStore refusingStore() {
+      refused = [];
+      return _RefusingSessionStore(refused);
+    }
+
+    /// Signs in and captures a session, without the WebView doing anything.
+    ///
+    /// `LoginPage` builds an `InAppWebView`, which asserts in a test because
+    /// no platform implementation is registered — so its subtree throws and
+    /// the exception is drained below. That is not the thing under test:
+    /// what is under test is the callback the composition root handed the
+    /// page, which is reached by calling it on the real widget the real
+    /// `_login` pushed. Registering a fake webview platform would be a lot
+    /// of machinery to make a screenshot nobody asserts on.
+    Future<void> signInAndCapture(WidgetTester tester) async {
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
+      await tester.pumpAndSettle();
+      tester
+          .widget<LoginPage>(find.byType(LoginPage))
+          .onSessionCaptured(SessionCookies({
+            StudyGoClient.authCookieName: realShapedToken(expiry),
+          }));
+      await tester.pumpAndSettle();
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+      tester.takeException();
+    }
+
+    testWidgets('says so, rather than looking like it worked', (tester) async {
+      // **Everything worked, and then nothing was kept.** The save failure
+      // was written to `_dump` alone — the debug shell's field — so a parent
+      // signed in, saw the app come to life, closed it, and was asked to sign
+      // in again on the next launch. And the one after. With nothing anywhere
+      // saying the keychain had refused the write, the only available reading
+      // is that the app loses sessions for no reason.
+      await launch(
+        tester,
+        sessionStore: refusingStore(),
+        at: expiry.subtract(const Duration(days: 2)),
+        openStore: emptyStore,
+      );
+
+      await signInAndCapture(tester);
+
+      expect(refused, hasLength(1), reason: 'the save was attempted');
+      expect(screenText(tester), contains('could not be stored'));
+      // The type, and nothing else. `SecureSessionStore.load` decodes stored
+      // JSON, so a message could quote the token itself.
+      expect(screenText(tester), contains('FileSystemException'));
+    });
+
+    testWidgets('and does not say so when the keychain accepts it',
+        (tester) async {
+      // The control. A message that is permanently up says nothing when it
+      // is up — and this one would be, since it renders over every state.
+      await launch(
+        tester,
+        sessionStore: InMemorySessionStore(),
+        at: expiry.subtract(const Duration(days: 2)),
+        openStore: emptyStore,
+      );
+
+      await signInAndCapture(tester);
+
+      expect(screenText(tester), isNot(contains('could not be stored')));
+    });
+  });
+
+
+  test('the wall clock is read in exactly one place', () {
+    // **The seam is only a seam while nothing goes around it.** `_now()`
+    // says in its own doc comment that it is "the one reading of the wall
+    // clock in this file", and nothing enforced that: `syncElapsed` was
+    // computed as `DateTime.now().difference(startedAt)` against a
+    // `startedAt` the injected clock had set, so under a fixed test clock
+    // the elapsed counter was the distance between the fake instant and
+    // today. Days, rendered as a sync in progress.
+    //
+    // A source guard rather than a widget test, and deliberately. The defect
+    // is invisible in production — `widget.clock` is null there, so both
+    // readings are the same call — which makes it exactly the kind of fault
+    // no behavioural test will ever report. What is worth asserting is the
+    // invariant the comment already claims, over the whole file rather than
+    // over the one line that broke it.
+    final code = File('lib/main.dart')
+        .readAsLinesSync()
+        .where((line) => !line.trimLeft().startsWith('//'))
+        .toList();
+
+    final readings = <String>[
+      for (final line in code)
+        if (line.contains('DateTime.now')) line.trim(),
+    ];
+
+    expect(readings, hasLength(1),
+        reason: 'every other instant in this file comes from `_now()`, so '
+            'that a test can decide what "now" is:\n${readings.join('\n')}');
+    expect(readings.single, contains('_now()'),
+        reason: 'the one reading is the seam itself');
+  });
+
+}
+
+/// Accepts a save and loses it, by throwing. Records what it was handed, so a
+/// test can tell "refused" apart from "never asked".
+class _RefusingSessionStore implements SessionStore {
+  _RefusingSessionStore(this.attempted);
+
+  final List<SessionCookies> attempted;
+
+  @override
+  Future<void> save(SessionCookies cookies) async {
+    attempted.add(cookies);
+    throw const FileSystemException('keychain refused the write');
+  }
+
+  @override
+  Future<SessionCookies?> load() async => null;
+
+  @override
+  Future<void> clear() async {}
 }

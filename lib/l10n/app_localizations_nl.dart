@@ -1323,4 +1323,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String sessionCouldNotBeRead(String type) {
     return 'De opgeslagen login kon niet uit de sleutelhanger van deze Mac gelezen worden ($type).\n\nOpnieuw inloggen helpt mogelijk. Blijft het gebeuren, dan weigert de sleutelhanger zelf — er is niets verloren bij StudyGo.';
   }
+
+  @override
+  String sessionCouldNotBeSaved(String type) {
+    return 'Ingelogd, maar de login kon niet in de sleutelhanger van deze Mac bewaard worden ($type).\n\nSynchroniseren werkt tot de app sluit. Daarna wordt er telkens opnieuw om inloggen gevraagd, totdat de sleutelhanger het wel accepteert.';
+  }
 }

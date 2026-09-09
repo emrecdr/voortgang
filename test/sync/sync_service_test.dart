@@ -394,6 +394,64 @@ void main() {
           reason: 'the request never produced a response');
     });
 
+    test('three dropped connections in a row stop the run', () async {
+      // **The fifty-minute spinner.** A transport failure is recorded and the
+      // traversal moves on, so before this ceiling existed a connection that
+      // was gone — Wi-Fi off, a captive portal swallowing packets — cost the
+      // entire 150-request budget at a 20 second timeout each before "Sync
+      // now" gave anything back. The answer was knowable after three.
+      api.throwFor.addAll([
+        Endpoints.userData,
+        Endpoints.itemsOverview,
+        Endpoints.scheduledLessons,
+      ]);
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
+
+      final report = await buildService().sync();
+
+      expect(api.requests, [
+        Endpoints.userData,
+        Endpoints.itemsOverview,
+        Endpoints.scheduledLessons,
+      ], reason: 'the fourth request is the one that must never be issued');
+      expect(report.failed, 3);
+      expect(report.incomplete, isTrue);
+      expect(report.budgetExhausted, isFalse,
+          reason: 'the run stopped on the network, not on its own ceiling');
+    });
+
+    test('a response between failures resets the count', () async {
+      // The half that makes the ceiling safe rather than merely strict. Two
+      // failures either side of something that answered are not a dead
+      // network, and a cumulative count would have ended this run at the
+      // third failure with the store short of a topic it could have had.
+      api.throwFor.addAll([Endpoints.userData, Endpoints.itemsOverview]);
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
+      api.throwFor.add(Endpoints.topic(1620));
+
+      final report = await buildService().sync();
+
+      expect(api.requests, [...fixedCalls, Endpoints.topic(1620)]);
+      expect(report.failed, 3, reason: 'three failures, never three in a row');
+    });
+
+    test('a server that answers with errors is not a dead network', () async {
+      // 500s are responses. The counter resets on anything that came back,
+      // because a server returning errors is one this app can still reach —
+      // and treating five of them as a lost connection would abandon a run
+      // that the per-request handling is designed to survive.
+      api.serveStatus(Endpoints.userData, 500);
+      api.serveStatus(Endpoints.itemsOverview, 500);
+      api.serveStatus(Endpoints.scheduledLessons, 500);
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, []));
+
+      final report = await buildService().sync();
+
+      expect(api.requests, [...fixedCalls, Endpoints.topic(1620)]);
+      expect(report.topicsFetched, 1);
+    });
+
     test('a topic that failed is retried on the next sync', () async {
       api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
       api.serve(Endpoints.topic(1620), 'internal error', status: 500);

@@ -319,5 +319,6 @@
   "doneSigningIn": "Klaar",
   "sessionCaptured": "Ingelogd. Je kunt deze pagina sluiten.",
   "questionIncludedDrawing": "Bij deze vraag hoorde een tekening, die de app niet ophaalt. StudyGo laat hem volledig zien.",
-  "sessionCouldNotBeRead": "De opgeslagen login kon niet uit de sleutelhanger van deze Mac gelezen worden ({type}).\n\nOpnieuw inloggen helpt mogelijk. Blijft het gebeuren, dan weigert de sleutelhanger zelf — er is niets verloren bij StudyGo."
+  "sessionCouldNotBeRead": "De opgeslagen login kon niet uit de sleutelhanger van deze Mac gelezen worden ({type}).\n\nOpnieuw inloggen helpt mogelijk. Blijft het gebeuren, dan weigert de sleutelhanger zelf — er is niets verloren bij StudyGo.",
+  "sessionCouldNotBeSaved": "Ingelogd, maar de login kon niet in de sleutelhanger van deze Mac bewaard worden ({type}).\n\nSynchroniseren werkt tot de app sluit. Daarna wordt er telkens opnieuw om inloggen gevraagd, totdat de sleutelhanger het wel accepteert."
 }

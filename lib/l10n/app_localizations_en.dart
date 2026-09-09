@@ -1317,4 +1317,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String sessionCouldNotBeRead(String type) {
     return 'The saved sign-in could not be read from this Mac\'s keychain ($type).\n\nSigning in again may fix it. If it keeps happening, the keychain itself is refusing — nothing has been lost from StudyGo.';
   }
+
+  @override
+  String sessionCouldNotBeSaved(String type) {
+    return 'Signed in, but the sign-in could not be stored in this Mac\'s keychain ($type).\n\nSyncing works until the app closes. After that it will ask you to sign in again, every time, until the keychain accepts it.';
+  }
 }

@@ -1243,6 +1243,15 @@
     "description": "Shown where a question's body carried an image. The image is deliberately not fetched — that would be a fresh request against StudyGo for every question a parent opens."
   },
   "sessionCouldNotBeRead": "The saved sign-in could not be read from this Mac's keychain ({type}).\n\nSigning in again may fix it. If it keeps happening, the keychain itself is refusing — nothing has been lost from StudyGo.",
+  "sessionCouldNotBeSaved": "Signed in, but the sign-in could not be stored in this Mac's keychain ({type}).\n\nSyncing works until the app closes. After that it will ask you to sign in again, every time, until the keychain accepts it.",
+  "@sessionCouldNotBeSaved": {
+    "description": "The write side of sessionCouldNotBeRead, and a different remedy: nothing is broken now, so the message must not send a parent to sign in again — they just did, and it worked. What it has to say is that the session is memory-only, because the symptom (being asked to sign in on every launch) otherwise looks like the app losing the session for no reason. The exception TYPE only, for the reason sessionCouldNotBeRead gives.",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
   "@sessionCouldNotBeRead": {
     "description": "A keystore fault, which otherwise looks exactly like never having signed in. The exception TYPE only, never its message: the session store decodes stored JSON, so a FormatException there quotes the token itself.",
     "placeholders": {

@@ -77,6 +77,22 @@ void main() {
       }
     });
 
+    test('ignores a host that merely contains studygo.com', () {
+      // The filter read `host.contains('studygo.com')` until 2026-09-09.
+      // These four are what that accepts: a name that ends in StudyGo's
+      // without being under it, one that starts with it, and one that puts it
+      // in the middle. Every one of them is a host somebody else can
+      // register.
+      for (final url in [
+        'https://studygo.com.example.net/api/v3/get_user_data',
+        'https://notstudygo.com/api/v3/get_user_data',
+        'https://studygo.com.evil/x',
+        'https://api.studygo.company/x',
+      ]) {
+        expect(observableEndpoint(url), isNull, reason: url);
+      }
+    });
+
     test('keeps subdomains of studygo.com', () {
       // fwiz.studygo.com showed up in the real capture; a host filter that
       // only matched the apex would have missed it.
@@ -90,4 +106,45 @@ void main() {
       expect(observableEndpoint('::: not a url :::'), isNull);
     });
   });
+
+  group('isStudyGoHost', () {
+    // The predicate on its own, because it is what decides where the debug
+    // shell's probe may send the session token — and `observableEndpoint`
+    // only exercises it through a URL parser that could mask a case.
+
+    test('accepts the apex and its subdomains', () {
+      for (final host in [
+        'studygo.com',
+        'api.studygo.com',
+        'fwiz.studygo.com',
+        'learn.studygo.com',
+        'a.b.studygo.com',
+      ]) {
+        expect(isStudyGoHost(host), isTrue, reason: host);
+      }
+    });
+
+    test('rejects a name that is not under studygo.com', () {
+      for (final host in [
+        'studygo.com.example.net',
+        'notstudygo.com',
+        'studygo.company',
+        'xstudygo.com',
+        'studygo.co',
+        'example.net',
+        '',
+      ]) {
+        expect(isStudyGoHost(host), isFalse, reason: host);
+      }
+    });
+
+    test('folds case, because DNS does and a URL does not', () {
+      // A browser will hand over whatever was typed. `API.StudyGo.com` is the
+      // same host as `api.studygo.com`, and rejecting it would send somebody
+      // looking for a fault that is not there.
+      expect(isStudyGoHost('API.StudyGo.com'), isTrue);
+      expect(isStudyGoHost('STUDYGO.COM'), isTrue);
+    });
+  });
+
 }

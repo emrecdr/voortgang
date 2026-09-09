@@ -518,6 +518,18 @@ class _HomePageState extends State<HomePage> {
           if (!mounted) return;
           setState(() {
             _session = cookies;
+            // Through the bundle and onto the dashboard, for the reason
+            // `_loadSession` does it: `_dump` is rendered by the debug shell
+            // and by nothing else, so until 2026-09-09 a keychain that
+            // refused the write was invisible to the parent who had just
+            // signed in. Everything worked — and then every later launch
+            // asked them to sign in again, with nothing anywhere saying why.
+            //
+            // Cleared on success, so a keychain that starts working again
+            // stops being complained about.
+            _sessionError = saveError == null
+                ? null
+                : deviceStrings().sessionCouldNotBeSaved(saveError);
             _dump = saveError == null
                 ? 'Captured session cookies: ${cookies.names.join(', ')}\n\n'
                     'Now browse to the progress pages inside the login view. '
@@ -550,12 +562,43 @@ class _HomePageState extends State<HomePage> {
     // (learn.studygo.com, teacher.studygo.com, ...), so accept a full URL as
     // well as a bare path rather than forcing everything through
     // api.studygo.com.
+    //
+    // **The host is checked before it is used, because this field decides
+    // where the session token goes.** `StudyGoClient.fetch` attaches
+    // `__Host-token-master` to every request it makes, as a cookie and as
+    // `x-auth-token`, and it attaches it to whatever base URL it was built
+    // with. So until 2026-09-09 pasting any absolute URL here sent the live
+    // credential to that host — over plain HTTP if the URL said so, since
+    // `startsWith('http')` matches both schemes. Nobody had to be malicious:
+    // a URL copied out of a bug report or a search result is enough.
+    //
+    // https-only for the same reason the cookie carries the `__Host-` prefix:
+    // a token is not sent in the clear. A StudyGo host that answered on
+    // http:// would be indistinguishable from anyone on the path.
     var baseUrl = StudyGoClient.defaultBaseUrl;
     var target = path;
     if (path.startsWith('http')) {
-      final uri = Uri.parse(path);
-      baseUrl = '${uri.scheme}://${uri.host}';
-      target = uri.path;
+      // `tryParse` rather than `parse`: this is a free-text field, and a
+      // malformed URL should be a message rather than an uncaught exception.
+      final uri = Uri.tryParse(path);
+      if (uri == null || uri.scheme != 'https' || !isStudyGoHost(uri.host)) {
+        setState(() => _dump = '$path -> refused.\n\n'
+            'The probe attaches this session\u2019s StudyGo token to every '
+            'request, so it will only address https:// on studygo.com and its '
+            'subdomains. Paste a bare path to use '
+            '${StudyGoClient.defaultBaseUrl}.');
+        return;
+      }
+      // `origin` rather than scheme + host: it carries a non-default port,
+      // which a hand-built string would silently drop and send the request
+      // somewhere other than where the URL said.
+      baseUrl = uri.origin;
+      // The query survives, unlike before. `observableEndpoint` preserves
+      // parameter *names* precisely so an undocumented `?page=2` can be
+      // tried here — and this threw that away, so the one discovery the
+      // observer exists to enable could not be acted on without retyping the
+      // path by hand.
+      target = uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path;
     }
 
     final client = StudyGoClient(
@@ -700,9 +743,16 @@ class _HomePageState extends State<HomePage> {
               storedTokenExpired: _sessionTokenExpired,
             ),
             syncError: _refreshError,
+            // `_now()`, not `DateTime.now()`. `_refreshStartedAt` is set
+            // from the injected clock, so reading the real one here
+            // subtracted two different clocks: with a fixed test clock the
+            // elapsed counter was the distance between the fake instant and
+            // today, which is years rather than seconds. The seam is one
+            // reading of the wall clock in this file, and this was the line
+            // that went around it.
             syncElapsed: startedAt == null
                 ? null
-                : DateTime.now().difference(startedAt),
+                : _now().difference(startedAt),
             // Null with no session or no database, which hides the control.
             // Non-null throughout a run, so that `syncing` disables it rather
             // than it vanishing mid-sync — a control that disappeared would
