@@ -1381,6 +1381,24 @@ abstract class AppLocalizations {
   /// **'Fetching practice from StudyGo — {elapsed}'**
   String fetchingFromStudyGo(String elapsed);
 
+  /// Cancels a running sync, on the progress strip that appears once one has been going for two seconds. One word because it sits beside a sentence that already says what is happening. Stopping is cooperative and lands at the next request, so it can take a moment on a slow connection; the strip says so rather than pretending the press was instant.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop'**
+  String get stopSync;
+
+  /// Replaces the elapsed line between the press and the run actually ending. Names the wait instead of freezing the button, because an in-flight request still has to come back and a strip that changed nothing would read as a press that missed.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopping after this request—'**
+  String get stoppingSync;
+
+  /// Shown after a cancelled run. Says the thing a parent is actually unsure of after pressing Stop mid-fetch: that stopping did not throw away the part that had already downloaded. Deliberately not phrased as a failure — the run is incomplete, but they asked for that, and syncIncomplete would describe their own choice back to them as a fault.
+  ///
+  /// In en, this message translates to:
+  /// **'Sync stopped. What had arrived by then has been kept.'**
+  String get syncStopped;
+
   /// No description provided for @startAgainTitle.
   ///
   /// In en, this message translates to:
@@ -2017,16 +2035,16 @@ abstract class AppLocalizations {
   /// **'This question included a drawing, which the app does not fetch. StudyGo shows it in full.'**
   String get questionIncludedDrawing;
 
-  /// A keystore fault, which otherwise looks exactly like never having signed in. The exception TYPE only, never its message: the session store decodes stored JSON, so a FormatException there quotes the token itself.
+  /// A keystore fault, which otherwise looks exactly like never having signed in. The exception TYPE only, never its message: the session store decodes stored JSON, so a FormatException there quotes the token itself. Named the Mac until 2026-09-09 and was shown on Android too, where there is no keychain: flutter_secure_storage is Keystore-backed there, an AES key wrapped by an RSA key. Device-neutral rather than two strings behind Platform.isMacOS, because the remedy is identical on both and the app already calls it secure storage in main.dart.
   ///
   /// In en, this message translates to:
-  /// **'The saved sign-in could not be read from this Mac\'s keychain ({type}).\n\nSigning in again may fix it. If it keeps happening, the keychain itself is refusing — nothing has been lost from StudyGo.'**
+  /// **'The saved sign-in could not be read from this device\'s secure storage ({type}).\n\nSigning in again may fix it. If it keeps happening, the storage itself is refusing — nothing has been lost from StudyGo.'**
   String sessionCouldNotBeRead(String type);
 
   /// The write side of sessionCouldNotBeRead, and a different remedy: nothing is broken now, so the message must not send a parent to sign in again — they just did, and it worked. What it has to say is that the session is memory-only, because the symptom (being asked to sign in on every launch) otherwise looks like the app losing the session for no reason. The exception TYPE only, for the reason sessionCouldNotBeRead gives.
   ///
   /// In en, this message translates to:
-  /// **'Signed in, but the sign-in could not be stored in this Mac\'s keychain ({type}).\n\nSyncing works until the app closes. After that it will ask you to sign in again, every time, until the keychain accepts it.'**
+  /// **'Signed in, but the sign-in could not be stored in this device\'s secure storage ({type}).\n\nSyncing works until the app closes. After that it will ask you to sign in again, every time, until the storage accepts it.'**
   String sessionCouldNotBeSaved(String type);
 }
 

@@ -106,6 +106,21 @@ class SyncService {
   final int _maxRequests;
   final Future<void> Function(Duration) _delay;
 
+  /// Asked before each request, so a run can be stopped without waiting for
+  /// it to finish.
+  ///
+  /// **Cooperative, because nothing else works.** A `CancelableOperation`
+  /// cannot abort a future already parked on an `await` — it stops the caller
+  /// listening and leaves the work running — and the one other lever,
+  /// closing the `http.Client`, would break the client this app shares across
+  /// every later request. A dependency exists that threads cancellation
+  /// through the socket; it is not worth adding for a button, when the
+  /// traversal already stops at a boundary of its own every 250 ms.
+  ///
+  /// The cost is honest and bounded: a request already in flight is still
+  /// waited for, so stopping takes up to one `StudyGoClient` timeout.
+  final bool Function() _shouldCancel;
+
   /// [delay] exists to be replaced. A paced backfill spends tens of seconds
   /// asleep, and a test suite that spent them is a suite nobody runs — so
   /// tests pass a recorder that returns immediately and assert on *what was
@@ -124,6 +139,7 @@ class SyncService {
     Duration requestInterval = defaultRequestInterval,
     int maxRequests = defaultMaxRequests,
     Future<void> Function(Duration) delay = _sleep,
+    bool Function() shouldCancel = _never,
   })  : assert(maxRequests > 0, 'a run that may issue no requests is not a run'),
         // ignore: prefer_initializing_formals
         _client = client,
@@ -136,7 +152,9 @@ class SyncService {
         // ignore: prefer_initializing_formals
         _maxRequests = maxRequests,
         // ignore: prefer_initializing_formals
-        _delay = delay;
+        _delay = delay,
+        // ignore: prefer_initializing_formals
+        _shouldCancel = shouldCancel;
 
   /// Runs one sync and reports what it did.
   ///
@@ -162,6 +180,12 @@ class SyncService {
       // flag. `incomplete` is the honest summary — the run stopped early and
       // the store has a gap — and the refusing path is already in the failure
       // list with its status beside it.
+      draft.incomplete = true;
+    } on _Cancelled {
+      // Recorded, not rethrown, like every other stop: the parent pressed
+      // Stop on a run that had already fetched and stored things, and those
+      // counters are the answer to "what did I get before I stopped it".
+      draft.cancelled = true;
       draft.incomplete = true;
     } on _NetworkLost {
       // Recorded like a refusal, not rethrown, and for the reason each of the
@@ -424,6 +448,12 @@ class SyncService {
     // expire in the gap between the last exercise and the bookmark, and the
     // next run would re-fetch a topic it had in fact finished.
     if (draft.requested >= _maxRequests) throw const _BudgetExhausted();
+
+    // Beside the budget check and before the request, which buys the same
+    // guarantee its comment above describes: the throw lands on the call that
+    // would have been next, so a topic whose last exercise just succeeded
+    // still reaches its `markSynced` and is not re-fetched by the next run.
+    if (_shouldCancel()) throw const _Cancelled();
 
     // Paced here, on the single line in this file that touches the network,
     // rather than in the traversal loops. A skipped topic and an exercise
@@ -790,6 +820,16 @@ class _SessionExpired implements Exception {
   const _SessionExpired();
 }
 
+/// Thrown when the caller's [SyncService._shouldCancel] said to stop.
+///
+/// An exception rather than a `break`, for the reason [_BudgetExhausted]
+/// gives: unwinding skips the `markSynced` of the topic in progress, so the
+/// next run finishes it rather than trusting a bookmark for work that was
+/// interrupted.
+class _Cancelled implements Exception {
+  const _Cancelled();
+}
+
 /// Thrown when [SyncService.maxConsecutiveTransportFailures] requests in a row
 /// never reached a server.
 ///
@@ -823,6 +863,12 @@ class _BudgetExhausted implements Exception {
 /// A top-level function rather than a closure because a default value has to
 /// be a constant expression, and a tear-off is one.
 Future<void> _sleep(Duration duration) => Future<void>.delayed(duration);
+
+/// The default for `SyncService.shouldCancel`: nothing ever asks it to stop.
+///
+/// A top-level function for the reason [_sleep] is one — a default value has
+/// to be a constant expression, and a tear-off is one.
+bool _never() => false;
 
 /// Mutable accumulator behind the immutable [SyncReport].
 ///
@@ -861,6 +907,7 @@ class _ReportDraft {
   bool incomplete = false;
   bool sessionExpired = false;
   bool budgetExhausted = false;
+  bool cancelled = false;
   final List<SyncFailure> failures = [];
 
   /// Per-run memo of exercises already handled, so an exercise reachable from
@@ -885,6 +932,7 @@ class _ReportDraft {
         incomplete: incomplete,
         sessionExpired: sessionExpired,
         budgetExhausted: budgetExhausted,
+        cancelled: cancelled,
         recentItemsReceived: recentItemsReceived,
         recentItemsTotal: recentItemsTotal,
         topicsFetched: topicsFetched,

@@ -928,6 +928,16 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get stopSync => 'Stoppen';
+
+  @override
+  String get stoppingSync => 'Stoppen na deze aanvraag—';
+
+  @override
+  String get syncStopped =>
+      'Synchroniseren gestopt. Wat er al binnen was, is bewaard.';
+
+  @override
   String get startAgainTitle => 'De lokale kopie opnieuw beginnen?';
 
   @override
@@ -1321,11 +1331,11 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String sessionCouldNotBeRead(String type) {
-    return 'De opgeslagen login kon niet uit de sleutelhanger van deze Mac gelezen worden ($type).\n\nOpnieuw inloggen helpt mogelijk. Blijft het gebeuren, dan weigert de sleutelhanger zelf — er is niets verloren bij StudyGo.';
+    return 'De opgeslagen login kon niet uit de beveiligde opslag van dit apparaat gelezen worden ($type).\n\nOpnieuw inloggen helpt mogelijk. Blijft het gebeuren, dan weigert de opslag zelf — er is niets verloren bij StudyGo.';
   }
 
   @override
   String sessionCouldNotBeSaved(String type) {
-    return 'Ingelogd, maar de login kon niet in de sleutelhanger van deze Mac bewaard worden ($type).\n\nSynchroniseren werkt tot de app sluit. Daarna wordt er telkens opnieuw om inloggen gevraagd, totdat de sleutelhanger het wel accepteert.';
+    return 'Ingelogd, maar de login kon niet in de beveiligde opslag van dit apparaat bewaard worden ($type).\n\nSynchroniseren werkt tot de app sluit. Daarna wordt er telkens opnieuw om inloggen gevraagd, totdat de opslag het wel accepteert.';
   }
 }

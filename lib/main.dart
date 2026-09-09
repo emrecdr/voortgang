@@ -212,6 +212,16 @@ class _HomePageState extends State<HomePage> {
   /// Rebuilds once a second, purely to advance that counter.
   Timer? _refreshTicker;
 
+  /// Set by Stop, read by the traversal before each request.
+  ///
+  /// A plain flag rather than a token or a `CancelableOperation`, because
+  /// nothing here can abort a request already in flight: `SyncService` stops
+  /// at its own next boundary and says so. Held on the state rather than
+  /// passed down, so the press and the read are the same field and there is
+  /// no second copy to fall out of step. Cleared at the start of every run,
+  /// which is what stops one Stop from cancelling the next sync too.
+  bool _stopRequested = false;
+
   /// Fetch and derive, as the one press a parent means by "Sync now".
   ///
   /// The debug shell's two buttons stay two buttons — telling a failed fetch
@@ -232,6 +242,7 @@ class _HomePageState extends State<HomePage> {
     });
     setState(() {
       _refreshError = null;
+      _stopRequested = false;
       _refreshStartedAt = _now();
     });
     try {
@@ -239,8 +250,20 @@ class _HomePageState extends State<HomePage> {
         session: session,
         database: database,
         httpClient: _httpClient,
+        shouldCancel: () => _stopRequested,
       ).run();
       if (mounted) setState(() => _lastReport = report);
+      // A snackbar rather than a banner, because this confirms an action
+      // instead of describing a state: the parent pressed Stop and the one
+      // thing they cannot see is whether stopping threw away the part that
+      // had already downloaded. `syncIncomplete` stays up alongside it and
+      // stays true — the store does have a gap — but it is a note about the
+      // numbers, not a verdict on a choice they made on purpose.
+      if (report.cancelled && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context)!.syncStopped)),
+        );
+      }
       // The grant lands here, on the same press that fetched the practice —
       // A1 of the earned-time plan. It never throws for a network or pin
       // failure (see [PracticePush]); a null push means this install was
@@ -266,9 +289,23 @@ class _HomePageState extends State<HomePage> {
       _refreshTicker?.cancel();
       _refreshTicker = null;
       _refreshStartedAt = null;
+      _stopRequested = false;
       // Last, and the rebuild it triggers is what clears the strip above.
       _busy.value = null;
     }
+  }
+
+  /// Asks the running sync to stop at its next request boundary.
+  ///
+  /// Sets a flag rather than tearing anything down. The traversal reads it
+  /// before each request and unwinds, which is what leaves the topic it was
+  /// part-way through unbookmarked so the next run finishes it. Nothing here
+  /// touches `_busy` or the ticker: the run ends on its own and its `finally`
+  /// clears both, so a Stop that arrives just as the last request completes
+  /// is a no-op rather than a race.
+  void _stopSync() {
+    if (_busy.value == null) return;
+    setState(() => _stopRequested = true);
   }
 
   /// Pushes earned bonus time to the paired Nestwatch, if there is one and
@@ -753,6 +790,12 @@ class _HomePageState extends State<HomePage> {
             syncElapsed: startedAt == null
                 ? null
                 : _now().difference(startedAt),
+            // Null when nothing is running, which is what hides the control.
+            // Non-null but already-pressed keeps it visible and says
+            // "stopping" instead, because a button that vanished on the press
+            // would read as the press having missed.
+            onStopSync: startedAt == null ? null : _stopSync,
+            syncStopping: _stopRequested,
             // Null with no session or no database, which hides the control.
             // Non-null throughout a run, so that `syncing` disables it rather
             // than it vanishing mid-sync — a control that disappeared would

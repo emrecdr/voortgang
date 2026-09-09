@@ -147,6 +147,66 @@ void main() {
     }
   });
 
+  test('no message names the device it happens to be running on', () {
+    // **This app ships on macOS and Android from one bundle.** Two strings
+    // said "this Mac's keychain" and were rendered on Android, where there is
+    // no keychain at all: `flutter_secure_storage` is Keystore-backed there —
+    // an AES key wrapped by an RSA key — so the sentence was not merely
+    // parochial, it named a component that does not exist on the device
+    // showing it. One of the two was added on 2026-09-09, the same day the
+    // other was found, which is the reason this guard exists rather than a
+    // note in a review.
+    //
+    // `PC` is deliberately absent from the list. Every one of its eighteen
+    // uses is a Nestwatch string naming the *other* machine — the Windows
+    // computer that grants the time — which is a real and necessary
+    // reference, not a claim about the device in the parent's hand.
+    const hostPlatformWords = [
+      'Mac', 'macOS', 'iPhone', 'iPad', 'iOS', 'Android', 'Windows',
+      'keychain', 'Keychain', 'sleutelhanger', 'keystore', 'Keystore',
+    ];
+
+    final offenders = <String>[];
+    for (final name in ['app_en.arb', 'app_nl.arb']) {
+      final file = arb(name);
+      for (final entry in file.entries) {
+        if (entry.key.startsWith('@')) continue;
+        final value = entry.value;
+        if (value is! String) continue;
+        for (final word in hostPlatformWords) {
+          if (RegExp('\\b$word\\b').hasMatch(value)) {
+            offenders.add('$name / ${entry.key}: [$word] $value');
+            break;
+          }
+        }
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason: 'one bundle is rendered on every platform, so a message that '
+          'names one of them is wrong on the others. Describe what happened '
+          "in the parent's terms instead.\n\n${offenders.join('\n')}",
+    );
+  });
+
+  test('the platform guard can actually see a device name', () {
+    // The negative control, for the reason the English guard below gives: an
+    // empty offender list is evidence of clean copy only if a dirty one would
+    // have filled it.
+    const wasShipped =
+        "The saved sign-in could not be read from this Mac's keychain.";
+    expect(RegExp(r'\bMac\b').hasMatch(wasShipped), isTrue);
+    expect(RegExp(r'\bkeychain\b').hasMatch(wasShipped), isTrue);
+    // And that the word actually in the file now is not matched.
+    expect(
+      RegExp(r'\b(Mac|keychain)\b')
+          .hasMatch("read from this device's secure storage"),
+      isFalse,
+    );
+  });
+
   test('no parent-facing screen writes its own English', () {
     // **The rule the two guards above cannot reach.** They compare the .arb
     // files to each other, so a sentence that never became a key is invisible

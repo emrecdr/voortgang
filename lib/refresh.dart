@@ -29,6 +29,7 @@ class StoreRefresh {
     required this.database,
     required this.httpClient,
     this.requestInterval = SyncService.defaultRequestInterval,
+    this.shouldCancel,
   });
 
   final SessionCookies session;
@@ -42,6 +43,15 @@ class StoreRefresh {
   /// Production always uses the default: the pacing exists for StudyGo's
   /// benefit rather than this app's.
   final Duration requestInterval;
+
+  /// Asked before each request; true stops the run. Null never stops it.
+  ///
+  /// Passed through rather than acted on here, because the only thing that
+  /// can stop mid-run is the traversal — by the time this class regains
+  /// control the fetch is over and there is nothing left to cancel. The parse
+  /// below deliberately still runs: it derives what already arrived, which is
+  /// the same reason it runs after an incomplete sync.
+  final bool Function()? shouldCancel;
 
   /// Fetches, parses what arrived, and reports what the fetch could not do.
   ///
@@ -61,9 +71,16 @@ class StoreRefresh {
       snapshots: SnapshotStore(database),
       topicStates: TopicStateStore(database),
       requestInterval: requestInterval,
+      shouldCancel: shouldCancel ?? _neverCancel,
     ).sync();
 
     await ParserService(database).parseNew();
     return report;
   }
 }
+
+/// The default for [StoreRefresh.shouldCancel]: no caller asked to stop.
+///
+/// A top-level function rather than a closure at the call site, so the same
+/// tear-off is reused rather than a new one allocated per run.
+bool _neverCancel() => false;

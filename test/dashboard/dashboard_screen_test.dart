@@ -262,6 +262,71 @@ void main() {
       expect(find.textContaining('3m 7s'), findsOneWidget);
     });
 
+    testWidgets('offers a way to stop it', (tester) async {
+      // A first backfill legitimately runs for minutes. Until this existed
+      // the only way out of one was to kill the app, which loses nothing --
+      // snapshots are written as they arrive -- but gives no way to know
+      // that, so it is a choice nobody should have to guess at.
+      var stopped = false;
+      await pump(
+        tester,
+        DashboardScreen(
+          database: null,
+          syncing: true,
+          syncElapsed: const Duration(seconds: 12),
+          onStopSync: () => stopped = true,
+        ),
+      );
+
+      await tester.tap(find.widgetWithText(TextButton, 'Stop'));
+      expect(stopped, isTrue);
+    });
+
+    testWidgets('and says so between the press and the run ending',
+        (tester) async {
+      // Stopping is cooperative: a request already in flight is still waited
+      // for, so there is a gap. The control stays put and the sentence beside
+      // it changes -- a button that vanished on the press would read as a
+      // press that missed, and the obvious repair for that is to press
+      // something else.
+      await pump(
+        tester,
+        DashboardScreen(
+          database: null,
+          syncing: true,
+          syncElapsed: const Duration(seconds: 12),
+          // Both, because in the app they are never apart: `onStopSync` is
+          // non-null for exactly the span a run is in progress, and
+          // `syncStopping` can only be true inside that span.
+          onStopSync: () {},
+          syncStopping: true,
+        ),
+      );
+
+      expect(find.textContaining('Stopping'), findsOneWidget);
+      expect(find.textContaining('Fetching practice'), findsNothing);
+      expect(
+        tester.widget<TextButton>(find.widgetWithText(TextButton, 'Stop'))
+            .onPressed,
+        isNull,
+        reason: 'still there, no longer pressable',
+      );
+    });
+
+    testWidgets('and shows no Stop when nothing is running', (tester) async {
+      // The control. A Stop that is always up is a Stop that says nothing
+      // when it is up.
+      await pump(
+        tester,
+        const DashboardScreen(
+          database: null,
+          syncing: true,
+          syncElapsed: Duration(seconds: 12),
+        ),
+      );
+      expect(find.widgetWithText(TextButton, 'Stop'), findsNothing);
+    });
+
     testWidgets('a finished refresh leaves nothing behind', (tester) async {
       await pump(tester, const DashboardScreen(database: null));
       expect(find.textContaining('Fetching practice'), findsNothing);

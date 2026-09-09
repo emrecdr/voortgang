@@ -452,6 +452,49 @@ void main() {
       expect(report.topicsFetched, 1);
     });
 
+    test('stops at the next request when asked to', () async {
+      // **Cooperative, and this is what that buys.** Nothing can abort a
+      // request already in flight -- `CancelableOperation` cannot stop a
+      // future parked on an `await`, and closing the shared `http.Client`
+      // would break every later request -- so the run stops at its own next
+      // boundary instead. Asking after the first request means the second is
+      // never issued.
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, []));
+
+      final report = await SyncService(
+        client: StudyGoClient(
+          httpClient: api.client,
+          session: SessionCookies({StudyGoClient.authCookieName: 'tok-fake'}),
+          baseUrl: baseUrl,
+        ),
+        snapshots: snapshots,
+        topicStates: topicStates,
+        delay: (_) async {},
+        // True as soon as anything has been requested, so the check
+        // before the second request is the one that stops the run.
+        shouldCancel: () => api.requests.isNotEmpty,
+      ).sync();
+
+      expect(api.requests, [Endpoints.userData]);
+      expect(report.cancelled, isTrue);
+      expect(report.incomplete, isTrue,
+          reason: 'the store does have a gap, whoever caused it');
+      expect(report.budgetExhausted, isFalse);
+    });
+
+    test('a run nobody stops is not reported as cancelled', () async {
+      // The control. `cancelled` defaults to false everywhere, so without
+      // this the assertion above passes on a flag that is never cleared.
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, []));
+
+      final report = await buildService().sync();
+
+      expect(report.cancelled, isFalse);
+      expect(report.topicsFetched, 1);
+    });
+
     test('a topic that failed is retried on the next sync', () async {
       api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
       api.serve(Endpoints.topic(1620), 'internal error', status: 500);

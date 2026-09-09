@@ -78,6 +78,17 @@ class SyncReport {
   /// wrote. Always accompanied by [incomplete].
   final bool budgetExhausted;
 
+  /// True when the run stopped because the parent asked it to.
+  ///
+  /// Its own flag rather than folding into [incomplete], and the reason is
+  /// what the screen has to say. A run that stopped on a dead network and a
+  /// run that stopped because somebody pressed Stop are both incomplete, and
+  /// only one of them is news: reporting "the sync did not finish" to
+  /// somebody who just asked it not to finish describes their own action back
+  /// to them as a fault. Always accompanied by [incomplete] — the store does
+  /// have a gap — which is why [isClean] needs no change to account for it.
+  final bool cancelled;
+
   /// Entries on the one page of `recent_items` this run received.
   final int recentItemsReceived;
 
@@ -127,6 +138,7 @@ class SyncReport {
     required this.incomplete,
     required this.sessionExpired,
     required this.budgetExhausted,
+    this.cancelled = false,
     required this.recentItemsReceived,
     required this.recentItemsTotal,
     required this.topicsFetched,
@@ -156,6 +168,6 @@ class SyncReport {
       'exercises: $exercisesFetched/+$exercisesSkipped, '
       'recentItems: $recentItemsReceived of $recentItemsTotal, '
       'incomplete: $incomplete, sessionExpired: $sessionExpired, '
-      'budgetExhausted: $budgetExhausted, '
+      'budgetExhausted: $budgetExhausted, cancelled: $cancelled, '
       'elapsed: ${elapsed.inMilliseconds}ms)';
 }

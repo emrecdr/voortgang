@@ -45,6 +45,8 @@ class DashboardScreen extends StatefulWidget {
     this.syncIncomplete = false,
     this.sessionExpired = false,
     this.syncError,
+    this.onStopSync,
+    this.syncStopping = false,
     this.syncElapsed,
     this.clock,
   });
@@ -181,6 +183,21 @@ class DashboardScreen extends StatefulWidget {
   /// button: pulling to refresh rebuilds this widget, and an error stored here
   /// would be cleared by the rebuild that was meant to display it.
   final String? syncError;
+
+  /// Stops the running sync, or null when none is running.
+  ///
+  /// Separate from [onSync] rather than a mode of it: the two are live at
+  /// opposite times, and one control that changed meaning mid-run is how a
+  /// parent presses Stop and starts a second sync instead.
+  final VoidCallback? onStopSync;
+
+  /// True once Stop has been pressed and before the run has ended.
+  ///
+  /// Drives the wording rather than hiding the control. Stopping is
+  /// cooperative — a request already in flight is still waited for — so there
+  /// is a gap between the press and the end of the run, and a strip that did
+  /// not change during it would read as a press that missed.
+  final bool syncStopping;
 
   /// How long the running refresh has been going, or null when none is.
   ///
@@ -438,7 +455,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Interrupt.banner(icon: Icons.sync_problem, text: message),
             if (elapsed != null &&
                 elapsed >= DashboardScreen.explainRefreshAfter)
-              _SyncProgress(elapsed),
+              _SyncProgress(
+                elapsed,
+                onStop: widget.onStopSync,
+                stopping: widget.syncStopping,
+              ),
             Expanded(
             child: RefreshIndicator(
               // **Sync, not re-read.** This called `_load`, which re-queries
@@ -1025,9 +1046,11 @@ class _DashboardView {
 /// evidence the app is working rather than hung, which is the same reason the
 /// debug shell's panel carries one.
 class _SyncProgress extends StatelessWidget {
-  const _SyncProgress(this.elapsed);
+  const _SyncProgress(this.elapsed, {this.onStop, this.stopping = false});
 
   final Duration elapsed;
+  final VoidCallback? onStop;
+  final bool stopping;
 
   @override
   Widget build(BuildContext context) {
@@ -1044,10 +1067,25 @@ class _SyncProgress extends StatelessWidget {
             horizontal: Gap.section,
             vertical: Gap.inner,
           ),
-          child: Text(
-            l.fetchingFromStudyGo(elapsedPhrase(elapsed)),
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  stopping
+                      ? l.stoppingSync
+                      : l.fetchingFromStudyGo(elapsedPhrase(elapsed)),
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
+              // Disabled rather than removed once pressed, so the strip keeps
+              // its shape and the sentence beside it is what changes.
+              if (onStop != null)
+                TextButton(
+                  onPressed: stopping ? null : onStop,
+                  child: Text(l.stopSync),
+                ),
+            ],
           ),
         ),
       ],
