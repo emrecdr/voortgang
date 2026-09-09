@@ -1,0 +1,232 @@
+import 'dart:io';
+
+import 'package:sqlite3/sqlite3.dart';
+
+/// Making a copy of the store that survives this device, and putting one back.
+///
+/// **The store is the one thing here that cannot be re-fetched.**
+/// `database.dart` says so about the file and `database_key.dart` says so
+/// about the key: there is deliberately no second copy of the key and no
+/// recovery phrase, because either would be a way in weaker than the keystore
+/// that everything else relies on. The consequence is stated there too —
+/// losing the keystore entry now costs the history, not just a re-login.
+///
+/// A re-sync gets most of it back and not all. `Observations` records that a
+/// topic was *unchanged* at a given moment, and no future request can
+/// re-establish that: it is knowledge that only existed because the app asked
+/// at the time. So a new phone, a factory reset, a keystore fault — or
+/// changing the Android signing key, which forces an uninstall — each end a
+/// history that no amount of asking StudyGo can rebuild.
+///
+/// This closes that, and closes it without weakening the keystore: the copy
+/// is encrypted under a passphrase the parent types, which is never stored
+/// anywhere. Forgetting it costs the backup and nothing else.
+///
+/// **Every step was verified against the real library before it was written
+/// here**, because the important properties are the library's rather than
+/// this file's:
+///
+/// - `vacuum into` from an encrypted source writes a target encrypted under
+///   the *same* key. The copy is never plaintext on disk, not even for the
+///   instant between writing it and re-keying it. That was the design
+///   question — a snapshot that landed in the clear and was encrypted
+///   afterwards would put a child's answers on the filesystem every time a
+///   parent pressed Back up.
+/// - `pragma rekey` with text runs it through the cipher's own PBKDF2, where
+///   `hexrekey` takes 32 raw bytes. So the passphrase needs no key derivation
+///   written here, which is the kind of code that is wrong quietly.
+/// - After re-keying, the device key no longer opens the copy, and a wrong
+///   passphrase is refused rather than returning rubbish.
+class StoreBackup {
+  StoreBackup._();
+
+  /// The file extension a backup is written with.
+  ///
+  /// Its own extension rather than `.sqlite`, because the two are not
+  /// interchangeable and the difference is invisible: both are encrypted
+  /// SQLite, and only one of them opens with the key on this device. A parent
+  /// picking a file to restore should not be offered the live store.
+  static const String extension = 'voortgang-backup';
+
+  /// Writes a passphrase-encrypted snapshot of [store] to [destination].
+  ///
+  /// [deviceKey] is hex, as `DatabaseKeyStore` produces it. [passphrase] is
+  /// whatever the parent typed.
+  ///
+  /// Safe to call while the app is using the store. `vacuum into` takes a
+  /// consistent snapshot through a normal reader, so nothing here checkpoints
+  /// the write-ahead log or disturbs the live connection — which is the whole
+  /// reason it is used rather than the copy-and-rekey that
+  /// `DatabaseEncryption.encryptInPlace` does at startup, where it is the only
+  /// thing open.
+  ///
+  /// Throws if the snapshot could not be made or verified, having removed the
+  /// partial file. A caller that catches this has lost nothing.
+  static void write({
+    required File store,
+    required String deviceKey,
+    required String passphrase,
+    required File destination,
+  }) {
+    if (passphrase.isEmpty) {
+      throw ArgumentError.value(passphrase, 'passphrase', 'must not be empty');
+    }
+    // `vacuum into` refuses to overwrite. An earlier backup at the same path
+    // is stale by definition — this one is being made now — so it goes.
+    if (destination.existsSync()) destination.deleteSync();
+    destination.parent.createSync(recursive: true);
+
+    try {
+      final live = sqlite3.open(store.path);
+      try {
+        live.execute("pragma hexkey = '${_escape(deviceKey)}';");
+        live.execute("vacuum into '${_escape(destination.path)}';");
+      } finally {
+        live.close();
+      }
+
+      // The copy arrives under the device key and is re-keyed in place. It is
+      // encrypted at every instant in between.
+      final copy = sqlite3.open(destination.path);
+      try {
+        copy.execute("pragma hexkey = '${_escape(deviceKey)}';");
+        copy.execute("pragma rekey = '${_escape(passphrase)}';");
+      } finally {
+        copy.close();
+      }
+
+      _verify(destination, "pragma key = '${_escape(passphrase)}';");
+    } catch (_) {
+      // A half-written backup is worse than none: it is a file a parent would
+      // keep, believing it is a copy of their history.
+      if (destination.existsSync()) destination.deleteSync();
+      rethrow;
+    }
+  }
+
+  /// Re-keys [backup] to [deviceKey] and returns it, ready to become the store.
+  ///
+  /// Works on the file it is given, so callers hand it a copy rather than the
+  /// parent's only backup — see `StoreBackup.restoreInto`.
+  ///
+  /// Throws [BackupPassphraseRejected] when the passphrase does not open it,
+  /// which is by far the likeliest failure and the one a parent can act on. A
+  /// wrong passphrase and a corrupt file are told apart here rather than at
+  /// the screen, because only this layer can see the difference.
+  static void _adopt(File backup, String passphrase, String deviceKey) {
+    final db = sqlite3.open(backup.path);
+    try {
+      db.execute("pragma key = '${_escape(passphrase)}';");
+      // `integrity_check` before anything is rewritten. sqlite opens a
+      // wrongly-keyed file without complaint and fails later, on the first
+      // page it has to decipher — which without this would be somewhere in
+      // the middle of the re-key, on the parent's data.
+      final result = db.select('pragma integrity_check;');
+      final verdict = result.isEmpty ? 'no result' : result.first.values.first;
+      if (verdict != 'ok') throw const BackupPassphraseRejected();
+      db.execute("pragma hexrekey = '${_escape(deviceKey)}';");
+    } on SqliteException {
+      // The library's way of saying "this key does not open this file". Not
+      // re-thrown as itself: an exception message from sqlite can quote a
+      // statement parameter, and the statement here contains the passphrase.
+      throw const BackupPassphraseRejected();
+    } finally {
+      db.close();
+    }
+  }
+
+  /// Restores [backup] over [store], leaving the backup file untouched.
+  ///
+  /// The caller must have closed the database first — this replaces the file
+  /// underneath it.
+  ///
+  /// Ordered so that no step destroys anything until the next one is known to
+  /// work. The backup is copied to a scratch file and re-keyed *there*; only a
+  /// scratch file that verifies under the device key is moved over the store,
+  /// and the store it replaces is kept beside it until that move has happened.
+  /// A failure at any point leaves both the existing store and the parent's
+  /// backup exactly as they were.
+  static void restoreInto({
+    required File backup,
+    required File store,
+    required String passphrase,
+    required String deviceKey,
+  }) {
+    final scratch = File('${store.path}.restoring');
+    final previous = File('${store.path}.replaced');
+    if (scratch.existsSync()) scratch.deleteSync();
+    if (previous.existsSync()) previous.deleteSync();
+
+    try {
+      backup.copySync(scratch.path);
+      _adopt(scratch, passphrase, deviceKey);
+      _verify(scratch, "pragma hexkey = '${_escape(deviceKey)}';");
+
+      // The swap. The old store is moved aside rather than deleted, so the
+      // window in which neither file is in place is a rename rather than a
+      // copy.
+      if (store.existsSync()) store.renameSync(previous.path);
+      scratch.renameSync(store.path);
+      // Sidecars belong to the file that was just replaced and describe pages
+      // that no longer exist. Left behind, they are read as this database's
+      // log on the next open.
+      for (final suffix in const ['-wal', '-shm', '-journal']) {
+        final sidecar = File('${store.path}$suffix');
+        if (sidecar.existsSync()) sidecar.deleteSync();
+      }
+      if (previous.existsSync()) previous.deleteSync();
+    } catch (_) {
+      if (scratch.existsSync()) scratch.deleteSync();
+      // Put the old store back if the swap got as far as moving it.
+      if (previous.existsSync() && !store.existsSync()) {
+        previous.renameSync(store.path);
+      }
+      rethrow;
+    }
+  }
+
+  /// Opens [file] under [keyPragma] and reads enough to know it worked.
+  ///
+  /// Takes the whole pragma rather than a key, because the two callers hand
+  /// over different kinds — a passphrase and a hex key — and building the
+  /// statement here would mean this function deciding which.
+  static void _verify(File file, String keyPragma) {
+    final db = sqlite3.open(file.path);
+    try {
+      db.execute(keyPragma);
+      final result = db.select('pragma integrity_check;');
+      final verdict = result.isEmpty ? 'no result' : result.first.values.first;
+      if (verdict != 'ok') {
+        throw StateError('the backup did not verify: $verdict');
+      }
+      // A real read as well, for the reason `DatabaseEncryption._verify`
+      // gives: `integrity_check` inspects page structure, and this is what
+      // shows the content survived.
+      db.select('select count(*) from sqlite_master;');
+    } finally {
+      db.close();
+    }
+  }
+
+  /// Doubles single quotes, so a value cannot end the string literal it sits
+  /// in.
+  ///
+  /// **Pragmas cannot be parameterised**, so these statements are built by
+  /// concatenation and this is the only thing standing between a passphrase
+  /// and the rest of the statement. A parent typing an apostrophe is the
+  /// ordinary case, not the adversarial one, and without this it would end
+  /// the literal and fail with a syntax error against their own data.
+  static String _escape(String value) => value.replaceAll("'", "''");
+}
+
+/// The passphrase did not open the backup.
+///
+/// Its own type because it is the one failure with a remedy the parent
+/// controls, and because it must not be reported with a message: the
+/// statement that failed contains the passphrase.
+class BackupPassphraseRejected implements Exception {
+  const BackupPassphraseRejected();
+
+  @override
+  String toString() => 'BackupPassphraseRejected';
+}

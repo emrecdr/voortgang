@@ -1,0 +1,288 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
+import 'package:voortgang/store/store_backup.dart';
+
+/// That a backup is a copy of the history somebody else's device can open,
+/// and that nothing on the way there writes it down in the clear.
+///
+/// **The assertions that matter grep the file**, for the reason
+/// `encryption_test.dart` states at length: a pragma that reports a cipher
+/// and a connection that accepts a key establish nothing about whether a
+/// child's answer is sitting in the bytes. Only reading them back and failing
+/// to find it does.
+void main() {
+  late Directory dir;
+
+  setUp(() => dir = Directory.systemTemp.createTempSync('voortgang_backup'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  const deviceKey =
+      '00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff';
+  const otherDeviceKey =
+      'ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100';
+
+  /// A stand-in for the thing a backup exists to carry, and to protect.
+  const answer = 'de-afstand-van-een-punt';
+
+  bool leaks(File file, String needle) =>
+      String.fromCharCodes(file.readAsBytesSync()).contains(needle);
+
+  /// A store with one row in it, encrypted under [key].
+  File storeWith(String text, {String key = deviceKey, String name = 'store'}) {
+    final file = File('${dir.path}/$name.sqlite');
+    final db = sqlite3.open(file.path);
+    db.execute("pragma hexkey = '$key';");
+    db.execute('create table events (body text);');
+    db.execute("insert into events values ('$text');");
+    // WAL, as the app runs it — so the backup path is exercised against the
+    // shape the store is really in rather than a tidier one.
+    db.execute('pragma journal_mode = WAL;');
+    db.execute("insert into events values ('$text-second');");
+    db.close();
+    return file;
+  }
+
+  String readBack(File file, String keyPragma) {
+    final db = sqlite3.open(file.path);
+    try {
+      db.execute(keyPragma);
+      return db.select('select body from events;').first['body'] as String;
+    } finally {
+      db.close();
+    }
+  }
+
+  group('writing one', () {
+    test('carries the history and never writes it in the clear', () {
+      final store = storeWith(answer);
+      final backup = File('${dir.path}/out.${StoreBackup.extension}');
+
+      StoreBackup.write(
+        store: store,
+        deviceKey: deviceKey,
+        passphrase: 'grandma horse battery',
+        destination: backup,
+      );
+
+      expect(backup.existsSync(), isTrue);
+      expect(leaks(backup, answer), isFalse,
+          reason: 'the snapshot is encrypted at every instant, because '
+              '`vacuum into` inherits the source key rather than emitting '
+              'plaintext to be encrypted afterwards');
+      expect(
+        readBack(backup, "pragma key = 'grandma horse battery';"),
+        answer,
+      );
+    });
+
+    test('the device key no longer opens it', () {
+      // The point of the whole exercise: a backup that only this device could
+      // read would not survive this device, which is the event it exists for.
+      final store = storeWith(answer);
+      final backup = File('${dir.path}/out.${StoreBackup.extension}');
+
+      StoreBackup.write(
+        store: store,
+        deviceKey: deviceKey,
+        passphrase: 'grandma horse battery',
+        destination: backup,
+      );
+
+      expect(
+        () => readBack(backup, "pragma hexkey = '$deviceKey';"),
+        throwsA(isA<SqliteException>()),
+      );
+    });
+
+    test('leaves the live store alone', () {
+      // `vacuum into` reads through an ordinary connection, so a backup taken
+      // while the app is running must not checkpoint the log or change the
+      // journal mode underneath it.
+      final store = storeWith(answer);
+      final before = store.lengthSync();
+
+      StoreBackup.write(
+        store: store,
+        deviceKey: deviceKey,
+        passphrase: 'grandma horse battery',
+        destination: File('${dir.path}/out.${StoreBackup.extension}'),
+      );
+
+      expect(readBack(store, "pragma hexkey = '$deviceKey';"), answer);
+      expect(store.lengthSync(), before);
+    });
+
+    test('an empty passphrase is refused rather than accepted silently', () {
+      // `pragma rekey = ''` is how sqlite3mc is told to *remove* encryption.
+      // Passed through, an empty box in the UI would hand the parent a
+      // plaintext copy of their child's answers and call it a backup.
+      final store = storeWith(answer);
+
+      expect(
+        () => StoreBackup.write(
+          store: store,
+          deviceKey: deviceKey,
+          passphrase: '',
+          destination: File('${dir.path}/out.${StoreBackup.extension}'),
+        ),
+        throwsArgumentError,
+      );
+    });
+
+    test('a passphrase with a quote in it is ordinary, not a syntax error', () {
+      // Pragmas cannot be parameterised, so these statements are built by
+      // concatenation. An apostrophe is what a person types, not what an
+      // attacker types.
+      final store = storeWith(answer);
+      final backup = File('${dir.path}/out.${StoreBackup.extension}');
+      const passphrase = "mum's the word";
+
+      StoreBackup.write(
+        store: store,
+        deviceKey: deviceKey,
+        passphrase: passphrase,
+        destination: backup,
+      );
+
+      expect(readBack(backup, "pragma key = 'mum''s the word';"), answer);
+    });
+
+    test('leaves no file behind when it fails', () {
+      // A half-written backup is worse than none: it is a file a parent keeps,
+      // believing their history is in it.
+      final store = storeWith(answer);
+      final backup = File('${dir.path}/out.${StoreBackup.extension}');
+
+      expect(
+        () => StoreBackup.write(
+          store: store,
+          deviceKey: otherDeviceKey,
+          passphrase: 'grandma horse battery',
+          destination: backup,
+        ),
+        throwsA(anything),
+      );
+      expect(backup.existsSync(), isFalse);
+    });
+  });
+
+  group('putting one back', () {
+    /// A backup made on some other device, under [passphrase].
+    File backupOf(String text, String passphrase) {
+      final origin = storeWith(text, name: 'origin');
+      final backup = File('${dir.path}/in.${StoreBackup.extension}');
+      StoreBackup.write(
+        store: origin,
+        deviceKey: deviceKey,
+        passphrase: passphrase,
+        destination: backup,
+      );
+      return backup;
+    }
+
+    test('becomes the store, readable under this device key', () {
+      // The round trip, and with a *different* device key on the way back —
+      // which is the real case. A new phone has its own keystore entry.
+      final backup = backupOf(answer, 'grandma horse battery');
+      final store = storeWith('something-else', key: otherDeviceKey);
+
+      StoreBackup.restoreInto(
+        backup: backup,
+        store: store,
+        passphrase: 'grandma horse battery',
+        deviceKey: otherDeviceKey,
+      );
+
+      expect(readBack(store, "pragma hexkey = '$otherDeviceKey';"), answer);
+    });
+
+    test('leaves the parent their backup', () {
+      // Restoring must not consume the file. A parent who restores onto the
+      // wrong device, or restores and then changes their mind, still has it.
+      final backup = backupOf(answer, 'grandma horse battery');
+      final before = backup.lengthSync();
+      final store = storeWith('something-else', key: otherDeviceKey);
+
+      StoreBackup.restoreInto(
+        backup: backup,
+        store: store,
+        passphrase: 'grandma horse battery',
+        deviceKey: otherDeviceKey,
+      );
+
+      expect(backup.existsSync(), isTrue);
+      expect(backup.lengthSync(), before);
+      expect(readBack(backup, "pragma key = 'grandma horse battery';"), answer);
+    });
+
+    test('a wrong passphrase is its own answer, and changes nothing', () {
+      // The likeliest failure by far, and the only one with a remedy the
+      // parent controls. It must be distinguishable from a corrupt file, and
+      // it must not have eaten the store on the way to finding out.
+      final backup = backupOf(answer, 'grandma horse battery');
+      final store = storeWith('something-else', key: otherDeviceKey);
+
+      expect(
+        () => StoreBackup.restoreInto(
+          backup: backup,
+          store: store,
+          passphrase: 'not the passphrase',
+          deviceKey: otherDeviceKey,
+        ),
+        throwsA(isA<BackupPassphraseRejected>()),
+      );
+      expect(readBack(store, "pragma hexkey = '$otherDeviceKey';"),
+          'something-else',
+          reason: 'the existing store is untouched until the replacement '
+              'has been verified');
+    });
+
+    test('the rejection carries no message that could quote the passphrase',
+        () {
+      // The same rule the rest of the app follows for exception text: the
+      // statement that failed has the passphrase in it.
+      const rejection = BackupPassphraseRejected();
+      expect(rejection.toString(), 'BackupPassphraseRejected');
+    });
+
+    test('a file that is not a backup at all is refused', () {
+      final notABackup = File('${dir.path}/notes.${StoreBackup.extension}')
+        ..writeAsStringSync('this is a text file, not a database');
+      final store = storeWith('something-else', key: otherDeviceKey);
+
+      expect(
+        () => StoreBackup.restoreInto(
+          backup: notABackup,
+          store: store,
+          passphrase: 'grandma horse battery',
+          deviceKey: otherDeviceKey,
+        ),
+        throwsA(anything),
+      );
+      expect(readBack(store, "pragma hexkey = '$otherDeviceKey';"),
+          'something-else');
+    });
+
+    test('clears sidecars belonging to the store it replaced', () {
+      // A `-wal` left behind describes pages in a file that no longer exists,
+      // and the next open reads it as this database's log.
+      final backup = backupOf(answer, 'grandma horse battery');
+      final store = storeWith('something-else', key: otherDeviceKey);
+      File('${store.path}-wal').writeAsBytesSync([0, 1, 2, 3]);
+      File('${store.path}-shm').writeAsBytesSync([0, 1, 2, 3]);
+
+      StoreBackup.restoreInto(
+        backup: backup,
+        store: store,
+        passphrase: 'grandma horse battery',
+        deviceKey: otherDeviceKey,
+      );
+
+      expect(File('${store.path}-wal').existsSync(), isFalse);
+      expect(File('${store.path}-shm').existsSync(), isFalse);
+      expect(readBack(store, "pragma hexkey = '$otherDeviceKey';"), answer);
+    });
+  });
+}
