@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:http/http.dart' as http;
 
 import 'api/studygo_client.dart';
@@ -12,13 +11,8 @@ import 'dashboard/dashboard_screen.dart';
 import 'dashboard/theme.dart';
 import 'l10n/app_localizations.dart';
 import 'l10n/strings.dart';
-import 'api/endpoints.dart';
-import 'dev/endpoint_sweep.dart';
-import 'dev/metrics_panel.dart';
-import 'dev/parse_panel.dart';
 import 'dev/store_job.dart';
 import 'dev/sync_panel.dart';
-import 'dev/response_digest.dart';
 import 'nestwatch/nestwatch_session_store.dart';
 import 'nestwatch/practice_push.dart';
 import 'nestwatch/push_copy.dart';
@@ -38,6 +32,7 @@ import 'store/store_backup.dart';
 import 'dashboard/backup_flow.dart';
 import 'dashboard/file_ready_sheet.dart';
 import 'export/export_service.dart';
+import 'dev/debug_shell.dart';
 import 'store/open_store.dart';
 import 'sync/sync_service.dart';
 
@@ -147,12 +142,13 @@ class _HomePageState extends State<HomePage> {
 
   /// The one reading of the wall clock in this file.
   DateTime _now() => (widget.clock ?? DateTime.now)();
-  /// Seeded from the catalogue rather than from a literal, for the reason
-  /// [EndpointSweep] gives: a path this app can call belongs in `Endpoints`.
-  final TextEditingController _pathController =
-      TextEditingController(text: Endpoints.userData);
   SessionCookies? _session;
-  String _dump = 'No session yet.';
+  /// How reading the saved session went, for the shell to show if it is
+  /// opened.
+  ///
+  /// The shell owns its own dump; this is the one line written before the
+  /// shell exists, since `_loadSession` runs from `initState`.
+  String? _startupNote;
 
   /// The one on-disk database, opened once for the life of the app.
   ///
@@ -539,7 +535,7 @@ class _HomePageState extends State<HomePage> {
       // not look identical to "no session saved yet".
       if (mounted) {
         setState(() {
-          _dump = 'Failed to load saved session: ${e.runtimeType}';
+          _startupNote = 'Failed to load saved session: ${e.runtimeType}';
           // Through the bundle, and to the dashboard, for the reason
           // `_databaseError` is: a Dutch household reads this one too, and a
           // fault nobody is told about is a fault they keep re-trying.
@@ -594,7 +590,8 @@ class _HomePageState extends State<HomePage> {
           // The shell keeps the full text; the dashboard gets the type only,
           // for the reason the refresh error gives — a sqlite exception can
           // quote a statement parameter holding a raw response body.
-          _dump = 'Failed to open the snapshot store: ${e.runtimeType}';
+          _startupNote =
+              'Failed to open the snapshot store: ${e.runtimeType}';
           // Built from the app's own bundle rather than the widget tree's:
           // this runs from `initState`, before any `BuildContext` here has a
           // `Localizations` ancestor to read.
@@ -654,7 +651,6 @@ class _HomePageState extends State<HomePage> {
   @override
   void dispose() {
     _httpClient.close();
-    _pathController.dispose();
     _refreshTicker?.cancel();
     _busy.dispose();
     // Not awaited — dispose cannot be async — but still issued, because
@@ -664,7 +660,7 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  Future<void> _login() async {
+  Future<void> _login({void Function(String)? note}) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LoginPage(
         onSessionCaptured: (cookies) async {
@@ -689,14 +685,18 @@ class _HomePageState extends State<HomePage> {
             _sessionError = saveError == null
                 ? null
                 : deviceStrings().sessionCouldNotBeSaved(saveError);
-            _dump = saveError == null
-                ? 'Captured session cookies: ${cookies.names.join(', ')}\n\n'
-                    'Now browse to the progress pages inside the login view. '
-                    'Every StudyGo endpoint the site requests is recorded '
-                    'below. Press Done when finished.'
-                : 'Captured session cookies: ${cookies.names.join(', ')}\n\n'
-                    'Could not save to secure storage: $saveError';
           });
+          // The one line about the capture that only the shell shows. It
+          // used to be written straight into `_dump`; the shell owns that
+          // now, and the dashboard — which calls this same method — has no
+          // use for it, so it goes to whoever asked.
+          note?.call(saveError == null
+              ? 'Captured session cookies: ${cookies.names.join(', ')}\n\n'
+                  'Now browse to the progress pages inside the login view. '
+                  'Every StudyGo endpoint the site requests is recorded '
+                  'below. Press Done when finished.'
+              : 'Captured session cookies: ${cookies.names.join(', ')}\n\n'
+                  'Could not save to secure storage: $saveError');
           // Deliberately does NOT pop. Endpoint discovery requires staying in
           // the web view and navigating to the progress pages; the login page
           // has its own Done button. A save failure likewise must not cost the
@@ -711,151 +711,6 @@ class _HomePageState extends State<HomePage> {
     ));
   }
 
-  Future<void> _probe(String path) async {
-    final session = _session;
-    if (session == null) {
-      setState(() => _dump = 'Sign in first.');
-      return;
-    }
-    // A discovered endpoint may live on a different host than the default
-    // (learn.studygo.com, teacher.studygo.com, ...), so accept a full URL as
-    // well as a bare path rather than forcing everything through
-    // api.studygo.com.
-    //
-    // **The host is checked before it is used, because this field decides
-    // where the session token goes.** `StudyGoClient.fetch` attaches
-    // `__Host-token-master` to every request it makes, as a cookie and as
-    // `x-auth-token`, and it attaches it to whatever base URL it was built
-    // with. So until 2026-09-09 pasting any absolute URL here sent the live
-    // credential to that host — over plain HTTP if the URL said so, since
-    // `startsWith('http')` matches both schemes. Nobody had to be malicious:
-    // a URL copied out of a bug report or a search result is enough.
-    //
-    // https-only for the same reason the cookie carries the `__Host-` prefix:
-    // a token is not sent in the clear. A StudyGo host that answered on
-    // http:// would be indistinguishable from anyone on the path.
-    var baseUrl = StudyGoClient.defaultBaseUrl;
-    var target = path;
-    if (path.startsWith('http')) {
-      // `tryParse` rather than `parse`: this is a free-text field, and a
-      // malformed URL should be a message rather than an uncaught exception.
-      final uri = Uri.tryParse(path);
-      if (uri == null || uri.scheme != 'https' || !isStudyGoHost(uri.host)) {
-        setState(() => _dump = '$path -> refused.\n\n'
-            'The probe attaches this session\u2019s StudyGo token to every '
-            'request, so it will only address https:// on studygo.com and its '
-            'subdomains. Paste a bare path to use '
-            '${StudyGoClient.defaultBaseUrl}.');
-        return;
-      }
-      // `origin` rather than scheme + host: it carries a non-default port,
-      // which a hand-built string would silently drop and send the request
-      // somewhere other than where the URL said.
-      baseUrl = uri.origin;
-      // The query survives, unlike before. `observableEndpoint` preserves
-      // parameter *names* precisely so an undocumented `?page=2` can be
-      // tried here — and this threw that away, so the one discovery the
-      // observer exists to enable could not be acted on without retyping the
-      // path by hand.
-      target = uri.hasQuery ? '${uri.path}?${uri.query}' : uri.path;
-    }
-
-    final client = StudyGoClient(
-      httpClient: _httpClient,
-      session: session,
-      baseUrl: baseUrl,
-    );
-    try {
-      final result = await client.fetch(target);
-      if (!mounted) return;
-      setState(
-          () => _dump = '$path -> ${result.statusCode}\n\n'
-              // Digest first: it answers "is there dated history here?" at a
-              // glance, where the raw body can run to tens of thousands of
-              // characters of vocabulary.
-              '${ResponseDigest.of(result.body)}\n\n${result.body}');
-    } catch (e) {
-      // SocketException (no network/DNS), HandshakeException (TLS/cert),
-      // ClientException, etc. all throw before reaching the line above.
-      // Without this catch the button visibly does nothing.
-      if (!mounted) return;
-      setState(() => _dump = '$path -> failed: ${e.runtimeType}');
-    }
-  }
-
-  /// Whether a sweep is running, so its button cannot be pressed twice.
-  bool _sweeping = false;
-
-  /// Probes every catalogued-but-unmapped endpoint and reports one line each.
-  ///
-  /// State plumbing only. The traversal, the pacing and the report format are
-  /// `EndpointSweep`'s — this is the composition root, and the last time it
-  /// grew a traversal of its own the file reached 1,646 lines.
-  Future<void> _sweepUnmapped() async {
-    final session = _session;
-    if (session == null) {
-      setState(() => _dump = 'Sign in first.');
-      return;
-    }
-    setState(() {
-      _sweeping = true;
-      _dump = 'Sweeping ${EndpointSweep.unmapped.length} endpoints…';
-    });
-
-    try {
-      await EndpointSweep.run(
-        StudyGoClient(httpClient: _httpClient, session: session),
-        // Rendered as it goes: a sweep takes a couple of seconds and one that
-        // appears only at the end looks hung for all of them.
-        onProgress: (rows) {
-          if (mounted) setState(() => _dump = EndpointSweep.report(rows));
-        },
-      );
-    } finally {
-      if (mounted) setState(() => _sweeping = false);
-    }
-  }
-
-  Future<void> _clearSession() async {
-    try {
-      await _store.clear();
-      // Clearing only the keystore copy leaves the WebView's own cookie jar
-      // signed in, so the next "Sign in" instantly re-captures with no login
-      // prompt — the user cannot test a cold login. Clear the browser's
-      // cookies too.
-      await CookieManager.instance().deleteAllCookies();
-      if (mounted) {
-        setState(() {
-          _session = null;
-          _dump = 'Session cleared (secure storage and browser cookies).';
-        });
-      }
-    } catch (e) {
-      // A failure here must not look like success: the user would press
-      // "Sign in" next, get instantly re-signed-in from a jar or keystore
-      // entry that was never actually cleared, and mistake that for I2
-      // having regressed.
-      if (mounted) {
-        setState(() => _dump = 'Failed to clear session: ${e.runtimeType}');
-      }
-    }
-  }
-
-  /// Describes the captured token without ever revealing it.
-  ///
-  /// Absent and empty are told apart here rather than in [TokenInfo], because
-  /// that difference is about the session store and not about the token: no
-  /// cookie at all and a cookie holding an empty string are different bugs.
-  /// Everything past that is [TokenInfo]'s one parse — see
-  /// [TokenInfo.describeShapeAt] for why the shell stopped reading the JWT
-  /// itself.
-  String _describeToken() {
-    final captured = _session?.values[StudyGoClient.authCookieName];
-    if (captured == null) return 'auth token: ABSENT';
-    if (captured.isEmpty) return 'auth token: present but EMPTY';
-    return 'auth token: '
-        '${TokenInfo.parse(captured).describeShapeAt(_now())}';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -941,160 +796,28 @@ class _HomePageState extends State<HomePage> {
         },
       );
     }
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Debug shell'),
-        leading: IconButton(
-          tooltip: 'Back to the dashboard',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => setState(() => _showDebugShell = false),
-        ),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // The controls scroll as a group rather than standing at
-            // their natural height. Task 7 added a button row and a
-            // report block to a column that already ended in an Expanded
-            // dump, and on a phone-sized viewport the fixed part now
-            // plausibly exceeds the screen — which does not degrade, it
-            // overflows with yellow stripes. A loose Flexible takes only
-            // the height the controls need on a desktop window and
-            // scrolls them on a handset, so the Android verification this
-            // task exists for cannot be derailed by a layout error.
-            Flexible(
-              child: SingleChildScrollView(child: _controls(context)),
-            ),
-            const Divider(),
-            Expanded(
-              child: SingleChildScrollView(
-                child: SelectableText(_dump),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  /// Everything above the response dump: session state, the probe box,
-  /// the shortcut buttons and the Phase 2 sync panel.
-  ///
-  /// A method rather than a widget class because it closes over half of
-  /// this State and has no identity of its own — unlike [SyncPanel],
-  /// which is a widget precisely so it can be tested apart from the
-  /// keystore and the web view this screen cannot do without.
-  Widget _controls(BuildContext context) {
-    final names = _session?.names.join(', ') ?? 'none';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text('Session cookies: $names'),
-        const SizedBox(height: 4),
-        SelectableText(_describeToken(),
-            style: Theme.of(context).textTheme.labelMedium),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _pathController,
-                decoration: InputDecoration(
-                  labelText: 'Endpoint path',
-                  hintText: Endpoints.userData,
-                  isDense: true,
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            ElevatedButton(
-              onPressed: () => _probe(_pathController.text),
-              child: const Text('Probe'),
-            ),
-          ],
-        ),
-        const SizedBox(height: 8),
-        Wrap(spacing: 8, children: [
-          ElevatedButton(
-              onPressed: _login, child: const Text('Sign in')),
-          ElevatedButton(
-              onPressed: _sweeping ? null : _sweepUnmapped,
-              child: Text(_sweeping ? 'Sweeping…' : 'Sweep unmapped')),
-          // Confirmed to exist by observing StudyGo's own client. The
-          // original /results and /lists shortcuts are gone: they came
-          // from a 2016 pre-rebrand client and both 404.
-          // Named from the catalogue rather than spelled out again. These
-          // were fourteen string literals sitting beside the constants that
-          // already defined them — and `Endpoints` exists so that "have we
-          // only ever called what we observed?" is answerable by reading one
-          // file, which a second copy of the list quietly undoes.
-          for (final shortcut in [
-            ...EndpointSweep.mapped,
-            Endpoints.topicQnaQuestions(1620),
-            ...EndpointSweep.unmapped,
-          ])
-            OutlinedButton(
-                onPressed: () {
-                  setState(() => _pathController.text = shortcut);
-                  _probe(shortcut);
-                },
-                child: Text(shortcut.replaceFirst('/api/v3', ''))),
-          ElevatedButton(
-              onPressed: _clearSession,
-              child: const Text('Clear session')),
-        ]),
-        const Divider(),
-        SyncPanel(
-          session: _session,
-          database: _database,
-          databaseFile: _databaseFile,
-          httpClient: _httpClient,
-          busy: _busy,
-          onReport: (report) {
-            if (mounted) setState(() => _lastReport = report);
-          },
-        ),
-        const Divider(),
-        // Below sync because that is the order the two are used in — fetch,
-        // then derive — and because a parse with an empty store is a run that
-        // reports nothing and explains nothing.
-        ParsePanel(database: _database, busy: _busy),
-        MetricsPanel(database: _database, busy: _busy),
-        if (_endpoints.isNotEmpty) ...[
-          const Divider(),
-          Text('Endpoints observed (${_endpoints.length}) — tap to probe:',
-              style: Theme.of(context).textTheme.labelLarge),
-          const SizedBox(height: 4),
-          ConstrainedBox(
-            constraints: const BoxConstraints(maxHeight: 160),
-            child: SingleChildScrollView(
-              child: Wrap(
-                spacing: 6,
-                runSpacing: 2,
-                children: [
-                  for (final endpoint in _endpoints)
-                    ActionChip(
-                      label: Text(endpoint,
-                          style: const TextStyle(fontSize: 11)),
-                      // The label promises "tap to probe", so probe.
-                      // Passes the FULL url, not just the path — the
-                      // endpoint may be on a different host than the
-                      // default, and _probe handles both forms.
-                      onPressed: () {
-                        setState(() => _pathController.text = endpoint);
-                        _probe(endpoint);
-                      },
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ],
+    // Everything it needs, passed in. The shell reaches across layers by
+    // design — that is what `lib/dev` sitting outside the stack means — but
+    // it reaches through this list rather than by being written inside the
+    // root, which is what let the root become 1,100 lines doing three jobs.
+    return DebugShell(
+      session: _session,
+      sessionStore: _store,
+      httpClient: _httpClient,
+      database: _database,
+      databaseFile: _databaseFile,
+      busy: _busy,
+      endpoints: _endpoints,
+      clock: _now,
+      initialNote: _startupNote,
+      onBack: () => setState(() => _showDebugShell = false),
+      onLogin: _login,
+      onSessionCleared: () {
+        if (mounted) setState(() => _session = null);
+      },
+      onReport: (SyncReport report) {
+        if (mounted) setState(() => _lastReport = report);
+      },
     );
   }
 }

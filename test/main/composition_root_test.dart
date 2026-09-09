@@ -432,6 +432,21 @@ void main() {
             'that a test can decide what "now" is:\n${readings.join('\n')}');
     expect(readings.single, contains('_now()'),
         reason: 'the one reading is the seam itself');
+
+    // **And the shell, which is where half of this file went on 2026-09-09.**
+    // `DebugShell` describes the token's expiry against "now", and it takes
+    // that instant from the root through `widget.clock` rather than reading
+    // the platform. Extracting a screen is exactly the moment a seam gets
+    // quietly reintroduced on the other side of the new boundary.
+    final shell = File('lib/dev/debug_shell.dart')
+        .readAsLinesSync()
+        .where((line) => !line.trimLeft().startsWith('//'))
+        .where((line) => line.contains('DateTime.now'))
+        .toList();
+
+    expect(shell, isEmpty,
+        reason: 'the shell takes its instant from the root, so a test can '
+            'decide what "now" is there too:\n${shell.join('\n')}');
   });
 
 }
