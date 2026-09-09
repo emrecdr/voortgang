@@ -947,9 +947,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // household whose store is not empty. See `build`.
           Text(l.firstRunIntro),
           const SizedBox(height: Gap.inner),
+          // Two, not three. The third was "Parse", which is a button in the
+          // debug shell and nowhere a parent goes: `StoreRefresh` exists
+          // precisely so one press fetches *and* derives, and its own doc
+          // comment says a parent "has no reason to know there are two
+          // steps". Numbering them 1..3 taught the app's internals as if
+          // they were chores.
           _Step(1, l.stepSignIn, l.stepSignInDetail),
           _Step(2, l.stepSync, l.stepSyncDetail),
-          _Step(3, l.stepParse, l.stepParseDetail),
           const SizedBox(height: Gap.panel),
           // Step 1, made pressable. The three steps above are a description
           // of what will happen; this is the only one the parent has to

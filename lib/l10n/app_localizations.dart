@@ -1351,23 +1351,11 @@ abstract class AppLocalizations {
   /// **'Sync'**
   String get stepSync;
 
-  /// No description provided for @stepSyncDetail.
+  /// Step 2 of 2 on the first-run screen. There was a step 3, 'Parse — turns the stored responses into the numbers on this screen', and it described something the parent never does: the dashboard's Sync fetches and parses in one press, which is the entire reason StoreRefresh exists. Parse is a button in the debug shell only, and that screen explains itself in its own words. So the sentence was folded into this one rather than moved: a first-run screen that teaches three steps for a two-button app is teaching the app's internals.
   ///
   /// In en, this message translates to:
-  /// **'Fetches practice history. The first run takes a few minutes and is paced deliberately; later runs are seconds.'**
+  /// **'Fetches the practice history and works out the numbers on this screen. The first run takes a few minutes and is paced deliberately; later runs are seconds.'**
   String get stepSyncDetail;
-
-  /// No description provided for @stepParse.
-  ///
-  /// In en, this message translates to:
-  /// **'Parse'**
-  String get stepParse;
-
-  /// No description provided for @stepParseDetail.
-  ///
-  /// In en, this message translates to:
-  /// **'Turns the stored responses into the numbers on this screen.'**
-  String get stepParseDetail;
 
   /// No description provided for @openDebugShell.
   ///

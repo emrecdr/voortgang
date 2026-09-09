@@ -905,14 +905,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stepSyncDetail =>
-      'Fetches practice history. The first run takes a few minutes and is paced deliberately; later runs are seconds.';
-
-  @override
-  String get stepParse => 'Parse';
-
-  @override
-  String get stepParseDetail =>
-      'Turns the stored responses into the numbers on this screen.';
+      'Fetches the practice history and works out the numbers on this screen. The first run takes a few minutes and is paced deliberately; later runs are seconds.';
 
   @override
   String get openDebugShell => 'Open the debug shell';

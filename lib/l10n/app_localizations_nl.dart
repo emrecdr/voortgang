@@ -910,14 +910,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get stepSyncDetail =>
-      'Haalt de oefengeschiedenis op. De eerste keer duurt een paar minuten en gaat met opzet rustig; daarna is het een kwestie van seconden.';
-
-  @override
-  String get stepParse => 'Verwerken';
-
-  @override
-  String get stepParseDetail =>
-      'Zet de opgeslagen antwoorden om in de getallen op dit scherm.';
+      'Haalt de oefengeschiedenis op en rekent de getallen op dit scherm uit. De eerste keer duurt een paar minuten en gaat met opzet rustig; daarna is het een kwestie van seconden.';
 
   @override
   String get openDebugShell => 'Open het debugscherm';

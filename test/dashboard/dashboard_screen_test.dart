@@ -647,6 +647,21 @@ void main() {
       expect(screenText(tester), isNot(contains('could not be read')));
     });
 
+    testWidgets('teaches two steps, not the app\'s internals', (tester) async {
+      // There was a third, "Parse", and no parent has ever performed it: the
+      // dashboard's Sync fetches and derives in one press, which is what
+      // `StoreRefresh` is for -- its own comment says a parent "has no reason
+      // to know there are two steps". Parse is a debug-shell button, and that
+      // screen explains itself in its own words.
+      await pumpFirstRun(tester, onLogin: () async {});
+
+      final text = screenText(tester);
+      expect(text, contains('Sign in'));
+      expect(text, contains('Sync'));
+      expect(text, isNot(contains('Parse')),
+          reason: 'a step the parent cannot take is not a step');
+    });
+
     testWidgets('offers a way to sign in, not only a way to debug',
         (tester) async {
       var signedIn = false;
