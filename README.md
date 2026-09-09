@@ -34,6 +34,8 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 
 Or copy the APK to the phone and tap it — Android will ask once for permission to install from this source.
 
+**Sign it with a key you keep.** Copy `android/key.properties.example` to `android/key.properties` and point it at a keystore you made yourself; both that file and the keystore are gitignored. Without it the build falls back to Android's per-machine debug key and says so in the build log. That fallback is fine for `flutter run --release` and wrong for anything you install and keep, because Android identifies an app by the key that signed it: an install signed with a key you no longer have can never be updated, only uninstalled, and uninstalling takes the store with it — the manifest sets `allowBackup="false"` on purpose, since the store holds a child's history and the wrapped key that decrypts it.
+
 ---
 
 ## Using it
@@ -117,7 +119,7 @@ git config core.hooksPath tool/hooks
 
 It runs `tool/check.sh` before each commit, and skips itself entirely when nothing staged is Dart — a documentation fix should not wait for a suite that cannot have changed. `git commit --no-verify` skips it for one commit. The suite is compilation-bound and takes somewhere between twenty-five seconds and a minute depending on what else the machine is doing, which is the honest reason the skip exists.
 
-`.github/workflows/ci.yml` runs the same script and **has never executed** — there is no remote. The goldens live in their own macOS job there, because font rasterisation differs by platform and the images in `test/ui_preview/shots/` were rendered on macOS.
+`.github/workflows/ci.yml` runs the same script on every push to `github.com/emrecdr/voortgang`, and has been green since it started running. It said **has never executed — there is no remote** until 2026-09-09, which was true when it was written and had stopped being true without anybody editing the sentence. The goldens live in their own macOS job there, because font rasterisation differs by platform and the images in `test/ui_preview/shots/` were rendered on macOS.
 
 `tool/har_report.py` summarises a browser HAR without printing any credential — how the API was mapped in the first place. `tool/scrub_fixture.py` strips identity from a captured response before it becomes a test fixture.
 

@@ -1,0 +1,21 @@
+# Copy to `android/key.properties` and fill in. That file is gitignored, as is
+# the keystore it points at — neither belongs in this repository.
+#
+# Create the keystore yourself; it is protected by passwords this app's tooling
+# never sees:
+#
+#   keytool -genkey -v -keystore ~/voortgang-release.jks \
+#     -keyalg RSA -keysize 2048 -validity 10000 -alias voortgang
+#
+# Then keep the .jks file and these passwords backed up somewhere durable and
+# private. Android identifies an app by the key that signed it: lose this key
+# and the installed app can never be updated again, only uninstalled — which
+# deletes the encrypted store, because AndroidManifest.xml sets
+# allowBackup="false". There is no recovery path and no way to re-issue it.
+#
+# `storeFile` is resolved relative to `android/app/`, so use an absolute path.
+
+storeFile=/Users/you/voortgang-release.jks
+storePassword=
+keyAlias=voortgang
+keyPassword=
