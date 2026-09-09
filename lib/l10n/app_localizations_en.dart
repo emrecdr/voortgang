@@ -1056,6 +1056,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get savedFileReach =>
+      'It is kept inside this app. Share it to put it somewhere you can reach — on a phone that is the only way out.';
+
+  @override
   String get share => 'Share';
 
   @override

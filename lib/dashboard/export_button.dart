@@ -8,6 +8,7 @@ import '../l10n/app_localizations.dart';
 import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
 import '../parser/events.dart';
+import 'file_ready_sheet.dart';
 
 /// Offers the current period as a spreadsheet or a document.
 ///
@@ -101,17 +102,17 @@ class _ExportButtonState extends State<ExportButton> {
       );
 
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        // The real path, not a sentence about Documents: under the Release
-        // sandbox on macOS this is a container, and claiming otherwise would
-        // send the user looking somewhere the file is not.
-        content: Text(l.savedFile(file.uri.pathSegments.last)),
-        action: SnackBarAction(
-          label: l.share,
-          onPressed: () => service.share(file, subject: l.shareSubject),
-        ),
-        duration: const Duration(seconds: 8),
-      ));
+      // A sheet rather than an eight-second snackbar, and the reason is
+      // Android: this file is written to a directory nothing outside the app
+      // can open, so Share is the only way it leaves the phone. A tap that
+      // has to land inside eight seconds or the export must be run again is
+      // the wrong shape for that. See `showFileReady`.
+      await showFileReady(
+        context,
+        file: file,
+        service: service,
+        subject: l.shareSubject,
+      );
     } catch (error) {
       if (!mounted) return;
       // Named rather than swallowed. An export that silently does nothing is

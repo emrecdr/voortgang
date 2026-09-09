@@ -36,6 +36,7 @@ import 'store/database_file.dart';
 import 'store/database_key.dart';
 import 'store/store_backup.dart';
 import 'dashboard/backup_flow.dart';
+import 'dashboard/file_ready_sheet.dart';
 import 'export/export_service.dart';
 import 'store/open_store.dart';
 import 'sync/sync_service.dart';
@@ -333,13 +334,19 @@ class _HomePageState extends State<HomePage> {
             destination: destination,
           ));
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        content: Text(l.backUpDone),
-        action: SnackBarAction(
-          label: l.share,
-          onPressed: () => export.share(destination, subject: l.backUp),
-        ),
-      ));
+      // The same sheet the export uses, and for a reason that bites harder
+      // here: a backup nobody gets off the device is a file the parent
+      // believes protects their history, sitting in the one place a dead
+      // phone takes with it. This was a snackbar action for one commit.
+      await showFileReady(
+        context,
+        file: destination,
+        service: export,
+        subject: l.backUp,
+      );
+      if (mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(l.backUpDone)));
+      }
     } catch (e) {
       // The type, never the message: the statement that failed has the
       // passphrase in it.

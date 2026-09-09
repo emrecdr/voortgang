@@ -249,6 +249,7 @@
   "studyGoGradedTarget": "StudyGo beoordeelde het met {grade}, tegen een streefcijfer van {target}",
   "leftOpenCountedAs": "{measured} open blijven staan, geteld als {counted}",
   "savedFile": "{name} opgeslagen",
+  "savedFileReach": "Het bestand blijft binnen deze app. Deel het om het ergens te zetten waar je erbij kunt — op een telefoon is dat de enige weg naar buiten.",
   "share": "Delen",
   "shareSubject": "StudyGo-oefenwerk",
   "exportFailed": "Exporteren mislukt: {error}",

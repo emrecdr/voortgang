@@ -1061,6 +1061,10 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get savedFileReach =>
+      'Het bestand blijft binnen deze app. Deel het om het ergens te zetten waar je erbij kunt — op een telefoon is dat de enige weg naar buiten.';
+
+  @override
   String get share => 'Delen';
 
   @override

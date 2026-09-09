@@ -1597,6 +1597,12 @@ abstract class AppLocalizations {
   /// **'Saved {name}'**
   String savedFile(String name);
 
+  /// Under the filename on the sheet that follows an export or a backup. Says the thing that is not obvious and that decides whether the file is any use: the app documents directory is app-private on Android, so nothing else on the phone can open it. Phrased for both platforms because on macOS it is a sandbox container, which is reachable but not where anybody would look.
+  ///
+  /// In en, this message translates to:
+  /// **'It is kept inside this app. Share it to put it somewhere you can reach — on a phone that is the only way out.'**
+  String get savedFileReach;
+
   /// No description provided for @share.
   ///
   /// In en, this message translates to:
