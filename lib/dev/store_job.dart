@@ -26,4 +26,10 @@
 /// structure nothing.
 library;
 
-enum StoreJob { sync, parse }
+/// `restore` joined the two on 2026-09-09, and it owns the store harder than
+/// either: a sync appends and a parse rewrites derived rows, where a restore
+/// renames the file itself out from under drift's isolate. It had no lock at
+/// all for a day — `_refresh` checked one and `_restore` did not — so a
+/// backup put back during a running sync would have swapped the database
+/// mid-write.
+enum StoreJob { sync, parse, restore }

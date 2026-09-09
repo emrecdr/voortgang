@@ -674,6 +674,26 @@ void main() {
       expect(restored, isTrue);
     });
 
+    testWidgets('is withheld while a sync owns the store', (tester) async {
+      // Restoring renames the store file. Offering that during a sync is
+      // offering to swap the database out from under a run that is writing
+      // to it, and the composition root re-checks the same lock rather than
+      // trusting this button to have been hidden.
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+      await tester.pumpWidget(localisedApp(
+        home: DashboardScreen(
+          database: database,
+          onLogin: () async {},
+          syncing: true,
+          onRestore: null,
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(find.widgetWithText(TextButton, 'Restore a backup'), findsNothing);
+    });
+
     testWidgets('and does not when no restore is wired', (tester) async {
       // The control.
       await pumpFirstRun(tester, onLogin: () async {});

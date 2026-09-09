@@ -365,6 +365,11 @@ class _HomePageState extends State<HomePage> {
   /// the old file exactly where it was, so reopening is the right move on
   /// both paths.
   Future<void> _restore() async {
+    // Re-checked rather than trusted to the hidden button, for the reason
+    // `_refresh` re-checks: an affordance is not an invariant. This one
+    // matters more than most — the work below renames the store file, and a
+    // sync holding it would be writing to the file being replaced.
+    if (_busy.value != null) return;
     final l = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
     const group = XTypeGroup(
@@ -384,6 +389,11 @@ class _HomePageState extends State<HomePage> {
 
     final store = _databaseFile ?? await appDatabaseFile();
     final deviceKey = await DatabaseKeyStore().loadOrCreate();
+    // Taken only now, after the two dialogs: holding it across a file picker
+    // would block syncing for as long as somebody browsed, and they may yet
+    // back out.
+    if (_busy.value != null) return;
+    _busy.value = StoreJob.restore;
     // Closed before the file is touched. drift's isolate holds it open, and a
     // rename underneath a live connection is how a store becomes unreadable.
     await _database?.close();
@@ -403,6 +413,11 @@ class _HomePageState extends State<HomePage> {
       // The type only, for the reason every other handler here gives.
       failure = l.restoreFailed('${e.runtimeType}');
     }
+
+    // Released before reopening: `_openDatabase` is the ordinary path and
+    // has no opinion about the lock, and a failure below must not leave the
+    // store permanently owned by a job that has finished.
+    _busy.value = null;
 
     // Either way. On success this opens the restored history; on failure it
     // reopens the store that was never replaced.
@@ -790,7 +805,9 @@ class _HomePageState extends State<HomePage> {
             // not one to overwrite: back up from the dashboard's settings,
             // restore from the first-run screen.
             onBackUp: _databaseFile != null ? _backUp : null,
-            onRestore: _restore,
+            // Withheld while anything owns the store. Restoring renames the
+            // file, and offering that during a sync is offering to break it.
+            onRestore: job == null ? _restore : null,
             onOpenDebugShell: () => setState(() => _showDebugShell = true),
           );
         },
