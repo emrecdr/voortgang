@@ -8,7 +8,7 @@ A private app for following one child's practice on [studygo.com](https://studyg
 
 It signs in as the account holder through StudyGo's own login page, fetches practice history, and turns it into the things a parent actually wants to know: did he practise today, how accurate is he, which topics are worth sitting down with, and what is coming up.
 
-Runs on **macOS** and **Android**. Everything stays on the device — no server, no account, nothing sent anywhere.
+Runs on **macOS**, **Android** and **iOS**. Everything stays on the device — no server, no account, nothing sent anywhere.
 
 ---
 
@@ -35,6 +35,34 @@ adb install -r build/app/outputs/flutter-apk/app-release.apk
 Or copy the APK to the phone and tap it — Android will ask once for permission to install from this source.
 
 **Sign it with a key you keep.** Copy `android/key.properties.example` to `android/key.properties` and point it at a keystore you made yourself; both that file and the keystore are gitignored. Without it the build falls back to Android's per-machine debug key and says so in the build log. That fallback is fine for `flutter run --release` and wrong for anything you install and keep, because Android identifies an app by the key that signed it: an install signed with a key you no longer have can never be updated, only uninstalled, and uninstalling takes the store with it — the manifest sets `allowBackup="false"` on purpose, since the store holds a child's history and the wrapped key that decrypts it.
+
+### iPhone
+
+```bash
+flutter build ios --no-codesign   # checks it compiles; installs nothing
+open ios/Runner.xcworkspace       # then set your team and press Run
+```
+
+Signing is the whole of the difficulty, and it is yours to do: in Xcode, under
+*Runner — Signing & Capabilities*, pick your own Apple ID as the team.
+The bundle identifier is already `com.emrec.voortgang`. Plug the phone in,
+press Run, then on the phone trust the profile under *Settings — General —
+VPN & Device Management*.
+
+**A free Apple ID signs for seven days.** After that the app stops launching
+until you rebuild and reinstall it with the phone connected. That is a weekly
+chore for something meant to be opened daily, and the Apple Developer Program
+($99/yr) is the only way to make it a yearly one. **Back up before each
+reinstall** — Settings — *Back up*. A rebuild over the top keeps the app's
+container, but the seven-day cycle means doing this often enough that one
+mistake costs the history, and the backup is the thing that makes that
+survivable.
+
+The keychain needs no special handling and deliberately gets none: neither the
+session store nor the database key passes `iOptions`, so both use the same
+defaults for reads and for writes. See the note in `session_store.dart` before
+changing that — an accessibility level that differs between the write and the
+read is how the database key gets lost.
 
 ---
 

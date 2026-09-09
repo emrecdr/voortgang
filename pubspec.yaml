@@ -207,6 +207,12 @@ flutter:
 #     sqlite3mc_* symbols.
 #   - Android: lib/{arm64-v8a,armeabi-v7a,x86_64}/libsqlite3mc.so, ~2 MB each,
 #     against ~1.2 MB for the plain build. That size is the real cost.
+#   - iOS, added 2026-09-09 and checked the same way rather than assumed:
+#     Runner.app ships Frameworks/sqlite3mc.framework, arm64, 1.88 MB, the
+#     same 12 sqlite3mc_* symbols as the macOS build. The hook branches on
+#     `OS.iOS || OS.macOS`, so this was expected — but the store is the one
+#     thing here that cannot be re-fetched, and "the encryption is real on
+#     this platform" is not a claim to take on a code path's word.
 #   - flutter test on the host links it too, so the suite exercises the same
 #     library the app does rather than a plaintext stand-in.
 #

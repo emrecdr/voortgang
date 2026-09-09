@@ -85,6 +85,26 @@ class SecureSessionStore implements SessionStore {
   static const macOptions =
       MacOsOptions(usesDataProtectionKeychain: false);
 
+  /// **iOS deliberately gets no options at all, and that is the safe choice.**
+  ///
+  /// `usesDataProtectionKeychain` is a macOS key and is ignored on iOS, where
+  /// the data-protection keychain is the only one there is. Nothing else here
+  /// needs saying — so nothing is said, and both this store and
+  /// [DatabaseKeyStore] omit `iOptions`, which means every call on both of
+  /// them uses `IOSOptions.defaultOptions` for reads and for writes alike.
+  ///
+  /// That symmetry is the whole point, and it is why adding an explicit
+  /// `iOptions` here would be a change to make very carefully or not at all.
+  /// The 2026-09-08 audit proposed pinning `kSecAttrAccessible` to
+  /// `unlocked_this_device` and it was withdrawn on inspection:
+  /// `FlutterSecureStorage`'s `baseQuery` puts the accessibility level into
+  /// the **read** query as well as the write, so a value stored under one
+  /// level and looked for under another is simply a miss. For the session
+  /// that costs a re-login. For the database key `loadOrCreate` would then
+  /// mint a *new* one, and the store encrypted under the old key can never be
+  /// opened again. A safe change needs read-with-old-then-write-with-new, and
+  /// nothing has needed it yet.
+
   static const _macOptions = macOptions;
 
   SecureSessionStore([FlutterSecureStorage? storage])
