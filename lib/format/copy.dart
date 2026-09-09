@@ -663,3 +663,32 @@ String divergenceSentence(AppLocalizations l, StreakStatus streak) =>
     l.divergenceUnseen(counted(l, streak.difference!, CountedNoun.day)),
   StreakDivergence.unexplained => l.divergenceUnexplained,
 };
+
+/// The week, as a paragraph somebody can send.
+///
+/// **Composed rather than invented.** Every sentence here comes from a
+/// function or a metric that already exists: [practiceWeekSummary] counts the
+/// days and already knows to drop "so far" once the week is over,
+/// [minutesPhrase] refuses to round a real session down to zero, and the
+/// topic is the first of `StandingMetrics.weakSpots`, which the focus panel
+/// already ranks and shows. Nothing here decides what a weak spot is; that
+/// rule stays in one place.
+///
+/// Returned as lines rather than one string so the block on screen and the
+/// text that gets shared are the same sentences in the same order, and
+/// neither can drift into saying something the other does not.
+///
+/// The topic sentence is dropped when there is no weak spot rather than
+/// rendered empty. An app that says "worth sitting down with:" and stops has
+/// invented a recommendation it does not have.
+List<String> weekParagraph(
+  AppLocalizations l, {
+  required PracticeWeek week,
+  required Duration timeSpent,
+  String? weakestTopic,
+}) =>
+    [
+      practiceWeekSummary(l, week),
+      l.weekTotalMinutes(minutesPhrase(l, timeSpent)),
+      if (weakestTopic != null) l.weekWorthSittingWith(weakestTopic),
+    ];

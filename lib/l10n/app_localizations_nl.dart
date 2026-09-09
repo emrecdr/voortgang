@@ -940,6 +940,25 @@ class AppLocalizationsNl extends AppLocalizations {
   String get close => 'Sluiten';
 
   @override
+  String get weekSoFar => 'Deze week tot nu toe';
+
+  @override
+  String get weekWhole => 'Die week';
+
+  @override
+  String weekTotalMinutes(String minutes) {
+    return '$minutes in totaal.';
+  }
+
+  @override
+  String weekWorthSittingWith(String topic) {
+    return 'De moeite waard om samen te bekijken: $topic.';
+  }
+
+  @override
+  String get shareThisWeek => 'Delen';
+
+  @override
   String get notNow => 'Niet nu';
 
   @override

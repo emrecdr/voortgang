@@ -18,6 +18,7 @@ import 'focus.dart';
 import 'theme.dart';
 import 'header.dart';
 import 'trends.dart';
+import 'week_summary.dart';
 
 /// The screen the parent opens.
 ///
@@ -824,6 +825,22 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  /// An instant inside the cursor's week, never later than [now].
+  ///
+  /// A past week reports through its own last day; the current one reports
+  /// through today. Without the clamp a week in progress would be measured as
+  /// though Sunday had already happened, and "three days so far" would become
+  /// a verdict on a week that is not over.
+  static DateTime _referenceWithin(PeriodCursor cursor, DateTime now) {
+    final end = cursor.week.end;
+    // Local noon on the week's last day. `CalendarDay` keeps its own instant
+    // private and `practiceWeek` only needs something whose *local day* falls
+    // inside the week, so midday is both sufficient and the hour that cannot
+    // be moved out of its own date by a daylight-saving shift.
+    final endOfWeek = DateTime(end.year, end.month, end.day, 12);
+    return endOfWeek.isAfter(now) ? now : endOfWeek;
+  }
+
   Widget _content(
     List<StudyGoEvent> events,
     DateTime now,
@@ -888,6 +905,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
       final focus = FocusPanel(standing: daily.standing);
 
+      // **The week the cursor is on, which is often not this one.** The
+      // header's strip is always the current week; a card on a screen showing
+      // August that talked about September would be worse than none.
+      //
+      // `practiceWeek` derives the week from the instant it is given and its
+      // doc is explicit that the caller supplies it, so asking about a past
+      // week is the contract rather than a trick. The instant is clamped to
+      // "now" so the current week still reports through today rather than
+      // through Sunday — the difference is what makes "so far" honest.
+      final weekCard = cursor.period != ReportPeriod.week
+          ? null
+          : WeekSummaryCard(
+              week: engine.practiceWeek(
+                events,
+                _referenceWithin(cursor, now),
+              ),
+              timeSpent: report.summary.timeSpent,
+              // The focus panel's own top row, so the card points at the
+              // topic the app was already pointing at.
+              weakestTopic: daily.standing.weakSpots.isEmpty
+                  ? null
+                  : daily.standing.weakSpots.first.topicTitle,
+            );
+
       return ListView(
         padding: scrollPadding(
             context, const EdgeInsets.all(Gap.section)),
@@ -895,6 +936,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ? [
                 header,
                 const SizedBox(height: Gap.inner),
+                if (weekCard != null) ...[
+                  weekCard,
+                  const SizedBox(height: Gap.inner),
+                ],
                 IntrinsicHeight(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -909,6 +954,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             : [
                 header,
                 const SizedBox(height: Gap.inner),
+                if (weekCard != null) ...[
+                  weekCard,
+                  const SizedBox(height: Gap.inner),
+                ],
                 trends,
                 const SizedBox(height: Gap.inner),
                 focus,

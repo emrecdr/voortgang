@@ -941,6 +941,22 @@
   },
   "close": "Close",
   "@close": {"description": "Dismisses an informational dialog that asks nothing. Not 'Not now', which is for an action being declined."},
+  "weekSoFar": "This week so far",
+  "@weekSoFar": {"description": "Heading of the shareable week block, while the week is still running."},
+  "weekWhole": "That week",
+  "@weekWhole": {"description": "The same heading once the week is over — the block describes whichever week the period cursor is on, which is often not the current one."},
+  "weekTotalMinutes": "{minutes} in all.",
+  "@weekTotalMinutes": {
+    "description": "Second sentence of the week block. Takes an already-composed phrase from minutesPhrase rather than a number, so \"under a minute\" and \"no minutes\" read correctly instead of arriving as a 0.",
+    "placeholders": {"minutes": {"type": "String"}}
+  },
+  "weekWorthSittingWith": "Worth sitting down with: {topic}.",
+  "@weekWorthSittingWith": {
+    "description": "Third sentence, and the only one that is a suggestion rather than a count. The topic is the highest-ranked entry of StandingMetrics.weakSpots, which the focus panel already ranks and shows — so this points at something the app decided elsewhere rather than inventing a rule for one paragraph. Omitted entirely when there is no weak spot, because an empty recommendation is worse than none.",
+    "placeholders": {"topic": {"type": "String"}}
+  },
+  "shareThisWeek": "Share",
+  "@shareThisWeek": {"description": "Sends the block's sentences as plain text. The audit's framing: a parent sending a teacher or the other parent one honest paragraph on Sunday. Text rather than the CSV or PDF the export button already offers, which are for a spreadsheet rather than a message."},
   "notNow": "Not now",
   "@notNow": {
     "description": "Dismisses the backup and restore dialogs. Not 'Cancel': this file labels dialog actions by what they do -- see keepIt beside deleteAndStartAgain -- and neither of these dialogs cancels anything, they are simply not done yet."

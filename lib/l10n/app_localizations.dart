@@ -1405,6 +1405,36 @@ abstract class AppLocalizations {
   /// **'Close'**
   String get close;
 
+  /// Heading of the shareable week block, while the week is still running.
+  ///
+  /// In en, this message translates to:
+  /// **'This week so far'**
+  String get weekSoFar;
+
+  /// The same heading once the week is over — the block describes whichever week the period cursor is on, which is often not the current one.
+  ///
+  /// In en, this message translates to:
+  /// **'That week'**
+  String get weekWhole;
+
+  /// Second sentence of the week block. Takes an already-composed phrase from minutesPhrase rather than a number, so "under a minute" and "no minutes" read correctly instead of arriving as a 0.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} in all.'**
+  String weekTotalMinutes(String minutes);
+
+  /// Third sentence, and the only one that is a suggestion rather than a count. The topic is the highest-ranked entry of StandingMetrics.weakSpots, which the focus panel already ranks and shows — so this points at something the app decided elsewhere rather than inventing a rule for one paragraph. Omitted entirely when there is no weak spot, because an empty recommendation is worse than none.
+  ///
+  /// In en, this message translates to:
+  /// **'Worth sitting down with: {topic}.'**
+  String weekWorthSittingWith(String topic);
+
+  /// Sends the block's sentences as plain text. The audit's framing: a parent sending a teacher or the other parent one honest paragraph on Sunday. Text rather than the CSV or PDF the export button already offers, which are for a spreadsheet rather than a message.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get shareThisWeek;
+
   /// Dismisses the backup and restore dialogs. Not 'Cancel': this file labels dialog actions by what they do -- see keepIt beside deleteAndStartAgain -- and neither of these dialogs cancels anything, they are simply not done yet.
   ///
   /// In en, this message translates to:

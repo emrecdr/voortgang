@@ -36,6 +36,21 @@ class ExportService {
         // ignore: prefer_initializing_formals
         _share = share;
 
+  /// Hands [text] to the platform's share sheet.
+  ///
+  /// A separate entry point from [share] rather than a nullable file on it:
+  /// the two are different acts. That one gives somebody a document to keep;
+  /// this gives them a sentence to send, and on every platform the sheet
+  /// offers a different set of destinations for each.
+  ///
+  /// Goes through the same injected seam, so a test asserts on what would
+  /// have been shared without a plugin.
+  Future<void> shareText(String text, {required String subject}) async {
+    final custom = _share;
+    if (custom != null) return custom(text, subject);
+    await SharePlus.instance.share(ShareParams(text: text, subject: subject));
+  }
+
   /// Where files this app hands to the parent are written.
   ///
   /// Exposed because a backup is not written from bytes: `vacuum into` needs

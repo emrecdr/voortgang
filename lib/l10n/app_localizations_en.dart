@@ -935,6 +935,25 @@ class AppLocalizationsEn extends AppLocalizations {
   String get close => 'Close';
 
   @override
+  String get weekSoFar => 'This week so far';
+
+  @override
+  String get weekWhole => 'That week';
+
+  @override
+  String weekTotalMinutes(String minutes) {
+    return '$minutes in all.';
+  }
+
+  @override
+  String weekWorthSittingWith(String topic) {
+    return 'Worth sitting down with: $topic.';
+  }
+
+  @override
+  String get shareThisWeek => 'Share';
+
+  @override
   String get notNow => 'Not now';
 
   @override
