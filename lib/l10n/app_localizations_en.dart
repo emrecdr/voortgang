@@ -687,7 +687,33 @@ class AppLocalizationsEn extends AppLocalizations {
       'StudyGo suggests these. Nobody has signed up.';
 
   @override
+  String get nothingRecommended => 'Nothing suggested.';
+
+  @override
+  String get nothingRecommendedDetail =>
+      'The last sync found no lesson StudyGo suggests after now. Suggestions disappear once their date passes.';
+
+  @override
   String get recommendedByStudyGo => 'Recommended by StudyGo, not booked.';
+
+  @override
+  String get availableToBook => 'Available to book';
+
+  @override
+  String get availableToBookSubtitle =>
+      'Also on offer for his year. Nobody has signed up and StudyGo has not suggested these.';
+
+  @override
+  String get nothingAvailable => 'Nothing else on offer.';
+
+  @override
+  String get nothingAvailableDetail =>
+      'The last sync found no other lesson for his school year after now.';
+
+  @override
+  String lessonLength(int minutes) {
+    return '$minutes min';
+  }
 
   @override
   String upcomingInSeries(int count) {

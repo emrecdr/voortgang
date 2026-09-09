@@ -59,8 +59,12 @@ void main() {
     return database;
   }
 
-  testWidgets('a payload that cannot be decoded never reaches the screen',
-      (tester) async {
+  /// The screen over that store, and everything it managed to say.
+  ///
+  /// The three tests below vary in what they assert and in nothing else, so
+  /// the setup is stated once — the shape `header_test.dart`'s own `pump`
+  /// helper already uses.
+  Future<String> pumpUnreadable(WidgetTester tester) async {
     final database = await databaseWithAnUnreadableRow();
     addTearDown(database.close);
 
@@ -68,8 +72,12 @@ void main() {
       database: database,
     )));
     await tester.pumpAndSettle();
+    return screenText(tester);
+  }
 
-    expect(screenText(tester), isNot(contains(answer)),
+  testWidgets('a payload that cannot be decoded never reaches the screen',
+      (tester) async {
+    expect(await pumpUnreadable(tester), isNot(contains(answer)),
         reason: 'the stored answer must not survive into an error message');
   });
 
@@ -78,15 +86,7 @@ void main() {
     // The positive half, and the one that makes the assertion above mean
     // something: a screen that rendered nothing at all would satisfy an
     // `isNot(contains(...))` perfectly.
-    final database = await databaseWithAnUnreadableRow();
-    addTearDown(database.close);
-
-    await tester.pumpWidget(localisedApp(home: DashboardScreen(
-      database: database,
-    )));
-    await tester.pumpAndSettle();
-
-    final text = screenText(tester);
+    final text = await pumpUnreadable(tester);
     expect(text, contains('could not be read'));
     // The type, which is what a parent can quote to somebody who can help,
     // and which carries nothing from the payload.
@@ -98,14 +98,7 @@ void main() {
     // Both faults mean "the local copy is unreadable" and both are
     // survivable. Before this, one got a dedicated screen naming what was
     // safe and the other got two lines of bare text.
-    final database = await databaseWithAnUnreadableRow();
-    addTearDown(database.close);
-
-    await tester.pumpWidget(localisedApp(home: DashboardScreen(
-      database: database,
-    )));
-    await tester.pumpAndSettle();
-
-    expect(screenText(tester), contains('Nothing has happened to the StudyGo'));
+    expect(await pumpUnreadable(tester),
+        contains('Nothing has happened to the StudyGo'));
   });
 }

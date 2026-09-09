@@ -659,6 +659,17 @@ abstract final class EventCodec {
           upcomingCount: json['upcomingCount']! as int,
           observedAt: observedAt,
         ),
+      _EventType.availableLesson => AvailableLesson(
+          lessonId: json['lessonId']! as int,
+          title: json['title']! as String,
+          subjectId: json['subjectId']! as int,
+          subjectName: json['subjectName']! as String,
+          durationMinutes: json['durationMinutes']! as int,
+          lessonType: json['lessonType']! as String,
+          startTime: _time(json['startTime']),
+          upcomingCount: json['upcomingCount']! as int,
+          observedAt: observedAt,
+        ),
       _EventType.practiceSuggestion => PracticeSuggestion(
           topicId: json['topicId']! as int,
           title: json['title']! as String,
@@ -680,6 +691,7 @@ abstract final class EventCodec {
         ProfileSnapshot() => _EventType.profileSnapshot,
         PlannedLesson() => _EventType.plannedLesson,
         PracticeSuggestion() => _EventType.practiceSuggestion,
+        AvailableLesson() => _EventType.availableLesson,
       };
 
   /// The event's own time, or null where the type describes no moment. See
@@ -688,6 +700,11 @@ abstract final class EventCodec {
         ExerciseAttempt(:final finishedAt) => finishedAt,
         TopicSnapshot(:final lastPracticedAt) => lastPracticedAt,
         PlannedLesson(:final startTime) => startTime,
+        // The next session of a lesson nobody has booked is still a moment,
+        // and filing it as one is what lets `eventsInRange` reach it. It is
+        // in the *future*, unlike almost everything else here — the same
+        // exception `PlannedLesson` already makes.
+        AvailableLesson(:final startTime) => startTime,
         QuestionOutcome() => null,
         ProfileSnapshot() => null,
         PracticeSuggestion() => null,
@@ -700,6 +717,7 @@ abstract final class EventCodec {
         TopicSnapshot(:final subjectId) => subjectId,
         PlannedLesson(:final subjectId) => subjectId,
         PracticeSuggestion(:final subjectId) => subjectId,
+        AvailableLesson(:final subjectId) => subjectId,
         QuestionOutcome() => null,
         ProfileSnapshot() => null,
       };
@@ -771,6 +789,17 @@ abstract final class EventCodec {
             'upcomingCount': event.upcomingCount,
             'observedAt': _iso(event.observedAt),
           },
+        AvailableLesson() => {
+            'lessonId': event.lessonId,
+            'title': event.title,
+            'subjectId': event.subjectId,
+            'subjectName': event.subjectName,
+            'durationMinutes': event.durationMinutes,
+            'lessonType': event.lessonType,
+            'startTime': _iso(event.startTime),
+            'upcomingCount': event.upcomingCount,
+            'observedAt': _iso(event.observedAt),
+          },
         PracticeSuggestion() => {
             'topicId': event.topicId,
             'title': event.title,
@@ -807,6 +836,7 @@ enum _EventType {
   profileSnapshot,
   plannedLesson,
   practiceSuggestion,
+  availableLesson,
 }
 
 /// Running counts across chunks. A record would do; a small class keeps the

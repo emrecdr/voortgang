@@ -42,6 +42,7 @@ void main() {
     'ProfileSnapshot',
     'PlannedLesson',
     'PracticeSuggestion',
+    'AvailableLesson',
   };
 
   /// `observedAt` is declared once, on the sealed base, so it is not among

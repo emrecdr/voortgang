@@ -223,6 +223,118 @@ class Parsers {
     return draft.build();
   }
 
+  // ---------------------------------------------- tutoring/public/lessons
+
+  /// `GET /api/v3/tutoring/public/lessons?school_track_name=&grade_number=`
+  /// → one [AvailableLesson] per entry in `results`.
+  ///
+  /// The catalogue, which is a different question from the diary
+  /// [scheduledLessons] answers: these are the lessons a child *could* sign
+  /// up for, whether or not StudyGo suggests them and whether or not anyone
+  /// has booked them.
+  ///
+  /// **`id` arrives as a String here and as an int there**, for the same
+  /// lesson-series identity — series 51 appears in both. Measured before this
+  /// was written: pouring a String id through [scheduledLessons] yields zero
+  /// events and one recorded failure, `"id" changed type: expected int, got
+  /// String`. So the coercion below is not defensive tidying, it is the whole
+  /// reason this cannot reuse the parser above.
+  ///
+  /// Coerced with `int.tryParse` rather than read as a String and kept as
+  /// one: an id that stayed a String would be a second id space that looks
+  /// like the first and never joins it, and the join is the point — it is how
+  /// "already booked" is subtracted from "on offer".
+  ///
+  /// A row whose id does not parse is skipped with a recorded failure rather
+  /// than dropped silently, which is what the rest of this file does with a
+  /// field it cannot use.
+  static ParseResult publicLessons(
+    String raw,
+    DateTime observedAt, {
+    required String endpoint,
+  }) {
+    final draft = _Draft(endpoint);
+    final body = _decode(raw, draft);
+    if (body == null) return draft.build();
+
+    final entries = _read<List>(body, 'results', 'results', draft,
+        required: true);
+    if (entries == null) return draft.build();
+
+    for (var i = 0; i < entries.length; i++) {
+      final entry = entries[i];
+      final path = 'results[$i]';
+
+      // Read as a String, because that is what it is, then coerced. Reading
+      // it as an int would record "changed type" on every single row of a
+      // perfectly healthy response.
+      final rawId = _read<String>(entry, 'id', '$path.id', draft,
+          required: true);
+      final lessonId = rawId == null ? null : int.tryParse(rawId);
+      if (rawId != null && lessonId == null) {
+        draft.fail('$path.id', 'id "$rawId" is not a number');
+      }
+
+      final title =
+          _read<String>(entry, 'title', '$path.title', draft, required: true);
+      final subject = _read<Map>(entry, 'subject', '$path.subject', draft,
+          required: true);
+      final subjectId = subject == null
+          ? null
+          : _read<int>(subject, 'id', '$path.subject.id', draft,
+              required: true);
+      final subjectName = subject == null
+          ? null
+          : _read<String>(subject, 'name', '$path.subject.name', draft,
+              required: true);
+      final durationMinutes = _read<int>(
+          entry, 'duration_in_minutes', '$path.duration_in_minutes', draft,
+          required: true);
+      final lessonType = _read<String>(
+          entry, 'lesson_type', '$path.lesson_type', draft,
+          required: true);
+      final upcomingCount = _read<int>(
+          entry,
+          'upcoming_scheduled_lessons_count',
+          '$path.upcoming_scheduled_lessons_count',
+          draft,
+          required: true);
+      // Optional for the same reason it is on a recommendation: a series with
+      // nothing upcoming has no time to give. Every catalogue row observed so
+      // far carries one, spelled `+00:00` rather than `Z` — both parse to the
+      // same instant, checked rather than assumed.
+      final startTime = _readDateTime(
+          entry,
+          'upcoming_scheduled_lesson_start_time',
+          '$path.upcoming_scheduled_lesson_start_time',
+          draft,
+          required: false);
+
+      if (lessonId == null ||
+          title == null ||
+          subjectId == null ||
+          subjectName == null ||
+          durationMinutes == null ||
+          lessonType == null ||
+          upcomingCount == null) {
+        continue;
+      }
+
+      draft.add(AvailableLesson(
+        lessonId: lessonId,
+        title: title,
+        subjectId: subjectId,
+        subjectName: subjectName,
+        durationMinutes: durationMinutes,
+        lessonType: lessonType,
+        startTime: startTime,
+        upcomingCount: upcomingCount,
+        observedAt: observedAt,
+      ));
+    }
+    return draft.build();
+  }
+
   // ------------------------------------------------- tutoring/scheduled_lessons
 
   /// `GET /api/v3/tutoring/scheduled_lessons` → one [PlannedLesson] per entry
@@ -250,76 +362,131 @@ class Parsers {
       ('planned_lessons', true),
       ('recommended_lessons', false),
     ]) {
-      final entries = _read<List>(body, key, key, draft, required: true);
       // One broken array does not cost the other: a diary that lost its
       // recommendations should still show the real appointments.
-      if (entries == null) continue;
-
-      for (var i = 0; i < entries.length; i++) {
-        final entry = entries[i];
-        final path = '$key[$i]';
-
-        final lessonId =
-            _read<int>(entry, 'id', '$path.id', draft, required: true);
-        // The series title, deliberately not `scheduled_lesson.title`, which
-        // despite the name holds a status sentence.
-        final title =
-            _read<String>(entry, 'title', '$path.title', draft, required: true);
-        final subject = _read<Map>(entry, 'subject', '$path.subject', draft,
-            required: true);
-        final subjectId = subject == null
-            ? null
-            : _read<int>(subject, 'id', '$path.subject.id', draft,
-                required: true);
-        final subjectName = subject == null
-            ? null
-            : _read<String>(subject, 'name', '$path.subject.name', draft,
-                required: true);
-        final upcomingCount = _read<int>(
-            entry,
-            'upcoming_scheduled_lessons_count',
-            '$path.upcoming_scheduled_lessons_count',
-            draft,
-            required: true);
-        final startTime = _readDateTime(
-            entry,
-            'upcoming_scheduled_lesson_start_time',
-            '$path.upcoming_scheduled_lesson_start_time',
-            draft,
-            required: false);
-
-        // Absent on every recommendation — there is no booking to point at —
-        // so optional, and its own id optional within it.
-        final booking = _read<Map>(
-            entry, 'scheduled_lesson', '$path.scheduled_lesson', draft,
-            required: false);
-        final scheduledLessonId = booking == null
-            ? null
-            : _read<int>(booking, 'id', '$path.scheduled_lesson.id', draft,
-                required: false);
-
-        if (lessonId == null ||
-            title == null ||
-            subjectId == null ||
-            subjectName == null ||
-            upcomingCount == null) {
-          continue;
-        }
-
-        draft.add(PlannedLesson(
-          lessonId: lessonId,
-          scheduledLessonId: scheduledLessonId,
-          title: title,
-          subjectId: subjectId,
-          subjectName: subjectName,
-          startTime: startTime,
+      _readLessonArray(body, key,
           isPlanned: isPlanned,
-          upcomingCount: upcomingCount,
           observedAt: observedAt,
-        ));
-      }
+          draft: draft,
+          required: true);
     }
     return draft.build();
+  }
+
+  /// `GET /api/v3/tutoring/users/{id}/recommended_lessons` → one
+  /// [PlannedLesson] per entry, all of them recommendations.
+  ///
+  /// **A second recommender, not a second copy of the first.** This was
+  /// catalogued as deliberately unused on the reasoning that it returns what
+  /// `scheduled_lessons` already carries. The store says otherwise: across
+  /// every sync it holds, `scheduled_lessons` recommended series 7 and 384
+  /// and never 51 — while this endpoint recommends 51. The two responses also
+  /// label themselves differently, `title: null` against
+  /// `"Op basis van je boeken"`, which reads as a different basis rather than
+  /// a different rendering of one.
+  ///
+  /// That is evidence, not proof: the two captures are nine days apart and
+  /// nothing has yet fetched both in one run. What it does settle is that the
+  /// equivalence claim was unearned, and an endpoint that might carry a
+  /// recommendation the other misses is worth one request.
+  ///
+  /// Entry shape is identical to the arrays above — including `id` as an
+  /// **int**, unlike the catalogue's String — so the same reader serves both.
+  static ParseResult userRecommendedLessons(
+    String raw,
+    DateTime observedAt, {
+    required String endpoint,
+  }) {
+    final draft = _Draft(endpoint);
+    final body = _decode(raw, draft);
+    if (body == null) return draft.build();
+
+    _readLessonArray(body, 'recommended_lessons',
+        isPlanned: false,
+        observedAt: observedAt,
+        draft: draft,
+        required: true);
+    return draft.build();
+  }
+
+  /// Reads one `recommended_lessons`/`planned_lessons` array into [draft].
+  ///
+  /// Shared because two endpoints return the same entry shape and a second
+  /// copy of this loop is a second place for the two to drift apart.
+  static void _readLessonArray(
+    Map<Object?, Object?> body,
+    String key, {
+    required bool isPlanned,
+    required DateTime observedAt,
+    required _Draft draft,
+    required bool required,
+  }) {
+    final entries = _read<List>(body, key, key, draft, required: required);
+    if (entries == null) return;
+
+    for (var i = 0; i < entries.length; i++) {
+      final entry = entries[i];
+      final path = '$key[$i]';
+
+      final lessonId =
+          _read<int>(entry, 'id', '$path.id', draft, required: true);
+      // The series title, deliberately not `scheduled_lesson.title`, which
+      // despite the name holds a status sentence.
+      final title =
+          _read<String>(entry, 'title', '$path.title', draft, required: true);
+      final subject = _read<Map>(entry, 'subject', '$path.subject', draft,
+          required: true);
+      final subjectId = subject == null
+          ? null
+          : _read<int>(subject, 'id', '$path.subject.id', draft,
+              required: true);
+      final subjectName = subject == null
+          ? null
+          : _read<String>(subject, 'name', '$path.subject.name', draft,
+              required: true);
+      final upcomingCount = _read<int>(
+          entry,
+          'upcoming_scheduled_lessons_count',
+          '$path.upcoming_scheduled_lessons_count',
+          draft,
+          required: true);
+      final startTime = _readDateTime(
+          entry,
+          'upcoming_scheduled_lesson_start_time',
+          '$path.upcoming_scheduled_lesson_start_time',
+          draft,
+          required: false);
+
+      // Absent on every recommendation — there is no booking to point at —
+      // so optional, and its own id optional within it.
+      final booking = _read<Map>(
+          entry, 'scheduled_lesson', '$path.scheduled_lesson', draft,
+          required: false);
+      final scheduledLessonId = booking == null
+          ? null
+          : _read<int>(booking, 'id', '$path.scheduled_lesson.id', draft,
+              required: false);
+
+      if (lessonId == null ||
+          title == null ||
+          subjectId == null ||
+          subjectName == null ||
+          upcomingCount == null) {
+        continue;
+      }
+
+      draft.add(PlannedLesson(
+        lessonId: lessonId,
+        scheduledLessonId: scheduledLessonId,
+        title: title,
+        subjectId: subjectId,
+        subjectName: subjectName,
+        startTime: startTime,
+        isPlanned: isPlanned,
+        upcomingCount: upcomingCount,
+        observedAt: observedAt,
+      ));
+    }
   }
 
   // ----------------------------------------------------------- topics/{id}
@@ -848,6 +1015,13 @@ class Parsers {
     (RegExp(r'/api/v3/get_user_data(?:\?|$)'), userData),
     (RegExp(r'/api/v3/items_overview(?:\?|$)'), itemsOverview),
     (RegExp(r'/api/v3/tutoring/scheduled_lessons(?:\?|$)'), scheduledLessons),
+    // Before the topics route and anchored on `?` because this path always
+    // carries filters — an unfiltered call is not one this app makes.
+    (RegExp(r'/api/v3/tutoring/public/lessons(?:\?|$)'), publicLessons),
+    (
+      RegExp(r'/api/v3/tutoring/users/\d+/recommended_lessons(?:\?|$)'),
+      userRecommendedLessons
+    ),
     (RegExp(r'/api/v3/public/topics/\d+(?:\?|$)'), topic),
     (RegExp(r'/api/v3/public/exercises/\d+/results(?:\?|$)'), exerciseResults),
     (

@@ -894,6 +894,83 @@ final class MetricsEngine {
   /// [UpcomingLesson.upcomingCount] above one means StudyGo knows about
   /// further occurrences whose times are simply not in the payload — a gap
   /// the app can name rather than one it does not know it has.
+  /// The catalogue, minus everything this household has already acted on.
+  ///
+  /// The third of three lesson lists, and **disjoint from the other two by
+  /// construction**. [upcomingLessons] holds the bookings and StudyGo's
+  /// recommendations; this holds what is left of `tutoring/public/lessons`
+  /// once both have been subtracted by series id. Showing a lesson under two
+  /// headings would make a parent reconcile the lists by hand, which is the
+  /// same argument `focus.dart` already makes for splitting booked from
+  /// recommended.
+  ///
+  /// Subtracted by `lessonId`, which is why `Parsers.publicLessons` coerces
+  /// StudyGo's String id to an int: the catalogue spells series 51 `"51"` and
+  /// the diary spells it `51`, and without the coercion the two id spaces
+  /// would never join and every booked lesson would also show as available.
+  ///
+  /// Same time rules as [upcomingLessons], for the same reasons: an offer
+  /// with no start time cannot be sorted into a list ordered by time, and one
+  /// that has just begun is kept for [inProgressGrace] rather than dropped at
+  /// the stroke of its start.
+  ///
+  /// Newest observation wins per series, so a re-sync that moved a lesson's
+  /// next occurrence forward replaces the older row rather than joining it.
+  List<OfferedLesson> offeredLessons(
+    Iterable<StudyGoEvent> events,
+    DateTime reference,
+  ) {
+    final referenceDay = buckets.dayOf(reference);
+
+    // Everything the household has already acted on OR been offered by name.
+    // Both, because a recommendation already has its own panel.
+    final spokenFor = <int>{
+      for (final lesson in events.whereType<PlannedLesson>()) lesson.lessonId,
+    };
+
+    final newest = <int, AvailableLesson>{};
+    for (final lesson in events.whereType<AvailableLesson>()) {
+      if (spokenFor.contains(lesson.lessonId)) continue;
+      final start = lesson.startTime;
+      if (start == null || start.isBefore(reference.subtract(inProgressGrace))) {
+        continue;
+      }
+      final seen = newest[lesson.lessonId];
+      if (seen == null || lesson.observedAt.isAfter(seen.observedAt)) {
+        newest[lesson.lessonId] = lesson;
+      }
+    }
+
+    final rows = [
+      for (final lesson in newest.values)
+        OfferedLesson(
+          lessonId: lesson.lessonId,
+          title: lesson.title,
+          subjectId: lesson.subjectId,
+          subjectName: lesson.subjectName,
+          durationMinutes: lesson.durationMinutes,
+          lessonType: lesson.lessonType,
+          startsAt: lesson.startTime!,
+          startsOn: buckets.dayOf(lesson.startTime!),
+          startsAtClock: buckets.clockAt(lesson.startTime!),
+          daysUntil:
+              referenceDay.daysUntil(buckets.dayOf(lesson.startTime!)),
+          upcomingCount: lesson.upcomingCount,
+        ),
+    ];
+
+    rows.sort((a, b) {
+      if (!a.startsAt.isAtSameMomentAs(b.startsAt)) {
+        return a.startsAt.compareTo(b.startsAt);
+      }
+      // Ties broken by id so the order is total and a rebuild cannot reorder
+      // two lessons that start at the same minute — which the capture has:
+      // "The world around you" and "Vlakke figuren" both at 15:00 on 10 Sep.
+      return a.lessonId.compareTo(b.lessonId);
+    });
+    return rows;
+  }
+
   List<UpcomingLesson> upcomingLessons(
     Iterable<StudyGoEvent> events,
     DateTime reference,
@@ -945,8 +1022,9 @@ final class MetricsEngine {
           startsAt: lesson.startTime!,
           startsOn: buckets.dayOf(lesson.startTime!),
           daysUntil: referenceDay.daysUntil(buckets.dayOf(lesson.startTime!)),
-      minutesUntilStart:
-          lesson.startTime!.difference(reference).inMinutes,
+          minutesUntilStart:
+              lesson.startTime!.difference(reference).inMinutes,
+          startsAtClock: buckets.clockAt(lesson.startTime!),
           isPlanned: lesson.isPlanned,
           upcomingCount: lesson.upcomingCount,
         ),
@@ -1086,6 +1164,12 @@ final class MetricsEngine {
       fading: fadingTopics(events, reference, excluding: spots),
       notStarted: notStartedTopics(events, reference),
       upcoming: upcomingLessons(events, reference),
+      offered: offeredLessons(events, reference),
+      // Any lesson, of any kind, at any time — including ones long past and
+      // ones merely on offer. See `StandingMetrics.tutoringSeen` for why this
+      // is not `upcoming.isNotEmpty || offered.isNotEmpty`.
+      tutoringSeen: events
+          .any((e) => e is PlannedLesson || e is AvailableLesson),
     );
   }
 

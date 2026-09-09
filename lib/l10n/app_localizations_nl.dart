@@ -692,7 +692,33 @@ class AppLocalizationsNl extends AppLocalizations {
       'StudyGo stelt deze voor. Niemand heeft zich ingeschreven.';
 
   @override
+  String get nothingRecommended => 'Niets voorgesteld.';
+
+  @override
+  String get nothingRecommendedDetail =>
+      'De laatste keer ophalen vond geen les die StudyGo na nu voorstelt. Voorstellen verdwijnen zodra hun datum voorbij is.';
+
+  @override
   String get recommendedByStudyGo => 'Aanbevolen door StudyGo, niet ingepland.';
+
+  @override
+  String get availableToBook => 'Beschikbaar om in te schrijven';
+
+  @override
+  String get availableToBookSubtitle =>
+      'Ook aangeboden voor zijn leerjaar. Niemand heeft zich ingeschreven en StudyGo stelt deze niet voor.';
+
+  @override
+  String get nothingAvailable => 'Niets anders aangeboden.';
+
+  @override
+  String get nothingAvailableDetail =>
+      'De laatste keer ophalen vond geen andere les voor zijn leerjaar na nu.';
+
+  @override
+  String lessonLength(int minutes) {
+    return '$minutes min';
+  }
 
   @override
   String upcomingInSeries(int count) {

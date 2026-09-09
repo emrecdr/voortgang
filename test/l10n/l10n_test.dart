@@ -72,6 +72,11 @@ void main() {
       'monthShort11',
       'monthFull9',
       'monthFull11',
+      // "min" is the abbreviation in both languages, and the rest of the
+      // string is the placeholder. Dutch spells the whole word "minuut" /
+      // "minuten", but StudyGo's own lesson list abbreviates and so does
+      // this — a lesson length sits inline after a subject and a date.
+      'lessonLength',
     };
 
     final enFile = arb('app_en.arb');

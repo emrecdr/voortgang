@@ -294,6 +294,31 @@ final class StandingMetrics {
   /// Lessons after [reference], soonest first.
   final List<UpcomingLesson> upcoming;
 
+  /// Lessons on offer that nobody has booked and StudyGo has not
+  /// recommended, soonest first. Disjoint from [upcoming] by construction —
+  /// see `MetricsEngine.offeredLessons`.
+  final List<OfferedLesson> offered;
+
+  /// Whether this account has any relationship with StudyGo tutoring at all.
+  ///
+  /// True when a lesson of *any* kind has ever been seen — booked, suggested,
+  /// or merely on offer for the child's year — regardless of whether any of
+  /// them is still upcoming.
+  ///
+  /// **It decides whether the lesson sections exist, not whether they are
+  /// empty**, and those are different questions. A household that uses
+  /// tutoring and has nothing booked this week needs to be told so: "nothing
+  /// booked" is the answer to a question they are asking. A household that
+  /// has never had a lesson is not asking it, and three cards saying nothing
+  /// are three cards of furniture on a screen already taller than the phone
+  /// it renders on — measured at 992dp against an 811dp viewport with every
+  /// section empty.
+  ///
+  /// Deliberately not derived from [upcoming] or [offered] being non-empty:
+  /// both are filtered to the future, so a household mid-term-break would
+  /// lose the sections and then get them back, which reads as breakage.
+  final bool tutoringSeen;
+
   const StandingMetrics({
     required this.reference,
     required this.referenceDay,
@@ -303,6 +328,8 @@ final class StandingMetrics {
     required this.fading,
     required this.notStarted,
     required this.upcoming,
+    required this.offered,
+    required this.tutoringSeen,
   });
 
   @override
@@ -316,7 +343,9 @@ final class StandingMetrics {
           _sameList(other.weakSpots, weakSpots) &&
           _sameList(other.fading, fading) &&
           _sameList(other.notStarted, notStarted) &&
-          _sameList(other.upcoming, upcoming);
+          _sameList(other.upcoming, upcoming) &&
+          _sameList(other.offered, offered) &&
+          other.tutoringSeen == tutoringSeen;
 
   @override
   int get hashCode => Object.hash(
@@ -328,6 +357,8 @@ final class StandingMetrics {
     Object.hashAll(fading),
     Object.hashAll(notStarted),
     Object.hashAll(upcoming),
+    Object.hashAll(offered),
+    tutoringSeen,
   );
 
   @override
@@ -335,7 +366,8 @@ final class StandingMetrics {
       'StandingMetrics(at $referenceDay: $streak, '
       '${accuracyTrends.length} trends, ${weakSpots.length} weak spots, '
       '${fading.length} fading, '
-      '${notStarted.length} not started, ${upcoming.length} upcoming)';
+      '${notStarted.length} not started, ${upcoming.length} upcoming, '
+      '${offered.length} offered)';
 }
 
 /// Everything one period adds up to, plus how it compares and where things

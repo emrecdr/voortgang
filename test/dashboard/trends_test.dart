@@ -1034,6 +1034,8 @@ PeriodReport<CalendarDay> _report({
       fading: const [],
       notStarted: const [],
       upcoming: const [],
+      offered: const [],
+      tutoringSeen: true,
     ),
     recordStartsOn: recordStartsOn,
   );

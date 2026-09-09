@@ -188,3 +188,115 @@ class DrillDownRow extends StatelessWidget {
     );
   }
 }
+
+/// A sentence the screen interrupts itself to say.
+///
+/// One definition because there were two, and they had already drifted. The
+/// header's staleness notice and the scaffold's failed-sync banner were the
+/// same widget written twice — same `errorContainer`, same 18px icon, same
+/// `Gap.section` / `Gap.inner + Gap.tight` padding, same `Expanded` text in
+/// `onErrorContainer` — differing in one thing nobody chose: one set
+/// `bodyMedium` and the other `bodySmall`. Both appear at once whenever a
+/// sync fails over data that is already stale, which is the common case
+/// rather than a corner: the failure is *why* it is stale. So the screen
+/// stacked two identical-looking strips at two different type sizes.
+///
+/// [DrillDownRow] above makes the same argument for the same reason, and a
+/// third alert should not be a third copy.
+///
+/// **[banner] and [panel] rather than a flag**, because the difference is not
+/// a style knob: it is whether the strip belongs to the window or to a card,
+/// and that decides the radius, the width and where the caller may put it.
+///
+/// Still a sentence rather than an alarm — no exclamation and no colour
+/// beyond the scheme's own error container. The tone rule `header.dart`
+/// states applies to bad news as much as to good: this reports, it does not
+/// nag.
+class Interrupt extends StatelessWidget {
+  /// Full-bleed against the window's edges, above everything else.
+  const Interrupt.banner({super.key, required this.icon, required this.text})
+      : _inset = false;
+
+  /// Inset and rounded, sitting inside a card with the content it qualifies.
+  const Interrupt.panel({super.key, required this.icon, required this.text})
+      : _inset = true;
+
+  final IconData icon;
+  final String text;
+  final bool _inset;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      width: _inset ? null : double.infinity,
+      padding: const EdgeInsets.symmetric(
+        horizontal: Gap.section,
+        vertical: Gap.inner + Gap.tight,
+      ),
+      decoration: BoxDecoration(
+        color: scheme.errorContainer,
+        borderRadius: _inset ? BorderRadius.circular(12) : null,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: scheme.onErrorContainer),
+          const SizedBox(width: Gap.inner),
+          Expanded(
+            // `bodyMedium`, which is the larger of the two sizes this
+            // replaced. A strip that exists to say the numbers below it may
+            // be wrong should not be set smaller than the numbers.
+            child: Text(
+              text,
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyMedium
+                  ?.copyWith(color: scheme.onErrorContainer),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// [content] padding with whatever the system has reserved added to it.
+///
+/// **Android 16 is why this exists.** The app targets SDK 36, where
+/// edge-to-edge is not a choice — `windowOptOutEdgeToEdgeEnforcement` is gone,
+/// so the window always extends under the status bar and the navigation bar.
+/// Flutter reports that correctly: inside a `Scaffold` body,
+/// `MediaQuery.padding` still carries the bottom inset.
+///
+/// What loses it is one line further down. `BoxScrollView` absorbs
+/// `MediaQuery` padding **only when its own `padding` is null**; the moment a
+/// caller writes `padding: EdgeInsets.all(16)` that absorption is switched
+/// off, silently and with nothing to say so. Every scroll view in this app
+/// sets its padding, so every one of them was blind to the inset.
+///
+/// Measured on a Pixel 8 geometry (412x915) rather than reasoned about: the
+/// last panel's bottom edge landed at y=899 — **the same y whether the
+/// system inset was 24 or 48**, which is the proof that nothing was
+/// responding to it at all. That is 8 logical pixels under the gesture
+/// handle, and 32 under a three-button bar.
+///
+/// Added rather than replaced, and to all four sides. Where the `Scaffold`
+/// has already consumed a side the inset is zero and this is a no-op, so
+/// there is no need for this function — or its caller — to know which sides
+/// that is. Horizontal is included for a landscape phone with a cutout,
+/// where left and right are the ones that matter.
+///
+/// This is deliberately not [SafeArea]. Material's own guidance is that
+/// scrolling content should pass *under* the navigation bar rather than stop
+/// short of it — the background bleeds, the content clears. `SafeArea` would
+/// inset the viewport itself and cut the bleed off at a hard edge.
+EdgeInsets scrollPadding(BuildContext context, EdgeInsets content) {
+  final system = MediaQuery.paddingOf(context);
+  return EdgeInsets.fromLTRB(
+    content.left + system.left,
+    content.top + system.top,
+    content.right + system.right,
+    content.bottom + system.bottom,
+  );
+}

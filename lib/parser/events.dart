@@ -768,6 +768,111 @@ final class PlannedLesson extends StudyGoEvent {
       'planned: $isPlanned, upcoming: $upcomingCount, observed $observedAt)';
 }
 
+/// A tutoring lesson on offer, from
+/// `GET /api/v3/tutoring/public/lessons?school_track_name={track}`.
+///
+/// **Deliberately not a [PlannedLesson], and the distinction is the point.**
+/// That type is this child's diary: `planned_lessons` are his bookings and
+/// `recommended_lessons` are what StudyGo pushes at him, and [
+/// PlannedLesson.isPlanned] keeps a suggestion off a calendar. This is
+/// neither. It is the catalogue — every lesson offered to anyone on his
+/// school track, whether or not StudyGo suggests it and whether or not he has
+/// booked it. Folding it into [PlannedLesson] would put all seven havo
+/// lessons on his calendar, which is the same mistake `isPlanned` exists to
+/// prevent, one level larger.
+///
+/// **[lessonId] is an int here and a String in the payload.** The catalogue
+/// returns `"id": "21"` where `scheduled_lessons` returns `"id": 7`, for what
+/// is the same lesson-series identity — series 51 appears in both. That was
+/// measured, not assumed: pouring a String id through the existing lesson
+/// parser yields zero events and one recorded failure, `"id" changed type:
+/// expected int, got String`. Coercing here is what lets the two talk about
+/// the same lesson; the alternative is two id spaces that look alike and
+/// never join.
+///
+/// The two timestamp spellings do *not* need such care. The catalogue sends
+/// `2026-09-08T16:00:00.000+00:00` and `scheduled_lessons` sends
+/// `...Z`; both parse to the same UTC instant, checked rather than trusted.
+final class AvailableLesson extends StudyGoEvent {
+  /// The lesson series id, shared with [PlannedLesson.lessonId].
+  final int lessonId;
+
+  final String title;
+  final int subjectId;
+  final String subjectName;
+
+  /// How long one session runs, from `duration_in_minutes` (50 for every
+  /// lesson observed).
+  ///
+  /// Has no counterpart on [PlannedLesson]: `scheduled_lessons` does not
+  /// report it, so a booked lesson's length is knowable only through here.
+  final int durationMinutes;
+
+  /// `lesson_type`, `"group"` for every lesson observed.
+  ///
+  /// Kept as StudyGo's own string rather than an enum: one observed value is
+  /// not a closed set, and inventing one would make the first unfamiliar
+  /// value a parse failure instead of a fact.
+  final String lessonType;
+
+  /// The next occurrence, from `upcoming_scheduled_lesson_start_time`.
+  ///
+  /// Nullable for the same reason [PlannedLesson.startTime] is: a series with
+  /// nothing upcoming has no time to give. Every catalogue entry observed so
+  /// far carries one.
+  final DateTime? startTime;
+
+  /// How many occurrences StudyGo says are upcoming for this series. Above
+  /// one means [startTime] is the first of several and the rest are not in
+  /// the payload — the same gap [PlannedLesson.upcomingCount] names.
+  final int upcomingCount;
+
+  const AvailableLesson({
+    required this.lessonId,
+    required this.title,
+    required this.subjectId,
+    required this.subjectName,
+    required this.durationMinutes,
+    required this.lessonType,
+    required this.startTime,
+    required this.upcomingCount,
+    required super.observedAt,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is AvailableLesson &&
+          lessonId == other.lessonId &&
+          title == other.title &&
+          subjectId == other.subjectId &&
+          subjectName == other.subjectName &&
+          durationMinutes == other.durationMinutes &&
+          lessonType == other.lessonType &&
+          startTime == other.startTime &&
+          upcomingCount == other.upcomingCount &&
+          observedAt == other.observedAt;
+
+  @override
+  int get hashCode => Object.hash(
+        lessonId,
+        title,
+        subjectId,
+        subjectName,
+        durationMinutes,
+        lessonType,
+        startTime,
+        upcomingCount,
+        observedAt,
+      );
+
+  @override
+  String toString() => 'AvailableLesson(series $lessonId, "$title", '
+      '$subjectName, ${durationMinutes}min $lessonType, '
+      'starts ${startTime ?? 'unscheduled'}, '
+      'upcoming: $upcomingCount, observed $observedAt)';
+}
+
 /// Something StudyGo says is still to practise, from
 /// `GET /api/v3/items_overview`.
 ///

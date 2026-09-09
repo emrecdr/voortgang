@@ -104,6 +104,46 @@ class FocusPanel extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // **Lessons first, analysis after.** They used to sit third, below
+        // the weak spots and the fading topics, and the catalogue landed at
+        // the bottom of a panel measured at 992dp against an 811dp phone
+        // viewport — the thing a parent came to look up, two screens down.
+        //
+        // The two kinds of content answer different sorts of question. A
+        // lesson is operational and perishable: it happens on Thursday at
+        // four whether or not anybody looked, and a sign-up closes. Weak
+        // spots and fading topics are analytical and stable — they were true
+        // last week and will be true tomorrow, and nothing is lost by
+        // reading them second. Dashboard practice puts the time-sensitive,
+        // actionable half above the analytical half for exactly that reason.
+        //
+        // Gated on [StandingMetrics.tutoringSeen] rather than on the lists
+        // being non-empty: a household that uses tutoring and has nothing on
+        // this week is asking "is anything booked?", and deserves the answer.
+        // A household that has never had a lesson is not asking, and would
+        // otherwise carry two permanent cards saying nothing at the top of
+        // its screen — which is the same failure as hiding them, inverted.
+        if (standing.tutoringSeen) ...[
+          UpcomingLessonsSection(
+            lessons: standing.upcoming,
+            referenceDay: standing.referenceDay,
+            strings: l,
+            limit: lessonLimit,
+          ),
+          // Directly below the two lists it is the remainder of, and sharing
+          // their limit: the three read as one question asked three ways —
+          // committed to, suggested, merely available — and a different
+          // truncation on the third would make the last of them look like a
+          // different kind of thing.
+          const SizedBox(height: Gap.inner),
+          OfferedLessonsSection(
+            lessons: standing.offered,
+            referenceDay: standing.referenceDay,
+            strings: l,
+            limit: lessonLimit,
+          ),
+          const SizedBox(height: Gap.section),
+        ],
         WeakSpotsSection(
           weakSpots: standing.weakSpots,
           referenceDay: standing.referenceDay,
@@ -116,13 +156,6 @@ class FocusPanel extends StatelessWidget {
           referenceDay: standing.referenceDay,
           strings: l,
           limit: fadedLimit,
-        ),
-        const SizedBox(height: Gap.section),
-        UpcomingLessonsSection(
-          lessons: standing.upcoming,
-          referenceDay: standing.referenceDay,
-          strings: l,
-          limit: lessonLimit,
         ),
         const SizedBox(height: Gap.section),
         SuggestedPracticeSection(
@@ -466,33 +499,47 @@ class UpcomingLessonsSection extends StatelessWidget {
               ),
           ],
         ),
-        // Recommendations are only worth a panel when there are some. An
-        // empty "nothing recommended" says nothing a parent needs, where an
-        // empty "nothing booked" is genuinely the answer to a question.
-        if (suggested.isNotEmpty) ...[
-          const SizedBox(height: Gap.inner),
-          _SectionCard(
-            icon: Icons.event_outlined,
-            title: strings.recommendedNotBooked,
-            subtitle: strings.recommendedNotBookedSubtitle,
-            emptyHeadline: null,
-            emptyDetail: '',
-            shownOf: suggested.length > limit
-                ? strings.showingSoonest(limit, suggested.length)
-                : null,
-            children: [
-              for (final lesson in suggested.take(limit))
-                UpcomingLessonTile(
-                  key: ValueKey(
-                    'suggested-${lesson.lessonId}-${lesson.scheduledLessonId}',
-                  ),
-                  lesson: lesson,
-                  referenceDay: referenceDay,
-                  strings: strings,
+        // **This card used to hide itself when empty, and that was wrong.**
+        // The argument was that an empty "nothing recommended" says nothing a
+        // parent needs, where an empty "nothing booked" answers a question.
+        // It reads well and it fails in use: a household that had suggestions
+        // and then stopped having them sees the panel vanish, with no way to
+        // tell "StudyGo is suggesting nothing" from "this app does not show
+        // suggestions" from "the last sync failed".
+        //
+        // The store makes the case concretely. On 2026-08-30 this account
+        // held two suggested series — "Planten en dieren" (also booked, so
+        // correctly folded into the booking) and "Leren leren", next on
+        // 3 September. One survivor. Once 3 September passed, the survivor
+        // aged out of `upcomingLessons` and the whole panel disappeared,
+        // taking with it the only evidence that suggestions are a thing this
+        // screen knows about.
+        //
+        // So the empty state carries the cause, which the booked card does
+        // not need to: a booking does not quietly expire out of a list a
+        // parent was reading.
+        const SizedBox(height: Gap.inner),
+        _SectionCard(
+          icon: Icons.event_outlined,
+          title: strings.recommendedNotBooked,
+          subtitle: strings.recommendedNotBookedSubtitle,
+          emptyHeadline: suggested.isEmpty ? strings.nothingRecommended : null,
+          emptyDetail: strings.nothingRecommendedDetail,
+          shownOf: suggested.length > limit
+              ? strings.showingSoonest(limit, suggested.length)
+              : null,
+          children: [
+            for (final lesson in suggested.take(limit))
+              UpcomingLessonTile(
+                key: ValueKey(
+                  'suggested-${lesson.lessonId}-${lesson.scheduledLessonId}',
                 ),
-            ],
-          ),
-        ],
+                lesson: lesson,
+                referenceDay: referenceDay,
+                strings: strings,
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -589,7 +636,15 @@ class UpcomingLessonTile extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 2),
-        Text('${lesson.subjectName} · $when', style: text.bodyMedium),
+        // The clock time, which this line did not carry until 2026-09-08.
+        // "Biologie · Tomorrow, 26 Aug" tells a parent the day and leaves out
+        // the one fact they need to have a child in front of a screen for it.
+        // StudyGo's own card has always shown it.
+        Text(
+          '${lesson.subjectName} · $when · '
+          '${clockTime(lesson.startsAtClock.hour, lesson.startsAtClock.minute)}',
+          style: text.bodyMedium,
+        ),
         // A recommendation with a time on it but no booking behind it. Worth
         // separating from a booked lesson, because only one of the two is
         // something the child has actually committed to.
@@ -603,6 +658,131 @@ class UpcomingLessonTile extends StatelessWidget {
             style: text.bodySmall,
           ),
       ],
+    );
+  }
+}
+
+/// The catalogue: lessons on offer that nobody has booked and StudyGo has
+/// not suggested.
+///
+/// Its own section rather than a third state inside [UpcomingLessonsSection],
+/// because it answers a different question. The two lists above are about
+/// *this child*: what he is committed to, and what StudyGo thinks he should
+/// do. This one is about what exists — every lesson offered to his school
+/// year, minus the ones already spoken for.
+class OfferedLessonsSection extends StatelessWidget {
+  const OfferedLessonsSection({
+    super.key,
+    required this.lessons,
+    required this.referenceDay,
+    required this.strings,
+    this.limit = FocusPanel._defaultLimit,
+  });
+
+  /// Sorted soonest-first by `MetricsEngine.offeredLessons`. Not re-sorted.
+  final List<OfferedLesson> lessons;
+  final CalendarDay referenceDay;
+  final AppLocalizations strings;
+  final int limit;
+
+  @override
+  Widget build(BuildContext context) => _SectionCard(
+        // An open calendar rather than the ticked one bookings get: nothing
+        // here is an appointment yet.
+        icon: Icons.event_note_outlined,
+        title: strings.availableToBook,
+        subtitle: strings.availableToBookSubtitle,
+        // Always says something, for the reason the recommendations panel
+        // learned on 2026-09-08: a section that deletes itself when empty
+        // cannot be told from a section that does not exist.
+        emptyHeadline: lessons.isEmpty ? strings.nothingAvailable : null,
+        emptyDetail: strings.nothingAvailableDetail,
+        shownOf: lessons.length > limit
+            ? strings.showingSoonest(limit, lessons.length)
+            : null,
+        children: [
+          for (final lesson in lessons.take(limit))
+            OfferedLessonTile(
+              key: ValueKey('offered-${lesson.lessonId}'),
+              lesson: lesson,
+              referenceDay: referenceDay,
+              strings: strings,
+            ),
+        ],
+      );
+}
+
+/// One lesson a parent could sign up for.
+///
+/// Deliberately not [UpcomingLessonTile] with a flag. That tile carries an
+/// in-progress badge, a "Now" state and a recommended-not-booked line, none
+/// of which can apply here — a lesson nobody has booked is not one the child
+/// is sitting in. Sharing it would mean threading three dead branches through
+/// a widget to reach two live ones.
+class OfferedLessonTile extends StatelessWidget {
+  const OfferedLessonTile({
+    super.key,
+    required this.lesson,
+    required this.referenceDay,
+    required this.strings,
+  });
+
+  final OfferedLesson lesson;
+  final CalendarDay referenceDay;
+  final AppLocalizations strings;
+
+  /// "Tomorrow, 9 Sep" — the relative phrase and the date together, the same
+  /// pairing [UpcomingLessonTile.when] argues for: the phrase is what a
+  /// parent plans around, the date is what they check against a calendar.
+  ///
+  /// A day-level subset of that getter, deliberately. It has three more
+  /// branches — "Now", "in 20 minutes", "started 9 minutes ago" — that all
+  /// rest on `minutesUntilStart`, and [OfferedLesson] does not carry one
+  /// because they cannot apply: nobody is sitting in a lesson they have not
+  /// booked. Anything finer than a day is a question about attendance, and
+  /// this list is about whether to sign up.
+  String get when {
+    final date = dayLabel(strings, lesson.startsOn, relativeTo: referenceDay);
+    final days = lesson.daysUntil;
+    if (days <= 0) return strings.laterToday(date);
+    if (days == 1) return strings.tomorrowAt(date);
+    return strings.inDays(days, date);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final text = theme.textTheme;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Gap.inner),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(lesson.title, style: text.titleSmall),
+          const SizedBox(height: 2),
+          // Length belongs on this line and only this line: the catalogue is
+          // the one payload that reports `duration_in_minutes`, so a booked
+          // lesson's length is genuinely unknown to the app.
+          Text(
+            '${lesson.subjectName} · $when · '
+            '${clockTime(lesson.startsAtClock.hour, lesson.startsAtClock.minute)}',
+            style: text.bodyMedium,
+          ),
+          // Length on its own line rather than a fourth segment: four
+          // separated facts wrap on a 390dp phone, and the length is the
+          // least urgent of them.
+          Text(
+            strings.lessonLength(lesson.durationMinutes),
+            style: text.bodySmall,
+          ),
+          if (lesson.hasUnlistedOccurrences)
+            Text(
+              strings.upcomingInSeries(lesson.upcomingCount),
+              style: text.bodySmall,
+            ),
+        ],
+      ),
     );
   }
 }

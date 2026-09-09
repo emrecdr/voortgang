@@ -350,7 +350,17 @@ class _HomePageState extends State<HomePage> {
   /// StudyGo endpoints observed being requested by StudyGo's own site inside
   /// the login web view. This is how the real API surface is discovered —
   /// by watching the official client, rather than by probing paths against
-  /// their server. Addresses only; query strings are stripped upstream.
+  /// their server.
+  ///
+  /// Parameter **names** survive and values never do — see
+  /// `observableEndpoint`. This said "query strings are stripped upstream",
+  /// which described the behaviour the `recent_items?offset` discovery had to
+  /// change: `endpoints.dart` records that the parameter was unlearnable
+  /// until the observer stopped discarding the whole query.
+  ///
+  /// In memory only, and deliberately not stored: an observation is a lead to
+  /// probe in the same session, not a record to keep. A discovery worth
+  /// keeping graduates into `Endpoints` with its provenance written down.
   final Set<String> _endpoints = {};
 
   @override

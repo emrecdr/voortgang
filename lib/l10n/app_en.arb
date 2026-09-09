@@ -709,7 +709,28 @@
   },
   "recommendedNotBooked": "Recommended, not booked",
   "recommendedNotBookedSubtitle": "StudyGo suggests these. Nobody has signed up.",
+  "nothingRecommended": "Nothing suggested.",
+  "nothingRecommendedDetail": "The last sync found no lesson StudyGo suggests after now. Suggestions disappear once their date passes.",
+  "@nothingRecommendedDetail": {
+    "description": "Names the reach of the claim, as nothingBookedDetail does, and adds the one cause a parent cannot otherwise see: a suggestion that has simply aged out."
+  },
   "recommendedByStudyGo": "Recommended by StudyGo, not booked.",
+  "availableToBook": "Available to book",
+  "availableToBookSubtitle": "Also on offer for his year. Nobody has signed up and StudyGo has not suggested these.",
+  "nothingAvailable": "Nothing else on offer.",
+  "nothingAvailableDetail": "The last sync found no other lesson for his school year after now.",
+  "@nothingAvailableDetail": {
+    "description": "Names the reach of the claim, as nothingBookedDetail does. \"His school year\" matters: the catalogue is filtered by the grade and track get_user_data reports."
+  },
+  "lessonLength": "{minutes} min",
+  "@lessonLength": {
+    "description": "How long one tutoring session runs. Only the catalogue reports this.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "upcomingInSeries": "StudyGo counts {count} upcoming in this series; only this one has a time.",
   "@upcomingInSeries": {
     "placeholders": {

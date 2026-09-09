@@ -57,9 +57,12 @@ class QuestionsScreen extends StatelessWidget {
       body: known.isEmpty
           ? _notFetched(context)
           : ListView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Gap.section,
-                vertical: Gap.inner,
+              padding: scrollPadding(
+                context,
+                const EdgeInsets.symmetric(
+                  horizontal: Gap.section,
+                  vertical: Gap.inner,
+                ),
               ),
               children: [
                 Text(
@@ -317,7 +320,7 @@ class _QuestionDetail extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: Gap.tight),
               child: Text(
-                AppLocalizations.of(context)!.questionTextNotKept,
+                l.questionTextNotKept,
                 style: muted,
               ),
             ),
@@ -330,7 +333,7 @@ class _QuestionDetail extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.only(bottom: Gap.inner),
               child: Text(
-                AppLocalizations.of(context)!.questionIncludedDrawing,
+                l.questionIncludedDrawing,
                 style: muted,
               ),
             ),

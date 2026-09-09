@@ -99,6 +99,8 @@ void main() {
         fading: const [],
         notStarted: const [],
         upcoming: const [],
+        offered: const [],
+        tutoringSeen: true,
       ),
       // A report about a day the app was already watching, unless the case
       // under test is the one where it was not.

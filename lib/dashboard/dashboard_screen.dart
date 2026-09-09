@@ -421,7 +421,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       body: SelectionArea(
         child: Column(
           children: [
-            if (widget.syncError != null) _SyncError(widget.syncError!),
+            if (widget.syncError case final message?)
+              Interrupt.banner(icon: Icons.sync_problem, text: message),
             if (elapsed != null &&
                 elapsed >= DashboardScreen.explainRefreshAfter)
               _SyncProgress(elapsed),
@@ -836,7 +837,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final focus = FocusPanel(standing: daily.standing);
 
       return ListView(
-        padding: const EdgeInsets.all(16),
+        padding: scrollPadding(
+            context, const EdgeInsets.all(Gap.section)),
         children: wide
             ? [
                 header,
@@ -899,7 +901,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Widget _firstRun(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     return ListView(
-        padding: const EdgeInsets.all(24),
+        padding: scrollPadding(context, const EdgeInsets.all(24)),
         children: [
           Text(l.nothingToShowYet,
               style: Theme.of(context).textTheme.headlineSmall),
@@ -907,18 +909,15 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // Above the steps, because step 1 is "sign in" and this says why
           // signing in has not been sticking.
           if (widget.sessionError case final reason?) ...[
-            Card(
-              color: Theme.of(context).colorScheme.errorContainer,
-              child: Padding(
-                padding: const EdgeInsets.all(Gap.section),
-                child: Text(
-                  reason,
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Theme.of(context).colorScheme.onErrorContainer,
-                      ),
-                ),
-              ),
-            ),
+            // The same strip the header uses, rather than a third hand-rolled
+            // error card. It was one: a `Card` on `errorContainer` with no
+            // icon, which made the app's three alerts differ in radius, in
+            // type size and in whether they had a glyph at all.
+            //
+            // `error_outline` because the header already uses it for an
+            // expired session, and this is that fault's sibling — the sign-in
+            // did not stick.
+            Interrupt.panel(icon: Icons.error_outline, text: reason),
             const SizedBox(height: Gap.section),
           ],
           Text(l.firstRunIntro),
@@ -952,9 +951,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
   }
 
-  Widget _message(String text) => ListView(
-        padding: const EdgeInsets.all(24),
-        children: [Text(text)],
+  Widget _message(String text) => Builder(
+        builder: (context) => ListView(
+          padding: scrollPadding(context, const EdgeInsets.all(24)),
+          children: [Text(text)],
+        ),
       );
 }
 
@@ -1011,41 +1012,6 @@ class _DashboardView {
 /// Not a snackbar. The one thing a parent would do about this is try again,
 /// and a message that has already faded by the time they look up from the
 /// spinner cannot be acted on. It stays until the next refresh clears it.
-class _SyncError extends StatelessWidget {
-  const _SyncError(this.message);
-
-  final String message;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: double.infinity,
-      color: scheme.errorContainer,
-      padding: const EdgeInsets.symmetric(
-        horizontal: Gap.section,
-        vertical: Gap.inner + Gap.tight,
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Icons.sync_problem, size: 18, color: scheme.onErrorContainer),
-          const SizedBox(width: Gap.inner),
-          Expanded(
-            child: Text(
-              message,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.copyWith(color: scheme.onErrorContainer),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 
 /// A refresh that is taking long enough to need saying so.
 ///
@@ -1151,7 +1117,7 @@ class _CannotOpen extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: scrollPadding(context, const EdgeInsets.all(24)),
       children: [
         Text(l.cannotBeReadTitle, style: theme.textTheme.headlineSmall),
         const SizedBox(height: Gap.inner),

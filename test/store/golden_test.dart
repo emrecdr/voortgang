@@ -25,7 +25,12 @@ void main() {
 
   test('the fixture set is present', () {
     expect(fixtures, isNotEmpty);
-    expect(fixtures.length, 7, reason: 'one per confirmed endpoint');
+    // Nine since 2026-09-08: the tutoring catalogue
+    // (`public_lessons.json`) and the account's own recommendations
+    // (`user_recommended_lessons.json`), both observed that day. The count is spelled out
+    // rather than derived so that a fixture appearing or vanishing is a
+    // decision somebody made, not a number that quietly follows the folder.
+    expect(fixtures.length, 9, reason: 'one per confirmed endpoint');
   });
 
   group('every fixture', () {

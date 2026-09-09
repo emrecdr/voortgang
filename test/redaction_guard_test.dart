@@ -41,17 +41,63 @@ void main() {
   /// and the value it round-trips is a synthetic literal.
   const excluded = {'lib/keystore_probe.dart'};
 
-  /// Identifiers a caught exception is bound to in this codebase.
+  /// Every identifier a `catch` binds in [source].
   ///
-  /// A name list rather than a parse of `catch` blocks. Matching the block
-  /// properly means tracking braces through string interpolation, and the
-  /// crude version has no false positives here — checked by running it: it
-  /// found exactly seven sites and every one was a real leak.
-  final leak = RegExp(
-    r'\$(e|err|error|exception)\b'
-    r'|\$\{(e|err|error|exception)\}'
-    r'|\b(e|err|error|exception)\.toString\(\)',
-  );
+  /// **Read out of the source rather than guessed at.** This was a fixed list
+  /// — `e`, `err`, `error`, `exception` — chosen by looking at what the
+  /// codebase happened to use, with a comment claiming the crude version had
+  /// no false positives. True, and beside the point: the risk in a name list
+  /// is not what it wrongly catches, it is what it silently misses. `catch
+  /// (ex)`, `${ex}` and `ex.toString()` all sailed past it, and so did any
+  /// name a future author picks that nobody thought to add here. The guard
+  /// would have gone on passing, which is worse than not having it.
+  ///
+  /// `lib/` binds only `e`, `error` and the discard `_` today, so this
+  /// changes no current verdict. It changes what happens the first time
+  /// somebody writes a different name.
+  ///
+  /// `_` is dropped: it is the discard, it binds nothing anybody can
+  /// interpolate, and scanning for `$_` would flag ordinary private
+  /// identifiers.
+  Set<String> caughtNames(String source) =>
+      RegExp(r'catch\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)')
+          .allMatches(source)
+          .map((m) => m.group(1)!)
+          .where((name) => name != '_')
+          .toSet();
+
+  /// The lines of [source] that put a caught exception into a string.
+  ///
+  /// Returns zero-based indices, so a caller reporting them adds one.
+  List<int> leakingLines(String source) {
+    final names = caughtNames(source);
+    if (names.isEmpty) return const [];
+    final any = names.map(RegExp.escape).join('|');
+    final leak = RegExp(r'\$(' '$any' r')\b'
+        r'|\$\{(' '$any' r')\}'
+        r'|\b(' '$any' r')\.toString\(\)');
+    // The sanctioned form, built from the same names so that renaming the
+    // caught variable cannot switch the exemption off while leaving the
+    // detection on.
+    final sanctioned = RegExp('(' '$any' r')\.runtimeType');
+
+    final lines = source.split('\n');
+    final offenders = <int>[];
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      // Comments explain this rule at length and would otherwise trip it.
+      if (line.trimLeft().startsWith('//')) continue;
+      if (!leak.hasMatch(line)) continue;
+      if (sanctioned.hasMatch(line)) continue;
+      // A deliberate, argued exception, opted out in the lines above it.
+      // Written as a marker rather than a path list so the reason lives
+      // beside the code it excuses and moves with it.
+      final preceding = lines.sublist((i - 12).clamp(0, i), i);
+      if (preceding.any((l) => l.contains('redaction-ok:'))) continue;
+      offenders.add(i);
+    }
+    return offenders;
+  }
 
   test('no user-visible string carries an exception message', () {
     final sources = Directory('lib')
@@ -71,23 +117,10 @@ void main() {
 
     final offenders = <String>[];
     for (final source in sources) {
-      final lines = source.readAsLinesSync();
-      for (var i = 0; i < lines.length; i++) {
-        final line = lines[i];
-        final trimmed = line.trimLeft();
-        // Comments explain this rule at length and would otherwise trip it.
-        if (trimmed.startsWith('//')) continue;
-        if (!leak.hasMatch(line)) continue;
-        // `${e.runtimeType}` is the sanctioned form, and contains `$e`.
-        if (RegExp(r'(e|err|error|exception)\.runtimeType').hasMatch(line)) {
-          continue;
-        }
-        // A deliberate, argued exception, opted out in the three lines above
-        // it. Written as a marker rather than a path list so the reason lives
-        // beside the code it excuses and moves with it.
-        final preceding = lines.sublist((i - 12).clamp(0, i), i);
-        if (preceding.any((l) => l.contains('redaction-ok:'))) continue;
-        offenders.add('${source.path}:${i + 1}\n      ${line.trim()}');
+      final text = source.readAsStringSync();
+      final lines = text.split('\n');
+      for (final i in leakingLines(text)) {
+        offenders.add('${source.path}:${i + 1}\n      ${lines[i].trim()}');
       }
     }
 
@@ -102,27 +135,65 @@ void main() {
   });
 
   test('the guard can actually see a leak', () {
-    // The negative control, and the reason this file is trustworthy. An
-    // empty `offenders` list is only evidence of a clean tree if a dirty one
-    // would have filled it — the same argument `pinned_client_test.dart`
-    // makes for its own negative control.
-    const shapes = [
-      "      _dump = 'Failed to open the store: \$e';",
-      '      saveError = e.toString();',
-      "      Text(l.exportFailed('\$error')),",
-      '      draft.fail(path, null, error.toString());',
+    // The negative control, and the reason this file is trustworthy. An empty
+    // `offenders` list is only evidence of a clean tree if a dirty one would
+    // have filled it — the same argument `pinned_client_test.dart` makes for
+    // its own negative control.
+    //
+    // Written as whole sources rather than as single lines, because the
+    // mechanism now needs a `catch` to read the name out of: testing the
+    // regex alone would no longer test the guard.
+    const leaks = [
+      "void f() { try {} catch (e) { _dump = 'Failed: \$e'; } }",
+      "void f() { try {} catch (e) { saveError = e.toString(); } }",
+      "void f() { try {} catch (error) { Text(l.exportFailed('\$error')); } }",
+      "void f() { try {} catch (e) { draft.fail(path, null, '\${e}'); } }",
     ];
-    for (final shape in shapes) {
-      expect(leak.hasMatch(shape), isTrue, reason: shape);
+    for (final source in leaks) {
+      expect(leakingLines(source), isNotEmpty, reason: source);
     }
+  });
 
-    // And that the sanctioned form is not itself flagged, so the guard
-    // cannot be satisfied by everyone simply avoiding the word `error`.
-    const allowed = "      _dump = 'Failed: \${e.runtimeType}';";
-    expect(
-      leak.hasMatch(allowed) &&
-          !RegExp(r'(e|err|error|exception)\.runtimeType').hasMatch(allowed),
-      isFalse,
-    );
+  test('a renamed exception does not escape the guard', () {
+    // The gap this guard was rewritten to close, stated as the thing that was
+    // false. Against the old fixed name list — `e|err|error|exception` —
+    // every line below passed, because `$ex` has no word boundary after the
+    // `e` and `problem` was never on the list. The rule was one `catch (ex)`
+    // away from being unenforced, silently.
+    const renamed = [
+      "void f() { try {} catch (ex) { _dump = 'Failed: \$ex'; } }",
+      "void f() { try {} catch (ex) { _dump = 'Failed: \${ex}'; } }",
+      "void f() { try {} catch (ex) { saveError = ex.toString(); } }",
+      "void f() { try {} catch (problem) { _dump = 'Failed: \$problem'; } }",
+      "void f() { try {} on X catch (thrown) { show('\$thrown'); } }",
+    ];
+    for (final source in renamed) {
+      expect(leakingLines(source), isNotEmpty, reason: source);
+    }
+  });
+
+  test('the sanctioned form is not flagged, whatever it is called', () {
+    // So the guard cannot be satisfied by everyone simply avoiding the word
+    // `error`, and so the exemption follows the rename as well as the
+    // detection does.
+    const allowed = [
+      "void f() { try {} catch (e) { _dump = 'Failed: \${e.runtimeType}'; } }",
+      "void f() { try {} catch (ex) { _dump = 'Failed: \${ex.runtimeType}'; } }",
+      // The discard binds nothing that can be interpolated.
+      "void f() { try {} catch (_) { final x = '\$_private'; } }",
+      // No catch at all: nothing to leak.
+      "void f() { final e = 3; print('\$e'); }",
+    ];
+    for (final source in allowed) {
+      expect(leakingLines(source), isEmpty, reason: source);
+    }
+  });
+
+  test('an opt-out still excuses the line it sits above', () {
+    const optedOut = "void f() { try {} catch (e) {\n"
+        "  // redaction-ok: nothing stored can reach this message.\n"
+        "  show('\$e');\n"
+        "} }";
+    expect(leakingLines(optedOut), isEmpty);
   });
 }

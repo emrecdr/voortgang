@@ -155,12 +155,43 @@ class SyncService {
   Future<void> _traverse(_ReportDraft draft) async {
     // Step 1. Cheap, fixed, and none of them gates anything below, so a
     // failure here costs its own data and nothing else.
+    final profile = await _fetchAndRecord(Endpoints.userData, draft);
     for (final path in const [
-      Endpoints.userData,
       Endpoints.itemsOverview,
       Endpoints.scheduledLessons,
     ]) {
       await _fetchAndRecord(path, draft);
+    }
+
+    // Step 1b. The tutoring catalogue — what the child *could* book, as
+    // opposed to what `scheduled_lessons` says is booked or suggested.
+    //
+    // It hangs off the profile because its path is filtered by school year,
+    // and the year comes from `get_user_data`'s `formatted_grade` rather than
+    // from anything this app decides. So this is the one step 1 request that
+    // is not fixed, and the only one that can be skipped: no readable year
+    // means no request. Asking with a guessed year would return a full,
+    // plausible catalogue belonging to somebody else's child.
+    //
+    // Its failure costs nothing else, like the rest of step 1.
+    final year = profile == null ? null : schoolYearFrom(profile.body);
+    if (year != null) {
+      await _fetchAndRecord(
+        Endpoints.publicLessons(
+          schoolTrack: year.schoolTrack,
+          gradeNumber: year.gradeNumber,
+        ),
+        draft,
+      );
+    }
+
+    // Step 1c. The account's own recommendations, which are **not** the ones
+    // `scheduled_lessons` returns — see `Endpoints.recommendedLessonsFor`.
+    // Same shape as step 1b: it hangs off the profile because the id is in
+    // its path, and no id means no request rather than a guessed one.
+    final userId = profile == null ? null : userIdFrom(profile.body);
+    if (userId != null) {
+      await _fetchAndRecord(Endpoints.recommendedLessonsFor(userId), draft);
     }
 
     // Step 2. The pages the rest of the traversal depends on.
@@ -624,6 +655,76 @@ class _RecentTopic {
 /// exception makes forgetting impossible.
 /// StudyGo refused this client, rather than this request.
 ///
+/// The account's own id, read out of `get_user_data`.
+///
+/// `Endpoints.recommendedLessonsFor` puts it in a path, so it has to come
+/// from the response rather than from anywhere this app decides. Null when
+/// the body cannot be read or the field is missing or not an int — and null
+/// means *do not ask*, for the same reason [schoolYearFrom] does: a request
+/// built around a guessed id either 404s or, worse, answers about somebody
+/// else.
+int? userIdFrom(String rawUserData) {
+  final Object? body;
+  try {
+    body = jsonDecode(rawUserData);
+  } on FormatException {
+    // The message would quote the body. See `redaction_guard_test.dart`.
+    return null;
+  }
+  if (body is! Map) return null;
+  final id = body['id'];
+  return id is int ? id : null;
+}
+
+/// The school year a child is in, read out of `get_user_data`.
+///
+/// `Endpoints.publicLessons` needs a school track and a year number, and
+/// neither is ours to pick: StudyGo reports `formatted_grade` — "1 havo" —
+/// and this is the one place that string is turned into the two values the
+/// path takes.
+///
+/// Top-level and pure for the same reason `observableEndpoint` is: it is
+/// string work with rules worth testing, and testing it through a sync run
+/// would mean standing up a fake server to assert a split on a space.
+///
+/// **Order-independent.** One sample is not a format. The number is whichever
+/// token parses as one and the track is whichever does not, so "havo 1" reads
+/// the same as "1 havo" — a cheap insurance against the one thing about this
+/// field that has been observed exactly once.
+///
+/// Null when the body cannot be read, when the field is absent, or when it
+/// does not hold both parts. Null means *do not ask*: a catalogue fetched for
+/// a guessed year would come back full of lessons for somebody else's child,
+/// which reads as an answer rather than as a failure. `formatted_grade` is
+/// already nullable in [ProfileSnapshot] because the same response carries
+/// `needs_to_fill_education_details`.
+({int gradeNumber, String schoolTrack})? schoolYearFrom(String rawUserData) {
+  final Object? body;
+  try {
+    body = jsonDecode(rawUserData);
+  } on FormatException {
+    // The message would quote the body. See `redaction_guard_test.dart`.
+    return null;
+  }
+  if (body is! Map) return null;
+  final grade = body['formatted_grade'];
+  if (grade is! String) return null;
+
+  int? number;
+  String? track;
+  for (final token in grade.trim().split(RegExp(r'\s+'))) {
+    if (token.isEmpty) continue;
+    final asNumber = int.tryParse(token);
+    if (asNumber != null) {
+      number ??= asNumber;
+    } else {
+      track ??= token.toLowerCase();
+    }
+  }
+  if (number == null || track == null) return null;
+  return (gradeNumber: number, schoolTrack: track);
+}
+
 /// Its own type rather than reusing [_SessionExpired]: telling a parent the
 /// session expired when the server said 403 sends them to re-sign-in for a
 /// fault that signing in will not fix, and an expiry has a remedy they can

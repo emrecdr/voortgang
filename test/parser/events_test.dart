@@ -155,6 +155,28 @@ PlannedLesson lesson({
       observedAt: observedAt ?? _observedAt,
     );
 
+AvailableLesson available({
+  int lessonId = 454,
+  String title = 'Vlakke figuren',
+  int subjectId = 28,
+  String subjectName = 'Wiskunde',
+  int durationMinutes = 50,
+  String lessonType = 'group',
+  DateTime? startTime,
+  int upcomingCount = 1,
+}) =>
+    AvailableLesson(
+      lessonId: lessonId,
+      title: title,
+      subjectId: subjectId,
+      subjectName: subjectName,
+      durationMinutes: durationMinutes,
+      lessonType: lessonType,
+      startTime: startTime ?? DateTime.utc(2026, 9, 10, 15),
+      upcomingCount: upcomingCount,
+      observedAt: _observedAt,
+    );
+
 PracticeSuggestion suggestion({
   int topicId = 1737,
   String title = 'Product, quotiënt, som en verschil',
@@ -554,7 +576,7 @@ void main() {
 
   group('the sealed event hierarchy', () {
     /// Compiles only because [StudyGoEvent] is sealed and every subtype is
-    /// handled: there is no `default`, so adding a seventh event breaks this
+    /// handled: there is no `default`, so adding an eighth event breaks this
     /// switch — and every other fan-out in Phases 3 and 4 — rather than
     /// letting a whole event type vanish from the reports unnoticed. That
     /// compile-time failure is the reason the supertype is sealed at all, and
@@ -566,6 +588,7 @@ void main() {
           ProfileSnapshot() => 'profile',
           PlannedLesson() => 'lesson',
           PracticeSuggestion() => 'suggestion',
+          AvailableLesson() => 'available',
         };
 
     test('every event is a StudyGoEvent and can be switched on', () {
@@ -576,6 +599,7 @@ void main() {
         profile(),
         lesson(),
         suggestion(),
+        available(),
       ];
       expect(events.map(kindOf).toList(), [
         'attempt',
@@ -584,6 +608,7 @@ void main() {
         'profile',
         'lesson',
         'suggestion',
+        'available',
       ]);
     });
 
@@ -595,6 +620,7 @@ void main() {
         profile(),
         lesson(),
         suggestion(),
+        available(),
       ];
       for (final e in events) {
         expect(e.observedAt, _observedAt, reason: '${e.runtimeType}');

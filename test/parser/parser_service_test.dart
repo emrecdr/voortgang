@@ -369,8 +369,25 @@ void main() {
     // a parser produces, bump `ParserVersion.current`; either way, paste the
     // hash the failure prints into `expected` below to record that you looked.
     test('is reconsidered whenever the parsing logic changes', () {
+      // 2026-09-08: `AvailableLesson` and `Parsers.publicLessons` added — the
+      // tutoring catalogue. **Asked and answered: no bump.** Every previous
+      // version exists because an existing payload's *derivation* changed, so
+      // rows already on disk were wrong and had to be replayed. This adds a
+      // seventh type and touches none of the six encoders, so no stored row
+      // means anything different than it did yesterday. And there is nothing
+      // to replay in any case: no snapshot of `/tutoring/public/lessons` has
+      // ever been fetched, so its first rows will be parsed as new work
+      // rather than as a re-parse.
+      // 2026-09-08, second change: `Parsers.userRecommendedLessons` added, and
+      // `scheduledLessons`'s entry loop extracted into `_readLessonArray` so
+      // both can share it. **Asked and answered again: no bump.** The
+      // extraction is a move, not a rewrite — `scheduledLessons` still
+      // requires both of its arrays and still reports a failure when one is
+      // missing, which `user_recommended_lessons_test.dart` pins from the
+      // outside so the refactor cannot have quietly relaxed it. No existing
+      // payload is derived differently, so no row on disk means anything new.
       const expected =
-          'abba56fbce3112afe1c0412c37b8749da0186ed43430196cf847bb3effa124ff';
+          'd18bbf81a6a1fdfd5ef9508615fa64c3bce162e8f94f4e99e2c833c820fd3d12';
 
       const sources = ['lib/parser/parsers.dart', 'lib/parser/events.dart'];
       final bytes = <int>[
@@ -403,7 +420,10 @@ void main() {
     // gets large. That is a change to this file and to no other, and without
     // this test nothing would ask whether it needs a version.
     test('is reconsidered whenever the stored shape changes', () {
-      const expected = 'bf42856f20660aba7a24ccd14293feabbd4c3bda7ef2bcfa7ade37daa5509ef1';
+      // 2026-09-08: `_EventType.availableLesson` and its encoder/decoder
+      // pair. Additive — see the note on the sibling test above for why this
+      // did not need a version bump.
+      const expected = '4fba821e9e79eee0e64a06597f0fadcfd1f2091afc894db8e12d0ab887b9604e';
 
       // Only the codec, not the whole file. `parser_service.dart` also holds
       // `ParsedEventStore` and a good deal of prose; firing on a doc edit

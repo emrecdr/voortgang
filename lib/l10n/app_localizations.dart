@@ -1021,11 +1021,53 @@ abstract class AppLocalizations {
   /// **'StudyGo suggests these. Nobody has signed up.'**
   String get recommendedNotBookedSubtitle;
 
+  /// No description provided for @nothingRecommended.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing suggested.'**
+  String get nothingRecommended;
+
+  /// Names the reach of the claim, as nothingBookedDetail does, and adds the one cause a parent cannot otherwise see: a suggestion that has simply aged out.
+  ///
+  /// In en, this message translates to:
+  /// **'The last sync found no lesson StudyGo suggests after now. Suggestions disappear once their date passes.'**
+  String get nothingRecommendedDetail;
+
   /// No description provided for @recommendedByStudyGo.
   ///
   /// In en, this message translates to:
   /// **'Recommended by StudyGo, not booked.'**
   String get recommendedByStudyGo;
+
+  /// No description provided for @availableToBook.
+  ///
+  /// In en, this message translates to:
+  /// **'Available to book'**
+  String get availableToBook;
+
+  /// No description provided for @availableToBookSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Also on offer for his year. Nobody has signed up and StudyGo has not suggested these.'**
+  String get availableToBookSubtitle;
+
+  /// No description provided for @nothingAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing else on offer.'**
+  String get nothingAvailable;
+
+  /// Names the reach of the claim, as nothingBookedDetail does. "His school year" matters: the catalogue is filtered by the grade and track get_user_data reports.
+  ///
+  /// In en, this message translates to:
+  /// **'The last sync found no other lesson for his school year after now.'**
+  String get nothingAvailableDetail;
+
+  /// How long one tutoring session runs. Only the catalogue reports this.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes} min'**
+  String lessonLength(int minutes);
 
   /// No description provided for @upcomingInSeries.
   ///

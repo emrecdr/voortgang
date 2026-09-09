@@ -164,6 +164,76 @@ void main() {
     Endpoints.recentItems,
   ];
 
+  group('the tutoring catalogue', () {
+    // The one step-1 request that is not unconditional: its path is filtered
+    // by school year, and the year comes from `get_user_data`. So it is
+    // fetched only when the profile actually said which year the child is in.
+    const catalogue =
+        '/api/v3/tutoring/public/lessons?school_track_name=havo&grade_number=1';
+
+    test('is fetched, filtered by the year the profile reported', () async {
+      api.serve(Endpoints.userData,
+          '{"streak":{"count":13},"formatted_grade":"1 havo"}');
+      api.serve(catalogue, '{"results":[]}');
+      api.serve(Endpoints.recentItems, recentItemsBody({}));
+
+      final report = await buildService().sync();
+
+      expect(api.requests, contains(catalogue));
+      // Both filters, spelled as observed. `school_track_name` alone came
+      // back with lessons for years 2 and 3 — a catalogue for the wrong child
+      // that reads exactly like a catalogue for the right one.
+      expect(report.failed, 0);
+      expect(report.requested, 5);
+    });
+
+    test('is skipped when the profile does not say which year', () async {
+      // The default profile in `setUp` carries no `formatted_grade`, which is
+      // the state an account with unfilled education details is in. Guessing
+      // a year would return a full, plausible catalogue belonging to somebody
+      // else's child — a wrong answer that cannot be told from a right one.
+      api.serve(Endpoints.recentItems, recentItemsBody({}));
+
+      final report = await buildService().sync();
+
+      expect(api.requests.where((r) => r.contains('public/lessons')), isEmpty);
+      expect(report.requested, 4);
+      expect(report.failed, 0,
+          reason: 'not asking is not a failure');
+    });
+
+    test('a profile that failed to fetch costs only itself', () async {
+      // Step 1's contract: none of it gates anything below. The catalogue
+      // hangs off the profile, so it is the one call that *can* be gated —
+      // and it must cost nothing but itself.
+      api.serve(Endpoints.userData, 'nope', status: 500);
+      api.serve(Endpoints.recentItems, recentItemsBody({}));
+
+      final report = await buildService().sync();
+
+      expect(api.requests.where((r) => r.contains('public/lessons')), isEmpty);
+      expect(report.failed, 1, reason: 'the profile, and only the profile');
+      expect(api.requests, contains(Endpoints.itemsOverview),
+          reason: 'the rest of step 1 still runs');
+      expect(api.requests, contains(Endpoints.recentItems),
+          reason: 'and so does the traversal');
+    });
+
+    test('its own failure costs nothing else', () async {
+      api.serve(Endpoints.userData,
+          '{"streak":{"count":13},"formatted_grade":"1 havo"}');
+      api.serve(catalogue, 'nope', status: 500);
+      api.serve(Endpoints.recentItems, recentItemsBody({}));
+
+      final report = await buildService().sync();
+
+      expect(report.failed, 1);
+      expect(api.requests, contains(Endpoints.recentItems));
+      expect(report.incomplete, isFalse,
+          reason: 'a missing catalogue is not a gap in the practice history');
+    });
+  });
+
   group('the unconditional head of the traversal', () {
     test('always fetches the four fixed endpoints, in order', () async {
       api.serve(Endpoints.recentItems, recentItemsBody({}));

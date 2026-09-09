@@ -39,6 +39,10 @@ void main() {
     List<FadingTopic> fading = const [],
     List<NotStartedTopic> notStarted = const [],
     List<UpcomingLesson> upcoming = const [],
+    List<OfferedLesson> offered = const [],
+    /// Defaults true: most tests here are about what the lesson sections say,
+    /// not about whether they exist. The one that is about existence says so.
+    bool tutoringSeen = true,
   }) => StandingMetrics(
     reference: reference,
     referenceDay: referenceDay,
@@ -54,6 +58,8 @@ void main() {
     fading: fading,
     notStarted: notStarted,
     upcoming: upcoming,
+    offered: offered,
+    tutoringSeen: tutoringSeen,
   );
 
   /// A weak spot with the fields a row actually renders, and defaults for the
@@ -92,6 +98,29 @@ void main() {
     );
   }
 
+  OfferedLesson offer({
+    int lessonId = 454,
+    String title = 'Vlakke figuren',
+    String subject = 'Wiskunde',
+    int durationMinutes = 50,
+    required DateTime startsAt,
+    required int daysUntil,
+    int upcomingCount = 1,
+  }) =>
+      OfferedLesson(
+        lessonId: lessonId,
+        title: title,
+        subjectId: 28,
+        subjectName: subject,
+        durationMinutes: durationMinutes,
+        lessonType: 'group',
+        startsAt: startsAt,
+        startsOn: CalendarDay(startsAt.year, startsAt.month, startsAt.day),
+        startsAtClock: (hour: startsAt.hour, minute: startsAt.minute),
+        daysUntil: daysUntil,
+        upcomingCount: upcomingCount,
+      );
+
   UpcomingLesson lesson({
     required int lessonId,
     required String title,
@@ -104,6 +133,9 @@ void main() {
     bool isPlanned = true,
     int upcomingCount = 1,
     int? scheduledLessonId,
+    /// Defaults to the UTC fields, which is what a UTC-zoned engine would
+    /// produce. Passed explicitly by the test that is about the difference.
+    ({int hour, int minute})? startsAtClock,
   }) => UpcomingLesson(
     lessonId: lessonId,
     scheduledLessonId: scheduledLessonId,
@@ -114,6 +146,8 @@ void main() {
     startsOn: CalendarDay(startsAt.year, startsAt.month, startsAt.day),
     daysUntil: daysUntil,
     minutesUntilStart: minutesUntilStart,
+    startsAtClock:
+        startsAtClock ?? (hour: startsAt.hour, minute: startsAt.minute),
     isPlanned: isPlanned,
     upcomingCount: upcomingCount,
   );
@@ -480,9 +514,23 @@ void main() {
       );
       expect(find.byType(UpcomingLessonTile), findsNothing);
 
-      // No empty recommendations panel. "Nothing recommended" answers no
-      // question a parent has, where "nothing booked" answers a real one.
-      expect(find.text('Recommended, not booked'), findsNothing);
+      // **Reversed on 2026-09-08, on use rather than on argument.** This
+      // asserted the recommendations panel was absent, on the reasoning that
+      // "nothing recommended" answers no question a parent has. In practice
+      // it answers the question a parent actually asked: they could see
+      // booked lessons, could not see suggested ones, and had no way to tell
+      // "StudyGo is suggesting nothing" from "this screen does not show
+      // suggestions".
+      //
+      // The store settled it. This account did hold suggestions — two series
+      // on 2026-08-30, one of them folded into a booking — and the survivor
+      // aged out when its date passed, taking the whole panel with it.
+      expect(find.text('Recommended, not booked'), findsOneWidget);
+      expect(find.text('Nothing suggested.'), findsOneWidget);
+      expect(
+        find.textContaining('Suggestions disappear once their date passes'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('a lesson under way says so, and is marked Now', (
@@ -670,7 +718,11 @@ void main() {
       );
 
       expect(find.text('Booked lessons'), findsOneWidget);
-      expect(find.text('Recommended, not booked'), findsNothing);
+      // The panel is present but empty — a booking is not a suggestion, and
+      // the separation is the point. See the reversal note above.
+      expect(find.text('Recommended, not booked'), findsOneWidget);
+      expect(find.text('Nothing suggested.'), findsOneWidget);
+      expect(find.byType(UpcomingLessonTile), findsOneWidget);
     });
 
     testWidgets('renders several, soonest first, each with its days-until', (
@@ -710,11 +762,14 @@ void main() {
           .toList();
       expect(rendered, [11, 12, 13]);
 
-      // Both the relative phrase and the date. "In 8 days" alone is a number
-      // nobody can act on without counting; a bare date buries "tomorrow".
-      expect(find.text('Biologie · Tomorrow, 26 Aug'), findsOneWidget);
-      expect(find.text('Leren leren · In 3 days, 28 Aug'), findsOneWidget);
-      expect(find.text('Biologie · In 8 days, 2 Sep'), findsOneWidget);
+      // Both the relative phrase and the date — "In 8 days" alone is a number
+      // nobody can act on without counting, and a bare date buries "tomorrow"
+      // — and, since 2026-09-08, the clock time. A parent cannot put a child
+      // in front of a screen for "Tomorrow, 26 Aug".
+      expect(find.text('Biologie · Tomorrow, 26 Aug · 15:00'), findsOneWidget);
+      expect(
+          find.text('Leren leren · In 3 days, 28 Aug · 09:00'), findsOneWidget);
+      expect(find.text('Biologie · In 8 days, 2 Sep · 09:00'), findsOneWidget);
     });
 
     testWidgets('a lesson later today says so rather than "in 0 days"', (
@@ -736,7 +791,39 @@ void main() {
         ),
       );
 
-      expect(find.text('Biologie · Later today, 25 Aug'), findsOneWidget);
+      expect(
+          find.text('Biologie · Later today, 25 Aug · 16:00'), findsOneWidget);
+    });
+
+    testWidgets('the clock time is the household\'s, not the server\'s',
+        (tester) async {
+      // The reason `startsAtClock` is computed in layer 5 and not on the
+      // screen. StudyGo sends 16:00Z; a household on Amsterdam time is due at
+      // 18:00, and a widget reaching for `toLocal()` would render whatever
+      // zone the *host* happens to be in — which in a test is UTC, and would
+      // have made this assertion pass while being wrong on every real phone.
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            upcoming: [
+              lesson(
+                lessonId: 51,
+                title: 'Ruimtefiguren',
+                subject: 'Wiskunde',
+                startsAt: DateTime.utc(2026, 8, 26, 16),
+                daysUntil: 1,
+                // What `MetricsEngine` would have computed for Amsterdam.
+                startsAtClock: (hour: 18, minute: 0),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.textContaining('18:00'), findsOneWidget);
+      expect(find.textContaining('16:00'), findsNothing,
+          reason: 'the UTC instant must not reach the screen');
     });
 
     testWidgets('a recommendation is marked as not booked', (tester) async {
@@ -813,7 +900,12 @@ void main() {
       );
 
       expect(screenText(tester), isNot(contains('upcoming in this series')));
-      expect(screenText(tester), isNot(contains('not booked')));
+      // The tile's own marker, not the substring. This read
+      // `isNot(contains('not booked'))` over the whole screen, which was a
+      // proxy for "this tile is not marked as a recommendation" and stopped
+      // being one the moment the recommendations panel started rendering its
+      // title unconditionally. Naming the label asserts what was meant.
+      expect(find.text('Recommended by StudyGo, not booked.'), findsNothing);
     });
 
     testWidgets('truncates to the limit and says so', (tester) async {
@@ -1320,6 +1412,196 @@ void main() {
                 .toSet()),
         isEmpty,
       );
+    });
+  });
+
+  group('lessons on offer', () {
+    // The third list, and the one that answers "what could he sign up for".
+    // The other two are about this child — committed to, and suggested — and
+    // this is about what exists for his school year once both are removed.
+
+    testWidgets('with none, it still says so', (tester) async {
+      // The lesson the recommendations panel taught on 2026-09-08: a section
+      // that deletes itself when empty is indistinguishable from a section
+      // the app does not have. This one was written with an empty state
+      // rather than acquiring one later.
+      await pump(tester, FocusPanel(standing: standing()));
+
+      expect(find.text('Available to book'), findsOneWidget);
+      expect(find.text('Nothing else on offer.'), findsOneWidget);
+      expect(find.byType(OfferedLessonTile), findsNothing);
+    });
+
+    testWidgets('renders a lesson with its length', (tester) async {
+      // `duration_in_minutes` reaches the screen only here. `scheduled_lessons`
+      // does not report it, so a booked lesson's length is genuinely unknown
+      // — which is why this line is the tile's whole reason to differ.
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            offered: [
+              offer(startsAt: DateTime.utc(2026, 8, 26, 15), daysUntil: 1),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('Vlakke figuren'), findsOneWidget);
+      expect(find.textContaining('50 min'), findsOneWidget);
+      expect(find.textContaining('Wiskunde'), findsOneWidget);
+      expect(find.text('Nothing else on offer.'), findsNothing);
+    });
+
+    testWidgets('the three lesson lists are disjoint on screen',
+        (tester) async {
+      // The property `MetricsEngine.offeredLessons` guarantees, asserted
+      // where a parent meets it. A lesson under two headings is one they have
+      // to reconcile by hand.
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            upcoming: [
+              lesson(
+                lessonId: 7,
+                title: 'Planten en dieren',
+                startsAt: DateTime.utc(2026, 8, 26, 15),
+                daysUntil: 1,
+              ),
+            ],
+            offered: [
+              offer(startsAt: DateTime.utc(2026, 8, 27, 15), daysUntil: 2),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.text('Booked lessons'), findsOneWidget);
+      expect(find.text('Recommended, not booked'), findsOneWidget);
+      expect(find.text('Available to book'), findsOneWidget);
+      expect(find.text('Planten en dieren'), findsOneWidget);
+      expect(find.text('Vlakke figuren'), findsOneWidget);
+    });
+
+    testWidgets('it names the occurrences StudyGo did not date',
+        (tester) async {
+      // The same gap the booked list names: `upcoming_scheduled_lessons_count`
+      // above one means there are more sessions and the payload does not say
+      // when. Carried here too, because a parent choosing between lessons
+      // cares more about "there are two of these" than one who already booked.
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            offered: [
+              offer(
+                startsAt: DateTime.utc(2026, 8, 26, 15),
+                daysUntil: 1,
+                upcomingCount: 2,
+              ),
+            ],
+          ),
+        ),
+      );
+
+      expect(find.textContaining('2 upcoming in this series'), findsOneWidget);
+    });
+
+    testWidgets('a truncated list says how many it is hiding', (tester) async {
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            offered: [
+              for (var i = 0; i < 6; i++)
+                offer(
+                  lessonId: 100 + i,
+                  title: 'Lesson $i',
+                  startsAt: DateTime.utc(2026, 8, 26 + i, 15),
+                  daysUntil: 1 + i,
+                ),
+            ],
+          ),
+          lessonLimit: 3,
+        ),
+      );
+
+      expect(find.byType(OfferedLessonTile), findsNWidgets(3));
+      expect(find.textContaining('Showing the 3 soonest of 6'), findsOneWidget);
+    });
+  });
+
+  group('a household with no tutoring', () {
+    // Three cards saying "nothing" is the same failure as hiding a card that
+    // has something — an empty state answers a question somebody is asking,
+    // and this household is not asking it.
+    testWidgets('gets no lesson sections at all', (tester) async {
+      await pump(tester, FocusPanel(standing: standing(tutoringSeen: false)));
+
+      expect(find.text('Booked lessons'), findsNothing);
+      expect(find.text('Recommended, not booked'), findsNothing);
+      expect(find.text('Available to book'), findsNothing);
+    });
+
+    testWidgets('but keeps every other section', (tester) async {
+      // The control. Hiding the lesson area must not take the panel with it.
+      await pump(tester, FocusPanel(standing: standing(tutoringSeen: false)));
+
+      expect(find.text('Weak spots'), findsOneWidget);
+      expect(find.text('Worth going back to'), findsOneWidget);
+    });
+
+    testWidgets('a household that uses tutoring still gets the empty states',
+        (tester) async {
+      // The other side, and the reason this is gated on `tutoringSeen` rather
+      // than on the lists being empty: nothing is booked *this week*, which
+      // is an answer worth giving.
+      await pump(tester, FocusPanel(standing: standing(tutoringSeen: true)));
+
+      expect(find.text('Booked lessons'), findsOneWidget);
+      expect(find.text('Nothing booked.'), findsOneWidget);
+      expect(find.text('Available to book'), findsOneWidget);
+    });
+  });
+
+  group('what a parent reads first', () {
+    testWidgets('lessons come before the analysis', (tester) async {
+      // Operational before analytical. A lesson happens on Thursday whether
+      // or not anybody looked; a weak spot was true last week and will be
+      // true tomorrow. Asserted by position, because the ordering is the
+      // whole claim and a list of the right widgets in the wrong order would
+      // satisfy any `findsOneWidget`.
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            offered: [
+              offer(startsAt: DateTime.utc(2026, 8, 27, 15), daysUntil: 2),
+            ],
+            weakSpots: [weakSpot(topicId: 1620, title: 'Aanzichten')],
+          ),
+        ),
+      );
+
+      final lessons = tester.getTopLeft(find.text('Booked lessons')).dy;
+      final available = tester.getTopLeft(find.text('Available to book')).dy;
+      final weak = tester.getTopLeft(find.text('Weak spots')).dy;
+      final faded = tester.getTopLeft(find.text('Worth going back to')).dy;
+
+      expect(lessons, lessThan(available));
+      expect(available, lessThan(weak),
+          reason: 'the catalogue used to sit below both analysis panels');
+      expect(weak, lessThan(faded));
+    });
+
+    testWidgets('and the analysis still leads when there is no tutoring',
+        (tester) async {
+      await pump(tester, FocusPanel(standing: standing(tutoringSeen: false)));
+
+      final weak = tester.getTopLeft(find.text('Weak spots')).dy;
+      final faded = tester.getTopLeft(find.text('Worth going back to')).dy;
+      expect(weak, lessThan(faded));
     });
   });
 }

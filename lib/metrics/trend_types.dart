@@ -800,6 +800,105 @@ final class NotStartedTopic {
 /// type: a list sorted by time cannot hold an entry with no time, so the
 /// unscheduled ones are filtered out on the way in and the ones that survive
 /// carry a promise.
+/// A tutoring lesson on offer that nobody in this household has acted on.
+///
+/// The third of three lists a parent reads, and the three are disjoint by
+/// construction: [UpcomingLesson] holds the bookings and the recommendations
+/// (told apart by `isPlanned`), and this holds what is left of the catalogue
+/// once both have been subtracted. A lesson that appears twice under two
+/// headings is a lesson a parent has to reconcile by hand.
+///
+/// Carries [durationMinutes], which no other lesson type can: `scheduled_lessons`
+/// does not report it, so how long a lesson runs is knowable only through the
+/// catalogue.
+///
+/// Like [UpcomingLesson], every instance has a [startsAt] — an offer with no
+/// date cannot be sorted into a list ordered by date, so those are filtered
+/// out on the way in rather than carried as a null nobody can place.
+final class OfferedLesson {
+  /// The lesson series id, shared with [UpcomingLesson.lessonId]. The join
+  /// that makes "already booked" subtractable.
+  final int lessonId;
+
+  final String title;
+  final int subjectId;
+  final String subjectName;
+
+  /// How long one session runs, from `duration_in_minutes`.
+  final int durationMinutes;
+
+  /// StudyGo's own word for the format, `"group"` in every observation.
+  final String lessonType;
+
+  final DateTime startsAt;
+  final CalendarDay startsOn;
+
+  /// The local wall-clock time it starts at, e.g. `(hour: 18, minute: 0)`.
+  ///
+  /// **Computed here rather than on the screen**, because converting an
+  /// instant to a wall clock needs the timezone and the widgets do not have
+  /// one — `copy.dart`'s `clockTime` takes two ints for exactly this reason,
+  /// so that nobody can reach for `toLocal()` and silently render the host's
+  /// zone instead of the child's.
+  ///
+  /// A record, not a `DateTime`, matching `TimeBuckets.clockAt`: a DateTime
+  /// carrying local fields while tagged UTC is the footgun that API exists to
+  /// avoid.
+  final ({int hour, int minute}) startsAtClock;
+
+  /// Whole local days from the reference day to [startsOn]. Zero means later
+  /// today.
+  final int daysUntil;
+
+  /// How many occurrences StudyGo says are upcoming for this series. Above
+  /// one means [startsAt] is the first of several and the rest are not in the
+  /// payload — the same gap [UpcomingLesson.upcomingCount] names.
+  final int upcomingCount;
+
+  const OfferedLesson({
+    required this.lessonId,
+    required this.title,
+    required this.subjectId,
+    required this.subjectName,
+    required this.durationMinutes,
+    required this.lessonType,
+    required this.startsAt,
+    required this.startsOn,
+    required this.startsAtClock,
+    required this.daysUntil,
+    required this.upcomingCount,
+  });
+
+  /// StudyGo says there are more occurrences than the one described here.
+  bool get hasUnlistedOccurrences => upcomingCount > 1;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OfferedLesson &&
+          other.lessonId == lessonId &&
+          other.title == title &&
+          other.subjectId == subjectId &&
+          other.subjectName == subjectName &&
+          other.durationMinutes == durationMinutes &&
+          other.lessonType == lessonType &&
+          other.startsAt == startsAt &&
+          other.startsOn == startsOn &&
+          other.startsAtClock == startsAtClock &&
+          other.daysUntil == daysUntil &&
+          other.upcomingCount == upcomingCount;
+
+  @override
+  int get hashCode => Object.hash(lessonId, title, subjectId, subjectName,
+      durationMinutes, lessonType, startsAt, startsOn, startsAtClock,
+      daysUntil, upcomingCount);
+
+  @override
+  String toString() => 'OfferedLesson($lessonId "$title", $subjectName, '
+      '${durationMinutes}min, starts $startsAt (+$daysUntil days), '
+      'upcoming: $upcomingCount)';
+}
+
 final class UpcomingLesson {
   /// The lesson *series* id, shared by every occurrence.
   final int lessonId;
@@ -848,6 +947,19 @@ final class UpcomingLesson {
   /// day-granular comparison could not tell those apart.
   final int daysUntil;
 
+  /// The local wall-clock time it starts at, e.g. `(hour: 18, minute: 0)`.
+  ///
+  /// **Computed here rather than on the screen**, because converting an
+  /// instant to a wall clock needs the timezone and the widgets do not have
+  /// one — `copy.dart`'s `clockTime` takes two ints for exactly this reason,
+  /// so that nobody can reach for `toLocal()` and silently render the host's
+  /// zone instead of the child's.
+  ///
+  /// A record, not a `DateTime`, matching `TimeBuckets.clockAt`: a DateTime
+  /// carrying local fields while tagged UTC is the footgun that API exists to
+  /// avoid.
+  final ({int hour, int minute}) startsAtClock;
+
   /// True for an entry from `planned_lessons`, false for a recommendation.
   final bool isPlanned;
 
@@ -869,6 +981,7 @@ final class UpcomingLesson {
     required this.startsOn,
     required this.daysUntil,
     required this.minutesUntilStart,
+    required this.startsAtClock,
     required this.isPlanned,
     required this.upcomingCount,
   });

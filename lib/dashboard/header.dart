@@ -291,8 +291,13 @@ class DashboardHeader extends StatelessWidget {
         // They get "No practice today" in the largest type on the screen and
         // a muted line below the card saying it is five days old. This is the
         // order that answer has to be read in.
+        //
+        // Deliberately not a [_Note], which is the quiet icon-and-text row
+        // used for caveats *inside* a panel. This is the opposite job: it sits
+        // above the panel, on a filled error surface, because it says the
+        // numbers below it may not be what they look like.
         if (freshness.sessionExpired || freshness.isStale) ...[
-          _Interrupt(
+          Interrupt.panel(
             icon: freshness.sessionExpired
                 ? Icons.error_outline
                 : Icons.schedule,
@@ -771,56 +776,6 @@ class _DayMark extends StatelessWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// The age of the store, and anything the last run could not do.
-/// A sentence that has to be read before the figures under it.
-///
-/// Deliberately not a [_Note], which is the quiet icon-and-text row used for
-/// caveats *inside* a panel. This is the opposite job: it sits above the
-/// panel, on a filled error surface, because it says the numbers below it may
-/// not be what they look like.
-///
-/// Still a sentence rather than an alarm — no exclamation, no colour beyond
-/// the scheme's own error container, and it disappears the moment a sync
-/// makes it untrue. The tone rule at the top of this file applies to bad news
-/// as much as to good: this reports, it does not nag.
-class _Interrupt extends StatelessWidget {
-  const _Interrupt({required this.icon, required this.text});
-
-  final IconData icon;
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: Gap.section,
-        vertical: Gap.inner + Gap.tight,
-      ),
-      decoration: BoxDecoration(
-        color: scheme.errorContainer,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: scheme.onErrorContainer),
-          const SizedBox(width: Gap.inner),
-          Expanded(
-            child: Text(
-              text,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: scheme.onErrorContainer),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

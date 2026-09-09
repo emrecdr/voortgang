@@ -59,9 +59,12 @@ class PracticeDetailScreen extends StatelessWidget {
       body: sessions.isEmpty
           ? _nothing(context)
           : ListView.separated(
-              padding: const EdgeInsets.symmetric(
-                horizontal: Gap.section,
-                vertical: Gap.inner,
+              padding: scrollPadding(
+                context,
+                const EdgeInsets.symmetric(
+                  horizontal: Gap.section,
+                  vertical: Gap.inner,
+                ),
               ),
               itemCount: sessions.length + 1,
               separatorBuilder: (_, _) => const SizedBox(height: Gap.inner),

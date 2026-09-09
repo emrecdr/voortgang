@@ -73,6 +73,37 @@ class Endpoints {
   /// activity. Observed being called by the web client.
   static const scheduledLessons = '/api/v3/tutoring/scheduled_lessons';
 
+  /// Every tutoring lesson on offer for a school year, whether or not
+  /// StudyGo recommends it and whether or not anyone has booked it.
+  ///
+  /// **Observed by the account holder on 2026-09-08**, in StudyGo's own
+  /// client, while browsing the lessons a child can sign up for — the same
+  /// way every other path in this file was found, and the reason none of them
+  /// was guessed. [scheduledLessons] answers "what does StudyGo suggest, and
+  /// what is booked"; it has no third list, so the catalogue was simply not
+  /// reachable before this.
+  ///
+  /// **Both filters are required to describe a child, and one field supplies
+  /// both.** `get_user_data` reports `formatted_grade` — "1 havo" — which
+  /// [ProfileSnapshot.formattedGrade] already keeps, and which splits into
+  /// exactly the two values this path takes. Neither is ours to choose.
+  ///
+  /// Sending only `school_track_name` was the first thing observed and it is
+  /// not enough: that call came back with an `available_filters.grade_number`
+  /// of `["2", "3"]`, i.e. seven lessons for years this child is not in.
+  /// A catalogue filtered to the wrong year is worse than none, because it
+  /// looks like an answer.
+  ///
+  /// `subject_name` was offered in the same `available_filters` and is
+  /// deliberately not sent: one call already returns every subject, and
+  /// narrowing it would ask for less than what is already in hand.
+  static String publicLessons({
+    required String schoolTrack,
+    required int gradeNumber,
+  }) =>
+      '/api/v3/tutoring/public/lessons'
+      '?school_track_name=$schoolTrack&grade_number=$gradeNumber';
+
   /// Topic detail: exercise ids, `last_practiced_at`, `difficult`.
   ///
   /// HAR-observed. This is the link that closed the data chain — nothing
@@ -144,6 +175,29 @@ class Endpoints {
 
   /// One subject in full. Observed for ids 22 and 28.
   static String subject(int id) => '/api/v3/public/subjects/$id';
+
+  /// A user's own recommendations, observed 2026-09-08 alongside
+  /// [publicLessons].
+  ///
+  /// **This was catalogued as deliberately unused, and that was wrong.** The
+  /// note claimed it "returns the same `recommended_lessons` array
+  /// [scheduledLessons] already carries, minus the bookings". Nothing had
+  /// checked, and the store contradicts it: across every sync on record,
+  /// `scheduled_lessons` recommended series 7 and 384 and never 51 — while
+  /// this endpoint recommends 51. The two also label themselves differently,
+  /// `title: null` against `"Op basis van je boeken"`, which reads as a
+  /// second basis for recommending rather than a second rendering of one.
+  ///
+  /// Honest about its limits: the two captures are nine days apart, so this
+  /// is evidence that the equivalence was unearned rather than proof the sets
+  /// differ. One request to find out is cheap, and the cost of being wrong
+  /// the other way is a recommendation the parent never sees.
+  ///
+  /// The id in the path is the account's own, from `get_user_data`. It is
+  /// passed rather than stored so that no URL in this file carries an
+  /// identity of its own.
+  static String recommendedLessonsFor(int userId) =>
+      '/api/v3/tutoring/users/$userId/recommended_lessons';
 
   /// One quiz the account took. Observed for id 683160.
   ///
