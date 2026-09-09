@@ -122,8 +122,20 @@ The store keeps **unmodified** API responses and derives everything else. One ta
 
 ```bash
 ./tool/check.sh         # analyze + the whole suite, which is what CI runs
+./tool/coverage.sh      # what the suite does not reach; read, not a gate
 ./tool/run_macos.sh     # build, kill the old process, relaunch
 ```
+
+**A comment states a reason or a constraint; history goes in git.** The
+rationale style here is the thing most worth keeping — several decisions are
+enforced by tests that read the source, and the comments are why anyone can
+tell an intentional choice from an accident. It is also 45% of the
+hand-written lines, and the part that ages worst is the part that narrates
+*change*: "this used to say X" is what `git log` is for, and a sentence about
+what moved is stale the moment something moves again. Say why the code is the
+way it is, and name the failure it prevents. Where the old behaviour *is* the
+reason — a defect that would otherwise be reintroduced — keep it, and give it
+the failure rather than only the date.
 
 Turn on the pre-commit hook once, per clone:
 
