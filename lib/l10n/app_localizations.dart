@@ -2083,6 +2083,18 @@ abstract class AppLocalizations {
   /// **'Questions needed each day'**
   String get nestwatchQuestionsNeeded;
 
+  /// Tooltip on the stepper's minus button. Says what pressing it does rather than restating the number on it: the tooltip is what a screen reader announces, and "minus five" names a quantity without naming the action.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} fewer questions'**
+  String nestwatchFewerQuestions(int count);
+
+  /// Tooltip on the stepper's plus button. See nestwatchFewerQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} more questions'**
+  String nestwatchMoreQuestions(int count);
+
   /// No description provided for @language.
   ///
   /// In en, this message translates to:

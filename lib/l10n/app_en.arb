@@ -1288,6 +1288,16 @@
   "@nestwatchScopeWrong": { "description": "Pairing health line when a stored pairing turns out to carry a scope that is not this app's." },
   "nestwatchQuestionsNeeded": "Questions needed each day",
   "@nestwatchQuestionsNeeded": { "description": "Label for the practice threshold setting." },
+  "nestwatchFewerQuestions": "{count} fewer questions",
+  "@nestwatchFewerQuestions": {
+    "description": "Tooltip on the stepper's minus button. Says what pressing it does rather than restating the number on it: the tooltip is what a screen reader announces, and \"minus five\" names a quantity without naming the action.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "nestwatchMoreQuestions": "{count} more questions",
+  "@nestwatchMoreQuestions": {
+    "description": "Tooltip on the stepper's plus button. See nestwatchFewerQuestions.",
+    "placeholders": { "count": { "type": "int" } }
+  },
   "language": "Language",
   "languageFollowDevice": "Follow the device",
   "@languageFollowDevice": {

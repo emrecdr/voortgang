@@ -427,11 +427,16 @@ class _QuestionsField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
     return Row(
       children: [
         Expanded(child: Text(label)),
         IconButton(
-          tooltip: '-$_step',
+          // What the button does, not what is written on it. A tooltip is
+          // what a screen reader announces, and "minus five" names a
+          // quantity without naming the action — the two here were the last
+          // untranslated strings on a parent-facing screen.
+          tooltip: l.nestwatchFewerQuestions(_step),
           onPressed: enabled && value > _min
               ? () => onChanged((value - _step).clamp(_min, _max))
               : null,
@@ -446,7 +451,7 @@ class _QuestionsField extends StatelessWidget {
           ),
         ),
         IconButton(
-          tooltip: '+$_step',
+          tooltip: l.nestwatchMoreQuestions(_step),
           onPressed: enabled && value < _max
               ? () => onChanged((value + _step).clamp(_min, _max))
               : null,

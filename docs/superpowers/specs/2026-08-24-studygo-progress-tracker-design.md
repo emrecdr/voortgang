@@ -544,14 +544,16 @@ support.
 
 ### 8.2 Verified environment prerequisites
 
-Established by running the toolchain, not assumed:
+Established by running the toolchain, not assumed — and therefore dated, because
+a measurement of the outside world expires. Re-run 2026-09-10; two rows had
+gone stale without anybody editing them.
 
 | Requirement | State | Action |
 |---|---|---|
-| Flutter 3.44.6 / Dart 3.12.2 | present | — |
+| Flutter / Dart | 3.44.6 / 3.12.2 when written; **3.47.3 / 3.13.3 on 2026-09-10** | — |
 | Android SDK **36** | was 35 — build-blocking | **installed** |
 | CocoaPods | 1.16.2 on Apple's deprecated system Ruby 2.6.10, broken with the ffi/arm64 error | **replaced with Homebrew CocoaPods 1.17.0** (own Ruby 4.0.6) |
-| `dart` on PATH | Homebrew's dart shadowed the Flutter SDK's | put `flutter/bin` first in PATH |
+| `dart` on PATH | Homebrew's dart shadowed the Flutter SDK's | put `flutter/bin` first in PATH — **regressed by 2026-09-10**: `which -a dart` finds `/opt/homebrew/bin/dart` (3.12.2) ahead of `~/development/flutter/bin/dart` (3.13.3), so a bare `dart analyze` runs an analyzer a minor version behind the one `flutter analyze` uses |
 | Free disk | hit 100% (118 MiB) mid-build; Xcode failed with *"volume out of space"* | keep headroom; Xcode/SPM builds are space-hungry |
 
 Do **not** install CocoaPods with `sudo gem install`. Homebrew's build is

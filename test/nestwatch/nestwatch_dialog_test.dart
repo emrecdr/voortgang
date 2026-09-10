@@ -188,7 +188,11 @@ void main() {
       await open(tester);
       expect(find.text('${EarnedProgress.defaultQuestions}'), findsOneWidget);
 
-      await tester.tap(find.byTooltip('+5'));
+      // By the tooltip, which now says what the button does rather than
+      // repeating the number on it. "+5" named a quantity and no action,
+      // which is all a screen reader had to go on.
+      expect(find.byTooltip('5 fewer questions'), findsOneWidget);
+      await tester.tap(find.byTooltip('5 more questions'));
       await tester.pumpAndSettle();
       expect(find.text('${EarnedProgress.defaultQuestions + 5}'), findsOneWidget);
       expect(await PreferencesStore(db).earnQuestions(),

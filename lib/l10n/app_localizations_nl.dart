@@ -1355,6 +1355,16 @@ class AppLocalizationsNl extends AppLocalizations {
   String get nestwatchQuestionsNeeded => 'Vragen die per dag nodig zijn';
 
   @override
+  String nestwatchFewerQuestions(int count) {
+    return '$count vragen minder';
+  }
+
+  @override
+  String nestwatchMoreQuestions(int count) {
+    return '$count vragen meer';
+  }
+
+  @override
   String get language => 'Taal';
 
   @override

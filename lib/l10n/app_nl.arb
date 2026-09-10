@@ -330,6 +330,8 @@
   "nestwatchScopeLapsed": "De pc accepteert deze link niet meer. Koppel opnieuw om pc-tijd te blijven verdienen.",
   "nestwatchScopeWrong": "Dit is het verkeerde soort link: hij geeft deze app meer toegang dan nodig is om pc-tijd toe te voegen. Ontkoppel en koppel opnieuw met de integratielink.",
   "nestwatchQuestionsNeeded": "Vragen die per dag nodig zijn",
+  "nestwatchFewerQuestions": "{count} vragen minder",
+  "nestwatchMoreQuestions": "{count} vragen meer",
   "language": "Taal",
   "languageFollowDevice": "Volg het apparaat",
   "languageEnglish": "Engels",
