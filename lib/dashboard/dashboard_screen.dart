@@ -698,13 +698,26 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// The view built for the last frame, and the three things it was built
   /// from. See [_buildView].
   _DashboardView? _cached;
-  List<StudyGoEvent>? _cachedFrom;
+
+  /// The store read the cached view was built from, by identity.
+  ///
+  /// **One comparison rather than five, and a stronger one.** This used to
+  /// shadow each input separately — the events list, the goal, the earn bar,
+  /// the reward, the linked flag — from back when the screen held those as
+  /// five mutable fields. They are all getters on [_data] now, [_data] is
+  /// assigned in exactly one place, and `DashboardLoader.load` allocates a
+  /// fresh events list on every call. So identity on the record already
+  /// implied all five, and the four that followed the events check could
+  /// never be false when it was true.
+  ///
+  /// The reason to prefer this to a list of fields is not brevity: a list has
+  /// to be maintained by hand, so the sixth field added to [DashboardData] is
+  /// not in the cache key until somebody remembers to put it there — and the
+  /// failure mode is a screen that keeps rendering the old value until the
+  /// minute ticks over, which fixes itself before it can be reported.
+  DashboardData? _cachedData;
   PeriodCursor? _cachedCursor;
   DateTime? _cachedMinute;
-  PracticeGoal? _cachedGoal;
-  int? _cachedEarnBar;
-  int? _cachedEarnReward;
-  bool? _cachedLinked;
 
   /// Everything one frame needs, computed once — and once per *frame* was the
   /// problem.
@@ -762,21 +775,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     final cached = _cached;
     if (cached != null &&
-        identical(events, _cachedFrom) &&
+        identical(_data, _cachedData) &&
         cursor == _cachedCursor &&
-        minute == _cachedMinute &&
-        // Value equality, not identity: the goal is a small immutable value
-        // and a reload that produced an equal one has changed nothing worth
-        // re-deriving.
-        _goal == _cachedGoal &&
-        // Both, and for the same reason as the goal: they are inputs to what
-        // the header renders, so a cache that ignored them would keep showing
-        // "14 of 20" after somebody moved the bar to 10 — until the minute
-        // ticked over, which is the worst kind of stale, because it fixes
-        // itself before anyone can report it.
-        _earnBar == _cachedEarnBar &&
-        _earnReward == _cachedEarnReward &&
-        _nestwatchLinked == _cachedLinked) {
+        minute == _cachedMinute) {
       return cached;
     }
 
@@ -806,13 +807,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ? report as DailyReport
         : engine.dailyReport(events, now, standing: standing);
 
-    _cachedFrom = events;
+    _cachedData = _data;
     _cachedCursor = cursor;
     _cachedMinute = minute;
-    _cachedGoal = _goal;
-    _cachedEarnBar = _earnBar;
-    _cachedEarnReward = _earnReward;
-    _cachedLinked = _nestwatchLinked;
     return _cached = _DashboardView(
       report: report,
       exportButton: ExportButton(
