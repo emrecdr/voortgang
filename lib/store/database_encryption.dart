@@ -208,26 +208,43 @@ abstract final class DatabaseEncryption {
     }
   }
 
-  /// Opens [file] under [key] and reads enough to know it worked.
-  ///
-  /// `integrity_check` rather than a bare open: sqlite will open a wrongly
-  /// keyed file without complaint and fail later, on the first page it has to
-  /// decipher, which could be during a sync rather than here.
-  static void _verify(File file, String key) {
-    final reopened = sqlite3.open(file.path);
-    try {
-      reopened.execute("pragma hexkey = '$key';");
-      final result = reopened.select('pragma integrity_check;');
-      final verdict = result.isEmpty ? 'no result' : result.first.values.first;
-      if (verdict != 'ok') {
-        throw StateError('the re-keyed database did not verify: $verdict');
-      }
-      // A real read, not only a pragma. `integrity_check` inspects page
-      // structure; this proves the *content* survived, which is the claim
-      // that matters and the one a structural check cannot make.
-      reopened.select('select count(*) from sqlite_master;');
-    } finally {
-      reopened.close();
+  static void _verify(File file, String key) =>
+      verifyDatabase(file, "pragma hexkey = '$key';", subject: 're-keyed database');
+}
+
+/// Opens [file] under [keyPragma] and reads enough to know it worked.
+///
+/// `integrity_check` rather than a bare open: sqlite will open a wrongly
+/// keyed file without complaint and fail later, on the first page it has to
+/// decipher, which could be during a sync rather than here.
+///
+/// Takes the whole pragma rather than a key, because the two callers hand
+/// over different kinds — a hex key and a passphrase — and building the
+/// statement here would mean this function deciding which.
+///
+/// **Shared because it was written twice.** `StoreBackup` had a copy, whose
+/// own comment cited this one; the only differences were that parameter and
+/// the noun in the error. A strengthened check — a `user_version` read, a
+/// table probe — would otherwise land in one and not the other, and the one
+/// it missed is whichever the next person did not have open.
+///
+/// [subject] names the thing being checked, and only reaches a `StateError`
+/// message. This app prints exception *types* rather than messages, so it is
+/// for whoever is reading a stack trace rather than for a parent.
+void verifyDatabase(File file, String keyPragma, {required String subject}) {
+  final reopened = sqlite3.open(file.path);
+  try {
+    reopened.execute(keyPragma);
+    final result = reopened.select('pragma integrity_check;');
+    final verdict = result.isEmpty ? 'no result' : result.first.values.first;
+    if (verdict != 'ok') {
+      throw StateError('the $subject did not verify: $verdict');
     }
+    // A real read, not only a pragma. `integrity_check` inspects page
+    // structure; this proves the *content* survived, which is the claim that
+    // matters and the one a structural check cannot make.
+    reopened.select('select count(*) from sqlite_master;');
+  } finally {
+    reopened.close();
   }
 }

@@ -32,4 +32,12 @@ library;
 /// all for a day — `_refresh` checked one and `_restore` did not — so a
 /// backup put back during a running sync would have swapped the database
 /// mid-write.
-enum StoreJob { sync, parse, restore }
+/// `discard` joined on 2026-09-10, and it arrived by the same route as
+/// `restore`: it holds nothing until something makes it possible to run
+/// concurrently. It deletes the store file, and while the only way to reach
+/// it was a store that had failed to *open*, no sync could have been running
+/// to be deleted out from under — the guard was "was there an open failure",
+/// which doubled as a lock by accident. The cannot-open screen now also
+/// serves a store that opened and could not be *read*, where the database is
+/// live and a sync may be in flight, and the accident stopped holding.
+enum StoreJob { sync, parse, restore, discard }

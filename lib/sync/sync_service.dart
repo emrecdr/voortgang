@@ -728,16 +728,6 @@ class _RecentTopic {
   const _RecentTopic(this.topicId, this.lastTouched);
 }
 
-/// Thrown on a 401 to unwind the whole traversal at once.
-///
-/// Control flow by exception, chosen deliberately over a sentinel return. A
-/// 401 means every remaining request is guaranteed to fail, so continuing is
-/// not degraded operation — it is hammering someone else's server with calls
-/// that cannot succeed. A sentinel makes that correctness property depend on
-/// every future caller of `_fetchAndRecord` remembering to check it; an
-/// exception makes forgetting impossible.
-/// StudyGo refused this client, rather than this request.
-///
 /// The account's own id, read out of `get_user_data`.
 ///
 /// `Endpoints.recommendedLessonsFor` puts it in a path, so it has to come
@@ -808,6 +798,8 @@ int? userIdFrom(String rawUserData) {
   return (gradeNumber: number, schoolTrack: track);
 }
 
+/// StudyGo refused this client, rather than this request.
+///
 /// Its own type rather than reusing [_SessionExpired]: telling a parent the
 /// session expired when the server said 403 sends them to re-sign-in for a
 /// fault that signing in will not fix, and an expiry has a remedy they can
@@ -816,6 +808,14 @@ class _Refused implements Exception {
   const _Refused();
 }
 
+/// Thrown on a 401 to unwind the whole traversal at once.
+///
+/// Control flow by exception, chosen deliberately over a sentinel return. A
+/// 401 means every remaining request is guaranteed to fail, so continuing is
+/// not degraded operation — it is hammering someone else's server with calls
+/// that cannot succeed. A sentinel makes that correctness property depend on
+/// every future caller of `_fetchAndRecord` remembering to check it; an
+/// exception makes forgetting impossible.
 class _SessionExpired implements Exception {
   const _SessionExpired();
 }

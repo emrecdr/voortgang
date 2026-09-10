@@ -19,6 +19,7 @@ import 'package:path_provider/path_provider.dart';
 
 import 'database.dart';
 import 'database_encryption.dart';
+import 'database_sidecars.dart';
 
 /// The single file every snapshot is written to.
 ///
@@ -117,19 +118,18 @@ Future<int> databaseBytesOnDisk(File file) async {
 /// them, which is the shape of defect the guards in `test/` exist for — and
 /// the two had already disagreed, one of them omitting `-journal`.
 ///
-/// All four are named whether or not they can coexist. `-journal` belongs to
-/// rollback mode and `-wal`/`-shm` to WAL, and the store has been in both:
-/// it was in `delete` mode until Phase 9 and is in WAL now, so a file left by
-/// the old mode can still be sitting there.
+/// The suffixes themselves live in `database_sidecars.dart` rather than here,
+/// because `store_backup.dart` needs the same list and cannot import this
+/// file — it is a `dart:io`/`sqlite3` leaf and this one knows about
+/// `path_provider`. That is how a third copy came to exist.
 ///
 /// Existence is not checked here. A caller adding up sizes and a caller
 /// deleting want different things from a file that is absent, and both can
 /// say so more clearly than a shared filter could.
 List<File> databaseParts(File file) => [
       file,
-      File('${file.path}-journal'),
-      File('${file.path}-wal'),
-      File('${file.path}-shm'),
+      for (final suffix in databaseSidecarSuffixes)
+        File('${file.path}$suffix'),
     ];
 
 /// The copy-aside the encryption conversion takes, under every name it has

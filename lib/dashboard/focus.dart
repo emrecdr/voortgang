@@ -1091,37 +1091,35 @@ class _SectionCard extends StatelessWidget {
                   child: SizedBox(height: 48, child: heading),
                 ),
               ),
-            if (!open) ...[
-              const SizedBox.shrink(),
-            ] else ...[
-            const SizedBox(height: 2),
-            Text(
-              subtitle,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: Gap.inner + Gap.tight),
-            if (headline != null) ...[
-              Text(headline, style: theme.textTheme.bodyLarge),
+            if (open) ...[
               const SizedBox(height: 2),
               Text(
-                emptyDetail,
+                subtitle,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
-            ] else
-              ...children,
-            if (shownOf != null) ...[
-              const SizedBox(height: Gap.inner),
-              Text(
-                shownOf!,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
+              const SizedBox(height: Gap.inner + Gap.tight),
+              if (headline != null) ...[
+                Text(headline, style: theme.textTheme.bodyLarge),
+                const SizedBox(height: 2),
+                Text(
+                  emptyDetail,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
-            ],
+              ] else
+                ...children,
+              if (shownOf != null) ...[
+                const SizedBox(height: Gap.inner),
+                Text(
+                  shownOf!,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ],
           ],
         ),

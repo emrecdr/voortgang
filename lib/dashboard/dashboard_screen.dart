@@ -1141,12 +1141,6 @@ class _DashboardView {
   final Widget body;
 }
 
-/// A refresh that ended in an exception, said plainly and left on screen.
-///
-/// Not a snackbar. The one thing a parent would do about this is try again,
-/// and a message that has already faded by the time they look up from the
-/// spinner cannot be acted on. It stays until the next refresh clears it.
-
 /// A refresh that is taking long enough to need saying so.
 ///
 /// `SyncService` returns one report at the end and reports nothing on the way,

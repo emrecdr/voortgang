@@ -2,6 +2,9 @@ import 'dart:io';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'database_encryption.dart';
+import 'database_sidecars.dart';
+
 /// Making a copy of the store that survives this device, and putting one back.
 ///
 /// **The store is the one thing here that cannot be re-fetched.**
@@ -95,7 +98,8 @@ class StoreBackup {
         copy.close();
       }
 
-      _verify(destination, "pragma key = '${_escape(passphrase)}';");
+      verifyDatabase(destination, "pragma key = '${_escape(passphrase)}';",
+          subject: 'backup');
     } catch (_) {
       // A half-written backup is worse than none: it is a file a parent would
       // keep, believing it is a copy of their history.
@@ -160,7 +164,8 @@ class StoreBackup {
     try {
       backup.copySync(scratch.path);
       _adopt(scratch, passphrase, deviceKey);
-      _verify(scratch, "pragma hexkey = '${_escape(deviceKey)}';");
+      verifyDatabase(scratch, "pragma hexkey = '${_escape(deviceKey)}';",
+          subject: 'restored store');
 
       // The swap. The old store is moved aside rather than deleted, so the
       // window in which neither file is in place is a rename rather than a
@@ -170,7 +175,7 @@ class StoreBackup {
       // Sidecars belong to the file that was just replaced and describe pages
       // that no longer exist. Left behind, they are read as this database's
       // log on the next open.
-      for (final suffix in const ['-wal', '-shm', '-journal']) {
+      for (final suffix in databaseSidecarSuffixes) {
         final sidecar = File('${store.path}$suffix');
         if (sidecar.existsSync()) sidecar.deleteSync();
       }
@@ -182,29 +187,6 @@ class StoreBackup {
         previous.renameSync(store.path);
       }
       rethrow;
-    }
-  }
-
-  /// Opens [file] under [keyPragma] and reads enough to know it worked.
-  ///
-  /// Takes the whole pragma rather than a key, because the two callers hand
-  /// over different kinds — a passphrase and a hex key — and building the
-  /// statement here would mean this function deciding which.
-  static void _verify(File file, String keyPragma) {
-    final db = sqlite3.open(file.path);
-    try {
-      db.execute(keyPragma);
-      final result = db.select('pragma integrity_check;');
-      final verdict = result.isEmpty ? 'no result' : result.first.values.first;
-      if (verdict != 'ok') {
-        throw StateError('the backup did not verify: $verdict');
-      }
-      // A real read as well, for the reason `DatabaseEncryption._verify`
-      // gives: `integrity_check` inspects page structure, and this is what
-      // shows the content survived.
-      db.select('select count(*) from sqlite_master;');
-    } finally {
-      db.close();
     }
   }
 

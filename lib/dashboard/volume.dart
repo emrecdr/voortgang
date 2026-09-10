@@ -49,45 +49,41 @@ class VolumeSection extends StatelessWidget {
     final theme = Theme.of(context);
     final series = _dense(weeks);
 
-    if (series.length < minimumWeeks) {
-      return _Card(
-        title: l.practiceOverTime,
-        subtitle: l.practiceOverTimeSubtitle,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l.notEnoughWeeks, style: theme.textTheme.bodyLarge),
-            const SizedBox(height: 2),
-            Text(
-              l.notEnoughWeeksDetail,
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-            ),
-          ],
-        ),
-      );
-    }
-
+    // One card, two possible bodies. The title and subtitle were written
+    // twice, once per branch, which is two places for the same heading to be
+    // changed in and one of them to be missed.
     return _Card(
       title: l.practiceOverTime,
       subtitle: l.practiceOverTimeSubtitle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          _Plot(
-            label: l.volumeMinutes,
-            values: [
-              for (final week in series) week.$2.timeSpent.inMinutes.toDouble(),
-            ],
-          ),
-          const SizedBox(height: Gap.inner),
-          _Plot(
-            label: l.volumeQuestions,
-            values: [
-              for (final week in series) week.$2.questionsAttempted.toDouble(),
-            ],
-          ),
-        ],
+        children: series.length < minimumWeeks
+            ? [
+                Text(l.notEnoughWeeks, style: theme.textTheme.bodyLarge),
+                const SizedBox(height: 2),
+                Text(
+                  l.notEnoughWeeksDetail,
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ]
+            : [
+                _Plot(
+                  label: l.volumeMinutes,
+                  values: [
+                    for (final week in series)
+                      week.timeSpent.inMinutes.toDouble(),
+                  ],
+                ),
+                const SizedBox(height: Gap.inner),
+                _Plot(
+                  label: l.volumeQuestions,
+                  values: [
+                    for (final week in series)
+                      week.questionsAttempted.toDouble(),
+                  ],
+                ),
+              ],
       ),
     );
   }
@@ -97,17 +93,18 @@ class VolumeSection extends StatelessWidget {
   /// A week with no practice is a real zero and has to occupy a slot: dropping
   /// it would put a quiet fortnight and a busy one side by side and call the
   /// gap continuous, which is the one thing a bar-per-week chart must not do.
-  static List<(IsoWeek, WeeklySummary)> _dense(
-    Map<IsoWeek, WeeklySummary> weeks,
-  ) {
+  ///
+  /// Summaries rather than week/summary pairs: the week is needed in here, to
+  /// build the empty one, and by nothing outside. Returning it anyway made
+  /// every reader write `.$2` and read as though the key mattered.
+  static List<WeeklySummary> _dense(Map<IsoWeek, WeeklySummary> weeks) {
     if (weeks.isEmpty) return const [];
     final present = weeks.keys.toList()..sort();
-    final out = <(IsoWeek, WeeklySummary)>[];
+    final out = <WeeklySummary>[];
     for (var week = present.first;
         week.compareTo(present.last) <= 0;
         week = week.addWeeks(1)) {
-      final found = weeks[week];
-      out.add((week, found ?? PeriodSummary.empty(week)));
+      out.add(weeks[week] ?? PeriodSummary.empty(week));
     }
     return out;
   }

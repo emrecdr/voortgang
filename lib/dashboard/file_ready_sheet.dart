@@ -62,8 +62,13 @@ Future<void> showFileReady(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
                   TextButton(
+                    // `close`, not `doneSigningIn`. That one is the login
+                    // WebView's Done button; borrowing it tied this sheet's
+                    // wording to the sign-in flow's in both languages, with
+                    // nothing linking the two. `@close` in the ARB says what
+                    // it is for: dismissing something that asks nothing.
                     onPressed: () => Navigator.of(sheetContext).pop(),
-                    child: Text(l.doneSigningIn),
+                    child: Text(l.close),
                   ),
                   const SizedBox(width: Gap.inner),
                   // Filled, because it is the one that has to happen for the

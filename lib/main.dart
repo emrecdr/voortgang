@@ -163,7 +163,32 @@ class _HomePageState extends State<HomePage> {
   ///
   /// The shell owns its own dump; this is the one line written before the
   /// shell exists, since `_loadSession` runs from `initState`.
-  String? _startupNote;
+  String? _sessionNote;
+
+  /// How opening the store went, on the same terms.
+  ///
+  /// **Its own field because there were two writers and one field.**
+  /// `_loadSession` and `_openDatabase` are both fired from `initState` and
+  /// run concurrently; both wrote this line, so whichever failed second
+  /// erased the other's note and the shell showed one fault where there had
+  /// been two.
+  ///
+  /// Split also gives each note an owner that can clear it. This one is
+  /// cleared when the store opens, which is what stops the shell from
+  /// reporting a failure that a discard-and-reopen has already repaired —
+  /// `DebugShell` reads the note once, into a `late` field, so it shows
+  /// whatever was there when it was opened.
+  String? _storeNote;
+
+  /// Both startup notes, for the shell — whichever of them there are.
+  ///
+  /// Joined rather than chosen. They are independent failures and one launch
+  /// can meet both, which is the case the single field could not represent:
+  /// it showed whichever failed second.
+  String? get _startupNote {
+    final notes = [_sessionNote, _storeNote].whereType<String>();
+    return notes.isEmpty ? null : notes.join('\n');
+  }
 
   /// The one on-disk database, opened once for the life of the app.
   ///
@@ -619,7 +644,7 @@ class _HomePageState extends State<HomePage> {
       // not look identical to "no session saved yet".
       if (mounted) {
         setState(() {
-          _startupNote = 'Failed to load saved session: ${e.runtimeType}';
+          _sessionNote = 'Failed to load saved session: ${e.runtimeType}';
           // Through the bundle, and to the dashboard, for the reason
           // `_databaseError` is: a Dutch household reads this one too, and a
           // fault nobody is told about is a fault they keep re-trying.
@@ -659,6 +684,14 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         _database = database;
         _databaseFile = file;
+        // Cleared here rather than by whoever called: "the store is open"
+        // is this method's own outcome, and leaving it to callers is how
+        // they came to reset four different subsets of it. `_discardStore`
+        // cleared `_databaseError` before calling and `_restore` cleared
+        // neither, so a repaired store still reported the failure that had
+        // been repaired.
+        _databaseError = null;
+        _storeNote = null;
       });
 
       // Read after the store is open and reported upward, so the app can
@@ -674,8 +707,7 @@ class _HomePageState extends State<HomePage> {
           // The shell keeps the full text; the dashboard gets the type only,
           // for the reason the refresh error gives — a sqlite exception can
           // quote a statement parameter holding a raw response body.
-          _startupNote =
-              'Failed to open the snapshot store: ${e.runtimeType}';
+          _storeNote = 'Failed to open the snapshot store: ${e.runtimeType}';
           // Built from the app's own bundle rather than the widget tree's:
           // this runs from `initState`, before any `BuildContext` here has a
           // `Localizations` ancestor to read.
@@ -701,12 +733,26 @@ class _HomePageState extends State<HomePage> {
   /// unreadable for some other reason, keeping the key means the new store is
   /// encrypted under the same one and nothing else has to change.
   Future<void> _discardStore() async {
-    if (_databaseError == null) return;
+    // The lock, not the error field. This used to return unless
+    // `_databaseError` was set, which doubled as "nothing else can be
+    // running", because a store that never opened cannot be syncing. The
+    // read-failure route breaks that: there the database *is* open and a
+    // sync may be in flight, so the thing to check is the thing that is
+    // actually dangerous — deleting a file another job is using.
+    if (_busy.value != null) return;
+    _busy.value = StoreJob.discard;
+    try {
+      await _discardStoreLocked();
+    } finally {
+      _busy.value = null;
+    }
+  }
 
+  Future<void> _discardStoreLocked() async {
     final file = _databaseFile ?? await appDatabaseFile();
-    // Closed first, though it should never be open here — this path only
-    // exists because opening failed. Cheap, and the alternative is deleting a
-    // file drift's isolate still holds.
+    // Closed first. On the open-failure route it was never open; on the
+    // read-failure route it is, and deleting a file drift's isolate still
+    // holds is how a store becomes a permanent error rather than a fresh one.
     await _database?.close();
 
     try {
@@ -726,7 +772,9 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _database = null;
       _databaseFile = null;
-      _databaseError = null;
+      // `_databaseError` and `_storeNote` are not cleared here: `_openDatabase`
+      // clears its own outcome, and doing it in both places is how the two
+      // fell out of step in the first place.
       _lastReport = null;
     });
     await _openDatabase();
@@ -825,7 +873,15 @@ class _HomePageState extends State<HomePage> {
           return DashboardScreen(
             database: _database,
             databaseError: _databaseError,
-            onDiscardStore: _databaseError == null ? null : _discardStore,
+            // Unconditional. `DashboardScreen` renders this only from its
+            // cannot-open screen, and that screen is now reached by two
+            // routes — the store that would not open and the store that
+            // would not be read. Gating here on `_databaseError` meant the
+            // second route silently lost the one remedy the screen offers,
+            // while its own text told the parent the local copy was the
+            // problem. Which failure it was is that widget's question; this
+            // one only has to be able to answer it.
+            onDiscardStore: _discardStore,
             onLanguageChanged: widget.onLanguageLoaded,
             // Any store job, not only a sync: a parse started in the shell
             // holds the same lock, and a button that looked pressable during

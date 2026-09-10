@@ -100,7 +100,10 @@ void main() {
     // Trapping somebody in a sheet to make them share a file would be worse
     // than the problem it solves.
     await show(tester, file: file);
-    await tester.tap(find.widgetWithText(TextButton, 'Done'));
+    // 'Close', not 'Done'. This used to borrow `doneSigningIn` — the login
+    // WebView's button — which tied the wording of a file-ready sheet to the
+    // sign-in flow in both languages.
+    await tester.tap(find.widgetWithText(TextButton, 'Close'));
     await tester.pumpAndSettle();
 
     expect(shared, isEmpty);
