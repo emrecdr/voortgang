@@ -51,14 +51,27 @@ class ExportService {
     await SharePlus.instance.share(ShareParams(text: text, subject: subject));
   }
 
-  /// Where files this app hands to the parent are written.
+  /// Where [filename] would be written, with its directory already made.
   ///
-  /// Exposed because a backup is not written from bytes: `vacuum into` needs
-  /// a path to write to itself. Reusing this rather than asking
-  /// `path_provider` again at the call site keeps one answer to "where do
-  /// files go", which the comment on [write] argues is a sandbox question
-  /// rather than a tidiness one.
-  Future<Directory> directory() => _directory();
+  /// **The operation a caller needs, rather than the ingredient it needed
+  /// twice.** `_backUp` cannot use [write]: `vacuum into` writes the file
+  /// itself and takes a path, not bytes. So it took [directory] and rebuilt
+  /// the join — a third spelling of it, after this file's own and the one
+  /// `database_file.dart` argues at length belongs in `Uri.resolve` rather
+  /// than in string concatenation.
+  ///
+  /// The `parent.create` goes with it. `_backUp` was relying on
+  /// `StoreBackup.write` happening to do the same, which is true and was
+  /// nobody's stated contract.
+  ///
+  /// Now the next change to where a handed-to-the-parent file lives — a
+  /// subdirectory, a per-child folder — lands in one place and reaches both.
+  Future<File> fileFor(String filename) async {
+    final dir = await _directory();
+    final file = File('${dir.path}${Platform.pathSeparator}$filename');
+    await file.parent.create(recursive: true);
+    return file;
+  }
 
   /// Writes [bytes] as [filename] and returns the file.
   ///
@@ -68,9 +81,7 @@ class ExportService {
   /// that fails, and a save that works in development and not in the shipped
   /// build is worse than one that is merely inconvenient in both.
   Future<File> write(String filename, List<int> bytes) async {
-    final dir = await _directory();
-    final file = File('${dir.path}${Platform.pathSeparator}$filename');
-    await file.parent.create(recursive: true);
+    final file = await fileFor(filename);
     await file.writeAsBytes(
       bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
       flush: true,

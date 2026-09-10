@@ -390,9 +390,7 @@ class _HomePageState extends State<HomePage> {
     final messenger = ScaffoldMessenger.of(context);
     final export = ExportService();
     try {
-      final directory = await export.directory();
-      final destination = File('${directory.path}'
-          '${Platform.pathSeparator}${backupFilename(_now())}');
+      final destination = await export.fileFor(backupFilename(_now()));
       // The same key the store is already open under. `loadOrCreate` returns
       // the existing entry; it only creates one when there is none, which
       // cannot be the case here because the store opened.

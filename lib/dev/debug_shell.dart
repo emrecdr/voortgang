@@ -6,7 +6,6 @@ import 'package:http/http.dart' as http;
 
 import '../api/endpoints.dart';
 import '../api/studygo_client.dart';
-import '../session/login_page.dart';
 import '../session/session_cookies.dart';
 import '../session/session_store.dart';
 import '../session/token_info.dart';
@@ -144,6 +143,7 @@ class _DebugShellState extends State<DebugShell> {
     // https-only for the same reason the cookie carries the `__Host-` prefix:
     // a token is not sent in the clear. A StudyGo host that answered on
     // http:// would be indistinguishable from anyone on the path.
+    //
     // One wording, reached two ways. The check below can only see a URL that
     // announces itself with a scheme; `StudyGoClient` catches the rest, and
     // both are the same mistake to the person who typed it.

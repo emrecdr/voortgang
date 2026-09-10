@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/session/login_page.dart';
 
 /// The observer is how this project learns StudyGo's API without probing it,

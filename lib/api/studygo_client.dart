@@ -136,7 +136,7 @@ class StudyGoClient {
   /// host": this is the client's own invariant and holds for any base, so the
   /// tests' `https://api.studygo.test` is as protected as production. Whether
   /// a *base* may be addressed at all is a separate question, answered by
-  /// `isStudyGoHost` where a base is chosen.
+  /// [isStudyGoHost] where a base is chosen.
   final Uri _origin;
 
   /// The absolute URL [fetch] would request for [path].
@@ -204,6 +204,39 @@ class StudyGoClient {
       fetchedAt: DateTime.now(),
     );
   }
+}
+
+/// Moved here from `login_page.dart` on 2026-09-10. It had been a top-level
+/// function in a page widget, which `lib/dev/` imported the page to reach —
+/// so a rule about where a credential may travel lived in the UI, one layer
+/// away from [StudyGoClient.defaultBaseUrl], which is the other half of the
+/// same fact.
+///
+/// Whether [host] is StudyGo's own, and may therefore be trusted with the
+/// session.
+///
+/// **A label-boundary match, not a substring one.** This read
+/// `host.contains('studygo.com')` until 2026-09-09, which is the textbook
+/// broken host check: `contains` knows nothing about where one DNS label
+/// ends and the next begins, so it accepts `studygo.com.example.net` — an
+/// attacker's host with StudyGo's name as a prefix of theirs — and equally
+/// `notstudygo.com`. Anchoring on `.` is what makes the suffix a real
+/// subdomain rather than any string ending in those characters.
+///
+/// The bare domain is accepted alongside its subdomains because the login
+/// page itself is served from it: `studygo.com/login` is where the token is
+/// set, and the API, the learn app and the teacher app hang off subdomains.
+///
+/// Case-folded because DNS is case-insensitive and a URL is not: a browser
+/// will happily hand over `API.StudyGo.com`, which is the same host.
+///
+/// Callers decide what trust means. [observableEndpoint] uses it to choose
+/// what to *record*; the debug shell's probe uses it to choose where the
+/// session token may be *sent*, which is the one that would matter.
+bool isStudyGoHost(String host) {
+  const domain = 'studygo.com';
+  final normalised = host.toLowerCase();
+  return normalised == domain || normalised.endsWith('.$domain');
 }
 
 /// A path that would have sent the session to a different origin.
