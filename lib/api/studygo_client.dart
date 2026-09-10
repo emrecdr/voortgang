@@ -109,8 +109,35 @@ class StudyGoClient {
         _session = session,
         // ignore: prefer_initializing_formals
         _baseUrl = baseUrl,
+        _origin = Uri.parse(baseUrl),
         // ignore: prefer_initializing_formals
         _timeout = timeout;
+
+  /// The one origin this client is allowed to address.
+  ///
+  /// **The path is not trusted to stay on it, because it does not have to
+  /// be.** `Uri.parse('$_baseUrl$path')` is string concatenation, and a path
+  /// beginning `@` makes the base a *userinfo* segment rather than a host:
+  /// `https://api.studygo.com` + `@evil.example/api/v3/get_user_data` parses
+  /// to `host: evil.example, userInfo: api.studygo.com`. One beginning `.`
+  /// gives `api.studygo.com.evil.example`. Both were measured, not reasoned
+  /// about.
+  ///
+  /// That matters here and not in most URL builders, because [fetch] attaches
+  /// `__Host-token-master` and `x-auth-token` to whatever comes out. A path
+  /// that moves the host takes the session with it.
+  ///
+  /// The debug shell used to be the only thing checking, and it checked the
+  /// *typed string* — `path.startsWith('http')` — so neither of the above
+  /// reached the check at all. A guard on the input cannot answer a question
+  /// about the output, which is why this one is on the output.
+  ///
+  /// Deliberately "the origin I was configured with" rather than "a StudyGo
+  /// host": this is the client's own invariant and holds for any base, so the
+  /// tests' `https://api.studygo.test` is as protected as production. Whether
+  /// a *base* may be addressed at all is a separate question, answered by
+  /// `isStudyGoHost` where a base is chosen.
+  final Uri _origin;
 
   /// The absolute URL [fetch] would request for [path].
   ///
@@ -120,7 +147,19 @@ class StudyGoClient {
   /// which means building the same string [fetch] would have built. Deriving
   /// it here rather than re-concatenating at the call site is what stops the
   /// two from drifting apart and quietly turning every lookup into a miss.
-  Uri urlFor(String path) => Uri.parse('$_baseUrl$path');
+  ///
+  /// Throws [OffOrigin] if [path] resolves anywhere but [_origin]. Every
+  /// caller goes through here, including [fetch], so there is no way to send
+  /// the session somewhere else by way of a path.
+  Uri urlFor(String path) {
+    final uri = Uri.parse('$_baseUrl$path');
+    if (uri.scheme != _origin.scheme ||
+        uri.host != _origin.host ||
+        uri.port != _origin.port) {
+      throw OffOrigin(path);
+    }
+    return uri;
+  }
 
   /// Fetches [path] with the session attached. Non-2xx responses are
   /// returned rather than thrown, because a 401 is information the
@@ -165,4 +204,23 @@ class StudyGoClient {
       fetchedAt: DateTime.now(),
     );
   }
+}
+
+/// A path that would have sent the session to a different origin.
+///
+/// Its own type rather than an [ArgumentError] so the debug shell can tell
+/// this apart from any other failure and say what it means, and so a caller
+/// that ever wants to offer a retry can match on it.
+///
+/// The path is carried but the session never is: this app prints exception
+/// *types*, not messages, and a type that had to be redacted before it could
+/// be shown would be a type nobody shows.
+class OffOrigin implements Exception {
+  const OffOrigin(this.path);
+
+  /// The path as it was given, before resolution.
+  final String path;
+
+  @override
+  String toString() => 'OffOrigin: "$path" does not stay on the base URL';
 }

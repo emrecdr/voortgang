@@ -144,6 +144,15 @@ class _DebugShellState extends State<DebugShell> {
     // https-only for the same reason the cookie carries the `__Host-` prefix:
     // a token is not sent in the clear. A StudyGo host that answered on
     // http:// would be indistinguishable from anyone on the path.
+    // One wording, reached two ways. The check below can only see a URL that
+    // announces itself with a scheme; `StudyGoClient` catches the rest, and
+    // both are the same mistake to the person who typed it.
+    String refusal() => '$path -> refused.\n\n'
+        'The probe attaches this session’s StudyGo token to every '
+        'request, so it will only address https:// on studygo.com and its '
+        'subdomains. Paste a bare path to use '
+        '${StudyGoClient.defaultBaseUrl}.';
+
     var baseUrl = StudyGoClient.defaultBaseUrl;
     var target = path;
     if (path.startsWith('http')) {
@@ -151,11 +160,7 @@ class _DebugShellState extends State<DebugShell> {
       // malformed URL should be a message rather than an uncaught exception.
       final uri = Uri.tryParse(path);
       if (uri == null || uri.scheme != 'https' || !isStudyGoHost(uri.host)) {
-        setState(() => _dump = '$path -> refused.\n\n'
-            'The probe attaches this session\u2019s StudyGo token to every '
-            'request, so it will only address https:// on studygo.com and its '
-            'subdomains. Paste a bare path to use '
-            '${StudyGoClient.defaultBaseUrl}.');
+        setState(() => _dump = refusal());
         return;
       }
       // `origin` rather than scheme + host: it carries a non-default port,
@@ -184,6 +189,15 @@ class _DebugShellState extends State<DebugShell> {
               // glance, where the raw body can run to tens of thousands of
               // characters of vocabulary.
               '${ResponseDigest.of(result.body)}\n\n${result.body}');
+    } on OffOrigin {
+      // The path resolved off the base URL. This is the same mistake the
+      // guard above refuses, arriving by the route that guard cannot see: a
+      // path beginning `@` or `.` never starts with `http`, so it is not
+      // treated as a URL at all, and it is `Uri.parse` on the concatenation
+      // that moves the host. `StudyGoClient` is where that is caught, because
+      // that is where the token is attached.
+      if (!mounted) return;
+      setState(() => _dump = refusal());
     } catch (e) {
       // SocketException (no network/DNS), HandshakeException (TLS/cert),
       // ClientException, etc. all throw before reaching the line above.
@@ -194,7 +208,6 @@ class _DebugShellState extends State<DebugShell> {
   }
 
   /// Whether a sweep is running, so its button cannot be pressed twice.
-
   bool _sweeping = false;
 
   /// Probes every catalogued-but-unmapped endpoint and reports one line each.

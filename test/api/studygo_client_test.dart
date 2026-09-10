@@ -8,6 +8,8 @@ import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/session/session_cookies.dart';
 
 void main() {
+  _offOriginTests();
+
   group('StudyGoClient', () {
     test('sends the session as a Cookie header', () async {
       String? sentCookie;
@@ -241,6 +243,89 @@ void main() {
         expect(response.statusCode, 200);
         expect(response.body, '{"ok":1}');
       });
+    });
+  });
+}
+
+/// That a path cannot move the request off the base URL.
+///
+/// **`urlFor` concatenates and then parses**, and the two do not compose the
+/// way they read: `'https://api.studygo.com' + '@evil.example/x'` is a valid
+/// URL whose host is `evil.example` and whose *userinfo* is the base. Since
+/// `fetch` attaches `__Host-token-master` and `x-auth-token` to whatever comes
+/// out, a path that moves the host takes the session with it.
+///
+/// The debug shell had the only check, and it asked whether the typed string
+/// started with `http` — which neither of these does, so neither reached it.
+/// A guard on the input cannot answer a question about the output.
+///
+/// The two cases below are the measured ones, not invented: `@` makes the
+/// base a userinfo segment, `.` extends the hostname rightwards. Both were
+/// run through `Uri.parse` before this test was written.
+void _offOriginTests() {
+  StudyGoClient clientFor(Uri? Function() record) => StudyGoClient(
+        httpClient: MockClient((req) async {
+          record();
+          return http.Response('{}', 200);
+        }),
+        session: SessionCookies({
+          StudyGoClient.authCookieName: 'a-token-that-must-not-travel',
+        }),
+      );
+
+  group('a path may not leave the base URL', () {
+    for (final (name, path) in const [
+      ('userinfo', '@evil.example/api/v3/get_user_data'),
+      ('hostname suffix', '.evil.example/api/v3/get_user_data'),
+      ('an absolute URL somewhere else', 'https://evil.example/x'),
+    ]) {
+      test('$name is refused before any request is made', () async {
+        var requested = false;
+        final client = clientFor(() {
+          requested = true;
+          return null;
+        });
+
+        await expectLater(
+          client.fetch(path),
+          throwsA(isA<OffOrigin>()),
+          reason: 'the session is attached to whatever `urlFor` resolves, so '
+              'this has to fail before the request rather than after it',
+        );
+        expect(requested, isFalse,
+            reason: 'refusing after the token has already gone is not '
+                'refusing');
+      });
+    }
+
+    test('an ordinary path is untouched', () async {
+      // The half that makes the assertions above mean something: a check that
+      // refuses everything is not a check.
+      Uri? seen;
+      final client = StudyGoClient(
+        httpClient: MockClient((req) async {
+          seen = req.url;
+          return http.Response('{}', 200);
+        }),
+        session: SessionCookies.empty(),
+      );
+
+      await client.fetch('/api/v3/get_user_data');
+      expect(seen.toString(), 'https://api.studygo.com/api/v3/get_user_data');
+    });
+
+    test('a test base URL is protected the same way', () {
+      // The rule is "the origin this client was configured with", not "a
+      // StudyGo host" — so it holds for a base that is not StudyGo at all,
+      // which is what lets the rest of this suite keep using example.com.
+      final client = StudyGoClient(
+        httpClient: MockClient((_) async => http.Response('{}', 200)),
+        session: SessionCookies.empty(),
+        baseUrl: 'https://api.example.com',
+      );
+
+      expect(() => client.urlFor('@evil.example/x'), throwsA(isA<OffOrigin>()));
+      expect(client.urlFor('/x').toString(), 'https://api.example.com/x');
     });
   });
 }
