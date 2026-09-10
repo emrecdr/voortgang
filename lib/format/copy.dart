@@ -359,6 +359,43 @@ String noBaselineReason(
 String clockTime(int hour, int minute) =>
     '${hour.toString().padLeft(2, '0')}:${minute.toString().padLeft(2, '0')}';
 
+/// How far off a lesson is, at day resolution: "Later today", "Tomorrow,
+/// 9 Sep", "In 3 days, 12 Sep".
+///
+/// **The tail both lesson tiles end in.** `OfferedLessonTile.when` was
+/// exactly these three branches and `UpcomingLessonTile.when` reached them
+/// after its own minute-level ones, so the two lists sat one screen apart in
+/// `focus.dart` — the catalogue renders directly below the upcoming lessons —
+/// and a change to the "tomorrow" rule in one would have shown up beside the
+/// old rule in the other.
+///
+/// Only the day-level branches are shared. The minute-level ones stay with
+/// the upcoming tile, because they rest on `minutesUntilStart` and an
+/// [OfferedLesson] does not carry one: nobody is sitting in a lesson they
+/// have not booked.
+String dayPhrase(AppLocalizations l, int days, String date) {
+  if (days <= 0) return l.laterToday(date);
+  if (days == 1) return l.tomorrowAt(date);
+  return l.inDays(days, date);
+}
+
+/// The one line under a lesson's title: subject, when, and the clock time.
+///
+/// Written character-identically in both lesson tiles. The clock is the part
+/// worth protecting — it was missing until 2026-09-08, and a card that names
+/// the day but not the hour leaves out the fact a parent needs in order to
+/// have a child in front of a screen for it.
+///
+/// Takes the pieces rather than a lesson, because the two callers hold
+/// different types that happen to answer the same three questions.
+String lessonHeadline({
+  required String subjectName,
+  required String when,
+  required int hour,
+  required int minute,
+}) =>
+    '$subjectName · $when · ${clockTime(hour, minute)}';
+
 /// Why a time total is smaller than the figure StudyGo reported.
 ///
 /// StudyGo's `elapsed_time_in_seconds` is wall-clock with the exercise open,

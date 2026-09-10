@@ -679,16 +679,16 @@ class UpcomingLessonTile extends StatelessWidget {
     final days = lesson.daysUntil;
     if (days <= 0) {
       // Minutes while it is close enough to matter: "Later today" is no use
-      // to someone deciding whether to interrupt.
+      // to someone deciding whether to interrupt. This is the branch the
+      // catalogue tile cannot have, which is why only the tail below is
+      // shared.
       final until = lesson.minutesUntilStart;
       if (until <= 60) {
         return strings.inMinutes(
             counted(strings, until, CountedNoun.minute), date);
       }
-      return strings.laterToday(date);
     }
-    if (days == 1) return strings.tomorrowAt(date);
-    return strings.inDays(days, date);
+    return dayPhrase(strings, days, date);
   }
 
   @override
@@ -730,8 +730,12 @@ class UpcomingLessonTile extends StatelessWidget {
         // the one fact they need to have a child in front of a screen for it.
         // StudyGo's own card has always shown it.
         Text(
-          '${lesson.subjectName} · $when · '
-          '${clockTime(lesson.startsAtClock.hour, lesson.startsAtClock.minute)}',
+          lessonHeadline(
+            subjectName: lesson.subjectName,
+            when: when,
+            hour: lesson.startsAtClock.hour,
+            minute: lesson.startsAtClock.minute,
+          ),
           style: text.bodyMedium,
         ),
         // A recommendation with a time on it but no booking behind it. Worth
@@ -835,13 +839,11 @@ class OfferedLessonTile extends StatelessWidget {
   /// because they cannot apply: nobody is sitting in a lesson they have not
   /// booked. Anything finer than a day is a question about attendance, and
   /// this list is about whether to sign up.
-  String get when {
-    final date = dayLabel(strings, lesson.startsOn, relativeTo: referenceDay);
-    final days = lesson.daysUntil;
-    if (days <= 0) return strings.laterToday(date);
-    if (days == 1) return strings.tomorrowAt(date);
-    return strings.inDays(days, date);
-  }
+  String get when => dayPhrase(
+        strings,
+        lesson.daysUntil,
+        dayLabel(strings, lesson.startsOn, relativeTo: referenceDay),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -859,8 +861,12 @@ class OfferedLessonTile extends StatelessWidget {
           // the one payload that reports `duration_in_minutes`, so a booked
           // lesson's length is genuinely unknown to the app.
           Text(
-            '${lesson.subjectName} · $when · '
-            '${clockTime(lesson.startsAtClock.hour, lesson.startsAtClock.minute)}',
+            lessonHeadline(
+              subjectName: lesson.subjectName,
+              when: when,
+              hour: lesson.startsAtClock.hour,
+              minute: lesson.startsAtClock.minute,
+            ),
             style: text.bodyMedium,
           ),
           // Length on its own line rather than a fourth segment: four
