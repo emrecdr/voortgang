@@ -736,15 +736,21 @@ class _RecentTopic {
 /// means *do not ask*, for the same reason [schoolYearFrom] does: a request
 /// built around a guessed id either 404s or, worse, answers about somebody
 /// else.
-int? userIdFrom(String rawUserData) {
-  final Object? body;
+Map<Object?, Object?>? _decodedMap(String raw) {
   try {
-    body = jsonDecode(rawUserData);
+    final body = jsonDecode(raw);
+    return body is Map ? body : null;
   } on FormatException {
-    // The message would quote the body. See `redaction_guard_test.dart`.
+    // Swallowed rather than reported, and the message never travels with it:
+    // a `FormatException` from `jsonDecode` quotes the text that failed to
+    // parse, which here is a response body. See `redaction_guard_test.dart`.
     return null;
   }
-  if (body is! Map) return null;
+}
+
+int? userIdFrom(String rawUserData) {
+  final body = _decodedMap(rawUserData);
+  if (body == null) return null;
   final id = body['id'];
   return id is int ? id : null;
 }
@@ -772,14 +778,8 @@ int? userIdFrom(String rawUserData) {
 /// already nullable in [ProfileSnapshot] because the same response carries
 /// `needs_to_fill_education_details`.
 ({int gradeNumber, String schoolTrack})? schoolYearFrom(String rawUserData) {
-  final Object? body;
-  try {
-    body = jsonDecode(rawUserData);
-  } on FormatException {
-    // The message would quote the body. See `redaction_guard_test.dart`.
-    return null;
-  }
-  if (body is! Map) return null;
+  final body = _decodedMap(rawUserData);
+  if (body == null) return null;
   final grade = body['formatted_grade'];
   if (grade is! String) return null;
 

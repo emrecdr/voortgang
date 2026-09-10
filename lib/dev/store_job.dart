@@ -40,4 +40,8 @@ library;
 /// which doubled as a lock by accident. The cannot-open screen now also
 /// serves a store that opened and could not be *read*, where the database is
 /// live and a sync may be in flight, and the accident stopped holding.
-enum StoreJob { sync, parse, restore, discard }
+///
+/// `backup` is the odd one: it only *reads* the store. It joined anyway,
+/// because `restore` renames that file and `discard` deletes it, and a
+/// reader that holds nothing is a reader neither of them can see.
+enum StoreJob { sync, parse, restore, discard, backup }

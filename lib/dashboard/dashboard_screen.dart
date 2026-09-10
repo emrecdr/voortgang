@@ -852,63 +852,95 @@ class _DashboardScreenState extends State<DashboardScreen> {
   ) {
     final freshness = _freshness(events, now);
 
+    // Everything the layout does not change is derived here, above the
+    // builder. `LayoutBuilder` runs its closure on every constraint change —
+    // each frame of a window resize, every rotation and inset change — and
+    // these walk the whole event history: `practiceWeek` twice,
+    // `weeklySummaries`, `goalProgress` and `EarnedProgress.on`. None of them
+    // reads `constraints`, so re-running them bought nothing.
+
+    final goal = _goal;
+    // Derived once and handed to both. The strip renders whether or not an
+    // aim exists, and when one does its count is taken from this same week
+    // rather than from a second walk of the stream — so the number under
+    // the marks cannot disagree with the marks.
+    final week = engine.practiceWeek(events, now);
+    final header = DashboardHeader(
+      report: daily,
+      freshness: freshness,
+      week: week,
+      goal: goal == null
+          ? null
+          : engine.goalProgress(events, now, goal: goal, week: week),
+      // Null unless a Nestwatch is linked. A household with no PC to earn
+      // time on should not be shown a bar it cannot clear, and the line is
+      // the only place this feature appears on the dashboard at all.
+      //
+      // Computed through `EarnedProgress.on`, which is also what
+      // `PracticePush` sends the PC with. The screen and the grant have to
+      // be counting the same questions — a parent told "14 of 20" against a
+      // push that counted differently would be reading a number nobody can
+      // reproduce.
+      earned: _nestwatchLinked
+          ? EarnedProgress.on(engine, events, daily.bucket,
+              required: _earnBar)
+          : null,
+      // The day's raw total, so the header can explain the gap when the
+      // pace floor rejected some of it. Passed rather than re-derived: it
+      // is already on the report.
+      questionsToday: daily.summary.questionsAttempted,
+      // Null until the pairing screen has heard a figure from the PC, which
+      // renders the sentence without a reward rather than one with a guess.
+      rewardMinutes: _nestwatchLinked ? _earnReward : null,
+    );
+    final trends = TrendsSection(
+      report: report,
+      onPeriodChanged: (period) =>
+          setState(() => _cursor = cursor.withPeriod(period)),
+      onSeeDetail: () => _openDetail(events, engine, report),
+      onStep: (delta) => setState(() => _cursor = cursor.step(delta)),
+      canGoForward: !cursor.isAtOrAfter(engine.buckets, now),
+      onToday: cursor.isAtOrAfter(engine.buckets, now)
+          ? null
+          : () => setState(() =>
+              _cursor = PeriodCursor.now(engine.buckets, now)
+                  .withPeriod(cursor.period)),
+    );
+    // How much practice there was, week by week — the question the
+    // accuracy panel cannot answer, since it says how well practice went
+    // and is silent about whether there was any. Built from the same
+    // events the rest of this frame is.
+    final volume = VolumeSection(weeks: engine.weeklySummaries(events));
+
+    // **The week the cursor is on, which is often not this one.** The
+    // header's strip is always the current week; a card on a screen showing
+    // August that talked about September would be worse than none.
+    //
+    // `practiceWeek` derives the week from the instant it is given and its
+    // doc is explicit that the caller supplies it, so asking about a past
+    // week is the contract rather than a trick. The instant is clamped to
+    // "now" so the current week still reports through today rather than
+    // through Sunday — the difference is what makes "so far" honest.
+    final weekCard = cursor.period != ReportPeriod.week
+        ? null
+        : WeekSummaryCard(
+            week: engine.practiceWeek(
+              events,
+              _referenceWithin(cursor, now),
+            ),
+            timeSpent: report.summary.timeSpent,
+            // The focus panel's own top row, so the card points at the
+            // topic the app was already pointing at.
+            weakestTopic: daily.standing.weakSpots.isEmpty
+                ? null
+                : daily.standing.weakSpots.first.topicTitle,
+          );
+
     return LayoutBuilder(builder: (context, constraints) {
       // Two columns above roughly a tablet's width. The user asked for phone
       // and laptop; a phone layout stretched across a laptop is not "works on
       // both", it is one layout with more whitespace.
       final wide = constraints.maxWidth >= wideLayoutWidth;
-      final goal = _goal;
-      // Derived once and handed to both. The strip renders whether or not an
-      // aim exists, and when one does its count is taken from this same week
-      // rather than from a second walk of the stream — so the number under
-      // the marks cannot disagree with the marks.
-      final week = engine.practiceWeek(events, now);
-      final header = DashboardHeader(
-        report: daily,
-        freshness: freshness,
-        week: week,
-        goal: goal == null
-            ? null
-            : engine.goalProgress(events, now, goal: goal, week: week),
-        // Null unless a Nestwatch is linked. A household with no PC to earn
-        // time on should not be shown a bar it cannot clear, and the line is
-        // the only place this feature appears on the dashboard at all.
-        //
-        // Computed through `EarnedProgress.on`, which is also what
-        // `PracticePush` sends the PC with. The screen and the grant have to
-        // be counting the same questions — a parent told "14 of 20" against a
-        // push that counted differently would be reading a number nobody can
-        // reproduce.
-        earned: _nestwatchLinked
-            ? EarnedProgress.on(engine, events, daily.bucket,
-                required: _earnBar)
-            : null,
-        // The day's raw total, so the header can explain the gap when the
-        // pace floor rejected some of it. Passed rather than re-derived: it
-        // is already on the report.
-        questionsToday: daily.summary.questionsAttempted,
-        // Null until the pairing screen has heard a figure from the PC, which
-        // renders the sentence without a reward rather than one with a guess.
-        rewardMinutes: _nestwatchLinked ? _earnReward : null,
-      );
-      final trends = TrendsSection(
-        report: report,
-        onPeriodChanged: (period) =>
-            setState(() => _cursor = cursor.withPeriod(period)),
-        onSeeDetail: () => _openDetail(events, engine, report),
-        onStep: (delta) => setState(() => _cursor = cursor.step(delta)),
-        canGoForward: !cursor.isAtOrAfter(engine.buckets, now),
-        onToday: cursor.isAtOrAfter(engine.buckets, now)
-            ? null
-            : () => setState(() =>
-                _cursor = PeriodCursor.now(engine.buckets, now)
-                    .withPeriod(cursor.period)),
-      );
-      // How much practice there was, week by week — the question the
-      // accuracy panel cannot answer, since it says how well practice went
-      // and is silent about whether there was any. Built from the same
-      // events the rest of this frame is.
-      final volume = VolumeSection(weeks: engine.weeklySummaries(events));
 
       // Collapsible on a phone only. The wide layout has a second column
       // and no long scroll to fix; see FocusPanel.collapsible.
@@ -916,30 +948,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
         standing: daily.standing,
         collapsible: !wide,
       );
-
-      // **The week the cursor is on, which is often not this one.** The
-      // header's strip is always the current week; a card on a screen showing
-      // August that talked about September would be worse than none.
-      //
-      // `practiceWeek` derives the week from the instant it is given and its
-      // doc is explicit that the caller supplies it, so asking about a past
-      // week is the contract rather than a trick. The instant is clamped to
-      // "now" so the current week still reports through today rather than
-      // through Sunday — the difference is what makes "so far" honest.
-      final weekCard = cursor.period != ReportPeriod.week
-          ? null
-          : WeekSummaryCard(
-              week: engine.practiceWeek(
-                events,
-                _referenceWithin(cursor, now),
-              ),
-              timeSpent: report.summary.timeSpent,
-              // The focus panel's own top row, so the card points at the
-              // topic the app was already pointing at.
-              weakestTopic: daily.standing.weakSpots.isEmpty
-                  ? null
-                  : daily.standing.weakSpots.first.topicTitle,
-            );
 
       return ListView(
         padding: scrollPadding(

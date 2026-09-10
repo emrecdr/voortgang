@@ -39,19 +39,18 @@ class BackupFlow {
   ///
   /// Once, not twice: this one is checked immediately by trying to open the
   /// file, so a typo answers itself.
-  static Future<String?> askForPassphrase(
-    BuildContext context, {
-    required String title,
-    required String body,
-    required String action,
-  }) =>
+  /// Takes only a [BuildContext], as [askForNewPassphrase] does.
+  ///
+  /// It used to take a title, a body and an action label for its one caller,
+  /// which passed `l.restore` for two of the three — parameters that promise
+  /// a reusable dialog and deliver one configuration, with the same string
+  /// written twice for somebody to later "fix" into a divergence. The dialog
+  /// already reads its other two labels out of the bundle; these are read the
+  /// same way.
+  static Future<String?> askForPassphrase(BuildContext context) =>
       showDialog<String>(
         context: context,
-        builder: (_) => _PassphraseDialog(
-          title: title,
-          body: body,
-          action: action,
-        ),
+        builder: (_) => const _PassphraseDialog(),
       );
 }
 
@@ -150,15 +149,7 @@ class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
 
 /// One field, for a passphrase the file itself will check.
 class _PassphraseDialog extends StatefulWidget {
-  const _PassphraseDialog({
-    required this.title,
-    required this.body,
-    required this.action,
-  });
-
-  final String title;
-  final String body;
-  final String action;
+  const _PassphraseDialog();
 
   @override
   State<_PassphraseDialog> createState() => _PassphraseDialogState();
@@ -182,13 +173,13 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     return AlertDialog(
-      title: Text(widget.title),
+      title: Text(l.restore),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.body),
+            Text(l.restoreExplain),
             const SizedBox(height: Gap.section),
             TextField(
               controller: _controller,
@@ -208,7 +199,7 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l.notNow),
         ),
-        FilledButton(onPressed: _submit, child: Text(widget.action)),
+        FilledButton(onPressed: _submit, child: Text(l.restore)),
       ],
     );
   }

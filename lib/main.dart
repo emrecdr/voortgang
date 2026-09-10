@@ -379,7 +379,10 @@ class _HomePageState extends State<HomePage> {
   /// sync. See `store_backup.dart` for why that is safe.
   Future<void> _backUp() async {
     final file = _databaseFile;
-    if (file == null) return;
+    // The lock is checked here and taken later, for the reason `_restore`
+    // gives: holding it while somebody chooses a passphrase would block
+    // syncing for as long as they thought about one, and they may back out.
+    if (file == null || _busy.value != null) return;
     final passphrase = await BackupFlow.askForNewPassphrase(context);
     if (passphrase == null || !mounted) return;
 
@@ -394,15 +397,37 @@ class _HomePageState extends State<HomePage> {
       // the existing entry; it only creates one when there is none, which
       // cannot be the case here because the store opened.
       final deviceKey = await DatabaseKeyStore().loadOrCreate();
-      // Off the UI thread. A `vacuum into` of a few megabytes is milliseconds,
-      // but it is synchronous sqlite and the size is the parent's history
-      // rather than a number this app chose.
-      await Future(() => StoreBackup.write(
-            store: file,
-            deviceKey: deviceKey,
-            passphrase: passphrase,
-            destination: destination,
-          ));
+      if (_busy.value != null) return;
+      // **A reader, but a participant.** This one only copies the store, so
+      // it was left out of the lock at first — but `_restore` renames that
+      // file and `_discardStore` deletes it, and neither waits for a reader
+      // that never announced itself. `store_job.dart` records what the same
+      // omission cost `_restore`.
+      _busy.value = StoreJob.backup;
+      try {
+        // **Not off the UI thread**, whatever this line looks like. `Future(…)`
+        // defers the work to a later turn of the event loop on *this* isolate;
+        // it does not leave it. The body is synchronous sqlite, so the UI is
+        // frozen for its duration either way, and the comment that used to sit
+        // here claimed otherwise.
+        //
+        // Left as it is rather than moved to `Isolate.run`, because the claim
+        // to fix was the comment. A `vacuum into` of a few megabytes is
+        // milliseconds; the size is the parent's history rather than a number
+        // this app chose, so if it ever stops being milliseconds this is the
+        // line to change — and then the lock above is what makes doing so safe.
+        await Future(() => StoreBackup.write(
+              store: file,
+              deviceKey: deviceKey,
+              passphrase: passphrase,
+              destination: destination,
+            ));
+      } finally {
+        // Released before the sheet. The file is written and independent of
+        // the store by now, and the sheet stays up for as long as the parent
+        // looks at it — which is not a reason to hold the store.
+        _busy.value = null;
+      }
       if (!mounted) return;
       // The same sheet the export uses, and for a reason that bites harder
       // here: a backup nobody gets off the device is a file the parent
@@ -462,12 +487,7 @@ class _HomePageState extends State<HomePage> {
     final picked = await (widget.pickBackup ?? _pickBackupFromDisk)();
     if (picked == null || !mounted) return;
 
-    final passphrase = await BackupFlow.askForPassphrase(
-      context,
-      title: l.restore,
-      body: l.restoreExplain,
-      action: l.restore,
-    );
+    final passphrase = await BackupFlow.askForPassphrase(context);
     if (passphrase == null || !mounted) return;
 
     final store = _databaseFile ?? await appDatabaseFile();

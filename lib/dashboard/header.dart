@@ -850,11 +850,7 @@ class _LastSynced extends StatelessWidget {
         // adds a sentence and no information.
         if (!freshness.sessionExpired && freshness.incomplete) ...[
           const SizedBox(height: 6),
-          _Note(
-            icon: Icons.info_outline,
-            text: l.syncIncomplete,
-            colour: muted,
-          ),
+          _Note(l.syncIncomplete),
         ],
       ],
     );
@@ -867,23 +863,30 @@ class _LastSynced extends StatelessWidget {
 /// glance, and a *neutral* one — a clock, an outline — rather than anything
 /// that reads as praise or alarm. There is no flame on this screen.
 class _Note extends StatelessWidget {
-  const _Note({required this.icon, required this.text, required this.colour});
+  const _Note(this.text);
 
-  final IconData icon;
   final String text;
-  final Color colour;
 
   @override
   Widget build(BuildContext context) {
-    final style = Theme.of(
-      context,
-    ).textTheme.bodySmall?.copyWith(color: colour);
+    final theme = Theme.of(context);
+    // Both were parameters, and both had exactly one caller passing exactly
+    // one value: two of the three sites this widget served moved up to
+    // `Interrupt.panel`, and the survivor is the only thing it renders. A
+    // parameter nothing varies is a choice the reader has to go looking for
+    // before finding out nobody makes it.
+    final muted = theme.colorScheme.onSurfaceVariant;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 16, color: colour),
+        Icon(Icons.info_outline, size: 16, color: muted),
         const SizedBox(width: 8),
-        Expanded(child: Text(text, style: style)),
+        Expanded(
+          child: Text(
+            text,
+            style: theme.textTheme.bodySmall?.copyWith(color: muted),
+          ),
+        ),
       ],
     );
   }
