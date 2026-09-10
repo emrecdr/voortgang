@@ -35,6 +35,21 @@ include: package:flutter_lints/flutter.yaml
 # the check does not make. Satisfying the lint there would mean writing a more
 # specific type than the code knows to be true.
 analyzer:
+  # Written by `flutter analyze` itself, which re-adds it on every run — a
+  # 3.44 migration. Kept rather than reverted: the pre-commit hook runs
+  # analyze, so reverting it meant restoring this file by hand before every
+  # commit. Checked before accepting: no `.dart` file lives under any of the
+  # three platform directories, so nothing is being hidden by them, and
+  # `build/**` is generated output the analyzer has no business reading.
+  #
+  # Note for anyone chasing a surprise diff: `flutter analyze` also performs
+  # an implicit dependency resolution and can move `pubspec.lock`. `dart
+  # analyze` does neither and is the one to reach for.
+  exclude:
+    - build/**
+    - android/**
+    - ios/**
+    - macos/**
   language:
     strict-casts: true
     strict-inference: true
