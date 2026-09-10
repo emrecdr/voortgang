@@ -545,16 +545,25 @@ support.
 ### 8.2 Verified environment prerequisites
 
 Established by running the toolchain, not assumed — and therefore dated, because
-a measurement of the outside world expires. Re-run 2026-09-10; two rows had
-gone stale without anybody editing them.
+a measurement of the outside world expires. Re-run 2026-09-10; three rows had
+gone stale without anybody editing them, and the third is build-blocking.
 
 | Requirement | State | Action |
 |---|---|---|
 | Flutter / Dart | 3.44.6 / 3.12.2 when written; **3.47.3 / 3.13.3 on 2026-09-10** | — |
-| Android SDK **36** | was 35 — build-blocking | **installed** |
+| Android SDK **36** | was 35 — build-blocking; **gone again on 2026-09-10** | `~/Library/Android/sdk` does not exist and `android/local.properties` names `/opt/homebrew/Caskroom/android-platform-tools/37.0.1`, which holds `platform-tools/` and nothing else — no platforms, build-tools, NDK or accepted licences. `flutter build apk` fails at NDK 28.2, `flutter doctor` reports the cmdline-tools component missing. macOS and iOS both build. `local.properties` is gitignored, so this is the machine rather than the repository |
 | CocoaPods | 1.16.2 on Apple's deprecated system Ruby 2.6.10, broken with the ffi/arm64 error | **replaced with Homebrew CocoaPods 1.17.0** (own Ruby 4.0.6) |
 | `dart` on PATH | Homebrew's dart shadowed the Flutter SDK's | put `flutter/bin` first in PATH — **regressed by 2026-09-10**: `which -a dart` finds `/opt/homebrew/bin/dart` (3.12.2) ahead of `~/development/flutter/bin/dart` (3.13.3), so a bare `dart analyze` runs an analyzer a minor version behind the one `flutter analyze` uses |
 | Free disk | hit 100% (118 MiB) mid-build; Xcode failed with *"volume out of space"* | keep headroom; Xcode/SPM builds are space-hungry |
+
+**No platform build is verified anywhere.** `.github/workflows/ci.yml` runs
+`tool/check.sh` on Linux and the goldens on macOS — analyzer and tests only —
+and the pre-commit hook runs the same script. So a change that breaks the
+Android, iOS or macOS build is caught by nobody, and CI stayed green through
+the whole of 2026-09-10 while `flutter build apk` could not run on this
+machine at all. Adding a build step to the existing Linux job would close most
+of that for the price of a couple of minutes; the two Apple builds are the
+expensive half, and the macOS runner is already spent on goldens.
 
 Do **not** install CocoaPods with `sudo gem install`. Homebrew's build is
 native arm64 and carries its own Ruby, which is what makes it work.
