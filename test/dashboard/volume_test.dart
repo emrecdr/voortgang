@@ -12,6 +12,8 @@ import '../support/localised.dart';
 /// occupies a slot, that one week is not drawn as a trend, and that minutes
 /// and questions never share a scale.
 void main() {
+  _windowTests();
+
   IsoWeek weekOf(int year, int month, int day) =>
       IsoWeek.containing(CalendarDay(year, month, day));
 
@@ -130,5 +132,92 @@ void main() {
     await pump(tester, weeks);
 
     expect(tester.takeException(), isNull);
+  });
+}
+
+/// That the series cannot grow without bound.
+///
+/// `weeklySummaries` returns every ISO week the store has ever seen, and
+/// `_dense` fills every gap between the first and the last — so one stray
+/// attempt years before regular practice began would synthesise the whole
+/// intervening span, one bar object and one semantic-label entry per week, on
+/// every build.
+void _windowTests() {
+  IsoWeek weekOf(int year, int month, int day) =>
+      IsoWeek.containing(CalendarDay(year, month, day));
+
+  WeeklySummary summary(IsoWeek week, {int minutes = 0, int questions = 0}) =>
+      PeriodSummary(
+        bucket: week,
+        attemptCount: questions == 0 ? 0 : 1,
+        timeSpent: Duration(minutes: minutes),
+        questionsAttempted: questions,
+        questionsCorrect: questions,
+        questionsIncorrect: 0,
+        topicsPractised: questions == 0 ? 0 : 1,
+        chaptersTouched: questions == 0 ? 0 : 1,
+      );
+
+  List<String> minuteLabels(WidgetTester tester) => tester
+      .widgetList<Semantics>(find.byType(Semantics))
+      .map((s) => s.properties.label)
+      .whereType<String>()
+      .where((l) => l.startsWith('Minutes:'))
+      .toList();
+
+  testWidgets('a long history is windowed to the recent end', (tester) async {
+    // Three years of weekly practice. Without the window this draws about 156
+    // bars into a 64-pixel box.
+    final weeks = <IsoWeek, WeeklySummary>{};
+    var week = weekOf(2023, 1, 2);
+    for (var i = 0; i < 156; i++) {
+      weeks[week] = summary(week, minutes: 10 + (i % 7), questions: i % 5);
+      week = week.addWeeks(1);
+    }
+    final newest = week.addWeeks(-1);
+
+    await tester.pumpWidget(localisedApp(
+      home: Scaffold(
+          body: SingleChildScrollView(child: VolumeSection(weeks: weeks))),
+    ));
+    await tester.pumpAndSettle();
+
+    final values = minuteLabels(tester).single.split(': ')[1].split(', ');
+    expect(values, hasLength(VolumeSection.maximumWeeks));
+
+    // The *recent* end, not the old one: the weeks a parent compares against
+    // are the ones just behind them.
+    expect(
+      values.last,
+      '${weeks[newest]!.timeSpent.inMinutes}',
+      reason: 'the newest week must be the last bar',
+    );
+  });
+
+  testWidgets('a single ancient outlier does not synthesise the gap',
+      (tester) async {
+    // The shape that makes this unbounded in practice rather than in theory:
+    // one attempt long before regular use, and two recent weeks.
+    final ancient = weekOf(2019, 5, 6);
+    final first = weekOf(2026, 8, 17);
+    final second = weekOf(2026, 8, 24);
+
+    await tester.pumpWidget(localisedApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: VolumeSection(weeks: {
+            ancient: summary(ancient, minutes: 5, questions: 1),
+            first: summary(first, minutes: 40, questions: 12),
+            second: summary(second, minutes: 25, questions: 8),
+          }),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    final values = minuteLabels(tester).single.split(': ')[1].split(', ');
+    expect(values, hasLength(VolumeSection.maximumWeeks),
+        reason: 'clamped to the window rather than the 380-odd weeks between');
+    expect(values.last, '25');
   });
 }

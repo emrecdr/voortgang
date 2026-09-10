@@ -43,6 +43,22 @@ class VolumeSection extends StatelessWidget {
   /// The least that can show a shape rather than a number.
   static const int minimumWeeks = 2;
 
+  /// The most weeks drawn, oldest trimmed away.
+  ///
+  /// **Half a year, because the series is otherwise unbounded.** [weeks] is
+  /// every ISO week the store has ever recorded, growing by about 52 a year,
+  /// and [_dense] fills every gap between the first and the last — so a single
+  /// stray attempt from before regular practice began synthesises the whole
+  /// intervening span, and each of those weeks is a bar object, three list
+  /// walks and an entry in the semantic label.
+  ///
+  /// 26 answers the question this panel exists to ask — *is he doing more or
+  /// less than last month?* — with months to spare, and it is the older end
+  /// that goes, because that is the end nobody is asking about. At 6 logical
+  /// pixels a bar it also stays legible on a 320dp phone, which a third year
+  /// of history would not.
+  static const int maximumWeeks = 26;
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -100,9 +116,17 @@ class VolumeSection extends StatelessWidget {
   static List<WeeklySummary> _dense(Map<IsoWeek, WeeklySummary> weeks) {
     if (weeks.isEmpty) return const [];
     final present = weeks.keys.toList()..sort();
+    final last = present.last;
+    // Windowed from the recent end. Trimming the oldest rather than the
+    // newest is the only choice that keeps answering the panel's question:
+    // the weeks a parent is comparing against are the ones just behind them.
+    final earliest = last.addWeeks(1 - maximumWeeks);
+    var first = present.first;
+    if (first.compareTo(earliest) < 0) first = earliest;
+
     final out = <WeeklySummary>[];
-    for (var week = present.first;
-        week.compareTo(present.last) <= 0;
+    for (var week = first;
+        week.compareTo(last) <= 0;
         week = week.addWeeks(1)) {
       out.add(weeks[week] ?? PeriodSummary.empty(week));
     }
@@ -206,16 +230,7 @@ class _Card extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(Icons.bar_chart,
-                    size: 18, color: theme.colorScheme.onSurfaceVariant),
-                const SizedBox(width: Gap.inner),
-                Expanded(
-                  child: Text(title, style: theme.textTheme.titleMedium),
-                ),
-              ],
-            ),
+            PanelTitle(icon: Icons.bar_chart, title: title),
             const SizedBox(height: 2),
             Text(
               subtitle,

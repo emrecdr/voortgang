@@ -1,9 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:voortgang/dashboard/backup_flow.dart';
+import 'package:voortgang/store/store_backup.dart';
 import 'package:voortgang/export/export_service.dart';
 
 void main() {
+  _backupNameTests();
+
   late Directory temp;
 
   setUp(() => temp = Directory.systemTemp.createTempSync('studygo-export'));
@@ -63,7 +67,7 @@ void main() {
       final september = ExportService.filenameFor(
           period: 'week', generatedAt: DateTime(2026, 9, 2), extension: 'csv');
 
-      expect(august, 'studygo-week-2026-08-26.csv');
+      expect(august, 'voortgang-week-2026-08-26.csv');
       expect([september, august]..sort(), [august, september]);
     });
 
@@ -71,8 +75,41 @@ void main() {
       expect(
         ExportService.filenameFor(
             period: 'month', generatedAt: DateTime(2026, 1, 5), extension: 'pdf'),
-        'studygo-month-2026-01-05.pdf',
+        'voortgang-month-2026-01-05.pdf',
       );
     });
+  });
+}
+
+/// That a backup is named the way every other handed-out file is.
+///
+/// `backupFilename` used to build its own dated name with a local zero-padder,
+/// beside `filenameFor` and landing in the same directory — so one folder held
+/// two naming conventions and the ISO-order argument applied to one of them.
+void _backupNameTests() {
+  test('a backup is named like an export, in the same folder', () {
+    final at = DateTime.utc(2026, 3, 7);
+    expect(
+      backupFilename(at),
+      'voortgang-2026-03-07.${StoreBackup.extension}',
+      reason: 'the same builder, so the same prefix, stamp and ISO order — '
+          'and no period, because a backup is not a report about one',
+    );
+  });
+
+  test('and carries this app\'s name rather than the one it reads', () {
+    // The 2026-09-07 rename updated this file's expectations and missed the
+    // production string behind them, so exports kept going out named
+    // `studygo-` for three days. A file this app hands a parent says what
+    // made it, not what it read.
+    for (final period in ['day', 'week', 'month']) {
+      final name = ExportService.filenameFor(
+        period: period,
+        generatedAt: DateTime.utc(2026, 3, 7),
+        extension: 'csv',
+      );
+      expect(name, startsWith('voortgang-'), reason: period);
+      expect(name, isNot(contains('studygo')), reason: period);
+    }
   });
 }

@@ -1047,13 +1047,10 @@ class _SectionCard extends StatelessWidget {
     final folding = collapse;
     final open = folding == null || folding.expanded;
 
-    final heading = Row(
-      children: [
-        Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
-        const SizedBox(width: Gap.inner),
-        Expanded(
-          child: Text(title, style: theme.textTheme.titleMedium),
-        ),
+    final heading = PanelTitle(
+      icon: icon,
+      title: title,
+      trailing: [
         if (folding != null) ...[
           // The number of rows behind the header, so a closed section still
           // says whether opening it is worth the tap. Not the total — when a

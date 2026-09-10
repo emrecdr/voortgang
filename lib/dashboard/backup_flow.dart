@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
+import '../export/export_service.dart';
 import '../store/store_backup.dart';
 import 'theme.dart';
 
@@ -210,8 +211,13 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
 /// Dated rather than fixed, so making a second one does not silently replace
 /// the first — a parent with two phones, or one who backs up before each
 /// change, ends up with two files rather than one they have to trust.
-String backupFilename(DateTime now) {
-  String two(int v) => v.toString().padLeft(2, '0');
-  return 'voortgang-${now.year}-${two(now.month)}-${two(now.day)}'
-      '.${StoreBackup.extension}';
-}
+///
+/// Built by [ExportService.filenameFor] rather than beside it. Both land in
+/// the same directory — `_backUp` writes through the same service the exports
+/// do — so two spellings of "dated filename" meant two naming conventions in
+/// one folder, and the ISO-order argument that method makes held for only one
+/// of them.
+String backupFilename(DateTime now) => ExportService.filenameFor(
+      generatedAt: now,
+      extension: StoreBackup.extension,
+    );

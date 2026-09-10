@@ -110,12 +110,23 @@ class ExportService {
   /// ISO order rather than a local format: exports accumulate in one
   /// directory, and `2026-08-26` sorting next to `2026-09-02` is worth more
   /// than `26-08-2026` reading naturally to a Dutch eye.
+  /// **`voortgang-`, not `studygo-`.** This line was the last place in `lib/`
+  /// still carrying the project's old name: the 2026-09-07 rename updated the
+  /// export *tests* and missed the one production string, so every file this
+  /// app handed a parent went out named after somebody else's product. The
+  /// same argument the PDF's metadata settled — a file this app hands outward
+  /// says what made it.
+  /// [period] is omitted by the one caller that does not have one. A backup
+  /// is not a report about a week or a month, and its extension already reads
+  /// `voortgang-backup` — so naming the period as well produced
+  /// `voortgang-backup-2026-09-09.voortgang-backup`, which says it twice in a
+  /// filename a parent reads off a share sheet.
   static String filenameFor({
-    required String period,
+    String? period,
     required DateTime generatedAt,
     required String extension,
   }) {
     final stamp = generatedAt.toIso8601String().split('T').first;
-    return 'studygo-$period-$stamp.$extension';
+    return 'voortgang-${period == null ? '' : '$period-'}$stamp.$extension';
   }
 }

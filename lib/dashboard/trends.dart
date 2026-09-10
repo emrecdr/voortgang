@@ -812,16 +812,7 @@ class _Panel extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(icon,
-                    size: 18, color: theme.colorScheme.onSurfaceVariant),
-                const SizedBox(width: Gap.inner),
-                Expanded(
-                  child: Text(title, style: theme.textTheme.titleMedium),
-                ),
-              ],
-            ),
+            PanelTitle(icon: icon, title: title),
             if (subtitle != null) ...[
               const SizedBox(height: Gap.tight),
               Text(

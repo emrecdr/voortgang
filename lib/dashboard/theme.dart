@@ -139,6 +139,52 @@ const double minimumTapTarget = 48;
 /// spacing scale does.
 const double wideLayoutWidth = 840;
 
+/// A panel's heading row: a neutral icon, the title, and whatever the panel
+/// puts on the right.
+///
+/// **The one part all three panel shells already agreed on.**
+/// `trends.dart`'s `_Panel`, `focus.dart`'s `_SectionCard` and
+/// `volume.dart`'s `_Card` each built this Row, and the three were identical
+/// down to the 18-pixel icon and `Gap.inner`. What they do *not* agree on is
+/// the spacing around the subtitle below it — trends uses `Gap.tight` and
+/// `Gap.section` where the other two use `2` and `Gap.inner + Gap.tight` —
+/// so that part is deliberately left where it is. Merging it would pick a
+/// rhythm for a panel whose look nobody asked to change, which is a design
+/// decision rather than a deduplication.
+///
+/// The icon is neutral by policy, as `_SectionCard.icon` says: nothing that
+/// congratulates and nothing that alarms.
+///
+/// [trailing] is for a panel that puts controls beside its title —
+/// `_SectionCard` shows a row count and an expand chevron when it is
+/// collapsible. Empty for the panels that do not.
+class PanelTitle extends StatelessWidget {
+  const PanelTitle({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.trailing = const [],
+  });
+
+  final IconData icon;
+  final String title;
+  final List<Widget> trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
+        const SizedBox(width: Gap.inner),
+        Expanded(child: Text(title, style: theme.textTheme.titleMedium)),
+        ...trailing,
+      ],
+    );
+  }
+}
+
+
 /// The way into a screen with more detail on it.
 ///
 /// One definition because the app now has three of these and had two
