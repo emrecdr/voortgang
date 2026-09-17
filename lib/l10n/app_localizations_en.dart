@@ -480,6 +480,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String dailyRight(int count) {
+    return '$count right';
+  }
+
+  @override
+  String dailyWrong(int count) {
+    return '$count wrong';
+  }
+
+  @override
+  String dailyUnanswered(int count) {
+    return '$count unanswered';
+  }
+
+  @override
   String headlineShortSession(String when) {
     return 'A short session $when';
   }

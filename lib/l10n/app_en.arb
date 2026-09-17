@@ -491,6 +491,21 @@
   },
   "directionDown": "down from",
   "headlinePractised": "Practised {when}",
+  "dailyRight": "{count} right",
+  "@dailyRight": {
+    "description": "Today's correct answers, on the header line under the effort line. Phrased to match the per-run line in practice_detail_screen.dart, because that screen is the drill-down from this one and two counts on one screen that disagree are worse than one number.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "dailyWrong": "{count} wrong",
+  "@dailyWrong": {
+    "description": "Today's incorrect answers. See dailyRight.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "dailyUnanswered": "{count} unanswered",
+  "@dailyUnanswered": {
+    "description": "Questions counted in today's total that came back neither right nor wrong, because StudyGo's payload carries a skipped flag. Shown ONLY when the three counts do not reconcile — naming the gap rather than leaving the reader to do arithmetic and then distrust it. Folding it into dailyWrong would invent wrong answers the child never gave.",
+    "placeholders": { "count": { "type": "int" } }
+  },
   "@headlinePractised": {
     "placeholders": {
       "when": {

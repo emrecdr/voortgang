@@ -402,6 +402,10 @@ class _TodayStatus extends StatelessWidget {
       }
     }
 
+    // Only where there is practice to describe: the two branches that set an
+    // effort line are the two that attempted anything, and `_accuracyLine`
+    // returns null for the rest anyway.
+    final accuracyLine = _accuracyLine(l, summary);
     final earnedLine = _earnedLine(l);
 
     return Column(
@@ -413,6 +417,15 @@ class _TodayStatus extends StatelessWidget {
           Text(
             detail,
             style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (detail != null && accuracyLine != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            accuracyLine,
+            style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),
@@ -469,6 +482,43 @@ class _TodayStatus extends StatelessWidget {
   String _effortLine(AppLocalizations l, DailySummary summary) =>
       '${describeDuration(l, summary.timeSpent)} · '
       '${counted(l, summary.questionsAttempted, CountedNoun.question)}';
+
+  /// How today's questions came out: right, wrong, and the rate.
+  ///
+  /// A line of its own rather than appended to [_effortLine]. That line is
+  /// `titleMedium`, and the two together wrap on a 390 dp phone — so folding
+  /// them in costs the same height as a second line and reads worse for it.
+  /// Rendered quieter than the effort line for the reason the earned line is
+  /// quieter still: this is a fact about the day, not a verdict on it.
+  ///
+  /// **Null when nothing was attempted**, which is what
+  /// [PeriodSummary.accuracy] returning null means. "0 right · 0 wrong · 0%"
+  /// would be a claim about the child where the data has none to make, and
+  /// the headline above already says he did not practise.
+  ///
+  /// The rate is correct over *attempted*, not over right-plus-wrong — see
+  /// [PeriodSummary.accuracy]. A skipped question therefore lowers it, which
+  /// is the honest reading: it was put in front of him and not answered.
+  ///
+  /// The phrasing deliberately matches the per-run line in
+  /// `practice_detail_screen.dart`. That screen is the drill-down from this
+  /// one, so the same arithmetic appears twice at two levels, and this
+  /// library's own rule is that two counts on one screen must not disagree.
+  String? _accuracyLine(AppLocalizations l, DailySummary summary) {
+    final accuracy = summary.accuracy;
+    if (accuracy == null) return null;
+    return [
+      l.dailyRight(summary.questionsCorrect),
+      l.dailyWrong(summary.questionsIncorrect),
+      // Named rather than left as arithmetic the reader has to do and then
+      // distrust. StudyGo's payload carries a `skipped` flag, so a question
+      // can be in the total and in neither counter; this only appears when
+      // the three counts do not reconcile.
+      if (summary.questionsUnresolved != 0)
+        l.dailyUnanswered(summary.questionsUnresolved),
+      percent(accuracy),
+    ].join(' · ');
+  }
 
   /// What to say on a day with nothing in it.
   ///

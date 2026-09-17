@@ -703,6 +703,24 @@ abstract class AppLocalizations {
   /// **'Practised {when}'**
   String headlinePractised(String when);
 
+  /// Today's correct answers, on the header line under the effort line. Phrased to match the per-run line in practice_detail_screen.dart, because that screen is the drill-down from this one and two counts on one screen that disagree are worse than one number.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} right'**
+  String dailyRight(int count);
+
+  /// Today's incorrect answers. See dailyRight.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} wrong'**
+  String dailyWrong(int count);
+
+  /// Questions counted in today's total that came back neither right nor wrong, because StudyGo's payload carries a skipped flag. Shown ONLY when the three counts do not reconcile — naming the gap rather than leaving the reader to do arithmetic and then distrust it. Folding it into dailyWrong would invent wrong answers the child never gave.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} unanswered'**
+  String dailyUnanswered(int count);
+
   /// classifyDay's 'token' case: something happened, little enough to be worth saying so — without the sneer 'barely' would carry.
   ///
   /// In en, this message translates to:

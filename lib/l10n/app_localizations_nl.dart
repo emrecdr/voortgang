@@ -482,6 +482,21 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String dailyRight(int count) {
+    return '$count goed';
+  }
+
+  @override
+  String dailyWrong(int count) {
+    return '$count fout';
+  }
+
+  @override
+  String dailyUnanswered(int count) {
+    return '$count onbeantwoord';
+  }
+
+  @override
   String headlineShortSession(String when) {
     return 'Een korte sessie $when';
   }

@@ -23,6 +23,7 @@ import '../support/localised.dart';
 /// asserts that the two streak numbers stay two numbers whatever they are. One
 /// asserts that a stale store says so on screen.
 void main() {
+
   // A Tuesday morning, half past nine. Fixed, because a header that renders
   // differently after midnight cannot be asserted about.
   final reference = DateTime.utc(2026, 8, 25, 9, 30);
@@ -34,13 +35,17 @@ void main() {
     Duration time = Duration.zero,
     int questions = 0,
     int correct = 0,
+    // Defaults so the three counts reconcile, which is the ordinary case.
+    // Passed explicitly to build the day StudyGo's `skipped` flag produces,
+    // where a question is in the total and in neither counter.
+    int? incorrect,
   }) => DailySummary(
     bucket: day,
     attemptCount: attempts,
     timeSpent: time,
     questionsAttempted: questions,
     questionsCorrect: correct,
-    questionsIncorrect: questions - correct,
+    questionsIncorrect: incorrect ?? questions - correct,
     topicsPractised: attempts == 0 ? 0 : 1,
     chaptersTouched: attempts == 0 ? 0 : 1,
   );
@@ -166,6 +171,121 @@ void main() {
       ),
     ),
   );
+
+
+  /// Today's answers, under the effort line.
+  ///
+  /// Asked for directly: the header said how many questions and how long, and
+  /// not how they came out. The three facts are right, wrong and the rate.
+  ///
+  /// The phrasing matches the per-run line in `practice_detail_screen.dart`
+  /// on purpose — that screen is the drill-down from this one, and this
+  /// library's rule is that two counts on one screen must not disagree.
+  group("today's answers", () {
+    testWidgets('says how the questions came out, not only how many',
+        (tester) async {
+      await pump(
+        tester,
+        reportOf(
+          summary: summaryFor(today,
+              attempts: 1,
+              time: const Duration(minutes: 52),
+              questions: 64,
+              correct: 48),
+        ),
+      );
+
+      final text = screenText(tester);
+      expect(text, contains('64 questions'), reason: 'the effort line stays');
+      expect(text, contains('48 right · 16 wrong · 75%'));
+    });
+
+    testWidgets('names the gap when the three counts do not reconcile',
+        (tester) async {
+      // StudyGo's payload carries a `skipped` flag, so a question can be in
+      // the total and in neither counter. Folding it into "wrong" would
+      // invent wrong answers the child never gave; leaving it out would let a
+      // parent add 48 and 14 and get 62 against a stated 64.
+      await pump(
+        tester,
+        reportOf(
+          summary: summaryFor(today,
+              attempts: 1,
+              time: const Duration(minutes: 52),
+              questions: 64,
+              correct: 48,
+              incorrect: 14),
+        ),
+      );
+
+      expect(screenText(tester),
+          contains('48 right · 14 wrong · 2 unanswered · 75%'));
+    });
+
+    testWidgets('the rate is over everything attempted, not over the answers',
+        (tester) async {
+      // **The assertion that makes the others mean something.** 48 of 64 is
+      // 75%; 48 of the 62 he actually answered would be 77%. The lower one is
+      // the honest reading — a question put in front of him and skipped is
+      // not one he got right — and it is the denominator the drill-down and
+      // the accuracy panel already use.
+      await pump(
+        tester,
+        reportOf(
+          summary: summaryFor(today,
+              attempts: 1,
+              time: const Duration(minutes: 52),
+              questions: 64,
+              correct: 48,
+              incorrect: 14),
+        ),
+      );
+
+      final text = screenText(tester);
+      expect(text, contains('75%'));
+      expect(text, isNot(contains('77%')));
+    });
+
+    testWidgets('says nothing at all on a day with no practice',
+        (tester) async {
+      // `accuracy` is null when nothing was attempted. "0 right · 0 wrong ·
+      // 0%" would be a claim about the child where the data has none to make,
+      // and the headline already says he did not practise.
+      await pump(tester, reportOf());
+
+      final text = screenText(tester);
+      expect(text, isNot(contains('right')));
+      expect(text, isNot(contains('0%')));
+    });
+
+    testWidgets('and reads in Dutch', (tester) async {
+      await tester.pumpWidget(localisedApp(
+        locale: const Locale('nl'),
+        theme: ThemeData(useMaterial3: true),
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: DashboardHeader(
+              report: reportOf(
+                summary: summaryFor(today,
+                    attempts: 1,
+                    time: const Duration(minutes: 52),
+                    questions: 64,
+                    correct: 48),
+              ),
+              freshness: SyncFreshness.observed(
+                newest: reference.subtract(const Duration(minutes: 5)),
+                reference: reference,
+              ),
+              week: weekOf(),
+            ),
+          ),
+        ),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(screenText(tester), contains('48 goed · 16 fout · 75%'));
+    });
+  });
 
   group('today', () {
     testWidgets('an empty record reads as nothing on record, not as no '
