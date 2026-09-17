@@ -514,7 +514,16 @@ class _TodayStatus extends StatelessWidget {
       // distrust. StudyGo's payload carries a `skipped` flag, so a question
       // can be in the total and in neither counter; this only appears when
       // the three counts do not reconcile.
-      if (summary.questionsUnresolved != 0)
+      //
+      // **Positive only, though [PeriodSummary.questionsUnresolved] is
+      // deliberately unclamped.** It is unclamped so a caller can see the
+      // anomaly — its own doc says a negative "would mean StudyGo
+      // double-counted something and is a finding". A parent is not that
+      // caller: "-2 unanswered" on the home screen is not a fact about his
+      // day, it is a fact about somebody else's bookkeeping, and this is not
+      // the surface that reports those. `practice_detail.dart` clamps its
+      // own version for the same reason.
+      if (summary.questionsUnresolved > 0)
         l.answersUnanswered(summary.questionsUnresolved),
       percent(accuracy),
     ].join(' · ');

@@ -246,6 +246,31 @@ void main() {
       expect(text, isNot(contains('77%')));
     });
 
+    testWidgets('never shows a negative, however StudyGo counts', (tester) async {
+      // `questionsUnresolved` is deliberately NOT clamped — its own doc says a
+      // negative "would mean StudyGo double-counted something and is a
+      // finding". That is right for a caller and wrong for this line: a
+      // parent reading "-3 unanswered" on the home screen learns nothing
+      // about his day and cannot act on it. The rate still shows, because
+      // 8 of 10 is still 8 of 10.
+      await pump(
+        tester,
+        reportOf(
+          summary: summaryFor(today,
+              attempts: 1,
+              time: const Duration(minutes: 30),
+              questions: 10,
+              correct: 8,
+              incorrect: 5),
+        ),
+      );
+
+      final text = screenText(tester);
+      expect(text, contains('8 right · 5 wrong · 80%'));
+      expect(text, isNot(contains('unanswered')));
+      expect(text, isNot(contains('-3')));
+    });
+
     testWidgets('says nothing at all on a day with no practice',
         (tester) async {
       // `accuracy` is null when nothing was attempted. "0 right · 0 wrong ·

@@ -127,33 +127,6 @@ class TokenInfo {
   /// Whether the token is past its expiry at [now].
   bool isExpiredAt(DateTime now) => remainingAt(now)?.isNegative ?? false;
 
-  /// Whether expiry is close enough to be worth saying so.
-  ///
-  /// Three days. Sessions last about ten, so this fires with enough warning
-  /// to sign in at a convenient moment rather than mid-sync, without nagging
-  /// for most of the token's life.
-  bool needsAttentionAt(DateTime now, {Duration within = const Duration(days: 3)}) {
-    final remaining = remainingAt(now);
-    return remaining != null && remaining <= within;
-  }
-
-  /// A short phrase for the UI. Never includes any part of the token.
-  String describeAt(DateTime now) {
-    if (!isJwt) return 'session state unknown';
-    final remaining = remainingAt(now);
-    if (remaining == null) return 'session has no stated expiry';
-    if (remaining.isNegative) {
-      final days = (-remaining.inHours / 24).floor();
-      return days >= 1
-          ? 'session expired $days day(s) ago — sign in again'
-          : 'session expired — sign in again';
-    }
-    if (remaining.inHours < 24) {
-      return 'session expires in ${remaining.inHours} hour(s)';
-    }
-    return 'session expires in ${remaining.inDays} day(s)';
-  }
-
   /// The token's shape in one line, for the debug shell. Never a claim value.
   ///
   /// A HAR of six live calls showed StudyGo's own client sending a 244-char

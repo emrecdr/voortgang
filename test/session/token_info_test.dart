@@ -68,49 +68,7 @@ void main() {
     });
   });
 
-  group('needing attention', () {
-    test('a token with nine days left does not nag', () {
-      final info = TokenInfo.parse(realShapedToken(now.add(const Duration(days: 9))));
-      expect(info.needsAttentionAt(now), isFalse);
-    });
 
-    test('a token with two days left asks for attention', () {
-      final info = TokenInfo.parse(realShapedToken(now.add(const Duration(days: 2))));
-      expect(info.needsAttentionAt(now), isTrue);
-    });
-
-    test('an already-expired token needs attention', () {
-      final info = TokenInfo.parse(realShapedToken(now.subtract(const Duration(days: 1))));
-      expect(info.needsAttentionAt(now), isTrue);
-    });
-  });
-
-  group('describeAt', () {
-    test('never contains any part of the token', () {
-      final raw = realShapedToken(now.add(const Duration(days: 5)));
-      final described = TokenInfo.parse(raw).describeAt(now);
-      for (final segment in raw.split('.')) {
-        expect(described, isNot(contains(segment)));
-      }
-    });
-
-    test('says days when there are days, hours when there are hours', () {
-      final days = TokenInfo.parse(realShapedToken(now.add(const Duration(days: 5))));
-      expect(days.describeAt(now), 'session expires in 5 day(s)');
-
-      final hours = TokenInfo.parse(realShapedToken(now.add(const Duration(hours: 6))));
-      expect(hours.describeAt(now), 'session expires in 6 hour(s)');
-    });
-
-    test('tells the user what to do once expired', () {
-      final info = TokenInfo.parse(realShapedToken(now.subtract(const Duration(days: 2))));
-      expect(info.describeAt(now), contains('sign in again'));
-    });
-
-    test('degrades honestly when the shape is unrecognised', () {
-      expect(TokenInfo.unknown.describeAt(now), 'session state unknown');
-    });
-  });
 
   group('describeShapeAt', () {
     final expiry = DateTime.utc(2026, 9, 3, 22, 8, 25);
