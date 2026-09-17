@@ -125,14 +125,16 @@ class _Overview extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          '${describeDuration(l, time)} · $correct of '
-          '${counted(l, attempted, CountedNoun.question)} right',
+          '${describeDuration(l, time)} · '
+          '${l.correctOfQuestions(correct, counted(l, attempted, CountedNoun.question))}',
           style: theme.textTheme.titleMedium,
         ),
         const SizedBox(height: Gap.tight),
         Text(
-          '${counted(l, exercises, CountedNoun.exercise)} across '
-          '${counted(l, sessions.length, CountedNoun.topic)}',
+          l.exercisesAcrossTopics(
+            counted(l, exercises, CountedNoun.exercise),
+            counted(l, sessions.length, CountedNoun.topic),
+          ),
           style: theme.textTheme.bodyMedium
               ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
@@ -209,8 +211,7 @@ class _TopicTile extends StatelessWidget {
                 // Accuracy is null only when nothing was attempted, which the
                 // count beside it already says; printing "0%" there would be
                 // a claim about the child rather than about the data.
-                '${session.questionsCorrect} of '
-                '${counted(l, session.questionsAttempted, CountedNoun.question)} right'
+                '${l.correctOfQuestions(session.questionsCorrect, counted(l, session.questionsAttempted, CountedNoun.question))}'
                 '${accuracy == null ? '' : ' (${percent(accuracy)})'} · '
                 '${describeDuration(l, session.timeSpent)} · '
                 '${counted(l, session.exerciseCount, CountedNoun.exercise)}',
@@ -350,13 +351,13 @@ class _RunRow extends StatelessWidget {
                 // reader would have to discover by pressing: this is what
                 // reads as tappable, even though the target is the whole row.
                 Text(
-                  '${run.questionsCorrect} right, '
-                  '${run.questionsIncorrect} wrong'
+                  '${l.answersRight(run.questionsCorrect)}, '
+                  '${l.answersWrong(run.questionsIncorrect)}'
                   // Named rather than left as arithmetic the reader has to
                   // do and then distrust. Only appears when StudyGo's three
                   // counts do not reconcile.
                   '${run.questionsUnanswered == 0 ? '' : ', '
-                      '${run.questionsUnanswered} unanswered'}'
+                      '${l.answersUnanswered(run.questionsUnanswered)}'}'
                   '${accuracy == null ? '' : ' · ${percent(accuracy)}'}'
                   ' · ${describeDuration(l, run.timeSpent)}',
                   style: theme.textTheme.bodyMedium?.copyWith(

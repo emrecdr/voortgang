@@ -508,14 +508,14 @@ class _TodayStatus extends StatelessWidget {
     final accuracy = summary.accuracy;
     if (accuracy == null) return null;
     return [
-      l.dailyRight(summary.questionsCorrect),
-      l.dailyWrong(summary.questionsIncorrect),
+      l.answersRight(summary.questionsCorrect),
+      l.answersWrong(summary.questionsIncorrect),
       // Named rather than left as arithmetic the reader has to do and then
       // distrust. StudyGo's payload carries a `skipped` flag, so a question
       // can be in the total and in neither counter; this only appears when
       // the three counts do not reconcile.
       if (summary.questionsUnresolved != 0)
-        l.dailyUnanswered(summary.questionsUnresolved),
+        l.answersUnanswered(summary.questionsUnresolved),
       percent(accuracy),
     ].join(' · ');
   }

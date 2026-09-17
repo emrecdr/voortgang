@@ -268,6 +268,177 @@ void main() {
     );
   });
 
+  /// Single-quoted literals on [line], with whether each held an
+  /// interpolation, stepping over balanced `${...}` so a quote inside one
+  /// does not end the literal early.
+  ///
+  /// Written out rather than done with a regular expression, because that is
+  /// precisely what the guard below could not do and why it missed a whole
+  /// class of English: `'${run.questionsIncorrect} wrong'` is one literal, and
+  /// a naive matcher reads it as two.
+  List<(String, bool)> literalsIn(String line) {
+    final out = <(String, bool)>[];
+    var i = 0;
+    while (i < line.length) {
+      if (line[i] != "'") {
+        i++;
+        continue;
+      }
+      final buffer = StringBuffer();
+      var interpolated = false;
+      var j = i + 1;
+      while (j < line.length) {
+        final c = line[j];
+        if (c == r'\') {
+          j += 2;
+          continue;
+        }
+        if (c == r'$') {
+          interpolated = true;
+          if (j + 1 < line.length && line[j + 1] == '{') {
+            var depth = 1;
+            j += 2;
+            while (j < line.length && depth > 0) {
+              if (line[j] == '{') depth++;
+              if (line[j] == '}') depth--;
+              j++;
+            }
+            continue;
+          }
+        }
+        if (c == "'") break;
+        buffer.write(c);
+        j++;
+      }
+      if (j < line.length) out.add((buffer.toString(), interpolated));
+      i = j + 1;
+    }
+    return out;
+  }
+
+  /// Whether a literal is prose a parent would read.
+  ///
+  /// Two shapes, and the second is the one that was missing. **A phrase** —
+  /// anything with a space left once the interpolations are removed — is
+  /// prose whether or not it is capitalised, which catches "sign in again"
+  /// that the guard below cannot see. **A bare word beside an
+  /// interpolation** is prose too: `' wrong'` in
+  /// `'${run.questionsIncorrect} wrong'` is a word a screen renders.
+  ///
+  /// A lone word with *no* interpolation is not prose, and that distinction
+  /// is what keeps the rule usable: `'csv'`, `'minutes'`, `'scope'` and
+  /// twenty others are JSON keys and format names on the wire. Requiring the
+  /// interpolation separates a fragment somebody wrote for a screen from a
+  /// key somebody wrote for a server, without an allowlist that would need an
+  /// entry for every new field.
+  bool readsAsProse(String literal, bool interpolated) {
+    final bare =
+        literal.replaceAll(RegExp(r'\$[A-Za-z_][A-Za-z0-9_]*'), '').trim();
+    if (!RegExp(r'[A-Za-z]{2,}').hasMatch(bare)) return false;
+    if (bare.contains(' ')) return true;
+    return interpolated && RegExp(r'^[A-Za-z]+$').hasMatch(bare);
+  }
+
+  test('no parent-facing screen writes English *after* an interpolation', () {
+    // **The half the guard below cannot see.** Its rule is a capitalised word
+    // followed by lowercase ones, so it catches a sentence and misses a
+    // fragment: `'${run.questionsCorrect} right, '` starts with a `$`, and
+    // `' wrong'` never had a capital to begin with.
+    //
+    // Three parent-facing screens were shipping English that way — the
+    // practice detail, the per-question review and the focus panel — all of
+    // it the same vocabulary: right, wrong, skipped, unanswered, "3 of 12".
+    // A Dutch household read `2 goed · 1 fout` in the header and `2 right,
+    // 1 wrong` one tap below it.
+
+    /// The one literal that reads as a phrase and is not one.
+    const allowed = {'PeriodCursor(, )'};
+
+    /// Files whose English is deliberate.
+    const allowedFiles = {
+      'lib/session/login_page.dart',
+      'lib/dashboard/dashboard_screen.dart',
+      // `TokenInfo`'s sentences describe the *shape* of a token for whoever
+      // is diagnosing one. Checked rather than assumed: `describeShapeAt` has
+      // exactly one caller in `lib/` — `dev/debug_shell.dart`, which is
+      // English on purpose. If one ever reaches the dashboard it belongs in
+      // the .arb files like everything else.
+      'lib/session/token_info.dart',
+    };
+
+    final offenders = <String>[];
+    for (final dir in ['lib/dashboard', 'lib/session', 'lib/nestwatch']) {
+      for (final entity in Directory(dir).listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        if (allowedFiles.contains(entity.path)) continue;
+        final lines = entity.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final trimmed = lines[i].trim();
+          if (trimmed.startsWith('//') ||
+              trimmed.startsWith('import ') ||
+              trimmed.startsWith('export ')) {
+            continue;
+          }
+          for (final (literal, interpolated) in literalsIn(lines[i])) {
+            final bare = literal
+                .replaceAll(RegExp(r'\$[A-Za-z_][A-Za-z0-9_]*'), '')
+                .trim();
+            if (allowed.contains(bare)) continue;
+            if (readsAsProse(literal, interpolated)) {
+              offenders.add('${entity.path}:${i + 1}  $literal');
+            }
+          }
+        }
+      }
+    }
+
+    expect(
+      offenders,
+      isEmpty,
+      reason: 'A parent reads these screens in Dutch, and a fragment after an '
+          'interpolation is still English. Add a key to both .arb files.\n\n'
+          '${offenders.join('\n')}',
+    );
+  });
+
+  test('the fragment guard can actually see a fragment', () {
+    // The negative control, and it earned its place immediately: the first
+    // version of `readsAsProse` excluded anything matching `[-\w]+` as an
+    // identifier, which silently swallowed `' wrong'` — so the guard would
+    // have passed the very tree it was written to catch. Every shape below
+    // was taken from that tree before the fix.
+    for (final shape in [
+      r"                  '${run.questionsIncorrect} wrong'",
+      r"                  '$wrong wrong'",
+      r"      return '${spot.questionsSkipped} of ${c(n)} skipped';",
+      r"          '${counted(l, exercises, CountedNoun.exercise)} across '",
+      // A lowercase sentence with no interpolation at all, which the
+      // capitalised-word guard below also misses.
+      r"      'session expired — sign in again'",
+    ]) {
+      final found = literalsIn(shape)
+          .any((l) => readsAsProse(l.$1, l.$2));
+      expect(found, isTrue, reason: shape);
+    }
+
+    // And the forms it was replaced with, plus the identifiers and wire keys
+    // that must stay unflagged — so the guard cannot be satisfied by deleting
+    // the words, and cannot be defeated by adding a JSON field.
+    for (final clean in [
+      r"                  '${l.answersWrong(run.questionsIncorrect)}'",
+      r"      return strings.skippedOfQuestions(n, counted(strings, seen, q));",
+      r"            'weak-spot-${spot.topicId}'",
+      r"      '/api/extra-time'",
+      r"      'Idempotency-Key'",
+      r"        body['minutes'],",
+      r"      'csv'",
+    ]) {
+      final found = literalsIn(clean)
+          .any((l) => readsAsProse(l.$1, l.$2));
+      expect(found, isFalse, reason: clean);
+    }
+  });
+
   test('the English guard can actually see a sentence', () {
     // The negative control, for the reason `pinned_client_test.dart` gives:
     // an empty offender list is only evidence of a clean tree if a dirty one

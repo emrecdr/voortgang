@@ -66,9 +66,9 @@ class QuestionsScreen extends StatelessWidget {
               ),
               children: [
                 Text(
-                  '${counted(l, questions.length, CountedNoun.question)} · $right right, '
-                  '$wrong wrong'
-                  '${skipped == 0 ? '' : ', $skipped skipped'}',
+                  '${counted(l, questions.length, CountedNoun.question)} · '
+                  '${l.answersRight(right)}, ${l.answersWrong(wrong)}'
+                  '${skipped == 0 ? '' : ', ${l.answersSkipped(skipped)}'}',
                   style: theme.textTheme.titleMedium,
                 ),
                 // Named when it happened rather than left as an absence. A

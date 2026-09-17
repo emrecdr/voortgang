@@ -482,18 +482,48 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String dailyRight(int count) {
+  String answersRight(int count) {
     return '$count goed';
   }
 
   @override
-  String dailyWrong(int count) {
+  String answersWrong(int count) {
     return '$count fout';
   }
 
   @override
-  String dailyUnanswered(int count) {
+  String answersUnanswered(int count) {
     return '$count onbeantwoord';
+  }
+
+  @override
+  String answersSkipped(int count) {
+    return '$count overgeslagen';
+  }
+
+  @override
+  String correctOfQuestions(int count, String questions) {
+    return '$count van $questions goed';
+  }
+
+  @override
+  String wrongOfQuestions(int count, String questions) {
+    return '$count van $questions fout';
+  }
+
+  @override
+  String skippedOfQuestions(int count, String questions) {
+    return '$count van $questions overgeslagen';
+  }
+
+  @override
+  String noneWrongOrSkipped(String questions) {
+    return '$questions geregistreerd, geen fout of overgeslagen';
+  }
+
+  @override
+  String exercisesAcrossTopics(String exercises, String topics) {
+    return '$exercises over $topics';
   }
 
   @override

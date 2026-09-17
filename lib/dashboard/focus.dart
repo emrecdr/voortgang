@@ -335,16 +335,19 @@ class WeakSpotTile extends StatelessWidget {
   String get evidence {
     final seen = spot.questionsSeen;
     if (spot.questionsWrong > 0 && spot.questionsSkipped > 0) {
-      return '${spot.questionsWrong} of ${counted(strings, seen, CountedNoun.question)} wrong, '
-          '${spot.questionsSkipped} skipped';
+      return '${strings.wrongOfQuestions(spot.questionsWrong, counted(strings, seen, CountedNoun.question))}, '
+          '${strings.answersSkipped(spot.questionsSkipped)}';
     }
     if (spot.questionsWrong > 0) {
-      return '${spot.questionsWrong} of ${counted(strings, seen, CountedNoun.question)} wrong';
+      return strings.wrongOfQuestions(
+          spot.questionsWrong, counted(strings, seen, CountedNoun.question));
     }
     if (spot.questionsSkipped > 0) {
-      return '${spot.questionsSkipped} of ${counted(strings, seen, CountedNoun.question)} skipped';
+      return strings.skippedOfQuestions(
+          spot.questionsSkipped, counted(strings, seen, CountedNoun.question));
     }
-    return '${counted(strings, seen, CountedNoun.question)} on record, none wrong or skipped';
+    return strings
+        .noneWrongOrSkipped(counted(strings, seen, CountedNoun.question));
   }
 
   /// When the misses were, and whether he has been back since.
@@ -494,8 +497,7 @@ class FadedTopicTile extends StatelessWidget {
   /// different in each case, and the row should let a reader see that without
   /// trusting the order.
   String get _evidence =>
-      '${topic.questionsCorrect} of '
-      '${counted(strings, topic.questionsAttempted, CountedNoun.question)} right · '
+      '${strings.correctOfQuestions(topic.questionsCorrect, counted(strings, topic.questionsAttempted, CountedNoun.question))} · '
       '${counted(strings, topic.sessionDays, CountedNoun.session)}';
 
   @override
