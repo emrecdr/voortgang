@@ -648,14 +648,61 @@ class _HomePageState extends State<HomePage> {
   @override
   void initState() {
     super.initState();
+    // Foreground only, and that is the whole promise. `AppLifecycleListener`
+    // fires when the app is brought back to the front by a person; nothing
+    // here runs while it is closed, so "no background sync" is untouched.
+    _lifecycle = AppLifecycleListener(onResume: _refreshIfStale);
     _loadSession();
     _openDatabase();
+  }
+
+  /// Fires when the app is brought back to the front. See [_refreshIfStale].
+  AppLifecycleListener? _lifecycle;
+
+  /// The age at which opening the app is worth four requests.
+  ///
+  /// An hour, so a parent who checks in the evening gets today's practice
+  /// without pressing anything, and one who switches apps four times in ten
+  /// minutes costs StudyGo nothing. A steady-state sync is four requests, so
+  /// this is about one page load a day against an account the household owns
+  /// — which is the volume `spec §3.2` commits to and the reason the interval
+  /// is not shorter.
+  static const Duration autoRefreshAfter = Duration(hours: 1);
+
+  /// Syncs if the store is stale enough to be worth it, quietly.
+  ///
+  /// **Three states, and the third is why this needs a query rather than a
+  /// timestamp in memory.** Never fetched is not the same as fetched long
+  /// ago: the first sync is a backfill of about a hundred paced requests over
+  /// minutes, and starting one because somebody opened the app would be a
+  /// surprise rather than a convenience. The first-run screen asks them to
+  /// press Sync, and this leaves that ask alone.
+  ///
+  /// Everything else is [_refresh]'s own business — it re-checks the session,
+  /// the database and the lock, so a failure here is the same failure as a
+  /// press of the button, reported the same way and retried on the next
+  /// resume rather than in a loop.
+  Future<void> _refreshIfStale() async {
+    final database = _database;
+    if (database == null || _session == null || _busy.value != null) return;
+
+    final last = await SnapshotStore(database).lastFetchedAt();
+    // Never synced: the backfill is the parent's to start.
+    if (last == null) return;
+    if (_now().difference(last) < autoRefreshAfter) return;
+    if (!mounted) return;
+    await _refresh();
   }
 
   Future<void> _loadSession() async {
     try {
       final session = await _store.load();
-      if (session != null && mounted) setState(() => _session = session);
+      if (session != null && mounted) {
+        setState(() => _session = session);
+        // See `_openDatabase`: the store may already be open, in which case
+        // this is the call that finds both halves ready.
+        await _refreshIfStale();
+      }
     } catch (e) {
       // A genuine keystore fault (e.g. the macOS keychain entitlement is
       // missing, or Android auto-backup corrupted the wrapping key) must
@@ -719,6 +766,12 @@ class _HomePageState extends State<HomePage> {
       if (mounted) {
         widget.onLanguageLoaded?.call(tag == null ? null : Locale(tag));
       }
+
+      // The launch half of the rule the resume listener applies. Here rather
+      // than in `initState` because it needs the store open and the session
+      // read, and those are two futures racing: whichever finishes second is
+      // the one that can act. `_loadSession` calls this too.
+      await _refreshIfStale();
     } catch (e) {
       if (mounted) {
         setState(() {
@@ -800,6 +853,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    _lifecycle?.dispose();
     _httpClient.close();
     _refreshTicker?.cancel();
     _busy.dispose();

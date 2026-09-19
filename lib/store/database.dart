@@ -608,6 +608,32 @@ class SnapshotStore {
     });
   }
 
+  /// When this app last fetched anything from StudyGo, or null if it never
+  /// has.
+  ///
+  /// **The cheapest honest answer to "is the store worth refreshing".** It
+  /// reads one column of one row and decodes nothing, where the freshness the
+  /// header shows is derived from every event's `observedAt` — which lives
+  /// inside the payload JSON and so cannot be reached without decoding the
+  /// whole table. On the launch path that difference is the whole point.
+  ///
+  /// Observations rather than snapshots, for the reason [latestFor] gives:
+  /// a fetch that found nothing new writes an observation and no snapshot,
+  /// and it is still a fetch. Asking snapshots would report a store as stale
+  /// precisely because nothing had changed in it.
+  ///
+  /// Null means the store has never been synced, which is a different state
+  /// from "synced long ago" and the caller must not collapse the two: the
+  /// first sync is a backfill of about a hundred requests, and starting one
+  /// because somebody opened the app is not the same bargain as topping up
+  /// four.
+  Future<DateTime?> lastFetchedAt() async {
+    final newest = _db.observations.fetchedAt.max();
+    final row = await (_db.selectOnly(_db.observations)..addColumns([newest]))
+        .getSingleOrNull();
+    return row?.read(newest);
+  }
+
   /// The body [endpoint] returned when it was last fetched, or null if it
   /// never was.
   ///

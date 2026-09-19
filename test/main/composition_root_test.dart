@@ -15,6 +15,7 @@ import 'package:voortgang/session/login_page.dart';
 
 import '../support/localised.dart';
 import '../support/screen_text.dart';
+import '../support/seed_snapshot.dart';
 import '../support/seeded_database.dart';
 import '../support/tokens.dart';
 
@@ -84,10 +85,23 @@ void main() {
   /// its own screen, and it explains the three steps rather than showing an
   /// aged header with nothing under it". A banner test against an empty store
   /// therefore passes or fails for the wrong reason.
-  Future<(AppDatabase, File)> seededStore() async => (
-        await databaseWithOneAttempt(DateTime.utc(2026, 9, 1)),
-        File('composition-root-test.sqlite'),
-      );
+  /// [fetchedAt] is when this store last heard from StudyGo, and it defaults
+  /// to the test's own clock — i.e. just now.
+  ///
+  /// **Fresh by default, because the app refreshes a stale store on launch.**
+  /// Before that rule existed the value did not matter and the helper used a
+  /// fixed August date; afterwards every test whose clock was in September
+  /// launched into a sync it had not asked for, and four of them started
+  /// making requests. A test that wants to meet the rule passes an older
+  /// instant and says so, the way the group below does.
+  Future<(AppDatabase, File)> seededStore([DateTime? fetchedAt]) async {
+    final database = await databaseWithOneAttempt(DateTime.utc(2026, 9, 1));
+    if (fetchedAt != null) {
+      await seedSnapshot(database,
+          endpoint: '/test/fetched-at', fetchedAt: fetchedAt);
+    }
+    return (database, File('composition-root-test.sqlite'));
+  }
 
   Future<void> launch(
     WidgetTester tester, {
@@ -99,7 +113,7 @@ void main() {
     await tester.pumpWidget(localisedApp(
       home: HomePage(
         sessionStore: sessionStore,
-        openStore: openStore ?? seededStore,
+        openStore: openStore ?? () => seededStore(at),
         clock: () => at,
         httpClient: httpClient,
       ),
@@ -191,6 +205,146 @@ void main() {
         screenText(tester),
         isNot(contains('The last sync did not get everything')),
       );
+    });
+  });
+
+  group('refreshing because the app was opened', () {
+    /// A client that answers every request with a 401.
+    ///
+    /// One response ends the traversal immediately — `SyncService` unwinds on
+    /// a 401 rather than working through the remaining topics collecting more
+    /// — so a test can prove a sync *started* without standing up a whole
+    /// backfill. What is asserted is the first request, never the count.
+    late List<Uri> requested;
+    http.Client recorder() {
+      requested = [];
+      return MockClient((request) async {
+        requested.add(request.url);
+        return http.Response('{"error_type":"invalid_token"}', 401);
+      });
+    }
+
+    /// A store whose last fetch was at [fetchedAt], or one never fetched.
+    Future<(AppDatabase, File)> Function() storeFetchedAt(DateTime? fetchedAt) =>
+        () async {
+          final database = fetchedAt == null
+              ? AppDatabase(NativeDatabase.memory())
+              : await databaseWithOneAttempt(DateTime.utc(2026, 9, 1));
+          if (fetchedAt != null) {
+            await seedSnapshot(database,
+                endpoint: '/test/fetched-at', fetchedAt: fetchedAt);
+          }
+          addTearDown(database.close);
+          return (database, File('auto-refresh-test.sqlite'));
+        };
+
+    testWidgets('a store nobody has touched for hours syncs itself',
+        (tester) async {
+      // The case this exists for: he practised on Tuesday, nobody opened the
+      // app until Friday, and the PC time was never granted because the push
+      // rides on a sync that never ran.
+      final client = recorder();
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+        openStore: storeFetchedAt(
+            expiry.subtract(const Duration(days: 2, hours: 4))),
+        httpClient: client,
+      );
+      await tester.pumpAndSettle();
+
+      expect(requested, isNotEmpty,
+          reason: 'four hours stale and a live session: it should have gone');
+    });
+
+    testWidgets('a store synced minutes ago is left alone', (tester) async {
+      // The other half, and the one that keeps this inside "one family
+      // reading their own data": switching apps four times in ten minutes
+      // must cost StudyGo nothing.
+      final client = recorder();
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+        openStore: storeFetchedAt(
+            expiry.subtract(const Duration(days: 2, minutes: 10))),
+        httpClient: client,
+      );
+      await tester.pumpAndSettle();
+
+      expect(requested, isEmpty);
+    });
+
+    testWidgets('a store never synced at all is never synced automatically',
+        (tester) async {
+      // **The case the audit's own wording would have got wrong.** Its rule
+      // was "if the newest observation is older than an hour", and a store
+      // with no observation at all is older than everything. But the first
+      // sync is a backfill of about a hundred paced requests over minutes,
+      // not the four of steady state — starting one because somebody opened
+      // the app is a surprise, and the first-run screen is already asking
+      // them to press Sync.
+      final client = recorder();
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+        openStore: storeFetchedAt(null),
+        httpClient: client,
+      );
+      await tester.pumpAndSettle();
+
+      expect(requested, isEmpty,
+          reason: 'never fetched is not the same as fetched long ago');
+    });
+
+    testWidgets('nobody signed in means nothing is fetched', (tester) async {
+      final client = recorder();
+      await launch(
+        tester,
+        sessionStore: InMemorySessionStore(),
+        at: expiry.subtract(const Duration(days: 2)),
+        openStore: storeFetchedAt(
+            expiry.subtract(const Duration(days: 2, hours: 4))),
+        httpClient: client,
+      );
+      await tester.pumpAndSettle();
+
+      expect(requested, isEmpty);
+    });
+
+    testWidgets('and coming back to the app after a while syncs too',
+        (tester) async {
+      // **The clock has to move for this to mean anything.** An earlier
+      // version of this test launched fresh, resumed, and asserted nothing
+      // was fetched — which passes exactly as well when the lifecycle
+      // listener is not wired at all. So the clock is a variable here rather
+      // than the harness's fixed instant: fresh at launch, an hour older at
+      // resume, and the request is the difference.
+      var now = expiry.subtract(const Duration(days: 2));
+      final client = recorder();
+      final store = storeFetchedAt(now.subtract(const Duration(minutes: 10)));
+
+      await tester.pumpWidget(localisedApp(
+        home: HomePage(
+          sessionStore: storeHolding(realShapedToken(expiry)),
+          openStore: store,
+          clock: () => now,
+          httpClient: client,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(requested, isEmpty, reason: 'ten minutes old at launch');
+
+      now = now.add(const Duration(hours: 2));
+      tester.binding
+          .handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+
+      expect(requested, isNotEmpty,
+          reason: 'two hours later, coming back to the app should refresh it');
     });
   });
 

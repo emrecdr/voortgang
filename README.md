@@ -137,7 +137,7 @@ The store keeps **unmodified** API responses and derives everything else. One ta
 - **No password handling.** Credentials are typed into StudyGo's own page inside a real browser.
 - **No endpoint guessing.** Every path it calls was observed being requested by StudyGo's own client. It does not probe for others.
 - **No bot-detection circumvention**, no CAPTCHA solving, no fingerprint spoofing.
-- **No background sync.** It fetches when opened, and says how stale its numbers are.
+- **No background sync.** It fetches when opened, and says how stale its numbers are. "When opened" became literally true on 2026-09-19: bringing the app to the front refreshes a store that has not heard from StudyGo for an hour, which is four requests. Nothing runs while it is closed — the rule is on `AppLifecycleListener.onResume`, so a person bringing the app forward is what starts it. A store that has *never* synced is left alone, because the first one is a backfill of about a hundred paced requests and the first-run screen asks for it by name.
 - **No child's answers in any exported file.** Answer text is stored and used to rank weak spots. It reaches exactly one screen — the per-question drill-down, where seeing what he typed is the whole point — and nothing the CSV or PDF writer imports can carry it. This bullet used to say "on screen or in a file"; the screen half was given up deliberately when the drill-down shipped, and `lib/dashboard/questions_screen.dart` records why.
 
 ## Known limits
