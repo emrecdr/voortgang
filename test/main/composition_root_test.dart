@@ -346,6 +346,59 @@ void main() {
       expect(requested, isNotEmpty,
           reason: 'two hours later, coming back to the app should refresh it');
     });
+
+    testWidgets('a refused session is tried again after an hour, not on every switch',
+        (tester) async {
+      // **The composed property, because each half is pinned elsewhere and
+      // the gap is between them.** `sync_service_test` proves a 401 body is
+      // stored ("expiry is evidence"), and the second test in this group
+      // proves a fresh store is left alone. Together: a run StudyGo refused
+      // still moves `lastFetchedAt`, so the next hour of app-switching costs
+      // nothing, and a dead token is presented once an hour at most rather
+      // than once per Cmd-Tab. The mutation this exists for is the
+      // reasonable-sounding one — `lastFetchedAt` narrowed to *successful*
+      // observations — which passes every other test in this file and turns
+      // the rule into a standing hammer on an account that has already said
+      // no, the shape `SyncService` stops within a run.
+      //
+      // Counts are exact here where the group's other tests avoid them: a
+      // 401 on the first call ends the run (pinned in `sync_service_test`),
+      // so one request is one run.
+      //
+      // Anchored to the wall clock, unlike its neighbours. The observation a
+      // real run writes is stamped by `StudyGoClient`, which has no clock
+      // seam, so the injected clock has to start where that one is.
+      var now = DateTime.now();
+      final client = recorder();
+      await tester.pumpWidget(localisedApp(
+        home: HomePage(
+          sessionStore: storeHolding(
+              realShapedToken(now.add(const Duration(days: 30)))),
+          openStore: storeFetchedAt(now.subtract(const Duration(hours: 4))),
+          clock: () => now,
+          httpClient: client,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      expect(requested, hasLength(1),
+          reason: 'four hours stale: it went once, and was refused');
+
+      now = now.add(const Duration(minutes: 10));
+      tester.binding
+          .handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(requested, hasLength(1),
+          reason: 'refused ten minutes ago is fresh, not stale');
+
+      now = now.add(const Duration(hours: 2));
+      tester.binding
+          .handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(requested, hasLength(2),
+          reason: 'bounded rather than banned: after an hour it may try once');
+    });
   });
 
   group('a first run', () {

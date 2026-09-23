@@ -622,6 +622,14 @@ class SnapshotStore {
   /// and it is still a fetch. Asking snapshots would report a store as stale
   /// precisely because nothing had changed in it.
   ///
+  /// **Failures count.** A run StudyGo answered with a 401 is a fetch too —
+  /// [record] stores it, and this reads it — so a refused session makes the
+  /// store *fresh*, not stale. That is what keeps the launch-and-resume rule
+  /// at one request an hour against a dead token rather than one per app
+  /// switch; narrowing this to successful observations would turn it into
+  /// the hammer `SyncService` stops within a run. `composition_root_test`
+  /// pins the composed behaviour.
+  ///
   /// Null means the store has never been synced, which is a different state
   /// from "synced long ago" and the caller must not collapse the two: the
   /// first sync is a backfill of about a hundred requests, and starting one
