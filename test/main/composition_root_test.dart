@@ -676,7 +676,11 @@ void main() {
       await tester.pumpAndSettle();
       tester.takeException();
 
-      expect(screenText(tester), contains('No practice today'));
+      // `STREAK`, not "No practice today": the fixture's attempt is on
+      // 1 September and the clock is 22:08Z that day, which is the 2nd in
+      // Amsterdam and still the 1st on CI's UTC runner. The anchor has to be
+      // true in both.
+      expect(screenText(tester), contains('STREAK'));
       expect(screenText(tester), isNot(contains('Not signed in to StudyGo')));
     });
 
@@ -692,7 +696,11 @@ void main() {
         at: expiry.subtract(const Duration(days: 2)),
       );
 
-      expect(screenText(tester), contains('No practice today'));
+      // `STREAK`, not "No practice today": the fixture's attempt is on
+      // 1 September and the clock is 22:08Z that day, which is the 2nd in
+      // Amsterdam and still the 1st on CI's UTC runner. The anchor has to be
+      // true in both.
+      expect(screenText(tester), contains('STREAK'));
       expect(screenText(tester), isNot(contains('Not signed in to StudyGo')));
     });
   });
