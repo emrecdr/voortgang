@@ -450,8 +450,14 @@ void main() {
       // And what to do about it. Asserted because the sibling states proved
       // the state clause and the remedy clause fail independently: deleting a
       // remedy left two of these tests green.
-      expect(sentence, contains('Link again'),
+      expect(sentence, contains('Unlink, then link again'),
           reason: 'a dead pairing that does not say to re-link is a dead end');
+      // **And the remedy it names has to be pressable here.** It said "Link
+      // again" while this dialog, still paired, offered only Unlink and
+      // Close — the paste field and Link appear after unlinking. The sibling
+      // wrong-kind sentence always said "Unlink, then link again"; this one
+      // skipped the step whose button is the only one on screen.
+      expect(find.widgetWithText(TextButton, 'Unlink'), findsOneWidget);
     });
 
     testWidgets('a stored link that turns out to be the wrong kind says which',

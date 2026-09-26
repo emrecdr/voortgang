@@ -15,6 +15,7 @@ import 'dev/store_job.dart';
 import 'dev/sync_panel.dart';
 import 'nestwatch/nestwatch_session_store.dart';
 import 'nestwatch/practice_push.dart';
+import 'nestwatch/nestwatch_dialog.dart';
 import 'nestwatch/push_copy.dart';
 import 'nestwatch/practice_push_factory.dart';
 import 'parser/parser_service.dart';
@@ -610,9 +611,21 @@ class _HomePageState extends State<HomePage> {
     final messenger = ScaffoldMessenger.maybeOf(context);
     if (l == null || messenger == null) return;
 
-    final sentence = earnedTimeSentence(l, report);
-    if (sentence == null) return;
-    messenger.showSnackBar(SnackBar(content: Text(sentence)));
+    final bar = earnedTimeSnackBar(
+      l,
+      report,
+      // The same dialog the settings menu opens. Checked for `mounted` when
+      // pressed, not now: the bar stays up until somebody uses it.
+      onLink: () {
+        if (!mounted) return;
+        showDialog<void>(
+          context: context,
+          builder: (_) => NestwatchDialog(database: database),
+        );
+      },
+    );
+    if (bar == null) return;
+    messenger.showSnackBar(bar);
   }
 
   /// Whether the stored token's own `exp` has already passed.

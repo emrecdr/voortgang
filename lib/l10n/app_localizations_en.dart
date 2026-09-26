@@ -849,7 +849,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get earnedTimeNeedsPairing =>
-      'Practice done, but PC time was not added — link this phone to Nestwatch again.';
+      'Practice done, but PC time was not added — link this device to Nestwatch again.';
 
   @override
   String get earnedTimeNotConfigured =>
@@ -1388,7 +1388,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nestwatchScopeLapsed =>
-      'The PC no longer accepts this link. Link again to keep earning PC time.';
+      'The PC no longer accepts this link. Unlink, then link again to keep earning PC time.';
 
   @override
   String get nestwatchScopeWrong =>

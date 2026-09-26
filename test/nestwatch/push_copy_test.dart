@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/nestwatch/practice_push.dart';
 import 'package:voortgang/nestwatch/push_copy.dart';
@@ -36,6 +37,14 @@ void main() {
       // `minutes ?? …` would have collapsed it.
       expect(sentenceFor(PushResult.granted, minutes: 0),
           'Earned 0 minutes of PC time');
+    });
+
+    test('the unpaired refusal does not assume a phone', () {
+      // The app runs on a Mac as much as a phone — U5 made the keychain copy
+      // device-neutral for the same reason, and this sentence was missed.
+      final unpaired = sentenceFor(PushResult.needsPairing)!;
+      expect(unpaired, contains('this device'));
+      expect(unpaired, isNot(contains('phone')));
     });
 
     test('the two fixable refusals name different remedies', () {
@@ -120,5 +129,47 @@ void main() {
     expect(late, contains('25'));
     expect(late, contains('Yesterday'));
     expect(today, isNot(contains('Yesterday')));
+  });
+
+  group('what can be done about it, from here', () {
+    // **A sentence that tells the parent to do something needs a door.**
+    // "Link this device to Nestwatch again" arrived as a snack bar with
+    // nothing to press, gone after four seconds, while the dialog that does
+    // it sat two taps away in a menu. The same defect as the expired-session
+    // strip (`7d14735`), in the other place this app gives instructions.
+    SnackBar? barFor(PushResult result, {VoidCallback? onLink}) =>
+        earnedTimeSnackBar(l, PushReport(result), onLink: onLink ?? () {});
+
+    test('the unpaired refusal offers the linking, and it goes there', () {
+      var opened = 0;
+      final bar = barFor(PushResult.needsPairing, onLink: () => opened++);
+
+      expect(bar!.action?.label, 'Link');
+      bar.action!.onPressed();
+      expect(opened, 1);
+    });
+
+    test('and can be put away without doing it', () {
+      // An action makes the bar persist until acted on or dismissed — the
+      // SDK's own rule, so a parent who reads slowly is not raced by it. On a
+      // Mac there is no swipe, so dismissing needs a control of its own.
+      expect(barFor(PushResult.needsPairing)!.showCloseIcon, isTrue);
+    });
+
+    test('a remedy that lives on the PC offers nothing here', () {
+      // "Switch the integration on in Nestwatch" is done on the PC. A button
+      // here would open a dialog with nothing in it that helps.
+      final bar = barFor(PushResult.notConfigured);
+      expect(bar, isNotNull);
+      expect(bar!.action, isNull);
+    });
+
+    test('good news offers nothing either', () {
+      expect(barFor(PushResult.granted)!.action, isNull);
+    });
+
+    test('and silence stays silence', () {
+      expect(barFor(PushResult.notYetEarned), isNull);
+    });
   });
 }

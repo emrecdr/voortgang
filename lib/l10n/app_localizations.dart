@@ -1252,7 +1252,7 @@ abstract class AppLocalizations {
   /// Shown when the child cleared the bar but Nestwatch rejected the pairing itself (401/403). Names re-linking, which is the remedy — distinct from the integration being switched off.
   ///
   /// In en, this message translates to:
-  /// **'Practice done, but PC time was not added — link this phone to Nestwatch again.'**
+  /// **'Practice done, but PC time was not added — link this device to Nestwatch again.'**
   String get earnedTimeNeedsPairing;
 
   /// Shown when the child cleared the bar but Nestwatch refused because the integration is missing or off. Names the remedy, which is on the PC.
@@ -2128,7 +2128,7 @@ abstract class AppLocalizations {
   /// Pairing health line when the stored session is no longer recognised.
   ///
   /// In en, this message translates to:
-  /// **'The PC no longer accepts this link. Link again to keep earning PC time.'**
+  /// **'The PC no longer accepts this link. Unlink, then link again to keep earning PC time.'**
   String get nestwatchScopeLapsed;
 
   /// Pairing health line when a stored pairing turns out to carry a scope that is not this app's.

@@ -1,3 +1,5 @@
+import 'package:flutter/material.dart';
+
 import '../l10n/app_localizations.dart';
 import 'practice_push.dart';
 
@@ -69,3 +71,36 @@ String? earnedTimeSentence(AppLocalizations l, PushReport report) =>
       PushResult.notGrantedToday => null,
       PushResult.notUnderstood => null,
     };
+
+/// [earnedTimeSentence] as the snack bar that says it, or null to say nothing.
+///
+/// **One outcome carries an action, because one outcome's remedy is here.**
+/// [PushResult.needsPairing] tells the parent to link this device to
+/// Nestwatch again, and the dialog that does that is in this app — so the
+/// sentence arrives with [onLink] behind a Link button, instead of as four
+/// seconds of text pointing at a menu. Reported as the same defect as the
+/// expired-session strip on 2026-09-26: an instruction with no door.
+///
+/// [PushResult.notConfigured] gets no action on purpose. Its remedy is a
+/// switch on the PC, and a button here would open a dialog with nothing in it
+/// that helps.
+///
+/// With an action the SDK keeps the bar up until it is used or dismissed, so
+/// [SnackBar.showCloseIcon] is on for exactly those bars: a Mac has no swipe
+/// to dismiss one with.
+SnackBar? earnedTimeSnackBar(
+  AppLocalizations l,
+  PushReport report, {
+  required VoidCallback onLink,
+}) {
+  final sentence = earnedTimeSentence(l, report);
+  if (sentence == null) return null;
+  final linkable = report.result == PushResult.needsPairing;
+  return SnackBar(
+    content: Text(sentence),
+    action: linkable
+        ? SnackBarAction(label: l.nestwatchLink, onPressed: onLink)
+        : null,
+    showCloseIcon: linkable,
+  );
+}

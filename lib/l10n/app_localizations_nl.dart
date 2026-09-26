@@ -854,7 +854,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get earnedTimeNeedsPairing =>
-      'Oefenen gelukt, maar er is geen pc-tijd bijgekomen — koppel deze telefoon opnieuw aan Nestwatch.';
+      'Oefenen gelukt, maar er is geen pc-tijd bijgekomen — koppel dit apparaat opnieuw aan Nestwatch.';
 
   @override
   String get earnedTimeNotConfigured =>
@@ -1393,7 +1393,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get nestwatchScopeLapsed =>
-      'De pc accepteert deze link niet meer. Koppel opnieuw om pc-tijd te blijven verdienen.';
+      'De pc accepteert deze link niet meer. Ontkoppel en koppel opnieuw om pc-tijd te blijven verdienen.';
 
   @override
   String get nestwatchScopeWrong =>
