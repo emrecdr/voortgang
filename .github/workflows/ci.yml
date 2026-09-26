@@ -33,7 +33,8 @@ jobs:
           # Pinned to the version this project is developed against, and
           # exactly rather than by channel: `stable` moves, and a toolchain
           # upgrade should be a commit somebody made on purpose rather than a
-          # build that broke on a Tuesday.
+          # build that broke on a Tuesday. `build.yml` pins the same version;
+          # move them together.
           flutter-version: 3.47.3
           channel: stable
       - run: flutter pub get

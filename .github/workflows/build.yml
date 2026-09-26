@@ -1,0 +1,95 @@
+# Build every platform the app ships on, which nothing did until 2026-09-26.
+#
+# `ci.yml` analyzes and tests; neither compiles a platform. So a change that
+# broke the Android, iOS or macOS build was caught by nobody — on 2026-09-10
+# CI stayed green all day while `flutter build apk` could not run on the
+# development machine at all (spec §8.2). This is also the *only* place
+# Android is built: that machine has no Android SDK.
+#
+# **Its own workflow, and path-filtered, because of what a macOS minute
+# costs.** The repository is private, a macOS minute is listed at about ten
+# times a Linux one, and the two-minute goldens job alone came to 184 macOS
+# minutes in the thirty days to 2026-09-26. Building both Apple platforms on
+# every push would roughly triple that for nothing: a platform build can only
+# break when what it compiles against changes — the dependency versions, the
+# platform projects, or the toolchain pinned in these files — and 17 of the
+# 173 commits in that window touched any of them. Dart that compiles for the
+# analyzer and the test runner compiles here too.
+#
+# What the filter cannot see is the runner image moving underneath (a new
+# default Xcode on `macos-latest`). That breaks CI rather than the app, so it
+# is left to the next run that has a reason to happen, or to
+# `workflow_dispatch`.
+
+name: Build
+
+on:
+  push:
+    paths:
+      - pubspec.yaml
+      - pubspec.lock
+      - android/**
+      - ios/**
+      - macos/**
+      - .github/workflows/**
+  pull_request:
+    paths:
+      - pubspec.yaml
+      - pubspec.lock
+      - android/**
+      - ios/**
+      - macos/**
+      - .github/workflows/**
+  workflow_dispatch:
+
+# A newer push to the same ref makes an unfinished build of the older one
+# worthless, and on a macOS runner that is money.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Release, because that is what goes on the phone and the only build type
+  # that runs `android/app/build.gradle.kts`'s signing fallback. There is no
+  # `key.properties` here, so it is signed with the runner's throwaway debug
+  # key and the log says so; nothing is uploaded.
+  #
+  # Nothing is installed or accepted either. `ubuntu-latest` (24.04) ships
+  # the SDK as GitHub configures it, including platform 36 and NDK
+  # 28.2.13676358 — the exact NDK Flutter 3.47.3 pins.
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v6
+        with:
+          # What `build.gradle.kts` targets, pinned rather than inherited
+          # from the image's default, which is not ours to fix.
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          # Same pin as `ci.yml`; move them together.
+          flutter-version: 3.47.3
+          channel: stable
+      - run: flutter build apk --release
+
+  # Both Apple platforms in one job: one Flutter download, and the per-job
+  # rounding to the minute paid once.
+  apple:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.3
+          channel: stable
+      - run: flutter build macos --release
+      # Runs even when the macOS build failed, so one run says which platform
+      # broke. iOS is where `flutter_inappwebview_ios`'s missing Swift Package
+      # Manager support is reported, so a Flutter that turns that warning into
+      # an error (spec A3) fails here first.
+      - if: ${{ !cancelled() }}
+        run: flutter build ios --release --no-codesign
