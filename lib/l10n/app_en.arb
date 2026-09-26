@@ -597,6 +597,10 @@
   },
   "staleWarning": "Anything practised since then is not on this screen.",
   "sessionExpired": "The StudyGo session has expired. Sign in again to sync.",
+  "notSignedIn": "Not signed in to StudyGo. Sign in to sync.",
+  "@notSignedIn": {
+    "description": "Over a store that has data but no session at all — a backup restored on a new device, or a cleared session. Offered with a Sign in button, like sessionExpired, and never shown while the saved session is still being read."
+  },
   "syncIncomplete": "The last sync did not get everything, so these numbers may be low.",
   "periodDay": "day",
   "@periodDay": {

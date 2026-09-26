@@ -581,6 +581,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'The StudyGo session has expired. Sign in again to sync.';
 
   @override
+  String get notSignedIn => 'Not signed in to StudyGo. Sign in to sync.';
+
+  @override
   String get syncIncomplete =>
       'The last sync did not get everything, so these numbers may be low.';
 

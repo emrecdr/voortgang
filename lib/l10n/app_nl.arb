@@ -123,6 +123,7 @@
   "syncedAgo": "Opgehaald {age}.",
   "staleWarning": "Wat er daarna geoefend is, staat niet op dit scherm.",
   "sessionExpired": "De StudyGo-sessie is verlopen. Log opnieuw in om op te halen.",
+  "notSignedIn": "Niet ingelogd bij StudyGo. Log in om op te halen.",
   "syncIncomplete": "De laatste keer ophalen heeft niet alles binnengehaald, dus deze getallen kunnen te laag zijn.",
   "periodDay": "dag",
   "periodWeek": "week",

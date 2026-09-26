@@ -158,6 +158,15 @@ class _HomePageState extends State<HomePage> {
   /// The one reading of the wall clock in this file.
   DateTime _now() => (widget.clock ?? DateTime.now)();
   SessionCookies? _session;
+
+  /// Whether the saved session has been looked for, whatever was found.
+  ///
+  /// **Null `_session` means two things, and the dashboard must tell them
+  /// apart.** For a moment on every launch it means "the keychain has not
+  /// answered yet"; after that it means nobody is signed in. Saying "Not
+  /// signed in" on the first reading would flash it at every household that
+  /// is — so the strip waits for this.
+  bool _sessionRead = false;
   /// How reading the saved session went, for the shell to show if it is
   /// opened.
   ///
@@ -697,8 +706,12 @@ class _HomePageState extends State<HomePage> {
   Future<void> _loadSession() async {
     try {
       final session = await _store.load();
-      if (session != null && mounted) {
-        setState(() => _session = session);
+      if (!mounted) return;
+      setState(() {
+        _sessionRead = true;
+        if (session != null) _session = session;
+      });
+      if (session != null) {
         // See `_openDatabase`: the store may already be open, in which case
         // this is the call that finds both halves ready.
         await _refreshIfStale();
@@ -709,6 +722,10 @@ class _HomePageState extends State<HomePage> {
       // not look identical to "no session saved yet".
       if (mounted) {
         setState(() {
+          // Read, and failed: the banner below says why, and the strip
+          // offering Sign in is still the way to a working session for this
+          // run, even if the keychain will not keep it.
+          _sessionRead = true;
           _sessionNote = 'Failed to load saved session: ${e.runtimeType}';
           // Through the bundle, and to the dashboard, for the reason
           // `_databaseError` is: a Dutch household reads this one too, and a
@@ -985,6 +1002,9 @@ class _HomePageState extends State<HomePage> {
               sawExpiredResponse: _sessionRefused,
               storedTokenExpired: _sessionTokenExpired,
             ),
+            // Looked for and not there — a restored backup on a new device,
+            // or Clear session. Not merely null: see `_sessionRead`.
+            signedOut: _sessionRead && _session == null,
             syncError: _refreshError,
             // `_now()`, not `DateTime.now()`. `_refreshStartedAt` is set
             // from the injected clock, so reading the real one here

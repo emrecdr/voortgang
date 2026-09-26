@@ -133,6 +133,17 @@ final class SyncFreshness {
   /// when a parent returning after a week most needs it.
   final bool sessionExpired;
 
+  /// There is no StudyGo session at all, and the saved one has been looked
+  /// for — so this is "nobody is signed in", not "still reading the keychain".
+  ///
+  /// Distinct from [sessionExpired], which is about a session that exists and
+  /// is dead; that one wins when both could be said. Arrives with data in two
+  /// ordinary ways: a backup restored on a new device, and Clear session.
+  /// Either way the sync button has nothing to sync with and is withheld, so
+  /// until 2026-09-26 the screen showed old numbers with no way to refresh
+  /// them and nothing saying why.
+  final bool signedOut;
+
   /// Nothing has ever been observed.
   ///
   /// The flags still apply: a first sync that hit an expired session leaves an
@@ -141,6 +152,7 @@ final class SyncFreshness {
   const SyncFreshness.never({
     this.incomplete = false,
     this.sessionExpired = false,
+    this.signedOut = false,
   }) : newestObservation = null,
        age = null;
 
@@ -153,6 +165,7 @@ final class SyncFreshness {
     required DateTime reference,
     this.incomplete = false,
     this.sessionExpired = false,
+    this.signedOut = false,
   }) : newestObservation = newest,
        age = reference.difference(newest);
 
@@ -171,7 +184,8 @@ final class SyncFreshness {
       'SyncFreshness(${newestObservation ?? 'never'}'
       '${age == null ? '' : ', $age old'}'
       '${incomplete ? ', incomplete' : ''}'
-      '${sessionExpired ? ', session expired' : ''})';
+      '${sessionExpired ? ', session expired' : ''}'
+      '${signedOut ? ', signed out' : ''})';
 }
 
 /// The answer-in-one-second block at the top of the dashboard.
@@ -195,8 +209,8 @@ class DashboardHeader extends StatelessWidget {
   });
 
   /// Opens StudyGo's login page, offered on the strip that says the session
-  /// has expired — and only there, because that is the one sentence on this
-  /// header that tells somebody to do something. Null draws no button, for
+  /// has expired or that nobody is signed in — and only there, because those
+  /// are the sentences on this header that tell somebody to do something. Null draws no button, for
   /// the reason `DashboardScreen.onLogin` gives.
   final Future<void> Function()? onSignIn;
 
@@ -303,14 +317,21 @@ class DashboardHeader extends StatelessWidget {
         // used for caveats *inside* a panel. This is the opposite job: it sits
         // above the panel, on a filled error surface, because it says the
         // numbers below it may not be what they look like.
-        if (freshness.sessionExpired || freshness.isStale) ...[
+        if (freshness.sessionExpired ||
+            freshness.signedOut ||
+            freshness.isStale) ...[
           Interrupt.panel(
-            icon: freshness.sessionExpired
+            icon: freshness.sessionExpired || freshness.signedOut
                 ? Icons.error_outline
                 : Icons.schedule,
-            text: freshness.sessionExpired ? l.sessionExpired : l.staleWarning,
+            text: freshness.sessionExpired
+                ? l.sessionExpired
+                : freshness.signedOut
+                    ? l.notSignedIn
+                    : l.staleWarning,
             action: switch (onSignIn) {
-              final signIn? when freshness.sessionExpired =>
+              final signIn?
+                  when freshness.sessionExpired || freshness.signedOut =>
                 (label: l.stepSignIn, onPressed: () => signIn()),
               _ => null,
             },

@@ -583,6 +583,9 @@ class AppLocalizationsNl extends AppLocalizations {
       'De StudyGo-sessie is verlopen. Log opnieuw in om op te halen.';
 
   @override
+  String get notSignedIn => 'Niet ingelogd bij StudyGo. Log in om op te halen.';
+
+  @override
   String get syncIncomplete =>
       'De laatste keer ophalen heeft niet alles binnengehaald, dus deze getallen kunnen te laag zijn.';
 

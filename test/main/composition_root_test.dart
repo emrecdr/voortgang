@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/native.dart';
@@ -648,6 +649,54 @@ void main() {
     });
   });
 
+  group('a store with data and no session at all', () {
+    // **The other door that was missing.** A backup restored on a new device
+    // arrives with data and no session — and so does "Clear session". The
+    // sync button needs a session, so it vanished, and nothing said why: a
+    // screen of old numbers with no way to refresh them and no Sign in.
+
+    testWidgets('says so, and offers the sign-in', (tester) async {
+      await launch(
+        tester,
+        sessionStore: InMemorySessionStore(),
+        at: expiry.subtract(const Duration(days: 2)),
+      );
+      expect(screenText(tester), contains('Not signed in to StudyGo'));
+
+      await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
+      await tester.pumpAndSettle();
+      tester
+          .widget<LoginPage>(find.byType(LoginPage))
+          .onSessionCaptured(SessionCookies({
+            StudyGoClient.authCookieName:
+                realShapedToken(expiry.add(const Duration(days: 30))),
+          }));
+      await tester.pumpAndSettle();
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+      tester.takeException();
+
+      expect(screenText(tester), contains('No practice today'));
+      expect(screenText(tester), isNot(contains('Not signed in to StudyGo')));
+    });
+
+    testWidgets('but not while the keychain is still being read',
+        (tester) async {
+      // `_session` is null for a moment on every launch — the keychain read
+      // is asynchronous — so "no session" alone would flash this strip at
+      // every household that is signed in perfectly well. A read that never
+      // finishes holds that moment open.
+      await launch(
+        tester,
+        sessionStore: _PendingSessionStore(),
+        at: expiry.subtract(const Duration(days: 2)),
+      );
+
+      expect(screenText(tester), contains('No practice today'));
+      expect(screenText(tester), isNot(contains('Not signed in to StudyGo')));
+    });
+  });
+
   group('a sign-in the keychain refuses to keep', () {
     /// A store that accepts nothing and holds nothing, which is what a Mac
     /// with a broken keychain entitlement behaves like.
@@ -840,6 +889,19 @@ void main() {
             'decide what "now" is there too:\n${shell.join('\n')}');
   });
 
+}
+
+/// A keychain read that has not come back — the moment at launch before the
+/// session is known either way.
+class _PendingSessionStore implements SessionStore {
+  @override
+  Future<SessionCookies?> load() => Completer<SessionCookies?>().future;
+
+  @override
+  Future<void> save(SessionCookies cookies) async {}
+
+  @override
+  Future<void> clear() async {}
 }
 
 /// Accepts a save and loses it, by throwing. Records what it was handed, so a

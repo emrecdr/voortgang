@@ -841,6 +841,12 @@ abstract class AppLocalizations {
   /// **'The StudyGo session has expired. Sign in again to sync.'**
   String get sessionExpired;
 
+  /// Over a store that has data but no session at all — a backup restored on a new device, or a cleared session. Offered with a Sign in button, like sessionExpired, and never shown while the saved session is still being read.
+  ///
+  /// In en, this message translates to:
+  /// **'Not signed in to StudyGo. Sign in to sync.'**
+  String get notSignedIn;
+
   /// No description provided for @syncIncomplete.
   ///
   /// In en, this message translates to:

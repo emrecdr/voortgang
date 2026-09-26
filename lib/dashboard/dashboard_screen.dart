@@ -46,6 +46,7 @@ class DashboardScreen extends StatefulWidget {
     this.syncing = false,
     this.syncIncomplete = false,
     this.sessionExpired = false,
+    this.signedOut = false,
     this.syncError,
     this.onStopSync,
     this.onBackUp,
@@ -176,6 +177,11 @@ class DashboardScreen extends StatefulWidget {
   /// The StudyGo session is known to be unusable — see
   /// [SyncFreshness.sessionExpired] for the two ways that is known.
   final bool sessionExpired;
+
+  /// Nobody is signed in, and the saved session has been looked for. See
+  /// [SyncFreshness.signedOut]; the composition root is what knows the look
+  /// has finished.
+  final bool signedOut;
 
   /// Why the last refresh ended badly, or null when it did not.
   ///
@@ -734,7 +740,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// without changing any of these. `clock` and `database` are not here
   /// because they are already covered — the minute is in the key, and a new
   /// database reloads [_data].
-  ({bool sessionExpired, bool syncIncomplete, bool canSignIn})? _cachedGiven;
+  ({bool sessionExpired, bool signedOut, bool syncIncomplete, bool canSignIn})?
+      _cachedGiven;
 
   /// Everything one frame needs, computed once — and once per *frame* was the
   /// problem.
@@ -792,6 +799,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     final given = (
       sessionExpired: widget.sessionExpired,
+      signedOut: widget.signedOut,
       syncIncomplete: widget.syncIncomplete,
       canSignIn: widget.onLogin != null,
     );
@@ -1051,6 +1059,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       reference: now,
       incomplete: widget.syncIncomplete,
       sessionExpired: widget.sessionExpired,
+      signedOut: widget.signedOut,
     );
   }
 
