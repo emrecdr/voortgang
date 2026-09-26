@@ -260,15 +260,30 @@ class DrillDownRow extends StatelessWidget {
 /// nag.
 class Interrupt extends StatelessWidget {
   /// Full-bleed against the window's edges, above everything else.
-  const Interrupt.banner({super.key, required this.icon, required this.text})
+  const Interrupt.banner(
+      {super.key, required this.icon, required this.text, this.action})
       : _inset = false;
 
   /// Inset and rounded, sitting inside a card with the content it qualifies.
-  const Interrupt.panel({super.key, required this.icon, required this.text})
+  const Interrupt.panel(
+      {super.key, required this.icon, required this.text, this.action})
       : _inset = true;
 
   final IconData icon;
   final String text;
+
+  /// The remedy, where the sentence names one and the screen can perform it.
+  ///
+  /// **Added because a strip said "Sign in again to sync" with nothing to
+  /// press.** Reported from use on 2026-09-26: the only Sign in button was on
+  /// the first-run screen, which a store with data never shows again. A
+  /// sentence that tells somebody to do something is a door, and this is
+  /// where the handle goes.
+  ///
+  /// Null is the common case and draws nothing: most of what this strip says
+  /// has no action behind it, and inventing one would turn a report into a
+  /// nag — the tone rule above.
+  final ({String label, VoidCallback onPressed})? action;
   final bool _inset;
 
   @override
@@ -301,6 +316,22 @@ class Interrupt extends StatelessWidget {
                   ?.copyWith(color: scheme.onErrorContainer),
             ),
           ),
+          if (action case (:final label, :final onPressed))
+            Padding(
+              padding: const EdgeInsets.only(left: Gap.inner),
+              child: TextButton(
+                // Default density, not compact. Compact would keep the strip
+                // a few pixels slimmer and drew a 40dp target — measured by
+                // `accessibility_test`, which fails anything under Android's
+                // 48. On the one control a parent is being asked to press,
+                // that trade goes to the thumb.
+                style: TextButton.styleFrom(
+                  foregroundColor: scheme.onErrorContainer,
+                ),
+                onPressed: onPressed,
+                child: Text(label),
+              ),
+            ),
         ],
       ),
     );

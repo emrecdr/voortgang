@@ -1,3 +1,5 @@
+import 'token_info.dart';
+
 /// Combining the two independent ways of knowing the session is finished.
 ///
 /// A dead session announces itself twice, and neither announcement is
@@ -36,3 +38,31 @@ bool sessionIsUnusable({
   required bool? sawExpiredResponse,
   required bool storedTokenExpired,
 }) => (sawExpiredResponse ?? false) || storedTokenExpired;
+
+/// Whether [token] is one this app already knows StudyGo will refuse — so
+/// that finding it in the login page's cookie jar is not a sign-in.
+///
+/// **The jar outlives the token in it.** The WebView keeps its cookies
+/// between launches, and the login page captured on its first page load if
+/// the jar held an auth cookie at all. So after a 401, pressing *Sign in*
+/// could find the refused token still sitting there and "capture" it at
+/// once: reported as success, nothing renewed, the expired strip back on the
+/// dashboard. Whether StudyGo's page clears a dead cookie on load was never
+/// measured, and this makes the answer not matter.
+///
+/// The same two ways of knowing as [sessionIsUnusable], applied to a
+/// candidate rather than to the session already held: the exact token a
+/// sync saw refused ([refusedToken], null when none was), or one whose own
+/// `exp` has passed. A token that cannot be read is *not* dead — unknown is
+/// not expired, the rule `TokenInfo` keeps — so an opaque token nobody
+/// refused is still somebody's sign-in.
+///
+/// Deliberately not "clear the jar", which is H6 and a household decision:
+/// this discards nothing, it only declines to call the old token new.
+bool isKnownDeadToken(
+  String? token, {
+  required String? refusedToken,
+  required DateTime now,
+}) =>
+    token != null &&
+    (token == refusedToken || TokenInfo.parse(token).isExpiredAt(now));

@@ -191,7 +191,14 @@ class DashboardHeader extends StatelessWidget {
     this.earned,
     this.questionsToday = 0,
     this.rewardMinutes,
+    this.onSignIn,
   });
+
+  /// Opens StudyGo's login page, offered on the strip that says the session
+  /// has expired — and only there, because that is the one sentence on this
+  /// header that tells somebody to do something. Null draws no button, for
+  /// the reason `DashboardScreen.onLogin` gives.
+  final Future<void> Function()? onSignIn;
 
   /// The day being reported on. Normally today; the header says which day it
   /// is about whenever `report.bucket` is not `report.referenceDay`, so a
@@ -302,6 +309,11 @@ class DashboardHeader extends StatelessWidget {
                 ? Icons.error_outline
                 : Icons.schedule,
             text: freshness.sessionExpired ? l.sessionExpired : l.staleWarning,
+            action: switch (onSignIn) {
+              final signIn? when freshness.sessionExpired =>
+                (label: l.stepSignIn, onPressed: () => signIn()),
+              _ => null,
+            },
           ),
           const SizedBox(height: Gap.inner),
         ],

@@ -52,7 +52,13 @@ void main() {
   /// an accessibility pass over an empty screen proves nothing, because the
   /// empty screen is the one state with almost no text and no tap targets in
   /// it.
-  Widget dashboard() {
+  ///
+  /// [sessionExpired] puts the strip that offers *Sign in* on screen. Added
+  /// on 2026-09-26 with the button itself: it is the one control on the
+  /// header, it sits on the error container rather than the surface, and it
+  /// was drawn at compact density to keep the strip slim — each of which is a
+  /// question these guidelines answer and the live-session screen never asks.
+  Widget dashboard({bool sessionExpired = false}) {
     final daily = engine.dailyReport(
       fixtureEvents(observedAt),
       observedAt,
@@ -66,7 +72,11 @@ void main() {
           freshness: SyncFreshness.observed(
             newest: observedAt.subtract(const Duration(hours: 3)),
             reference: observedAt,
+            sessionExpired: sessionExpired,
           ),
+          // Always passed, as the app always passes it; it only draws
+          // anything when [sessionExpired] is set.
+          onSignIn: () async {},
           // No goal, so this measures the strip in the state a parent who
           // never set one sees — which is the majority state and the one
           // whose contrast and tap targets were never checked before.
@@ -176,6 +186,8 @@ void main() {
 
   final screens = <String, Widget Function()>{
     'the dashboard': dashboard,
+    'the dashboard with the session expired': () =>
+        dashboard(sessionExpired: true),
     'the practice detail': detail,
     'the questions view': questions,
   };
@@ -204,7 +216,7 @@ void main() {
             (tester) async {
           final handle = tester.ensureSemantics();
           await pump(tester, screen.value(), brightness.$2,
-              scaffold: screen.key == 'the dashboard');
+              scaffold: screen.key.startsWith('the dashboard'));
           await expectLater(tester, meetsGuideline(textContrastGuideline));
           handle.dispose();
         });
@@ -212,7 +224,7 @@ void main() {
         testWidgets('${screen.key} has reachable tap targets', (tester) async {
           final handle = tester.ensureSemantics();
           await pump(tester, screen.value(), brightness.$2,
-              scaffold: screen.key == 'the dashboard');
+              scaffold: screen.key.startsWith('the dashboard'));
           // Android's 48dp is the stricter of the two platform minimums and
           // this app ships on Android, so passing it implies iOS's 44dp.
           // Both are asserted anyway: they are separate constants upstream
@@ -228,7 +240,7 @@ void main() {
           // of the four that cannot be satisfied by choosing colours well.
           final handle = tester.ensureSemantics();
           await pump(tester, screen.value(), brightness.$2,
-              scaffold: screen.key == 'the dashboard');
+              scaffold: screen.key.startsWith('the dashboard'));
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
           handle.dispose();
         });
@@ -258,7 +270,7 @@ void main() {
             screen.value(),
             AppTheme.light(),
             textScale: scale,
-            scaffold: screen.key == 'the dashboard',
+            scaffold: screen.key.startsWith('the dashboard'),
           );
           expect(tester.takeException(), isNull);
         });

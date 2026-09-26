@@ -48,10 +48,24 @@ class LoginPage extends StatefulWidget {
   /// how StudyGo asks for the second page of anything.
   final void Function(String endpoint)? onEndpointObserved;
 
+  /// Whether cookies found in the jar carry a session the app already knows
+  /// is dead, and so are not a sign-in. See `isKnownDeadToken`.
+  ///
+  /// Consulted by the automatic capture only. The jar keeps cookies between
+  /// launches, so without this the page could "capture" the refused token on
+  /// its first load — before anybody had typed anything — and report success.
+  /// Declining it leaves the page open on StudyGo's own login, and the next
+  /// navigation after a real sign-in brings a token this does not match.
+  ///
+  /// Null accepts everything, as before: the debug shell's first-ever sign-in
+  /// has nothing to be stale against.
+  final bool Function(SessionCookies cookies)? isDead;
+
   const LoginPage({
     super.key,
     required this.onSessionCaptured,
     this.onEndpointObserved,
+    this.isDead,
   });
 
   @override
@@ -119,7 +133,8 @@ class _LoginPageState extends State<LoginPage> {
     _showCookieNames(cookies);
 
     if (_captured) return; // another call may have succeeded while we awaited
-    if (cookies.hasAny(sessionCookieNames)) {
+    if (cookies.hasAny(sessionCookieNames) &&
+        !(widget.isDead?.call(cookies) ?? false)) {
       _capture(cookies);
     }
   }

@@ -719,6 +719,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
   PeriodCursor? _cachedCursor;
   DateTime? _cachedMinute;
 
+  /// What the parent passed that the cached view reads, as one value.
+  ///
+  /// **The key above covered what this state loads and none of what it is
+  /// given**, and that was the failure its own doc predicts: signing in again
+  /// changes `sessionExpired` and nothing else — no reload, no new data — so
+  /// the header went on saying the session had expired, over a session that
+  /// had just been renewed, until the minute ticked over. With a fixed test
+  /// clock, forever. Found on 2026-09-26 through the strip that now offers
+  /// the sign-in.
+  ///
+  /// A record so it stays one comparison with value equality, and so the
+  /// once-a-second rebuilds a sync causes still hit: those rebuild the widget
+  /// without changing any of these. `clock` and `database` are not here
+  /// because they are already covered — the minute is in the key, and a new
+  /// database reloads [_data].
+  ({bool sessionExpired, bool syncIncomplete, bool canSignIn})? _cachedGiven;
+
   /// Everything one frame needs, computed once — and once per *frame* was the
   /// problem.
   ///
@@ -773,11 +790,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final minute =
         DateTime(now.year, now.month, now.day, now.hour, now.minute);
 
+    final given = (
+      sessionExpired: widget.sessionExpired,
+      syncIncomplete: widget.syncIncomplete,
+      canSignIn: widget.onLogin != null,
+    );
+
     final cached = _cached;
     if (cached != null &&
         identical(_data, _cachedData) &&
         cursor == _cachedCursor &&
-        minute == _cachedMinute) {
+        minute == _cachedMinute &&
+        given == _cachedGiven) {
       return cached;
     }
 
@@ -810,6 +834,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _cachedData = _data;
     _cachedCursor = cursor;
     _cachedMinute = minute;
+    _cachedGiven = given;
     return _cached = _DashboardView(
       report: report,
       exportButton: ExportButton(
@@ -866,6 +891,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       report: daily,
       freshness: freshness,
       week: week,
+      onSignIn: widget.onLogin,
       goal: goal == null
           ? null
           : engine.goalProgress(events, now, goal: goal, week: week),

@@ -269,6 +269,7 @@ void main() {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DashboardHeader(
+          onSignIn: () async {},
           report: daily,
           freshness: SyncFreshness.observed(
               newest: observedAt.subtract(const Duration(hours: 3)),
@@ -314,6 +315,7 @@ void main() {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DashboardHeader(
+          onSignIn: () async {},
           report: daily,
           freshness: SyncFreshness.observed(
               newest: observedAt.subtract(const Duration(hours: 3)),
@@ -368,6 +370,7 @@ void main() {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DashboardHeader(
+          onSignIn: () async {},
           report: daily,
           freshness: SyncFreshness.observed(
               newest: observedAt.subtract(const Duration(hours: 3)),
@@ -420,6 +423,7 @@ void main() {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         DashboardHeader(
+          onSignIn: () async {},
           report: daily,
           freshness: SyncFreshness.observed(
               newest: observedAt.subtract(const Duration(hours: 3)),

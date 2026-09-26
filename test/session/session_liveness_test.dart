@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/session/session_liveness.dart';
 
+import '../support/tokens.dart';
+
 /// Every input combination, because the expression is three lines long and
 /// each of its three parts fails differently.
 ///
@@ -60,6 +62,44 @@ void main() {
         sessionIsUnusable(sawExpiredResponse: true, storedTokenExpired: true),
         isTrue,
       );
+    });
+  });
+
+  group('isKnownDeadToken', () {
+    // The WebView's cookie jar outlives the token in it, so the login page
+    // can find the dead one the moment it opens and "capture" it — a sign-in
+    // that signs nobody in, reported as success. Each case below dies to a
+    // different mutation.
+    final now = DateTime.utc(2026, 9, 26, 12);
+    final live = realShapedToken(now.add(const Duration(days: 10)));
+    final expired = realShapedToken(now.subtract(const Duration(days: 1)));
+
+    test('the token StudyGo refused is dead, however live its exp looks', () {
+      // Kills dropping the refusal half: `exp` alone would accept it.
+      expect(isKnownDeadToken(live, refusedToken: live, now: now), isTrue);
+    });
+
+    test('a token whose own exp has passed is dead, refused or not', () {
+      // Kills dropping the expiry half: nothing was refused here.
+      expect(isKnownDeadToken(expired, refusedToken: null, now: now), isTrue);
+    });
+
+    test('a new live token is not dead while an old one was refused', () {
+      // The whole point of signing in again. Kills `==` → `!=` and any
+      // version that treats "something was refused" as "everything is".
+      final renewed = realShapedToken(now.add(const Duration(days: 11)));
+      expect(isKnownDeadToken(renewed, refusedToken: live, now: now), isFalse);
+    });
+
+    test('a token that cannot be read is not called dead', () {
+      // Unknown is not expired — the rule `TokenInfo` already keeps. An
+      // opaque token nobody refused is somebody's sign-in until StudyGo says
+      // otherwise.
+      expect(isKnownDeadToken('opaque', refusedToken: null, now: now), isFalse);
+    });
+
+    test('no token is not a dead token', () {
+      expect(isKnownDeadToken(null, refusedToken: null, now: now), isFalse);
     });
   });
 }

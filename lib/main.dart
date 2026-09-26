@@ -867,6 +867,15 @@ class _HomePageState extends State<HomePage> {
   Future<void> _login({void Function(String)? note}) async {
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LoginPage(
+        // Read when the jar is, not when the page opens: `_session` and the
+        // refusal are whatever they are at that moment.
+        isDead: (cookies) => isKnownDeadToken(
+          cookies.values[StudyGoClient.authCookieName],
+          refusedToken: _sessionRefused == true
+              ? _session?.values[StudyGoClient.authCookieName]
+              : null,
+          now: _now(),
+        ),
         onSessionCaptured: (cookies) async {
           String? saveError;
           try {
@@ -877,6 +886,14 @@ class _HomePageState extends State<HomePage> {
           if (!mounted) return;
           setState(() {
             _session = cookies;
+            // **The 401 was a verdict on the token this replaces.** Left
+            // set, it kept the expired strip up over a session that had just
+            // been renewed — so a parent who signed in again, as the strip
+            // told them to, was told again that it had expired. Null rather
+            // than false: nobody has asked StudyGo about this token yet.
+            // Its own `exp` still speaks through `_sessionTokenExpired`,
+            // which reads whatever `_session` now holds.
+            _sessionRefused = null;
             // Through the bundle and onto the dashboard, for the reason
             // `_loadSession` does it: `_dump` is rendered by the debug shell
             // and by nothing else, so until 2026-09-09 a keychain that

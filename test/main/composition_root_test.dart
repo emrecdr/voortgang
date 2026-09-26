@@ -528,6 +528,126 @@ void main() {
   });
 
 
+  group('an expired session over a store that has data', () {
+    /// The sign-in the strip offers, through the real `_login`, finishing
+    /// with [token] — see `signInAndCapture` in the next group for why the
+    /// WebView's own exception is drained rather than prevented.
+    Future<void> signInFromTheStrip(WidgetTester tester, String token) async {
+      await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
+      await tester.pumpAndSettle();
+      tester
+          .widget<LoginPage>(find.byType(LoginPage))
+          .onSessionCaptured(
+              SessionCookies({StudyGoClient.authCookieName: token}));
+      await tester.pumpAndSettle();
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+      tester.takeException();
+    }
+
+    testWidgets('offers a way to sign in, where it says to sign in',
+        (tester) async {
+      // **Reported from use, 2026-09-26: "there is no link, no place to log
+      // in".** The strip said "Sign in again to sync" and nothing on the
+      // screen could do it. The only Sign in button was on the first-run
+      // screen, which a store with data never shows again — the same
+      // sentence-with-no-door the first-run screen was fixed for, one screen
+      // further on.
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.add(const Duration(days: 4)),
+      );
+      expect(screenText(tester), contains('The StudyGo session has expired'));
+
+      await signInFromTheStrip(
+          tester, realShapedToken(expiry.add(const Duration(days: 30))));
+
+      // What *is* there, first: an absence proves nothing on a blank screen.
+      expect(screenText(tester), contains('No practice today'));
+      expect(screenText(tester),
+          isNot(contains('The StudyGo session has expired')));
+    });
+
+    testWidgets('and forgets the refusal once there is a new session',
+        (tester) async {
+      // **The 401 was a verdict on the old token.** `_sessionRefused` is set
+      // by a run StudyGo refused and was cleared by nothing but the next
+      // run — so a parent who signed in again, as told, was still told the
+      // session had expired, with a live token in hand. The token's own
+      // `exp` is live here on purpose: only the refusal can be keeping the
+      // strip up.
+      final live = realShapedToken(DateTime.now().add(const Duration(days: 30)));
+      await launch(
+        tester,
+        sessionStore: storeHolding(live),
+        at: DateTime.now(),
+        openStore: () => seededStore(
+            DateTime.now().subtract(const Duration(hours: 4))),
+        httpClient: MockClient((_) async => http.Response('{}', 401)),
+      );
+      expect(screenText(tester), contains('The StudyGo session has expired'),
+          reason: 'stale on launch, so it synced, and StudyGo said 401');
+
+      await signInFromTheStrip(
+          tester, realShapedToken(DateTime.now().add(const Duration(days: 31))));
+
+      expect(screenText(tester), contains('Last practised'));
+      expect(screenText(tester),
+          isNot(contains('The StudyGo session has expired')));
+    });
+
+    testWidgets('and the login page it opens will not take the dead token back',
+        (tester) async {
+      // **The jar outlives the token.** The login page captured on its first
+      // load if the WebView held an auth cookie at all — so after a 401 the
+      // refused token could be "captured" before anybody typed anything,
+      // reported as success, and the strip would be back. This reaches the
+      // predicate `_login` really hands the page; the page's own use of it
+      // sits behind the WebView, which a widget test cannot build.
+      final refused =
+          realShapedToken(DateTime.now().add(const Duration(days: 30)));
+      await launch(
+        tester,
+        sessionStore: storeHolding(refused),
+        at: DateTime.now(),
+        openStore: () => seededStore(
+            DateTime.now().subtract(const Duration(hours: 4))),
+        httpClient: MockClient((_) async => http.Response('{}', 401)),
+      );
+
+      await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
+      await tester.pumpAndSettle();
+      tester.takeException();
+      final isDead = tester.widget<LoginPage>(find.byType(LoginPage)).isDead!;
+      SessionCookies jar(String token) =>
+          SessionCookies({StudyGoClient.authCookieName: token});
+
+      expect(isDead(jar(refused)), isTrue,
+          reason: 'the exact token StudyGo said 401 to, though its exp is live');
+      expect(isDead(jar(realShapedToken(expiry))), isTrue,
+          reason: 'a token whose own exp passed on 2026-09-03');
+      expect(
+          isDead(jar(realShapedToken(
+              DateTime.now().add(const Duration(days: 31))))),
+          isFalse,
+          reason: 'a new token is the sign-in this page exists for');
+    });
+
+    testWidgets('and offers nothing to press while the session is live',
+        (tester) async {
+      // The control. A button that is always there is a menu item, and it
+      // would sit on the strip that says the numbers may be wrong.
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+      );
+
+      expect(find.widgetWithText(TextButton, 'Sign in'), findsNothing);
+    });
+  });
+
   group('a sign-in the keychain refuses to keep', () {
     /// A store that accepts nothing and holds nothing, which is what a Mac
     /// with a broken keychain entitlement behaves like.
