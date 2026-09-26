@@ -556,14 +556,22 @@ gone stale without anybody editing them, and the third is build-blocking.
 | `dart` on PATH | Homebrew's dart shadowed the Flutter SDK's | put `flutter/bin` first in PATH — **regressed by 2026-09-10**: `which -a dart` finds `/opt/homebrew/bin/dart` (3.12.2) ahead of `~/development/flutter/bin/dart` (3.13.3), so a bare `dart analyze` runs an analyzer a minor version behind the one `flutter analyze` uses |
 | Free disk | hit 100% (118 MiB) mid-build; Xcode failed with *"volume out of space"* | keep headroom; Xcode/SPM builds are space-hungry |
 
-**No platform build is verified anywhere.** `.github/workflows/ci.yml` runs
-`tool/check.sh` on Linux and the goldens on macOS — analyzer and tests only —
-and the pre-commit hook runs the same script. So a change that breaks the
-Android, iOS or macOS build is caught by nobody, and CI stayed green through
-the whole of 2026-09-10 while `flutter build apk` could not run on this
-machine at all. Adding a build step to the existing Linux job would close most
-of that for the price of a couple of minutes; the two Apple builds are the
-expensive half, and the macOS runner is already spent on goldens.
+**Platform builds: `.github/workflows/build.yml`, since 2026-09-26.** Until
+then no job compiled a platform — `ci.yml` and the pre-commit hook both run
+analyzer and tests only — so CI stayed green through the whole of 2026-09-10
+while `flutter build apk` could not run on this machine at all. The build
+workflow makes a release APK on Ubuntu and both Apple builds on macOS, and is
+**the only place Android is built**, since this machine still has no SDK (row
+above). Its first run, `20c1963`, was green: Android 10 minutes, macOS and iOS
+4 together.
+
+It runs only when `pubspec.*`, `android/`, `ios/`, `macos/` or the workflows
+change. The repository is private and a macOS minute costs about ten Linux
+ones; the goldens job alone came to 184 macOS minutes in the thirty days
+before, and 17 of the 173 commits in that window touched anything a platform
+build compiles against. CI's toolchain pin moved from 3.44.6 to 3.47.3 the
+same day, after seventeen days of verifying on one version what was written
+on another.
 
 Do **not** install CocoaPods with `sudo gem install`. Homebrew's build is
 native arm64 and carries its own Ruby, which is what makes it work.
