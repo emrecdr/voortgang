@@ -34,7 +34,7 @@ jobs:
           # exactly rather than by channel: `stable` moves, and a toolchain
           # upgrade should be a commit somebody made on purpose rather than a
           # build that broke on a Tuesday.
-          flutter-version: 3.44.6
+          flutter-version: 3.47.3
           channel: stable
       - run: flutter pub get
       - run: tool/check.sh --exclude-tags "preview || rendered"
@@ -55,7 +55,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: 3.44.6
+          flutter-version: 3.47.3
           channel: stable
       - run: flutter pub get
       - run: flutter test --tags "preview || rendered"
