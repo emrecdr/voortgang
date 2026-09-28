@@ -573,6 +573,11 @@ build compiles against. CI's toolchain pin moved from 3.44.6 to 3.47.3 the
 same day, after seventeen days of verifying on one version what was written
 on another.
 
+On 2026-09-28 GitHub stopped starting jobs for want of minutes, and the
+goldens job moved to weekly and on demand: it was ~90% of the spend and
+duplicated the pre-commit hook, which runs the whole suite — rendered tags
+included — before every commit.
+
 Do **not** install CocoaPods with `sudo gem install`. Homebrew's build is
 native arm64 and carries its own Ruby, which is what makes it work.
 

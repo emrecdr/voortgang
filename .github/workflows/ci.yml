@@ -1,4 +1,5 @@
-# Analyze and test on every push and pull request.
+# Analyze and test on every push and pull request; the rendered-pixel tests
+# weekly and on demand.
 #
 # **The first run failed, and it was right to.** This file was committed
 # before the repository had a remote, so it had never executed; the run that
@@ -11,14 +12,20 @@
 # The category is therefore "tests that read rendered pixels", not "goldens",
 # and both tags now go to the same job.
 #
-# Both jobs call `tool/check.sh`, so the local gate and this one cannot drift
-# into checking different things.
+# The Linux job calls `tool/check.sh`, the script the pre-commit hook runs, so
+# the local gate and this one cannot drift into checking different things.
 
 name: CI
 
 on:
   push:
   pull_request:
+  # For `rendered` only; see there. Off the hour because GitHub delays
+  # top-of-the-hour schedules under load. `analyze-and-test` runs on these
+  # too, which costs a few Linux minutes and catches runner drift weekly.
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
 
 jobs:
   # Everything whose verdict does not depend on a rasteriser. Cheap, and the
@@ -50,7 +57,19 @@ jobs:
   # light. `test/dashboard/contrast_test.dart` does the platform-independent
   # half of the contrast question by computing the ratio from the palette, and
   # runs in the job above.
+  #
+  # **Weekly and on demand, not per push — since 2026-09-28, when GitHub
+  # stopped starting jobs for want of minutes.** This job was about 90% of the
+  # spend: 184 of roughly 2,070 billed minutes in thirty days, a macOS minute
+  # costing about ten Linux ones on a private repository. And per push it
+  # duplicated the pre-commit hook, which runs `tool/check.sh` with no tag
+  # exclusions — rendered tests included — on the Mac every commit is made
+  # on, before git accepts it. What this job still adds is a clean macOS
+  # runner, and a check on commits that skipped the hook or came from
+  # elsewhere; a week is how long either can now go unnoticed. After changing
+  # goldens on purpose, run it from the Actions tab.
   rendered:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v5
