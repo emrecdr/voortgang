@@ -44,6 +44,10 @@ void main() {
     return file;
   }
 
+  /// How a backup written now is opened: at [StoreBackup.kdfIterations].
+  String backupKey(String passphrase) =>
+      "pragma kdf_iter = ${StoreBackup.kdfIterations}; pragma key = '$passphrase';";
+
   String readBack(File file, String keyPragma) {
     final db = sqlite3.open(file.path);
     try {
@@ -72,7 +76,7 @@ void main() {
               '`vacuum into` inherits the source key rather than emitting '
               'plaintext to be encrypted afterwards');
       expect(
-        readBack(backup, "pragma key = 'grandma horse battery';"),
+        readBack(backup, backupKey('grandma horse battery')),
         answer,
       );
     });
@@ -131,6 +135,31 @@ void main() {
       );
     });
 
+    test('is stretched to the current recommendation, not the library default',
+        () {
+      // **The backup is the one file meant to leave the device**, so it can
+      // be attacked offline, behind a passphrase as short as eight characters.
+      // Measured on 2026-09-28: sqlite3mc 2.5.0 derives a passphrase key with
+      // PBKDF2-HMAC-SHA256 at 64,007 rounds by default; OWASP's figure for
+      // that function is 600,000. A backup written now opens only at the
+      // stronger setting — which is the proof it was written with it.
+      final store = storeWith(answer);
+      final backup = File('${dir.path}/out.${StoreBackup.extension}');
+      StoreBackup.write(
+        store: store,
+        deviceKey: deviceKey,
+        passphrase: 'grandma horse battery',
+        destination: backup,
+      );
+
+      expect(
+          readBack(backup, backupKey('grandma horse battery')),
+          answer);
+      expect(() => readBack(backup, "pragma key = 'grandma horse battery';"),
+          throwsA(isA<SqliteException>()),
+          reason: 'the library default no longer opens it');
+    });
+
     test('a passphrase with a quote in it is ordinary, not a syntax error', () {
       // Pragmas cannot be parameterised, so these statements are built by
       // concatenation. An apostrophe is what a person types, not what an
@@ -146,7 +175,7 @@ void main() {
         destination: backup,
       );
 
-      expect(readBack(backup, "pragma key = 'mum''s the word';"), answer);
+      expect(readBack(backup, backupKey("mum''s the word")), answer);
     });
 
     test('leaves no file behind when it fails', () {
@@ -198,6 +227,31 @@ void main() {
       expect(readBack(store, "pragma hexkey = '$otherDeviceKey';"), answer);
     });
 
+    test('a backup written before the stretching still comes back', () {
+      // Every backup made before 2026-09-29 was keyed at the library default.
+      // Those files exist, on parents' drives, and must keep restoring.
+      final origin = storeWith(answer, name: 'origin');
+      final backup = File('${dir.path}/old.${StoreBackup.extension}');
+      final live = sqlite3.open(origin.path)
+        ..execute("pragma hexkey = '$deviceKey';")
+        ..execute("vacuum into '${backup.path}';");
+      live.close();
+      sqlite3.open(backup.path)
+        ..execute("pragma hexkey = '$deviceKey';")
+        ..execute("pragma rekey = 'old passphrase';")
+        ..close();
+      final store = storeWith('something-else', key: otherDeviceKey);
+
+      StoreBackup.restoreInto(
+        backup: backup,
+        store: store,
+        passphrase: 'old passphrase',
+        deviceKey: otherDeviceKey,
+      );
+
+      expect(readBack(store, "pragma hexkey = '$otherDeviceKey';"), answer);
+    });
+
     test('leaves the parent their backup', () {
       // Restoring must not consume the file. A parent who restores onto the
       // wrong device, or restores and then changes their mind, still has it.
@@ -214,7 +268,7 @@ void main() {
 
       expect(backup.existsSync(), isTrue);
       expect(backup.lengthSync(), before);
-      expect(readBack(backup, "pragma key = 'grandma horse battery';"), answer);
+      expect(readBack(backup, backupKey('grandma horse battery')), answer);
     });
 
     test('a wrong passphrase is its own answer, and changes nothing', () {

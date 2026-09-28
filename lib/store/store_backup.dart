@@ -51,6 +51,25 @@ class StoreBackup {
   /// picking a file to restore should not be offered the live store.
   static const String extension = 'voortgang-backup';
 
+  /// PBKDF2 rounds for a backup's passphrase.
+  ///
+  /// **The backup is the one file meant to leave the device**, so it can be
+  /// attacked offline — from a mail folder, a cloud drive — behind a
+  /// passphrase that may be eight characters. The cipher derives its key
+  /// with PBKDF2-HMAC-SHA256, and on 2026-09-28 its default was measured at
+  /// 64,007 rounds (sqlite3mc 2.5.0). OWASP's figure for that function is
+  /// 600,000. It costs about a quarter of a second to write and three
+  /// quarters to open on a Mac: nothing, for something done twice a year.
+  static const int kdfIterations = 600000;
+
+  /// What every backup written before 2026-09-29 was keyed with: the
+  /// library's default then.
+  ///
+  /// Written out rather than read from the library, because it is a fact
+  /// about files that already exist on parents' drives — if a later sqlite3mc
+  /// changes its default, those files do not change with it.
+  static const int legacyKdfIterations = 64007;
+
   /// Writes a passphrase-encrypted snapshot of [store] to [destination].
   ///
   /// [deviceKey] is hex, as `DatabaseKeyStore` produces it. [passphrase] is
@@ -93,12 +112,19 @@ class StoreBackup {
       final copy = sqlite3.open(destination.path);
       try {
         copy.execute("pragma hexkey = '${_escape(deviceKey)}';");
+        // After the device key is in and before the passphrase replaces it:
+        // the setting applies to the next derivation, and the device key has
+        // already been derived at the default it was written with.
+        copy.execute('pragma kdf_iter = $kdfIterations;');
         copy.execute("pragma rekey = '${_escape(passphrase)}';");
       } finally {
         copy.close();
       }
 
-      verifyDatabase(destination, "pragma key = '${_escape(passphrase)}';",
+      verifyDatabase(
+          destination,
+          'pragma kdf_iter = $kdfIterations; '
+          "pragma key = '${_escape(passphrase)}';",
           subject: 'backup');
     } catch (_) {
       // A half-written backup is worse than none: it is a file a parent would
@@ -117,9 +143,24 @@ class StoreBackup {
   /// which is by far the likeliest failure and the one a parent can act on. A
   /// wrong passphrase and a corrupt file are told apart here rather than at
   /// the screen, because only this layer can see the difference.
+  /// Re-keys [backup] from [passphrase] to [deviceKey], trying the stretching
+  /// backups are written with now and then the one earlier backups were.
   static void _adopt(File backup, String passphrase, String deviceKey) {
+    try {
+      _adoptAt(backup, passphrase, deviceKey, kdfIterations);
+    } on BackupPassphraseRejected {
+      // A wrong passphrase and an older backup look identical from here —
+      // both fail to decipher — so the second attempt is what tells them
+      // apart. It costs one more derivation, on a rejection only.
+      _adoptAt(backup, passphrase, deviceKey, legacyKdfIterations);
+    }
+  }
+
+  static void _adoptAt(
+      File backup, String passphrase, String deviceKey, int iterations) {
     final db = sqlite3.open(backup.path);
     try {
+      db.execute('pragma kdf_iter = $iterations;');
       db.execute("pragma key = '${_escape(passphrase)}';");
       // `integrity_check` before anything is rewritten. sqlite opens a
       // wrongly-keyed file without complaint and fails later, on the first
@@ -128,6 +169,15 @@ class StoreBackup {
       final result = db.select('pragma integrity_check;');
       final verdict = result.isEmpty ? 'no result' : result.first.values.first;
       if (verdict != 'ok') throw const BackupPassphraseRejected();
+      // **Back to the library's own default before the device key goes in.**
+      // The setting does not stay with the passphrase: measured on
+      // 2026-09-28, a hex key is derived through it too, so re-keying here at
+      // 600,000 wrote a store the app — which opens the device store at the
+      // default — could not read. The first restore of a stretched backup
+      // would have replaced a household's history with a file nothing opens.
+      // Read from the library rather than written out, because "whatever the
+      // device store is opened with" is the only correct answer.
+      db.execute('pragma kdf_iter = ${_defaultKdfIterations()};');
       db.execute("pragma hexrekey = '${_escape(deviceKey)}';");
     } on SqliteException {
       // The library's way of saying "this key does not open this file". Not
@@ -187,6 +237,19 @@ class StoreBackup {
         previous.renameSync(store.path);
       }
       rethrow;
+    }
+  }
+
+  /// The rounds a fresh connection derives with — what the device store is
+  /// opened at everywhere else in the app.
+  static int _defaultKdfIterations() {
+    final probe = sqlite3.openInMemory();
+    try {
+      // Text, not a number: pragmas answer as strings here, and a cast was
+      // the first draft's bug.
+      return int.parse('${probe.select('pragma kdf_iter;').first.values.first}');
+    } finally {
+      probe.close();
     }
   }
 
