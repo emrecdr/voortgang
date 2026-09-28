@@ -47,6 +47,7 @@ class DashboardScreen extends StatefulWidget {
     this.syncIncomplete = false,
     this.sessionExpired = false,
     this.signedOut = false,
+    this.signInRunsOutInDays,
     this.syncError,
     this.onStopSync,
     this.onBackUp,
@@ -182,6 +183,10 @@ class DashboardScreen extends StatefulWidget {
   /// [SyncFreshness.signedOut]; the composition root is what knows the look
   /// has finished.
   final bool signedOut;
+
+  /// Calendar days until the sign-in runs out, inside the warning window, or
+  /// null. See [SyncFreshness.signInRunsOutInDays].
+  final int? signInRunsOutInDays;
 
   /// Why the last refresh ended badly, or null when it did not.
   ///
@@ -740,8 +745,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// without changing any of these. `clock` and `database` are not here
   /// because they are already covered — the minute is in the key, and a new
   /// database reloads [_data].
-  ({bool sessionExpired, bool signedOut, bool syncIncomplete, bool canSignIn})?
-      _cachedGiven;
+  ({
+    bool sessionExpired,
+    bool signedOut,
+    int? signInRunsOutInDays,
+    bool syncIncomplete,
+    bool canSignIn,
+  })? _cachedGiven;
 
   /// Everything one frame needs, computed once — and once per *frame* was the
   /// problem.
@@ -800,6 +810,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final given = (
       sessionExpired: widget.sessionExpired,
       signedOut: widget.signedOut,
+      signInRunsOutInDays: widget.signInRunsOutInDays,
       syncIncomplete: widget.syncIncomplete,
       canSignIn: widget.onLogin != null,
     );
@@ -1060,6 +1071,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       incomplete: widget.syncIncomplete,
       sessionExpired: widget.sessionExpired,
       signedOut: widget.signedOut,
+      signInRunsOutInDays: widget.signInRunsOutInDays,
     );
   }
 

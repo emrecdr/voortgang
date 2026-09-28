@@ -1143,6 +1143,11 @@ class _HomePageState extends State<HomePage> {
             // Looked for and not there — a restored backup on a new device,
             // or Clear session. Not merely null: see `_sessionRead`.
             signedOut: _sessionRead && _session == null,
+            // Said ahead, and only within the window: see
+            // `daysUntilSignInRunsOut`, which also answers null once it has
+            // run out, when the strip above has its own words.
+            signInRunsOutInDays: daysUntilSignInRunsOut(
+                _session?.values[StudyGoClient.authCookieName], _now()),
             syncError: _refreshError,
             // `_now()`, not `DateTime.now()`. `_refreshStartedAt` is set
             // from the injected clock, so reading the real one here

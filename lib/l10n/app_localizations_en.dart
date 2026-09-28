@@ -584,6 +584,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notSignedIn => 'Not signed in to StudyGo. Sign in to sync.';
 
   @override
+  String signInRunsOut(int days) {
+    String _temp0 = intl.Intl.pluralLogic(
+      days,
+      locale: localeName,
+      other: 'in $days days',
+      one: 'tomorrow',
+      zero: 'today',
+    );
+    return 'The StudyGo sign-in runs out $_temp0. Sign in again now to keep syncing.';
+  }
+
+  @override
   String get syncIncomplete =>
       'The last sync did not get everything, so these numbers may be low.';
 

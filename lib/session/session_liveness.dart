@@ -66,3 +66,42 @@ bool isKnownDeadToken(
 }) =>
     token != null &&
     (token == refusedToken || TokenInfo.parse(token).isExpiredAt(now));
+
+/// How long before a sign-in runs out the app starts saying so.
+///
+/// Three days, as `edcb8f0` designed it: long enough to find a quiet evening
+/// to sign in again, short enough that a session lasting about ten days is
+/// not announced for a third of its life.
+const Duration signInWarningWindow = Duration(days: 3);
+
+/// Calendar days until the sign-in in [token] runs out — 0 for today, 1 for
+/// tomorrow — when that is within [signInWarningWindow], or null.
+///
+/// **Designed on 2026-08-25 and never shown.** `edcb8f0` gave the app a way
+/// to "warn days ahead rather than meeting expiry as a failed sync", and no
+/// screen used it; it went as dead code in the 2026-09-10 simplify pass. Since
+/// Nestwatch deferred its own check (#669), meeting expiry as a failed sync is
+/// an evening the child is held at the allowance.
+///
+/// Null for a sign-in already run out — the expired strip says that, in its
+/// own words — and for a token with no readable expiry, since unknown is not
+/// expiring.
+///
+/// **Calendar days, counted on dates rather than durations.** Four hours
+/// away past midnight is "tomorrow", not "today"; and the difference is taken
+/// between UTC dates built from the local ones, because subtracting local
+/// midnights loses a day across the spring clock change: 29 March 2026 is 23
+/// hours long in Amsterdam, so two local midnights apart is 47 hours, which
+/// `inDays` floors to one.
+int? daysUntilSignInRunsOut(String? token, DateTime now) {
+  final expires = TokenInfo.parse(token).expiresAt;
+  if (expires == null) return null;
+  final remaining = expires.difference(now.toUtc());
+  if (remaining.isNegative || remaining > signInWarningWindow) return null;
+  final today = now.toLocal();
+  final day = expires.toLocal();
+  return DateTime.utc(day.year, day.month, day.day)
+      .difference(DateTime.utc(today.year, today.month, today.day))
+      .inDays;
+}
+

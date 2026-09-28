@@ -598,6 +598,15 @@
   "staleWarning": "Anything practised since then is not on this screen.",
   "sessionExpired": "The StudyGo session has expired. Sign in again to sync.",
   "notSignedIn": "Not signed in to StudyGo. Sign in to sync.",
+  "signInRunsOut": "The StudyGo sign-in runs out {days, plural, =0{today} =1{tomorrow} other{in {days} days}}. Sign in again now to keep syncing.",
+  "@signInRunsOut": {
+    "description": "Shown on the header strip, with a Sign in button, in the last three days before the stored StudyGo sign-in expires. days is calendar days: 0 is today, 1 tomorrow.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "@notSignedIn": {
     "description": "Over a store that has data but no session at all — a backup restored on a new device, or a cleared session. Offered with a Sign in button, like sessionExpired, and never shown while the saved session is still being read."
   },

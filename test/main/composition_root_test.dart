@@ -648,12 +648,17 @@ void main() {
         (tester) async {
       // The control. A button that is always there is a menu item, and it
       // would sit on the strip that says the numbers may be wrong.
+      //
+      // Five days out, not two: within three days the sign-in is *about to
+      // run out*, and offering to renew it is the point (`signInRunsOut`).
       await launch(
         tester,
         sessionStore: storeHolding(realShapedToken(expiry)),
-        at: expiry.subtract(const Duration(days: 2)),
+        at: expiry.subtract(const Duration(days: 5)),
       );
 
+      expect(screenText(tester), contains('STREAK'),
+          reason: 'an absence proves nothing on a screen that never drew');
       expect(find.widgetWithText(TextButton, 'Sign in'), findsNothing);
     });
   });
@@ -809,6 +814,72 @@ void main() {
       );
 
       expect(sent, hasLength(1));
+    });
+  });
+
+  group('a sign-in about to run out', () {
+    testWidgets('is said in advance, with the way to renew it',
+        (tester) async {
+      final now = expiry.subtract(const Duration(days: 20));
+      final cleared = <bool>[];
+      await launch(
+        tester,
+        sessionStore: storeHolding(
+            realShapedToken(now.add(const Duration(days: 2)))),
+        at: now,
+        clearCookies: () async => cleared.add(true),
+      );
+      expect(screenText(tester),
+          contains('The StudyGo sign-in runs out in 2 days'));
+
+      // Renewing replaces a live session, so it starts from an empty browser
+      // — otherwise the page would hand back the same token, and the date
+      // above would never move.
+      await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
+      await tester.pumpAndSettle();
+      tester.takeException();
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(cleared, [true]);
+    });
+
+    testWidgets('and goes once a new one is in', (tester) async {
+      final now = expiry.subtract(const Duration(days: 20));
+      await launch(
+        tester,
+        sessionStore: storeHolding(
+            realShapedToken(now.add(const Duration(days: 1)))),
+        at: now,
+      );
+      expect(screenText(tester), contains('runs out tomorrow'));
+
+      await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
+      await tester.pumpAndSettle();
+      tester
+          .widget<LoginPage>(find.byType(LoginPage))
+          .onSessionCaptured(SessionCookies({
+            StudyGoClient.authCookieName:
+                realShapedToken(now.add(const Duration(days: 10))),
+          }));
+      await tester.pumpAndSettle();
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pumpAndSettle();
+      tester.takeException();
+
+      expect(screenText(tester), contains('STREAK'));
+      expect(screenText(tester), isNot(contains('runs out')));
+    });
+
+    testWidgets('says nothing while there is time', (tester) async {
+      final now = expiry.subtract(const Duration(days: 20));
+      await launch(
+        tester,
+        sessionStore: storeHolding(
+            realShapedToken(now.add(const Duration(days: 5)))),
+        at: now,
+      );
+
+      expect(screenText(tester), contains('STREAK'));
+      expect(screenText(tester), isNot(contains('runs out')));
     });
   });
 

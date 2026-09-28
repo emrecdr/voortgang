@@ -144,6 +144,14 @@ final class SyncFreshness {
   /// them and nothing saying why.
   final bool signedOut;
 
+  /// Calendar days until the stored sign-in runs out, inside the warning
+  /// window — 0 today, 1 tomorrow — or null. See `daysUntilSignInRunsOut`.
+  ///
+  /// Said ahead because since Nestwatch deferred its own check, meeting
+  /// expiry as a failed sync is an evening the child is held short. The two
+  /// facts above win over it: a session already dead, or none at all.
+  final int? signInRunsOutInDays;
+
   /// Nothing has ever been observed.
   ///
   /// The flags still apply: a first sync that hit an expired session leaves an
@@ -153,6 +161,7 @@ final class SyncFreshness {
     this.incomplete = false,
     this.sessionExpired = false,
     this.signedOut = false,
+    this.signInRunsOutInDays,
   }) : newestObservation = null,
        age = null;
 
@@ -166,6 +175,7 @@ final class SyncFreshness {
     this.incomplete = false,
     this.sessionExpired = false,
     this.signedOut = false,
+    this.signInRunsOutInDays,
   }) : newestObservation = newest,
        age = reference.difference(newest);
 
@@ -185,7 +195,8 @@ final class SyncFreshness {
       '${age == null ? '' : ', $age old'}'
       '${incomplete ? ', incomplete' : ''}'
       '${sessionExpired ? ', session expired' : ''}'
-      '${signedOut ? ', signed out' : ''})';
+      '${signedOut ? ', signed out' : ''}'
+      '${signInRunsOutInDays == null ? '' : ', runs out in $signInRunsOutInDays d'})';
 }
 
 /// The answer-in-one-second block at the top of the dashboard.
@@ -282,6 +293,25 @@ class DashboardHeader extends StatelessWidget {
   /// nothing ever set — it announced thirty minutes whatever was granted.
   final int? rewardMinutes;
 
+  /// Which strip, if any, goes above the numbers — and whether it offers
+  /// the sign-in.
+  static ({String text, IconData icon, bool signIn})? _strip(
+      AppLocalizations l, SyncFreshness freshness) {
+    if (freshness.sessionExpired) {
+      return (text: l.sessionExpired, icon: Icons.error_outline, signIn: true);
+    }
+    if (freshness.signedOut) {
+      return (text: l.notSignedIn, icon: Icons.error_outline, signIn: true);
+    }
+    if (freshness.signInRunsOutInDays case final days?) {
+      return (text: l.signInRunsOut(days), icon: Icons.schedule, signIn: true);
+    }
+    if (freshness.isStale) {
+      return (text: l.staleWarning, icon: Icons.schedule, signIn: false);
+    }
+    return null;
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -317,22 +347,17 @@ class DashboardHeader extends StatelessWidget {
         // used for caveats *inside* a panel. This is the opposite job: it sits
         // above the panel, on a filled error surface, because it says the
         // numbers below it may not be what they look like.
-        if (freshness.sessionExpired ||
-            freshness.signedOut ||
-            freshness.isStale) ...[
+        // One strip, the most specific fact winning: a session already dead,
+        // then none at all, then one about to run out, then numbers that are
+        // merely old. The first three carry the same remedy.
+        if (_strip(l, freshness) case (:final text, :final icon, :final signIn))
+        ...[
           Interrupt.panel(
-            icon: freshness.sessionExpired || freshness.signedOut
-                ? Icons.error_outline
-                : Icons.schedule,
-            text: freshness.sessionExpired
-                ? l.sessionExpired
-                : freshness.signedOut
-                    ? l.notSignedIn
-                    : l.staleWarning,
+            icon: icon,
+            text: text,
             action: switch (onSignIn) {
-              final signIn?
-                  when freshness.sessionExpired || freshness.signedOut =>
-                (label: l.stepSignIn, onPressed: () => signIn()),
+              final open? when signIn =>
+                (label: l.stepSignIn, onPressed: () => open()),
               _ => null,
             },
           ),

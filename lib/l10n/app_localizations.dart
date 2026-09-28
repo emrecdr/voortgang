@@ -847,6 +847,12 @@ abstract class AppLocalizations {
   /// **'Not signed in to StudyGo. Sign in to sync.'**
   String get notSignedIn;
 
+  /// Shown on the header strip, with a Sign in button, in the last three days before the stored StudyGo sign-in expires. days is calendar days: 0 is today, 1 tomorrow.
+  ///
+  /// In en, this message translates to:
+  /// **'The StudyGo sign-in runs out {days, plural, =0{today} =1{tomorrow} other{in {days} days}}. Sign in again now to keep syncing.'**
+  String signInRunsOut(int days);
+
   /// No description provided for @syncIncomplete.
   ///
   /// In en, this message translates to:

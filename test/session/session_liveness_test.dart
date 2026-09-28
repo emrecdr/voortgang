@@ -102,4 +102,76 @@ void main() {
       expect(isKnownDeadToken(null, refusedToken: null, now: now), isFalse);
     });
   });
+
+  group('daysUntilSignInRunsOut', () {
+    // **Designed on 2026-08-25 and never shown.** `edcb8f0` gave the app a
+    // way to "warn days ahead rather than meeting expiry as a failed sync",
+    // three days out, and no screen ever used it; it was deleted as dead
+    // code two weeks later. Since Nestwatch deferred its own check, meeting
+    // expiry as a failed sync is an evening the child is held short.
+    //
+    // Local times throughout, so each case means the same in every zone the
+    // suite runs in.
+    final noon = DateTime(2026, 9, 29, 12);
+
+    test('counts calendar days, not periods of 24 hours', () {
+      expect(
+          daysUntilSignInRunsOut(
+              realShapedToken(DateTime(2026, 10, 1, 9)), noon),
+          2);
+    });
+
+    test('later today is today', () {
+      expect(
+          daysUntilSignInRunsOut(
+              realShapedToken(DateTime(2026, 9, 29, 21)), noon),
+          0);
+    });
+
+    test('four hours away past midnight is tomorrow, not today', () {
+      expect(
+          daysUntilSignInRunsOut(realShapedToken(DateTime(2026, 9, 30, 2)),
+              DateTime(2026, 9, 29, 22)),
+          1);
+    });
+
+    test('says nothing while there is more than three days left', () {
+      expect(
+          daysUntilSignInRunsOut(
+              realShapedToken(DateTime(2026, 10, 2, 13)), noon),
+          isNull);
+    });
+
+    test('three days to the minute is still inside the window', () {
+      expect(
+          daysUntilSignInRunsOut(
+              realShapedToken(DateTime(2026, 10, 2, 12)), noon),
+          3);
+    });
+
+    test('a sign-in that has already run out is not "soon"', () {
+      // The expired strip says that, with its own words.
+      expect(
+          daysUntilSignInRunsOut(
+              realShapedToken(DateTime(2026, 9, 29, 11)), noon),
+          isNull);
+    });
+
+    test('a token with no readable expiry says nothing', () {
+      expect(daysUntilSignInRunsOut('opaque', noon), isNull);
+      expect(daysUntilSignInRunsOut(null, noon), isNull);
+    });
+
+    test('the clocks going forward in March do not lose a day', () {
+      // 29 March 2026 is 23 hours long in Amsterdam, so local midnight on the
+      // 28th to local midnight on the 30th is 47 hours — which `inDays`
+      // floors to one. October's change is harmless in this direction: its
+      // day is 25 hours long. Only a zone with daylight saving can fail this,
+      // which is why the suite also runs here, in CEST.
+      expect(
+          daysUntilSignInRunsOut(realShapedToken(DateTime(2026, 3, 30, 11)),
+              DateTime(2026, 3, 28, 12)),
+          2);
+    });
+  });
 }
