@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:http/http.dart' as http;
 
@@ -110,7 +111,27 @@ class _DebugShellState extends State<DebugShell> {
   final TextEditingController _pathController =
       TextEditingController(text: Endpoints.userData);
 
+  /// What the output area says — always safe to copy. See [_show].
   late String _dump = widget.initialNote ?? 'No session yet.';
+
+  /// The raw body of the last probe, shown beneath [_dump] and never copied.
+  String? _rawBody;
+
+  /// Writes the output area, and the only way it is written.
+  ///
+  /// **Two parts, because Copy became how a parent reports back.** Finding
+  /// where StudyGo keeps reading time (2026-09-27) means signing in here,
+  /// browsing, and sending the result on — and a response body is his data:
+  /// chapter titles, answers, names. The address, status and digest are what
+  /// is worth sending and are built to be safe to paste; the body is for
+  /// reading here. Keeping the body out of [_dump] makes "Copy never takes
+  /// it" true by construction rather than by care at twelve call sites, and
+  /// clearing it on every write means no message ever appears over a stale
+  /// response from an earlier probe.
+  void _show(String text, {String? rawBody}) => setState(() {
+        _dump = text;
+        _rawBody = rawBody;
+      });
 
   @override
   void dispose() {
@@ -123,7 +144,7 @@ class _DebugShellState extends State<DebugShell> {
   Future<void> _probe(String path) async {
     final session = widget.session;
     if (session == null) {
-      setState(() => _dump = 'Sign in first.');
+      _show('Sign in first.');
       return;
     }
     // A discovered endpoint may live on a different host than the default
@@ -160,7 +181,7 @@ class _DebugShellState extends State<DebugShell> {
       // malformed URL should be a message rather than an uncaught exception.
       final uri = Uri.tryParse(path);
       if (uri == null || uri.scheme != 'https' || !isStudyGoHost(uri.host)) {
-        setState(() => _dump = refusal());
+        _show(refusal());
         return;
       }
       // `origin` rather than scheme + host: it carries a non-default port,
@@ -183,12 +204,11 @@ class _DebugShellState extends State<DebugShell> {
     try {
       final result = await client.fetch(target);
       if (!mounted) return;
-      setState(
-          () => _dump = '$path -> ${result.statusCode}\n\n'
-              // Digest first: it answers "is there dated history here?" at a
-              // glance, where the raw body can run to tens of thousands of
-              // characters of vocabulary.
-              '${ResponseDigest.of(result.body)}\n\n${result.body}');
+      // Digest first: it answers "is there dated history here?" — and now
+      // "is there time here?" — at a glance, where the raw body can run to
+      // tens of thousands of characters of vocabulary.
+      _show('$path -> ${result.statusCode}\n\n${ResponseDigest.of(result.body)}',
+          rawBody: result.body);
     } on OffOrigin {
       // The path resolved off the base URL. This is the same mistake the
       // guard above refuses, arriving by the route that guard cannot see: a
@@ -197,13 +217,13 @@ class _DebugShellState extends State<DebugShell> {
       // that moves the host. `StudyGoClient` is where that is caught, because
       // that is where the token is attached.
       if (!mounted) return;
-      setState(() => _dump = refusal());
+      _show(refusal());
     } catch (e) {
       // SocketException (no network/DNS), HandshakeException (TLS/cert),
       // ClientException, etc. all throw before reaching the line above.
       // Without this catch the button visibly does nothing.
       if (!mounted) return;
-      setState(() => _dump = '$path -> failed: ${e.runtimeType}');
+      _show('$path -> failed: ${e.runtimeType}');
     }
   }
 
@@ -218,13 +238,11 @@ class _DebugShellState extends State<DebugShell> {
   Future<void> _sweepUnmapped() async {
     final session = widget.session;
     if (session == null) {
-      setState(() => _dump = 'Sign in first.');
+      _show('Sign in first.');
       return;
     }
-    setState(() {
-      _sweeping = true;
-      _dump = 'Sweeping ${EndpointSweep.unmapped.length} endpoints…';
-    });
+    setState(() => _sweeping = true);
+    _show('Sweeping ${EndpointSweep.unmapped.length} endpoints…');
 
     try {
       await EndpointSweep.run(
@@ -232,7 +250,7 @@ class _DebugShellState extends State<DebugShell> {
         // Rendered as it goes: a sweep takes a couple of seconds and one that
         // appears only at the end looks hung for all of them.
         onProgress: (rows) {
-          if (mounted) setState(() => _dump = EndpointSweep.report(rows));
+          if (mounted) _show(EndpointSweep.report(rows));
         },
       );
     } finally {
@@ -286,9 +304,7 @@ class _DebugShellState extends State<DebugShell> {
       await CookieManager.instance().deleteAllCookies();
       if (mounted) {
         widget.onSessionCleared();
-        setState(() {
-          _dump = 'Session cleared (secure storage and browser cookies).';
-        });
+        _show('Session cleared (secure storage and browser cookies).');
       }
     } catch (e) {
       // A failure here must not look like success: the user would press
@@ -296,7 +312,7 @@ class _DebugShellState extends State<DebugShell> {
       // entry that was never actually cleared, and mistake that for I2
       // having regressed.
       if (mounted) {
-        setState(() => _dump = 'Failed to clear session: ${e.runtimeType}');
+        _show('Failed to clear session: ${e.runtimeType}');
       }
     }
   }
@@ -346,9 +362,33 @@ class _DebugShellState extends State<DebugShell> {
               child: SingleChildScrollView(child: _controls(context)),
             ),
             const Divider(),
+            Align(
+              alignment: Alignment.centerRight,
+              child: IconButton(
+                tooltip: 'Copy, without the raw response',
+                icon: const Icon(Icons.copy_outlined),
+                onPressed: () =>
+                    Clipboard.setData(ClipboardData(text: _dump)),
+              ),
+            ),
             Expanded(
               child: SingleChildScrollView(
-                child: SelectableText(_dump),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SelectableText(_dump),
+                    if (_rawBody case final body?) ...[
+                      const Divider(),
+                      // Said where it is read, so the rule is not only in
+                      // a comment: this part is his data, and Copy leaves
+                      // it here.
+                      Text('Raw response — his data, not copied by the button',
+                          style: Theme.of(context).textTheme.labelLarge),
+                      const SizedBox(height: 4),
+                      SelectableText(body),
+                    ],
+                  ],
+                ),
               ),
             ),
           ],
@@ -399,7 +439,9 @@ class _DebugShellState extends State<DebugShell> {
         Wrap(spacing: 8, children: [
           ElevatedButton(
               onPressed: () => widget.onLogin(
-                  note: (text) => setState(() => _dump = text)),
+                  note: (text) {
+                    if (mounted) _show(text);
+                  }),
               child: const Text('Sign in')),
           ElevatedButton(
               onPressed: _sweeping ? null : _sweepUnmapped,
@@ -444,8 +486,25 @@ class _DebugShellState extends State<DebugShell> {
         MetricsPanel(database: widget.database, busy: widget.busy),
         if (widget.endpoints.isNotEmpty) ...[
           const Divider(),
-          Text('Endpoints observed (${widget.endpoints.length}) — tap to probe:',
-              style: Theme.of(context).textTheme.labelLarge),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                    'Endpoints observed (${widget.endpoints.length}) — tap to probe:',
+                    style: Theme.of(context).textTheme.labelLarge),
+              ),
+              // Chips cannot be selected, so until this the list could be
+              // read and tapped but not sent to anybody — and sending it is
+              // the point of a browse session. Addresses only: the observer
+              // keeps parameter names and never their values.
+              IconButton(
+                tooltip: 'Copy the addresses',
+                icon: const Icon(Icons.copy_outlined),
+                onPressed: () => Clipboard.setData(
+                    ClipboardData(text: widget.endpoints.join('\n'))),
+              ),
+            ],
+          ),
           const SizedBox(height: 4),
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 160),

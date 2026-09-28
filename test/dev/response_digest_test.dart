@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dev/response_digest.dart';
 
@@ -124,6 +126,75 @@ void main() {
     test('a body with no dates has no days, and does not throw', () {
       expect(ResponseDigest.datedDays('{"folders":[{"name":"a"}]}'), isEmpty);
       expect(ResponseDigest.datedDays('<html>404</html>'), isEmpty);
+    });
+  });
+
+  group('ResponseDigest durations', () {
+    // **The second question, asked 2026-09-27: where is his reading time?**
+    // StudyGo shows study time per lesson and chapter, so some response
+    // carries it — and the date pass above cannot see it. `study_time_in_
+    // seconds: 2430` has a name the date pattern matches ("time") and a value
+    // that is not a moment, so it was dropped as not-a-date and reported
+    // nowhere. Amounts of time are their own pass, and still names and
+    // numbers only, so the digest stays safe to paste.
+
+    test('reports an amount of time, by path, without the content beside it',
+        () {
+      final digest = ResponseDigest.of(
+          '{"chapters":[{"title":"Hoofdstuk 3","study_time_in_seconds":2430}]}');
+      expect(digest, contains('DURATION FIELDS (1):'));
+      expect(digest, contains('chapters[].study_time_in_seconds = 2430'));
+      expect(digest, isNot(contains('Hoofdstuk')),
+          reason: 'titles are content, and the digest is pasted to people');
+    });
+
+    test('says so plainly when there is none', () {
+      expect(ResponseDigest.of('{"streak":{"count":13}}'),
+          contains('DURATION FIELDS: none found'));
+    });
+
+    test('an estimate is reported, and named as one by its own key', () {
+      // StudyGo shows planning estimates too, the same for every student.
+      // The digest does not judge a field; it repeats what its name admits,
+      // because "is this time he spent?" is the question it is pasted for.
+      final digest = ResponseDigest.of(
+          '{"time_estimate_in_minutes":10,"remaining_time_estimate_in_minutes":7}');
+      expect(digest,
+          contains('time_estimate_in_minutes = 10  (named as an estimate)'));
+      expect(digest,
+          contains('remaining_time_estimate_in_minutes = 7  (named as an estimate)'));
+    });
+
+    test('a time-named key without a number is not an amount of time', () {
+      expect(
+          ResponseDigest.of('{"time_estimate_in_seconds":null,"duration":"long"}'),
+          contains('DURATION FIELDS: none found'));
+    });
+
+    test('a timestamp is a moment, not an amount', () {
+      final digest =
+          ResponseDigest.of('{"last_touched":{"timestamp":1787590467}}');
+      expect(digest, contains('DURATION FIELDS: none found'));
+      expect(digest, contains('last_touched.timestamp'),
+          reason: 'still a date, reported by the date pass');
+    });
+
+    test('finds the minutes the app already shows, in a real capture', () {
+      final fields = ResponseDigest.durationFields(
+          File('test/fixtures/exercise_results.json').readAsStringSync())!;
+      expect(fields.keys, contains('exercise.elapsed_time_in_seconds'));
+      expect(
+          ResponseDigest.isNamedAsEstimate('exercise.elapsed_time_in_seconds'),
+          isFalse);
+    });
+
+    test('and tells a real capture\'s estimate apart from time spent', () {
+      final fields = ResponseDigest.durationFields(
+          File('test/fixtures/topic_detail.json').readAsStringSync())!;
+      expect(fields.keys, contains('topic.streams[].time_estimate_in_seconds'));
+      expect(
+          fields.keys.every(ResponseDigest.isNamedAsEstimate), isTrue,
+          reason: 'a topic carries estimates and nothing he spent');
     });
   });
 }

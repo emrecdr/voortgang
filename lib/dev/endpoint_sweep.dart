@@ -53,6 +53,7 @@ class SweepRow {
     required this.days,
     required this.shape,
     required this.error,
+    this.durationPaths = const [],
   });
 
   /// The path that was asked for.
@@ -88,6 +89,13 @@ class SweepRow {
   /// The transport failure, when there was one.
   final String? error;
 
+  /// The paths holding an amount of time, sorted — names only, like
+  /// [dateFieldCount] is a count only. See [ResponseDigest.durationFields].
+  ///
+  /// Added 2026-09-27 to answer where StudyGo keeps the reading and lesson
+  /// time it shows per chapter, which the date pass could not see.
+  final List<String> durationPaths;
+
   /// Reads one response into a row.
   ///
   /// Takes the pieces rather than a `RawResponse` so this stays testable
@@ -108,6 +116,12 @@ class SweepRow {
       dateFieldCount: dates?.length,
       shape: body.isEmpty ? null : ResponseDigest.shapeOf(body),
       error: error,
+      durationPaths: body.isEmpty
+          ? const []
+          // Parenthesised: a cascade binds looser than `?:`, so without them
+          // `..sort()` lands on the whole conditional — including the const
+          // list above, which throws when sorted.
+          : ([...?ResponseDigest.durationFields(body)?.keys]..sort()),
     );
   }
 
@@ -120,6 +134,19 @@ class SweepRow {
   bool get carriesDates => (statusCode ?? 0) >= 200 &&
       (statusCode ?? 0) < 300 &&
       (dateFieldCount ?? 0) > 0;
+
+  /// The time fields whose own names do not call them estimates.
+  List<String> get spentPaths => durationPaths
+      .where((path) => !ResponseDigest.isNamedAsEstimate(path))
+      .toList();
+
+  /// Whether a 2xx body holds an amount of time that is not named as a
+  /// forecast — the candidate for "time he actually spent". Estimates alone
+  /// do not count: they are the same for every student.
+  bool get carriesTimeSpent =>
+      (statusCode ?? 0) >= 200 &&
+      (statusCode ?? 0) < 300 &&
+      spentPaths.isNotEmpty;
 
   /// One line, aligned enough to scan a column at a time.
   @override
@@ -140,7 +167,11 @@ class SweepRow {
             ? 'not JSON'
             : '$dateFieldCount dated '
                 '${dateFieldCount == 1 ? 'field' : 'fields'}';
-    return '$endpoint  ->  $statusCode  ${_size(bytes)}  $dates$_coverage'
+    final time = durationPaths.isEmpty
+        ? ''
+        : ', ${durationPaths.length} time '
+            '${durationPaths.length == 1 ? 'field' : 'fields'}';
+    return '$endpoint  ->  $statusCode  ${_size(bytes)}  $dates$_coverage$time'
         '${shape == null ? '' : '\n    ${shape!}'}';
   }
 
@@ -283,6 +314,17 @@ abstract final class EndpointSweep {
     } else if (rows.length == unmapped.length) {
       lines.add('None of them carries a dated field. '
           'The streak gap is not in these.');
+    }
+    // After the date verdict, and under a header that does not begin
+    // "Carries": readers of the report — and its tests — find that verdict by
+    // its first word and read addresses until the first line that is not one.
+    final timed = rows.where((row) => row.carriesTimeSpent).toList();
+    if (timed.isNotEmpty) {
+      lines.add('Time amounts not named as estimates — possibly time spent:');
+      lines.addAll(timed.map(
+          (row) => '  ${row.endpoint}: ${row.spentPaths.join(', ')}'));
+    } else if (rows.length == unmapped.length) {
+      lines.add('None of them carries an amount of time except estimates.');
     }
     lines.add('');
     lines.addAll(rows.map((row) => row.toString()));

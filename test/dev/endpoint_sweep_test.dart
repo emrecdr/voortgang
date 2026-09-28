@@ -362,4 +362,61 @@ void main() {
       expect(row.days, ['2026-09-01']);
     });
   });
+
+  group('amounts of time', () {
+    // Asked 2026-09-27: StudyGo shows study time per lesson and chapter, and
+    // the parent wants all of it — reading lessons, not only exercises. The
+    // sweep answered "is there history here?" and nothing about time, so the
+    // one press that probes all six unmapped endpoints could not say which of
+    // them holds it. Names and numbers only, like everything else here.
+
+    test('a row lists its amounts of time by name, never by content', () {
+      final row = SweepRow.of('/x',
+          statusCode: 200,
+          body: '{"chapters":[{"title":"H3","study_time_in_seconds":2430}],'
+              '"time_estimate_in_minutes":10}');
+      expect(row.durationPaths,
+          ['chapters[].study_time_in_seconds', 'time_estimate_in_minutes']);
+      expect(row.carriesTimeSpent, isTrue);
+      expect(row.toString(), contains('2 time fields'));
+      expect(row.toString(), isNot(contains('H3')));
+    });
+
+    test('estimates alone are not a find', () {
+      // A forecast is the same for every student. An endpoint holding only
+      // those is the answer "what he spent is not here".
+      final row = SweepRow.of('/x',
+          statusCode: 200, body: '{"time_estimate_in_minutes":10}');
+      expect(row.carriesTimeSpent, isFalse);
+    });
+
+    test('time behind a non-2xx does not count', () {
+      final row = SweepRow.of('/x',
+          statusCode: 404, body: '{"seconds_spent":60}');
+      expect(row.carriesTimeSpent, isFalse);
+    });
+
+    test('the report names where time is, and which field', () {
+      final text = EndpointSweep.report([
+        SweepRow.of('/folders',
+            statusCode: 200, body: '{"items":[{"seconds_spent":60}]}'),
+        SweepRow.of('/quiz',
+            statusCode: 200, body: '{"time_estimate_in_minutes":5}'),
+      ]);
+      expect(text,
+          contains('Time amounts not named as estimates — possibly time spent:'));
+      expect(text, contains('  /folders: items[].seconds_spent'));
+      expect(text, isNot(contains('  /quiz:')),
+          reason: 'an endpoint with only estimates is not listed as a find');
+    });
+
+    test('and says so when a full sweep finds none', () {
+      final text = EndpointSweep.report([
+        for (final path in EndpointSweep.unmapped)
+          SweepRow.of(path, statusCode: 200, body: '{"a":1}'),
+      ]);
+      expect(text,
+          contains('None of them carries an amount of time except estimates.'));
+    });
+  });
 }

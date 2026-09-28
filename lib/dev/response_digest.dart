@@ -22,6 +22,26 @@ class ResponseDigest {
   /// holding a boolean is not reported as history.
   static final RegExp _isoish = RegExp(r'^\d{4}-\d{2}-\d{2}');
 
+  /// Keys whose *name* suggests an amount of time rather than a moment.
+  ///
+  /// Added 2026-09-27 for the question the date pass cannot answer: StudyGo
+  /// shows study time per lesson and chapter, so some response carries it,
+  /// and a field like `study_time_in_seconds: 2430` has a name [_dateKey]
+  /// matches and a value that is not a date — so it was scanned and dropped.
+  static final RegExp _durationKey = RegExp(
+    r'second|minute|hour|duration|elapsed|spent|study_?time|learn(ing)?_?time|total_?time',
+    caseSensitive: false,
+  );
+
+  /// Whether a field's own name says it is a forecast rather than a record.
+  ///
+  /// StudyGo sends planning estimates — the same for every student — beside
+  /// whatever it measures. The digest does not judge a field; it repeats what
+  /// the name admits, because "is this time he actually spent?" is exactly
+  /// what a reader pastes it to ask.
+  static bool isNamedAsEstimate(String path) =>
+      RegExp(r'estimate|remaining', caseSensitive: false).hasMatch(path);
+
   /// The date-carrying paths in [body], keyed by path, or null when the body
   /// is not JSON at all.
   ///
@@ -37,8 +57,30 @@ class ResponseDigest {
       return null;
     }
     final dates = <String, List<String>>{};
-    _scan(root, '', dates);
+    _scan(root, '', dates,
+        (key, value) => _dateKey.hasMatch(key) && _looksTemporal(value));
     return dates;
+  }
+
+  /// The paths in [body] holding an amount of time, or null when the body is
+  /// not JSON — the same contract as [dateFields], for durations.
+  ///
+  /// A number under a duration-named key, and nothing else: a `null`
+  /// estimate or a prose `"duration": "long"` is not an amount. Estimates are
+  /// kept and left for [isNamedAsEstimate] to label, since a response
+  /// holding only estimates is itself the answer "StudyGo does not send what
+  /// he spent here".
+  static Map<String, List<String>>? durationFields(String body) {
+    final Object? root;
+    try {
+      root = jsonDecode(body);
+    } on FormatException {
+      return null;
+    }
+    final durations = <String, List<String>>{};
+    _scan(root, '', durations,
+        (key, value) => _durationKey.hasMatch(key) && value is num);
+    return durations;
   }
 
   /// How many samples one path keeps before it stops learning anything.
@@ -119,14 +161,32 @@ class ResponseDigest {
       buffer.write('\n  $path = ${unique.take(3).join(', ')}'
           '${unique.length > 3 ? ' … ${unique.length} distinct' : ''}');
     });
+
+    final durations = durationFields(body)!;
+    buffer.write(durations.isEmpty
+        ? '\nDURATION FIELDS: none found'
+        : '\nDURATION FIELDS (${durations.length}):');
+    durations.forEach((path, samples) {
+      final unique = samples.toSet().toList();
+      buffer.write('\n  $path = ${unique.take(3).join(', ')}'
+          '${unique.length > 3 ? ' … ${unique.length} distinct' : ''}'
+          '${isNamedAsEstimate(path) ? '  (named as an estimate)' : ''}');
+    });
     return buffer.toString();
   }
 
-  static void _scan(Object? node, String path, Map<String, List<String>> out) {
+  /// Collects every value [keep] admits, by path. One traversal for both
+  /// passes, so the bounds and the list handling below are decided once.
+  static void _scan(
+    Object? node,
+    String path,
+    Map<String, List<String>> out,
+    bool Function(String key, Object? value) keep,
+  ) {
     if (node is Map) {
       node.forEach((key, value) {
         final here = path.isEmpty ? '$key' : '$path.$key';
-        if (_dateKey.hasMatch('$key') && _looksTemporal(value)) {
+        if (keep('$key', value)) {
           // Bounded per *path* instead of per list. A cap is still wanted — a
           // pathological body should not be able to hold the digest's memory
           // hostage — but this one costs no signal: [datedDays] needs distinct
@@ -135,7 +195,7 @@ class ResponseDigest {
           final samples = out[here] ??= [];
           if (samples.length < maxSamplesPerPath) samples.add('$value');
         }
-        _scan(value, here, out);
+        _scan(value, here, out, keep);
       });
     } else if (node is List) {
       // **Every element, not the first five — and the old comment said why it
@@ -156,7 +216,7 @@ class ResponseDigest {
       // truncates to three samples and a count. It is the count that becomes
       // true.
       for (final item in node) {
-        _scan(item, '$path[]', out);
+        _scan(item, '$path[]', out, keep);
       }
     }
   }
