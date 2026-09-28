@@ -860,6 +860,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncNow => 'Sync now';
 
   @override
+  String get earnedTimeBelowThreshold =>
+      'Practice counted, but the PC asks for more before it adds time.';
+
+  @override
   String get earnedTimeNeedsPairing =>
       'Practice done, but PC time was not added — link this device to Nestwatch again.';
 

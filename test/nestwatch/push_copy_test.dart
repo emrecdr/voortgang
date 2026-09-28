@@ -61,6 +61,18 @@ void main() {
     });
   });
 
+  group('when the two bars disagree', () {
+    // A push goes only once this app's own bar is met — so the header has
+    // just said "Enough practice for PC time today" — and nestwatch answered
+    // that its rungs want more. Silence would leave that sentence standing
+    // over a PC that added nothing.
+    test('the parent hears that the PC wants more', () {
+      final sentence = sentenceFor(PushResult.belowThreshold)!;
+      expect(sentence, contains('PC'));
+      expect(sentence, contains('more'));
+    });
+  });
+
   group('what is not said', () {
     // Silence is a real answer and most results take it. Each of these is
     // documented as silent on `PushResult` itself; this is that intent made
@@ -71,6 +83,7 @@ void main() {
       PushResult.unreached: 'nothing a parent can act on from the phone',
       PushResult.notGrantedToday: 'an idempotency replay across midnight',
       PushResult.notUnderstood: 'no remedy to name',
+      PushResult.dailyCapReached: 'no more minutes today, and nothing to fix',
     }.entries) {
       test('${quiet.key.name} says nothing — ${quiet.value}', () {
         expect(sentenceFor(quiet.key), isNull);
@@ -86,7 +99,9 @@ void main() {
     // The first is already a compile error — verified by adding a ninth case
     // and watching `non_exhaustive_switch_expression` fire — so this asserts
     // the count, which is what tells a reader the list below is complete.
-    expect(PushResult.values, hasLength(9));
+    // Eleven since 2026-09-29: `belowThreshold` and `dailyCapReached` came
+    // with nestwatch's counts contract, each decided on purpose above.
+    expect(PushResult.values, hasLength(11));
 
     for (final result in PushResult.values) {
       // Every one must be reachable without throwing. A `switch` missing a
@@ -97,8 +112,9 @@ void main() {
   });
 
   test('nothing quiet is quiet by accident', () {
-    // Exactly four results say something. If a fifth starts to, that is a
-    // decision about interrupting a parent and should be made on purpose.
+    // Exactly five results say something. If a sixth starts to, that is a
+    // decision about interrupting a parent and should be made on purpose —
+    // as the fifth, `belowThreshold`, was on 2026-09-29.
     //
     // The fourth is [PushResult.grantedForYesterday], and it speaks for the
     // same reason [PushResult.granted] does: the child did the work and the
@@ -113,6 +129,7 @@ void main() {
     expect(speaking, {
       PushResult.granted,
       PushResult.grantedForYesterday,
+      PushResult.belowThreshold,
       PushResult.notConfigured,
       PushResult.needsPairing,
     });

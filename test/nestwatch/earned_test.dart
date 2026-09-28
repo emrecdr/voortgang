@@ -90,6 +90,45 @@ void main() {
     });
   });
 
+  group('the minutes reported beside the questions', () {
+    // **Added 2026-09-29 with the counts contract.** A push now reports the
+    // work — questions *and* minutes — and nestwatch judges its rungs and
+    // gate from both. The minutes come from the same honest attempts as the
+    // questions, capped per attempt the way the dashboard caps them, so
+    // "practice that counts" has one definition for both numbers.
+
+    test('are the honest attempts\' minutes', () {
+      final progress = EarnedProgress.of(
+          [attempt(questions: 20, seconds: 600)], required: 20);
+      expect(progress.honestMinutes, 10);
+    });
+
+    test('a mashed attempt adds neither questions nor minutes', () {
+      final progress = EarnedProgress.of([
+        attempt(questions: 20, seconds: 600),
+        attempt(questions: 20, seconds: 60),
+      ], required: 20);
+      expect(progress.honestQuestions, 20);
+      expect(progress.honestMinutes, 10);
+    });
+
+    test('an exercise left open counts its cap, not the wall clock', () {
+      // Three questions, open four hours: honest by pace — the floor catches
+      // *fast* — so its questions count, and its minutes stop at five a
+      // question, as `MetricsEngine.plausibleSecondsFor` stops the dashboard.
+      final progress = EarnedProgress.of(
+          [attempt(questions: 3, seconds: 4 * 3600)], required: 20);
+      expect(progress.honestMinutes, 15);
+    });
+
+    test('whole minutes, rounded down', () {
+      // A report is a claim the PC pays on; it never rounds in its own favour.
+      final progress = EarnedProgress.of(
+          [attempt(questions: 10, seconds: 599)], required: 20);
+      expect(progress.honestMinutes, 9);
+    });
+  });
+
   group('the bar', () {
     test('defaults to 20 when the household set none', () {
       final progress = EarnedProgress.of([attempt(questions: 20, seconds: 600)]);

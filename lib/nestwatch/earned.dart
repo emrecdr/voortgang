@@ -37,10 +37,26 @@ final class EarnedProgress {
   /// Questions from attempts whose pace clears the floor.
   final int honestQuestions;
 
+  /// Whole minutes practised in those same attempts, each capped at
+  /// `MetricsEngine.plausibleSecondsFor` — rounded down.
+  ///
+  /// **Added 2026-09-29, when the push started reporting the work.** Nestwatch
+  /// judges its rungs and gate from questions *and* minutes, so both have to
+  /// travel. Taken from the honest attempts only, so an attempt too fast to
+  /// count adds neither number; capped per attempt as the dashboard caps it,
+  /// so an exercise left open reports five minutes a question, not the wall
+  /// clock; rounded down, because the PC pays on this and a report should not
+  /// round in its own favour.
+  final int honestMinutes;
+
   /// The bar in force — the household's setting, or [defaultQuestions].
   final int required;
 
-  const EarnedProgress({required this.honestQuestions, required this.required});
+  const EarnedProgress({
+    required this.honestQuestions,
+    required this.required,
+    this.honestMinutes = 0,
+  });
 
   /// Whether enough has been practised to push a grant.
   bool get earned => honestQuestions >= required;
@@ -64,6 +80,7 @@ final class EarnedProgress {
     int? required,
   }) {
     var honest = 0;
+    var seconds = 0;
     for (final attempt in attemptsToday) {
       final questions = attempt.questionsTotal;
       if (questions <= 0) continue;
@@ -71,10 +88,15 @@ final class EarnedProgress {
       // attempt is judged as a whole rather than question by question.
       if (attempt.elapsedSeconds >= questions * minSecondsPerQuestion) {
         honest += questions;
+        final ceiling = MetricsEngine.plausibleSecondsFor(questions);
+        seconds += attempt.elapsedSeconds > ceiling
+            ? ceiling
+            : attempt.elapsedSeconds;
       }
     }
     return EarnedProgress(
       honestQuestions: honest,
+      honestMinutes: seconds ~/ 60,
       required: required ?? defaultQuestions,
     );
   }

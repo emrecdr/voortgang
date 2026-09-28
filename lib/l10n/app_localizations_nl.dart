@@ -865,6 +865,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get syncNow => 'Nu ophalen';
 
   @override
+  String get earnedTimeBelowThreshold =>
+      'Oefenen geteld, maar de pc vraagt meer voordat er tijd bijkomt.';
+
+  @override
   String get earnedTimeNeedsPairing =>
       'Oefenen gelukt, maar er is geen pc-tijd bijgekomen — koppel dit apparaat opnieuw aan Nestwatch.';
 

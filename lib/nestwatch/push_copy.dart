@@ -62,6 +62,10 @@ String? earnedTimeSentence(AppLocalizations l, PushReport report) =>
       PushResult.notConfigured => l.earnedTimeNotConfigured,
       PushResult.needsPairing => l.earnedTimeNeedsPairing,
 
+      // The two bars disagree: this app's was met — the header has just said
+      // so — and nestwatch's rungs want more. See `PushResult.belowThreshold`.
+      PushResult.belowThreshold => l.earnedTimeBelowThreshold,
+
       // Nothing happened that a parent did not already know or cannot act on.
       // Each of these is silent in `PushResult`'s own documentation; this is
       // that intent made executable rather than restated.
@@ -70,6 +74,7 @@ String? earnedTimeSentence(AppLocalizations l, PushReport report) =>
       PushResult.unreached => null,
       PushResult.notGrantedToday => null,
       PushResult.notUnderstood => null,
+      PushResult.dailyCapReached => null,
     };
 
 /// [earnedTimeSentence] as the snack bar that says it, or null to say nothing.

@@ -230,14 +230,14 @@ void main() {
     // rather than sent as null. The dashboard still gets all seventeen, and
     // this app is not dashboard-scoped.
     test('extra_mins is read and the rest is ignored', () {
-      expect(NestwatchClient.extraMinutesFrom(200, usageBody), 60);
+      expect(UsageToday.fromResponse(200, usageBody)!.extraMinutes, 60);
     });
 
     test('a non-200 answers nothing rather than zero', () {
       // Zero is a measurement; "the server did not say" is not. The read-back
       // in `PracticePush` treats a shortfall as evidence, so a failed read
       // reported as 0 would call every good grant a lie.
-      expect(NestwatchClient.extraMinutesFrom(401, usageBody), isNull);
+      expect(UsageToday.fromResponse(401, usageBody), isNull);
     });
   });
 
@@ -258,7 +258,7 @@ void main() {
         // nothing to tell the parent to fix — this retries silently.
         expect(outcome.refused, isFalse);
         expect(outcome.reached, isFalse);
-        expect(NestwatchClient.extraMinutesFrom(200, body), isNull);
+        expect(UsageToday.fromResponse(200, body), isNull);
       });
     }
   });
@@ -472,8 +472,9 @@ void main() {
     const dependedOn = {
       // POST /api/extra-time
       'ok', 'reason', 'minutes',
-      // GET /api/usage/today
-      'extra_mins',
+      // GET /api/usage/today — and, since nestwatch 1a4d9c8, the caller's own
+      // gate beside it: `extra_mins` cannot see a gated grant.
+      'extra_mins', 'gate', 'lifted', 'earned_mins',
       // GET /session, including the two nested inside `scope`
       'authenticated', 'scope', 'kind', 'source',
       // GET /session again: the provider block nestwatch added at 909c053 so
@@ -595,14 +596,111 @@ void main() {
 
   group('what an integration-scoped usage response now carries', () {
     test('one field is enough, and is what arrives', () {
-      expect(NestwatchClient.extraMinutesFrom(200, usageBody), 60);
+      expect(UsageToday.fromResponse(200, usageBody)!.extraMinutes, 60);
     });
 
     test('the dashboard payload still parses, though this app never sees it', () {
       // Kept as a real capture: nestwatch-mobile is dashboard-scoped and still
       // receives all seventeen, and a parser that broke on the wider shape
       // would be a surprise waiting for any future widening.
-      expect(NestwatchClient.extraMinutesFrom(200, dashboardUsageBody), 60);
+      expect(UsageToday.fromResponse(200, dashboardUsageBody)!.extraMinutes, 60);
+    });
+  });
+
+  group('the counts contract — captured from nestwatch 7c89041, 2026-09-29', () {
+    // **Why this group exists.** Voortgang's push was `{"minutes": 0,
+    // "source": "studygo"}` — no counts — and a Nestwatch gate lifts only when
+    // a push carries counts that meet its bar. Nothing here or there could
+    // see it: every nestwatch test pushed `progress`, the shape it designed,
+    // and nothing pinned what this client actually wrote. So the request is
+    // pinned too, now, beside the answers to it.
+    //
+    // Captured by replaying nestwatch's own gated flow (`pairing_scope.rs`)
+    // in a scratch clone at 7c89041 with a raw-bytes reader: a provider with
+    // one rung (10 questions / 20 minutes → 16) and a gate (15 / 30, allowance
+    // 35), pushed 3/5, then 12/5, then 15/30, reading usage back after each.
+    const grantBody = '{"curfew_note":null,"minutes":16,"ok":true}';
+    const belowThresholdBody = '{"ok":false,"reason":"below_threshold"}';
+    const dailyCapBody = '{"ok":false,"reason":"daily_cap_reached"}';
+    const gatedFreshBody =
+        '{"extra_mins":0,"gate":{"earned_mins":0,"lifted":false}}';
+    const gatedRungBody =
+        '{"extra_mins":0,"gate":{"earned_mins":16,"lifted":false}}';
+    const gatedLiftedBody =
+        '{"extra_mins":0,"gate":{"earned_mins":16,"lifted":true}}';
+    const ungatedBody = '{"extra_mins":30}';
+
+    test('the push carries the work, in the shape nestwatch accepted', () {
+      // Exactly what was sent in the capture above, and answered 16.
+      expect(
+        NestwatchClient.grantBody(
+          minutes: 0,
+          source: 'studygo',
+          progress: const ReportedProgress(questions: 12, minutes: 5),
+        ),
+        '{"minutes":0,"source":"studygo","progress":{"questions":12,"minutes":5}}',
+      );
+    });
+
+    test('and a push with nothing to report is the original shape', () {
+      // Yesterday's catch-up sends no counts on purpose: today's counts would
+      // lift today's gate with last night's work.
+      expect(NestwatchClient.grantBody(minutes: 0, source: 'studygo'),
+          '{"minutes":0,"source":"studygo"}');
+    });
+
+    test('a grant beside a curfew note is still a grant, worth what it says',
+        () {
+      final outcome = GrantOutcome.fromResponse(200, grantBody);
+      expect(outcome.kind, GrantOutcomeKind.granted);
+      expect(outcome.minutes, 16);
+    });
+
+    test('below_threshold is its own answer — not yet, and not an error', () {
+      final outcome = GrantOutcome.fromResponse(200, belowThresholdBody);
+      expect(outcome.kind, GrantOutcomeKind.belowThreshold);
+      expect(outcome.reached, isTrue);
+      expect(outcome.granted, isFalse);
+    });
+
+    test('daily_cap_reached is its own answer too', () {
+      // Under a gate this is what the push that met the bar got back — and
+      // the gate lifted anyway (`gatedLiftedBody`). A refusal of minutes is
+      // not the end of the day.
+      expect(GrantOutcome.fromResponse(200, dailyCapBody).kind,
+          GrantOutcomeKind.dailyCapReached);
+    });
+
+    test("a gated provider's read-back says where its minutes landed", () {
+      final fresh = UsageToday.fromResponse(200, gatedFreshBody)!;
+      expect(fresh.gate, isNotNull);
+      expect(fresh.gate!.lifted, isFalse);
+      expect(fresh.gate!.earnedMinutes, 0);
+
+      final rung = UsageToday.fromResponse(200, gatedRungBody)!;
+      expect(rung.gate!.earnedMinutes, 16);
+      expect(rung.extraMinutes, 0,
+          reason: 'which is why extra_mins alone called this grant a failure');
+
+      expect(UsageToday.fromResponse(200, gatedLiftedBody)!.gate!.lifted,
+          isTrue);
+    });
+
+    test('no gate key is an ungated provider, not "nothing yet"', () {
+      final usage = UsageToday.fromResponse(200, ungatedBody)!;
+      expect(usage.gate, isNull);
+      expect(usage.extraMinutes, 30);
+    });
+
+    test('a gate this app cannot read makes the read-back answer nothing', () {
+      // Not a nestwatch shape. A read-back that cannot be read is not evidence
+      // either way, and `PracticePush` lets the grant stand on it.
+      expect(UsageToday.fromResponse(200, '{"extra_mins":0,"gate":"yes"}'),
+          isNull);
+      expect(
+          UsageToday.fromResponse(
+              200, '{"extra_mins":0,"gate":{"lifted":"no","earned_mins":1}}'),
+          isNull);
     });
   });
 }

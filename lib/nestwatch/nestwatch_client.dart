@@ -9,17 +9,24 @@ import 'pinned_client.dart';
 /// orchestrator can be tested against a fake that records calls, without a
 /// socket. [NestwatchClient] is the production implementation.
 abstract interface class GrantSink {
+  /// Pushes a grant, reporting [progress] — today's work — when there is any.
+  ///
+  /// Null [progress] is the original contract, a bare "this was earned", and
+  /// is what yesterday's catch-up sends: today's counts would lift today's
+  /// gate with last night's work. See [NestwatchClient.grantBody].
   Future<GrantOutcome> grant({
     required int minutes,
     required String source,
     required String idempotencyKey,
+    ReportedProgress? progress,
   });
 
-  /// Today's granted extra minutes, for confirming a grant actually landed.
+  /// Today's usage as this integration may see it, for confirming a grant
+  /// actually landed — or null when it could not be read.
   ///
   /// Part of this interface rather than only of the concrete client because a
   /// grant is not believed until it is read back — see [PracticePush].
-  Future<int?> extraMinutesToday();
+  Future<UsageToday?> usageToday();
 }
 
 /// The two things the pairing screen needs from a Nestwatch: redeem a link,
@@ -134,30 +141,62 @@ final class NestwatchClient implements GrantSink, PairingSink {
     required int minutes,
     required String source,
     required String idempotencyKey,
+    ReportedProgress? progress,
   }) =>
       _exchange((client) async {
         final request = await client.postUrl(_url('/api/extra-time'));
         _authorise(request);
         request.headers.contentType = ContentType.json;
         request.headers.set('Idempotency-Key', idempotencyKey);
-        request.write(jsonEncode({'minutes': minutes, 'source': source}));
+        request.write(
+            grantBody(minutes: minutes, source: source, progress: progress));
         final response = await request.close();
         final body = await response.transform(utf8.decoder).join();
         return GrantOutcome.fromResponse(response.statusCode, body);
       });
 
-  /// Today's extra-minutes figure, for reading a grant back after pushing it.
+  /// Today's usage as this integration sees it, for reading a grant back
+  /// after pushing it.
   ///
   /// The read-back-what-you-wrote confirmation: a grant that returned `ok`
-  /// but did not move `extra_mins` is a lie worth catching, and this is how
-  /// the caller catches it.
+  /// but did not land is a lie worth catching, and this is how the caller
+  /// catches it — in `extra_mins` for an ungated provider, and in the gate's
+  /// own ledger for a gated one, since a gated grant never moves `extra_mins`.
   @override
-  Future<int?> extraMinutesToday() => _exchange((client) async {
+  Future<UsageToday?> usageToday() => _exchange((client) async {
         final request = await client.getUrl(_url('/api/usage/today'));
         _authorise(request);
         final response = await request.close();
         final body = await response.transform(utf8.decoder).join();
-        return extraMinutesFrom(response.statusCode, body);
+        return UsageToday.fromResponse(response.statusCode, body);
+      });
+
+  /// The body of one grant push — pure, so the exact bytes can be pinned
+  /// against what Nestwatch was captured accepting (`nestwatch_contract_test`).
+  ///
+  /// **Why it is pinned at all.** Until 2026-09-29 this app's push was
+  /// `{"minutes": 0, "source": "studygo"}` and it was believed, here and in a
+  /// message to nestwatch, to carry the child's count. It did not; the count
+  /// only decided *whether* to push. A gate lifts on counts, so for as long as
+  /// a household had one, practice could never open it — and nothing in
+  /// either repository pinned what this client actually wrote.
+  ///
+  /// [minutes] stays, always 0 from [PracticePush]: ignored for a provider
+  /// source, but required by nestwatch builds before `de7083a`, and zero is
+  /// what makes the security property legible in a capture.
+  static String grantBody({
+    required int minutes,
+    required String source,
+    ReportedProgress? progress,
+  }) =>
+      jsonEncode({
+        'minutes': minutes,
+        'source': source,
+        if (progress != null)
+          'progress': {
+            'questions': progress.questions,
+            'minutes': progress.minutes,
+          },
       });
 
   /// What the paired session is allowed to do, as the server reports it.
@@ -280,23 +319,6 @@ final class NestwatchClient implements GrantSink, PairingSink {
     );
   }
 
-  /// Reads `extra_mins` from one `GET /api/usage/today` response.
-  ///
-  /// The only field Voortgang reads from that endpoint, and the only reason it
-  /// calls it at all. Pure, for the same reason [GrantOutcome.fromResponse] is.
-  static int? extraMinutesFrom(int status, String body) {
-    if (status != HttpStatus.ok) return null;
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(body);
-    } on FormatException {
-      return null;
-    }
-    if (decoded is! Map<String, dynamic>) return null;
-    final value = decoded['extra_mins'];
-    return value is int ? value : null;
-  }
-
   void _authorise(HttpClientRequest request) {
     final cookie = sessionCookie;
     if (cookie != null) request.headers.set(HttpHeaders.cookieHeader, cookie);
@@ -321,6 +343,15 @@ final class GrantOutcome {
   /// a success from the parent's point of view, not an error.
   final bool alreadyGrantedToday;
 
+  /// Whether the server judged the reported work short of every rung: *not
+  /// yet*. Nothing is recorded there, and the next push should try again.
+  final bool belowThreshold;
+
+  /// Whether this source has been paid all a day allows. Under a gate that is
+  /// not the end: the bar is recorded on the work before any refusal, so a
+  /// push refused minutes can still be the one that lifts the gate.
+  final bool dailyCapReached;
+
   /// Minutes the server actually added, as *it* reported them, or null when
   /// nothing was granted or the response carried no figure.
   ///
@@ -335,6 +366,8 @@ final class GrantOutcome {
   const GrantOutcome._({
     required this.granted,
     this.alreadyGrantedToday = false,
+    this.belowThreshold = false,
+    this.dailyCapReached = false,
     this.minutes,
     required this.status,
   });
@@ -343,12 +376,16 @@ final class GrantOutcome {
   const GrantOutcome.granted_({this.minutes})
       : granted = true,
         alreadyGrantedToday = false,
+        belowThreshold = false,
+        dailyCapReached = false,
         status = 200;
 
   /// A grant the server declined because this source already granted today.
   const GrantOutcome.alreadyToday()
       : granted = false,
         alreadyGrantedToday = true,
+        belowThreshold = false,
+        dailyCapReached = false,
         minutes = null,
         status = 200;
 
@@ -379,6 +416,8 @@ final class GrantOutcome {
     return GrantOutcome._(
       granted: decoded['ok'] == true,
       alreadyGrantedToday: decoded['reason'] == 'already_granted_today',
+      belowThreshold: decoded['reason'] == 'below_threshold',
+      dailyCapReached: decoded['reason'] == 'daily_cap_reached',
       // **The server's number, not ours.** Nestwatch reads the reward from the
       // provider's own configuration, so what this app proposed is not what
       // was granted — reporting a local guess would put a figure on screen
@@ -393,6 +432,8 @@ final class GrantOutcome {
   const GrantOutcome.refused()
       : granted = false,
         alreadyGrantedToday = false,
+        belowThreshold = false,
+        dailyCapReached = false,
         minutes = null,
         status = 400;
 
@@ -456,15 +497,23 @@ final class GrantOutcome {
     // claiming both `ok: true` and `already_granted_today` is not something
     // Nestwatch sends, and if one ever arrives it is an answer this app cannot
     // place — not a grant to announce because the check happened to run first.
-    if (granted && !alreadyGrantedToday) return GrantOutcomeKind.granted;
-    if (alreadyGrantedToday && !granted) {
-      return GrantOutcomeKind.alreadyGrantedToday;
+    //
+    // The three refusals are read the same way: exactly one reason, and not
+    // also a grant. Nestwatch sends each as `200 {"ok": false, "reason": …}`.
+    final reasons = [alreadyGrantedToday, belowThreshold, dailyCapReached]
+        .where((reason) => reason)
+        .length;
+    if (granted && reasons == 0) return GrantOutcomeKind.granted;
+    if (!granted && reasons == 1) {
+      if (alreadyGrantedToday) return GrantOutcomeKind.alreadyGrantedToday;
+      if (belowThreshold) return GrantOutcomeKind.belowThreshold;
+      return GrantOutcomeKind.dailyCapReached;
     }
     return GrantOutcomeKind.notUnderstood;
   }
 }
 
-/// The five things a push can turn out to be, exactly one of which is true.
+/// The things a push can turn out to be, exactly one of which is true.
 ///
 /// Distinct from `PushResult`, which is the *decision* this app takes and
 /// includes cases that never reach the wire, such as practice under the bar.
@@ -474,6 +523,12 @@ enum GrantOutcomeKind {
 
   /// The server had already granted for this source today.
   alreadyGrantedToday,
+
+  /// The reported work met no rung yet: try again on the next push.
+  belowThreshold,
+
+  /// This source has been paid all today allows.
+  dailyCapReached,
 
   /// The server answered and refused: the integration is absent or off.
   refused,
@@ -636,3 +691,74 @@ enum PairingScopeKind {
   /// unable to pair because a verification step could not run.
   unknown,
 }
+
+/// What the child did today, as one push reports it: honest questions and the
+/// capped minutes of the same attempts. See `EarnedProgress`.
+///
+/// **Facts, not a verdict** — nestwatch's phrase. Nestwatch judges the rungs
+/// and the gate's bar from these; a push that carries none is worth only the
+/// provider's single reward and can never lift a gate.
+final class ReportedProgress {
+  const ReportedProgress({required this.questions, required this.minutes});
+
+  /// Questions from attempts whose pace clears the floor.
+  final int questions;
+
+  /// Minutes *practised* in those attempts, each capped — deliberately not a
+  /// reward; the two are one transposition apart.
+  final int minutes;
+}
+
+/// `GET /api/usage/today` as an integration receives it.
+final class UsageToday {
+  const UsageToday({required this.extraMinutes, required this.gate});
+
+  /// The parent's pool of extra minutes — where an ungated grant lands.
+  final int? extraMinutes;
+
+  /// This provider's own gate, or null when it has none. Nestwatch sends the
+  /// key whenever there is a gate, lifted or not, so its absence means *no
+  /// gate* rather than *nothing yet*.
+  final GateReadBack? gate;
+
+  /// Reads one response, or null when it answers nothing this app can use —
+  /// a non-200, a body that is not an object, or a `gate` it cannot read.
+  ///
+  /// **A gate that cannot be read voids the whole read-back** rather than
+  /// being read as "no gate": that would confirm a gated grant against
+  /// `extra_mins`, which a gated grant never moves — the exact misreading
+  /// that told a parent a paid grant had failed.
+  static UsageToday? fromResponse(int status, String body) {
+    if (status != HttpStatus.ok) return null;
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(body);
+    } on FormatException {
+      return null;
+    }
+    if (decoded is! Map<String, dynamic>) return null;
+    final extra = decoded['extra_mins'];
+    GateReadBack? gate;
+    if (decoded.containsKey('gate')) {
+      final raw = decoded['gate'];
+      if (raw is! Map<String, dynamic>) return null;
+      final lifted = raw['lifted'];
+      final earned = raw['earned_mins'];
+      if (lifted is! bool || earned is! int) return null;
+      gate = GateReadBack(lifted: lifted, earnedMinutes: earned);
+    }
+    return UsageToday(extraMinutes: extra is int ? extra : null, gate: gate);
+  }
+}
+
+/// A gated provider's own ledger for today, as nestwatch reads it back.
+final class GateReadBack {
+  const GateReadBack({required this.lifted, required this.earnedMinutes});
+
+  /// Whether reported work met the bar today.
+  final bool lifted;
+
+  /// Minutes this provider's rungs have raised the gate by today.
+  final int earnedMinutes;
+}
+

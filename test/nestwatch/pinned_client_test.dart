@@ -298,7 +298,7 @@ N0OjEau8fU5QAwv4M5KJFAnZgd7BXUMtThkgE9d6OtGrMrtF3gqN29aU
 
     test('reading today back gives up instead of hanging', () async {
       await expectLater(
-        sleeping().extraMinutesToday(),
+        sleeping().usageToday(),
         throwsA(isA<TimeoutException>()),
       );
     });

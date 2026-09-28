@@ -13,24 +13,42 @@ import '../support/captured.dart';
 
 /// A [GrantSink] that records what it was asked and answers as told.
 class _FakeSink implements GrantSink {
-  _FakeSink(this._answer, {this.todayMinutes = 9999});
+  _FakeSink(this._answer, {this.todayMinutes = 9999, this.gate});
   final GrantOutcome Function() _answer;
 
   /// What the budget read-back reports. Defaults high enough that any honest
   /// grant clears it, so tests that are not about the read-back ignore it.
+  /// Null makes the whole read-back fail, as an unreachable second request.
   final int? todayMinutes;
-  final calls = <({int minutes, String source, String key})>[];
+
+  /// The provider's gate as read back, or null for an ungated provider.
+  final GateReadBack? gate;
+
+  final calls = <({
+    int minutes,
+    String source,
+    String key,
+    ReportedProgress? progress,
+  })>[];
 
   @override
-  Future<int?> extraMinutesToday() async => todayMinutes;
+  Future<UsageToday?> usageToday() async => todayMinutes == null
+      ? null
+      : UsageToday(extraMinutes: todayMinutes, gate: gate);
 
   @override
   Future<GrantOutcome> grant({
     required int minutes,
     required String source,
     required String idempotencyKey,
+    ReportedProgress? progress,
   }) async {
-    calls.add((minutes: minutes, source: source, key: idempotencyKey));
+    calls.add((
+      minutes: minutes,
+      source: source,
+      key: idempotencyKey,
+      progress: progress,
+    ));
     return _answer();
   }
 }
@@ -39,13 +57,15 @@ class _FakeSink implements GrantSink {
 /// absent or switched off.
 class _RefusingSink implements GrantSink {
   @override
-  Future<int?> extraMinutesToday() async => 0;
+  Future<UsageToday?> usageToday() async =>
+      const UsageToday(extraMinutes: 0, gate: null);
 
   @override
   Future<GrantOutcome> grant({
     required int minutes,
     required String source,
     required String idempotencyKey,
+    ReportedProgress? progress,
   }) async =>
       const GrantOutcome.refused();
 }
@@ -55,13 +75,15 @@ class _ThrowingSink implements GrantSink {
   var called = false;
 
   @override
-  Future<int?> extraMinutesToday() async => 0;
+  Future<UsageToday?> usageToday() async =>
+      const UsageToday(extraMinutes: 0, gate: null);
 
   @override
   Future<GrantOutcome> grant({
     required int minutes,
     required String source,
     required String idempotencyKey,
+    ReportedProgress? progress,
   }) async {
     called = true;
     throw const SocketException('no route');
@@ -135,6 +157,11 @@ void main() {
     // Zero, not a guess: the PC owns the reward, and a plausible number here
     // would imply the phone chooses it.
     expect(sink.calls.single.minutes, 0);
+    // **The work, not a verdict.** Until 2026-09-29 nothing was here, and a
+    // gate lifts only on counts — so for as long as a household had one,
+    // practice could never open it. 20 honest questions in ten minutes.
+    expect(sink.calls.single.progress?.questions, 20);
+    expect(sink.calls.single.progress?.minutes, 10);
     expect(await prefs.earnGrantedOn(), '2026-08-24');
   });
 
@@ -148,19 +175,25 @@ void main() {
     expect(await prefs.earnGrantedOn(), isNull);
   });
 
-  test('once granted today, a second sync skips the network', () async {
+  test('a second sync asks again — nestwatch, not this record, ends the day',
+      () async {
+    // **Changed 2026-09-29.** The local record used to skip every push after
+    // the first 200 of the day. Under a gate the day is not over after one
+    // grant: the push that meets the bar may come later, and may even be
+    // refused minutes and still lift it. Nestwatch's own latch and cap are
+    // what stop a second payment, and they answer cheaply.
     await prefs.setEarnGrantedOn('2026-08-24');
-    final sink = _FakeSink(() => const GrantOutcome.granted_());
+    final sink = _FakeSink(() => const GrantOutcome.alreadyToday());
     final report =
         await push(sink).pushIfEarned(attempts(questions: 20, seconds: 600), now);
 
+    expect(sink.calls, hasLength(1), reason: "today's counts go every time");
     expect(report.result, PushResult.alreadyGrantedToday);
-    expect(sink.calls, isEmpty, reason: 'the local record skipped a doomed push');
   });
 
-  test('a server that already granted today is settled locally too', () async {
-    // The server latch fired (a different device pushed first). We learn it,
-    // record the day, and stop trying.
+  test('a server that already granted today is recorded locally too', () async {
+    // The server latch fired (a different device pushed first). We learn it
+    // and record the day — which still bounds yesterday's catch-up, below.
     final sink = _FakeSink(() => const GrantOutcome.alreadyToday());
     final report =
         await push(sink).pushIfEarned(attempts(questions: 20, seconds: 600), now);
@@ -236,6 +269,63 @@ void main() {
         .pushIfEarned(attempts(questions: 20, seconds: 600), now);
     expect(report.result, PushResult.granted);
     expect(report.grantedMinutes, 25);
+  });
+
+  group('the counts contract (nestwatch 1a4d9c8)', () {
+    test('"not yet" is not recorded, so the next sync pushes again', () async {
+      // Nestwatch judged the work short of every rung. Nothing is recorded
+      // there, and nothing may be recorded here — otherwise yesterday's
+      // catch-up would read the day as paid.
+      final sink = _FakeSink(() => GrantOutcome.fromResponse(
+          200, '{"ok":false,"reason":"below_threshold"}'));
+      final report = await push(sink)
+          .pushIfEarned(attempts(questions: 20, seconds: 600), now);
+
+      expect(report.result, PushResult.belowThreshold);
+      expect(await prefs.earnGrantedOn(), isNull);
+    });
+
+    test('a gated grant is confirmed by the gate, not by extra_mins', () async {
+      // **The misreport this fixes.** A gated provider's minutes raise its
+      // gate and never `extra_mins`, so the old read-back saw 0 after being
+      // paid 16 and told the parent the grant had not happened.
+      final sink = _FakeSink(
+        () => const GrantOutcome.granted_(minutes: 16),
+        todayMinutes: 0,
+        gate: const GateReadBack(lifted: false, earnedMinutes: 16),
+      );
+      final report = await push(sink)
+          .pushIfEarned(attempts(questions: 20, seconds: 600), now);
+
+      expect(report.result, PushResult.granted);
+      expect(report.grantedMinutes, 16);
+    });
+
+    test('a gated grant the gate does not show is not announced', () async {
+      // The same shortfall rule as ever, read from where a gated grant lands.
+      final sink = _FakeSink(
+        () => const GrantOutcome.granted_(minutes: 16),
+        todayMinutes: 9999,
+        gate: const GateReadBack(lifted: false, earnedMinutes: 0),
+      );
+      final report = await push(sink)
+          .pushIfEarned(attempts(questions: 20, seconds: 600), now);
+
+      expect(report.result, PushResult.notGrantedToday,
+          reason: 'a large extra_mins must not vouch for a gated grant');
+    });
+
+    test('a refusal of minutes under a gate is its own answer', () async {
+      // Captured: under nestwatch's tiered gate, the push that met the bar was
+      // answered `daily_cap_reached` — and the gate lifted anyway. So this is
+      // not "today is over"; the next push goes regardless (above).
+      final sink = _FakeSink(() => GrantOutcome.fromResponse(
+          200, '{"ok":false,"reason":"daily_cap_reached"}'));
+      final report = await push(sink)
+          .pushIfEarned(attempts(questions: 20, seconds: 600), now);
+
+      expect(report.result, PushResult.dailyCapReached);
+    });
   });
 
   test('a refusal is told apart from silence, and says what to fix', () async {
@@ -341,6 +431,10 @@ void main() {
       expect(report.result, PushResult.grantedForYesterday);
       expect(report.grantedMinutes, 25);
       expect(sink.calls, hasLength(1), reason: 'the grant was actually sent');
+      // **No counts, on purpose.** They would be yesterday's, reported as
+      // today's — enough to lift today's gate with last night's work. A bare
+      // push is worth the provider's single reward and lifts nothing.
+      expect(sink.calls.single.progress, isNull);
     });
 
     test('records the day it was sent, not the day it was earned', () async {

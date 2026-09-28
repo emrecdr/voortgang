@@ -192,6 +192,7 @@
   "appTitle": "Voortgang",
   "syncing": "Bezig met ophalen…",
   "syncNow": "Nu ophalen",
+  "earnedTimeBelowThreshold": "Oefenen geteld, maar de pc vraagt meer voordat er tijd bijkomt.",
   "earnedTimeNeedsPairing": "Oefenen gelukt, maar er is geen pc-tijd bijgekomen — koppel dit apparaat opnieuw aan Nestwatch.",
   "earnedTimeNotConfigured": "Er is geoefend, maar er is geen pc-tijd bijgekomen — zet de StudyGo-koppeling aan in Nestwatch.",
   "earnedTimeGrantedUnknown": "Pc-tijd verdiend",

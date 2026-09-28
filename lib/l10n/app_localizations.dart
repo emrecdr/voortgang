@@ -1255,6 +1255,12 @@ abstract class AppLocalizations {
   /// **'Sync now'**
   String get syncNow;
 
+  /// After a push: this app's own bar was met, but Nestwatch judged the work short of every rung it pays on — the two bars disagree. Said because the header has just told the parent there was enough.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice counted, but the PC asks for more before it adds time.'**
+  String get earnedTimeBelowThreshold;
+
   /// Shown when the child cleared the bar but Nestwatch rejected the pairing itself (401/403). Names re-linking, which is the remedy — distinct from the integration being switched off.
   ///
   /// In en, this message translates to:

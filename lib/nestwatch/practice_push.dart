@@ -81,12 +81,12 @@ final class PracticePush {
     final todayKey = _dayKey(today);
     final grantedOn = await preferences.earnGrantedOn();
 
-    // Already granted here today? Believe the local record only to *skip*,
-    // never to grant — skipping wrongly costs nothing, the parent sees the
-    // same budget.
-    if (grantedOn == todayKey) {
-      return const PushReport(PushResult.alreadyGrantedToday);
-    }
+    // **No skip for today's own practice any more** (2026-09-29). The local
+    // record used to end the day at the first 200; under a gate the day is
+    // not over after one grant — the push that meets the bar may come later,
+    // and may be refused minutes and still lift it. Nestwatch's latch and cap
+    // are what stop a second payment, and they answer cheaply. The record
+    // still bounds yesterday's catch-up, below, where a repeat *would* pay.
 
     final required = await preferences.earnQuestions();
     // Through [EarnedProgress.on] rather than inline, because the dashboard
@@ -134,6 +134,12 @@ final class PracticePush {
       if (!missed.earned || grantedOn == yesterdayKey) {
         return const PushReport(PushResult.notYetEarned);
       }
+      // Something already landed today — possibly this very catch-up. A bare
+      // push is worth the provider's reward again under a daily cap, so the
+      // record is what stops yesterday being paid twice.
+      if (grantedOn == todayKey) {
+        return const PushReport(PushResult.alreadyGrantedToday);
+      }
     }
 
     final GrantOutcome outcome;
@@ -155,6 +161,19 @@ final class PracticePush {
         minutes: 0,
         source: source,
         idempotencyKey: newIdempotencyKey(),
+        // **The work, not a verdict** (nestwatch 1a4d9c8). Until 2026-09-29
+        // this push carried no counts — it was believed to, including in a
+        // message to nestwatch, because the count decided *whether* to push —
+        // and a gate lifts only on counts. Today's honest questions and the
+        // capped minutes of the same attempts, from the one rule the header
+        // shows. None for yesterday's catch-up: those counts would be reported
+        // as today's and could lift today's gate with last night's work.
+        progress: late
+            ? null
+            : ReportedProgress(
+                questions: progress.honestQuestions,
+                minutes: progress.honestMinutes,
+              ),
       );
     } catch (_) {
       // The type is not even inspected: a transport failure here is a
@@ -177,6 +196,8 @@ final class PracticePush {
       GrantOutcomeKind.granted =>
         late ? PushResult.grantedForYesterday : PushResult.granted,
       GrantOutcomeKind.alreadyGrantedToday => PushResult.alreadyGrantedToday,
+      GrantOutcomeKind.belowThreshold => PushResult.belowThreshold,
+      GrantOutcomeKind.dailyCapReached => PushResult.dailyCapReached,
       GrantOutcomeKind.notUnderstood => PushResult.notUnderstood,
     };
 
@@ -185,13 +206,13 @@ final class PracticePush {
     // `result` already knows which.
     if (!outcome.reached) return PushReport(result);
 
-    // Everything below is a 200, and **every 200 from `/api/extra-time` is
-    // terminal**: nestwatch traced every exit and reports exactly three — a
-    // grant, the day latch, and an idempotency replay — with every transient
-    // and every refusal a 4xx. So there is nothing to come back for, and one
-    // record bounds the retry for all three. That is their guarantee, not this
-    // app's inference: if that handler ever grows a non-terminal 200, this is
-    // the line that has to change.
+    // **Not every 200 is terminal any more, and this is the line that said
+    // so.** It read "every 200 from `/api/extra-time` is terminal", which was
+    // nestwatch's guarantee until the counts contract: `below_threshold` is a
+    // 200 that means *not yet*, and nothing is recorded there. Nor may it be
+    // here — the record would read the day as paid to yesterday's catch-up.
+    if (result == PushResult.belowThreshold) return PushReport(result);
+
     // Today's key even for a late grant. The record bounds the retry — "this
     // app already got a 200 today" — and the server credited *its* today,
     // because a grant for a past day is not something the wire can express.
@@ -215,14 +236,25 @@ final class PracticePush {
     // A read that fails answers nothing either way, so it is not evidence of a
     // problem and the grant stands — the alternative is calling a good grant
     // bad because the second request lost the network.
+    //
+    // **Where to read it depends on whether there is a gate.** A gated
+    // provider's minutes raise its gate and never `extra_mins`, so reading
+    // `extra_mins` after a gated grant saw 0 and called a paid grant a
+    // failure. The gate's own ledger, `earned_mins`, is where it lands; its
+    // absence means an ungated provider, confirmed exactly as before.
     final claimed = outcome.minutes;
     if (claimed != null) {
-      final int? actual;
+      final UsageToday? usage;
       try {
-        actual = await client.extraMinutesToday();
+        usage = await client.usageToday();
       } catch (_) {
         return PushReport(result, grantedMinutes: claimed);
       }
+      final actual = switch (usage) {
+        null => null,
+        UsageToday(gate: final gate?) => gate.earnedMinutes,
+        UsageToday(:final extraMinutes) => extraMinutes,
+      };
       if (actual != null && actual < claimed) {
         return const PushReport(PushResult.notGrantedToday);
       }
@@ -268,6 +300,19 @@ enum PushResult {
 
   /// The bar was already cleared and today's grant already landed.
   alreadyGrantedToday,
+
+  /// Nestwatch judged today's work short of every rung it pays on: *not yet*.
+  /// Nothing is recorded, and the next sync pushes again.
+  ///
+  /// Reached only after this app's own bar was met, so it means the two bars
+  /// disagree — the PC asks for more than the setting here. Worth a sentence
+  /// for exactly that reason: the header has just said "enough practice".
+  belowThreshold,
+
+  /// This source has been paid all today allows. Under a gate that is not the
+  /// end of the day: the bar is recorded on the work first, so a push refused
+  /// minutes can still be the one that lifts the gate.
+  dailyCapReached,
 
   /// Today's honest practice has not reached the threshold yet.
   notYetEarned,
