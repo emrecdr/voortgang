@@ -402,6 +402,8 @@ void main() {
         ),
       );
 
+      expectDrawn(tester, 'Weak spots');
+
       expect(
         find.descendant(
           of: find.byType(WeakSpotTile),
@@ -497,6 +499,8 @@ void main() {
           ),
         ),
       );
+
+      expectDrawn(tester, 'Weak spots');
 
       expect(screenText(tester), isNot(contains('Showing')));
     });
@@ -898,6 +902,8 @@ void main() {
           ),
         ),
       );
+
+      expectDrawn(tester, 'Cellen en weefsels');
 
       expect(screenText(tester), isNot(contains('upcoming in this series')));
       // The tile's own marker, not the substring. This read
@@ -1336,6 +1342,7 @@ void main() {
       );
 
       final text = screenText(tester);
+      expectDrawn(tester, 'Worth going back to');
       expect(text, isNot(contains('%')));
       expect(text, isNot(contains('0.8')));
       expect(text, isNot(contains('81')));
@@ -1538,6 +1545,8 @@ void main() {
     // and this household is not asking it.
     testWidgets('gets no lesson sections at all', (tester) async {
       await pump(tester, FocusPanel(standing: standing(tutoringSeen: false)));
+
+      expectDrawn(tester, 'Weak spots');
 
       expect(find.text('Booked lessons'), findsNothing);
       expect(find.text('Recommended, not booked'), findsNothing);

@@ -145,6 +145,8 @@ void main() {
       await pump(tester, DashboardScreen(database: database));
       await tester.pumpAndSettle();
 
+      expectDrawn(tester, 'STREAK');
+
       expect(find.textContaining('Delete the local copy'), findsNothing);
     });
   });
@@ -195,6 +197,7 @@ void main() {
   testWidgets('hides the sync control when there is no session',
       (tester) async {
     await pump(tester, const DashboardScreen(database: null));
+    expectDrawn(tester, 'Opening the local database');
     expect(find.byIcon(Icons.sync), findsNothing);
   });
 
@@ -219,6 +222,7 @@ void main() {
 
   testWidgets('with nothing wrong there is no error strip', (tester) async {
     await pump(tester, const DashboardScreen(database: null));
+    expectDrawn(tester, 'Opening the local database');
     expect(find.byIcon(Icons.sync_problem), findsNothing);
   });
 
@@ -235,6 +239,7 @@ void main() {
           syncElapsed: Duration(milliseconds: 900),
         ),
       );
+      expectDrawn(tester, 'Opening the local database');
       expect(find.textContaining('Fetching practice'), findsNothing);
       expect(find.byType(LinearProgressIndicator), findsNothing);
     });
@@ -331,11 +336,13 @@ void main() {
           syncElapsed: Duration(seconds: 12),
         ),
       );
+      expectDrawn(tester, 'Opening the local database');
       expect(find.widgetWithText(TextButton, 'Stop'), findsNothing);
     });
 
     testWidgets('a finished refresh leaves nothing behind', (tester) async {
       await pump(tester, const DashboardScreen(database: null));
+      expectDrawn(tester, 'Opening the local database');
       expect(find.textContaining('Fetching practice'), findsNothing);
     });
   });
@@ -405,6 +412,7 @@ void main() {
 
     testWidgets('a clean run says neither', (tester) async {
       await pumpDashboard(tester);
+      expectDrawn(tester, 'STREAK');
       expect(find.textContaining('session has expired'), findsNothing);
       expect(find.textContaining('did not get everything'), findsNothing);
     });
@@ -653,6 +661,8 @@ void main() {
       // that is permanently up, which says nothing when it is up.
       await pumpFirstRun(tester, onLogin: () async {});
 
+      expectDrawn(tester, 'Fetches the practice history');
+
       expect(screenText(tester), isNot(contains('could not be read')));
     });
 
@@ -691,12 +701,15 @@ void main() {
       ));
       await tester.pumpAndSettle();
 
+      expectDrawn(tester, 'Fetches the practice history');
+
       expect(find.widgetWithText(TextButton, 'Restore a backup'), findsNothing);
     });
 
     testWidgets('and does not when no restore is wired', (tester) async {
       // The control.
       await pumpFirstRun(tester, onLogin: () async {});
+      expectDrawn(tester, 'Fetches the practice history');
       expect(find.widgetWithText(TextButton, 'Restore a backup'), findsNothing);
     });
 
@@ -736,6 +749,8 @@ void main() {
       // offered. Without this, the test above would pass against a button
       // that is always drawn.
       await pumpFirstRun(tester, onOpenDebugShell: () {});
+
+      expectDrawn(tester, 'Fetches the practice history');
 
       expect(find.widgetWithText(FilledButton, 'Sign in'), findsNothing);
     });
@@ -910,6 +925,8 @@ void main() {
       await pumpDesktop(tester);
 
       await pressCmdR(tester);
+
+      expectDrawn(tester, 'STREAK');
 
       expect(tester.takeException(), isNull);
     });

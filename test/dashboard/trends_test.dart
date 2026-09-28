@@ -8,6 +8,7 @@ import 'package:voortgang/metrics/reports.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
 import 'package:voortgang/metrics/trend_types.dart';
 import '../support/localised.dart';
+import '../support/screen_text.dart';
 
 /// The trends panel, driven from hand-built reports.
 ///
@@ -114,11 +115,13 @@ void main() {
       // A row promising detail that opens an empty screen reads as the app
       // having lost the data rather than as there being none.
       await _pump(tester, totals(onSeeDetail: () {}, attempts: 0));
+      expectDrawn(tester, 'So far — this day is not over');
       expect(find.textContaining('What he practised'), findsNothing);
     });
 
     testWidgets('is absent when nobody is listening', (tester) async {
       await _pump(tester, totals());
+      expectDrawn(tester, 'So far — this day is not over');
       expect(find.textContaining('What he practised'), findsNothing);
     });
   });
@@ -853,6 +856,7 @@ void main() {
 
     testWidgets('no arrows at all when stepping is not offered', (tester) async {
       await _pump(tester, TrendsSection(report: bare(), onPeriodChanged: (_) {}));
+      expectDrawn(tester, '23 Aug');
       expect(find.byIcon(Icons.chevron_left), findsNothing);
       expect(find.byIcon(Icons.chevron_right), findsNothing);
     });

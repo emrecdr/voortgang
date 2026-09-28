@@ -139,6 +139,7 @@ void main() {
       // A bar with nothing to send to is a setting that does nothing, and a
       // control that does nothing is worse than an absent one.
       await open(tester);
+      expectDrawn(tester, 'Nestwatch decides how many minutes');
       expect(screenText(tester), isNot(contains('Questions needed')));
     });
 

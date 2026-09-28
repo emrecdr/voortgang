@@ -279,6 +279,7 @@ void main() {
       await pump(tester, reportOf());
 
       final text = screenText(tester);
+      expectDrawn(tester, 'No practice today');
       expect(text, isNot(contains('right')));
       expect(text, isNot(contains('0%')));
     });
@@ -973,6 +974,9 @@ void main() {
           Colors.transparent,
         };
 
+        // A loop over zero marks passes every assertion in it, and a header
+        // that drew nothing has zero marks.
+        expect(marks(tester), hasLength(7));
         for (final mark in marks(tester)) {
           final used = [
             if (mark.color != null) mark.color!,
@@ -1015,6 +1019,7 @@ void main() {
           goal: progress(target: 7, practised: 0, elapsed: 7));
       final text = screenText(tester).toLowerCase();
       for (final scold in ['should', 'failed', 'missed', 'only', 'behind']) {
+        expectDrawn(tester, 'THIS WEEK');
         expect(text, isNot(contains(scold)));
       }
     });
@@ -1029,6 +1034,8 @@ void main() {
 
     testWidgets('no Nestwatch, no line', (tester) async {
       await pump(tester, reportOf(summary: summaryFor(today, attempts: 2, time: const Duration(minutes: 9), questions: 12, correct: 6)));
+
+      expectDrawn(tester, 'STREAK');
 
       expect(screenText(tester).toLowerCase(), isNot(contains('pc time')));
     });
@@ -1139,6 +1146,7 @@ void main() {
         'unlocked',
         'earned!',
       ]) {
+        expectDrawn(tester, 'Enough practice for PC time today');
         expect(text, isNot(contains(cheer)));
       }
     });
@@ -1206,6 +1214,8 @@ void main() {
       // failure the session-expiry tests guard against elsewhere.
       await pump(tester, reportOf(),
           freshness: staleBy(const Duration(minutes: 5)));
+
+      expectDrawn(tester, 'STREAK');
 
       expect(find.textContaining('not on this screen'), findsNothing);
       expect(find.textContaining('session has expired'), findsNothing);

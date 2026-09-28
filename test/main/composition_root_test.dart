@@ -158,6 +158,8 @@ void main() {
         at: expiry.subtract(const Duration(days: 2)),
       );
 
+      expectDrawn(tester, 'STREAK');
+
       expect(
         screenText(tester),
         isNot(contains('The StudyGo session has expired')),
@@ -174,6 +176,8 @@ void main() {
         sessionStore: InMemorySessionStore(),
         at: expiry.add(const Duration(days: 4)),
       );
+
+      expectDrawn(tester, 'Not signed in to StudyGo');
 
       expect(
         screenText(tester),
@@ -197,6 +201,8 @@ void main() {
         at: expiry.subtract(const Duration(days: 2)),
       );
 
+      expectDrawn(tester, 'Not signed in to StudyGo');
+
       expect(screenText(tester), isNot(contains('Sync now')));
     });
 
@@ -210,6 +216,8 @@ void main() {
         sessionStore: storeHolding(realShapedToken(expiry)),
         at: expiry.subtract(const Duration(days: 2)),
       );
+
+      expectDrawn(tester, 'STREAK');
 
       expect(
         screenText(tester),

@@ -195,6 +195,7 @@ void main() {
     testWidgets('and an ordinary day says nothing about capping',
         (tester) async {
       await pump(tester, [attempt(finishedAt: DateTime.utc(2026, 8, 25, 7))]);
+      expectDrawn(tester, 'De afstand van een punt tot een lijn');
       expect(find.textContaining('left open'), findsNothing);
       expect(find.textContaining('Left open'), findsNothing);
     });
@@ -321,6 +322,7 @@ void main() {
         attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
         q(questionId: 1, correct: true),
       ]);
+      expectDrawn(tester, 'De afstand van een punt tot een lijn');
       expect(find.textContaining('on this topic'), findsNothing);
     });
   });
@@ -404,6 +406,7 @@ void main() {
           questionsTotal: 10,
           correctCount: 8),
     ]);
+    expectDrawn(tester, 'De afstand van een punt tot een lijn');
     expect(find.textContaining('unanswered'), findsNothing);
   });
 

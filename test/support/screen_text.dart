@@ -74,3 +74,18 @@ List<String> paintedStrings(WidgetTester tester) {
 /// across the seam between two unrelated widgets and report a phrase that
 /// nothing on screen actually says.
 String screenText(WidgetTester tester) => paintedStrings(tester).join('\n');
+
+/// Asserts [landmark] is on screen: the half every absence check needs.
+///
+/// **An absence proves nothing about a screen that never drew.** Measured on
+/// 2026-09-28 by making each widget's `build` return an empty box and running
+/// its tests: 38 stayed green, every one of them a "and in the other case
+/// this is *not* shown" check with nothing establishing that the screen had
+/// rendered at all. [landmark] is something that screen really says in that
+/// test's state — not `find.byType`, which finds a widget that drew nothing.
+void expectDrawn(WidgetTester tester, String landmark) {
+  expect(paintedStrings(tester).join('\n'), contains(landmark),
+      reason: 'the screen under test must have drawn before an absence '
+          'on it can mean anything');
+}
+

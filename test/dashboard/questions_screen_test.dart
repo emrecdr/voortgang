@@ -114,6 +114,7 @@ void main() {
       outcome(questionId: 1, correct: true),
       outcome(questionId: 2),
     ]);
+    expectDrawn(tester, '2 questions · 1 right, 1 wrong');
     expect(find.textContaining('skipped'), findsNothing);
   });
 
@@ -426,6 +427,8 @@ void main() {
       ]);
       await openAll(tester);
 
+      expectDrawn(tester, 'Bereken de afstand');
+
       expect(find.textContaining('Sync once'), findsNothing);
     });
 
@@ -488,6 +491,7 @@ void main() {
         attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
         outcome(questionId: 1, given: null, expected: null),
       ]);
+      expectDrawn(tester, '1 question · 0 right, 1 wrong');
       expect(find.text('Show the question'), findsNothing);
     });
   });
