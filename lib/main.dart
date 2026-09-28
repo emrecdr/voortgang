@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:http/http.dart' as http;
 
 import 'api/studygo_client.dart';
@@ -93,6 +94,7 @@ class HomePage extends StatefulWidget {
     this.openStore,
     this.clock,
     this.pickBackup,
+    this.clearBrowserCookies,
   });
 
   /// Reports the stored language up to [SkeletonApp], which owns the locale.
@@ -147,6 +149,16 @@ class HomePage extends StatefulWidget {
   /// Null means production: the real picker, filtered to this app's own
   /// extension.
   final Future<XFile?> Function()? pickBackup;
+
+  /// Empties the login page's browser before a sign-in that replaces one the
+  /// app holds. See `_login`.
+  ///
+  /// A seam for the reason [pickBackup] is one: the real thing is a platform
+  /// channel no widget test can reach, and whether it runs — and runs
+  /// *before* the page opens — is the whole of the behaviour.
+  ///
+  /// Null means production: every cookie in the WebView's store.
+  final Future<void> Function()? clearBrowserCookies;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -894,9 +906,36 @@ class _HomePageState extends State<HomePage> {
     super.dispose();
   }
 
-  Future<void> _login({void Function(String)? note}) async {
+  /// Opens StudyGo's login page.
+  ///
+  /// [replacing] is a sign-in that takes the place of one this app holds —
+  /// run out, refused, or about to be — and it starts from an **empty
+  /// browser**. The page's cookie jar outlives the app's session: left alone,
+  /// it hands back the very sign-in being replaced — a refused token the
+  /// capture rules now decline, or a still-live one they cannot tell from new,
+  /// whose expiry would then never move. Emptying it first means StudyGo asks
+  /// for the password and issues a fresh sign-in. It is not H6, which is
+  /// emptying it after *every* capture and remains the household's call: this
+  /// discards only a session the parent has chosen to replace.
+  ///
+  /// [note] is Diagnostics asking, which also turns the page's discovery aids
+  /// on — and keeps the jar, since a working session is what it browses with.
+  Future<void> _login({void Function(String)? note, bool replacing = false}) async {
+    if (replacing) {
+      try {
+        await (widget.clearBrowserCookies ??
+            () => CookieManager.instance().deleteAllCookies())();
+      } catch (e) {
+        // Best effort, and deliberately not fatal: the capture rules still
+        // decline a dead token, so a jar that could not be emptied costs a
+        // retyped password at worst — never the loop this exists to prevent.
+        _sessionNote = 'Could not clear the login browser: ${e.runtimeType}';
+      }
+      if (!mounted) return;
+    }
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => LoginPage(
+        diagnostics: note != null,
         // Read when the jar is, not when the page opens: `_session` and the
         // refusal are whatever they are at that moment.
         isDead: (cookies) => isKnownDeadToken(
@@ -1047,7 +1086,10 @@ class _HomePageState extends State<HomePage> {
             // rather than stopping at the root that merely holds it.
             clock: _now,
             sessionError: _sessionError,
-            onLogin: _login,
+            // Replacing whenever the app holds a session: a parent signing
+            // in over one wants a new one. A first sign-in keeps whatever
+            // the browser already has, which saves typing a password.
+            onLogin: () => _login(replacing: _session != null),
             // Only where there is a store to copy, and only where there is
             // not one to overwrite: back up from the dashboard's settings,
             // restore from the first-run screen.

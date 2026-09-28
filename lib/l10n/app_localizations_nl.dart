@@ -1474,6 +1474,14 @@ class AppLocalizationsNl extends AppLocalizations {
   String get signInToStudyGo => 'Inloggen bij StudyGo';
 
   @override
+  String get loginStillExpired =>
+      'Dat is de sessie die verlopen is. Log eerst in op deze pagina.';
+
+  @override
+  String get loginNothingYet =>
+      'Nog niet ingelogd. Log eerst in op deze pagina.';
+
+  @override
   String get iHaveSignedIn => 'Ik ben ingelogd';
 
   @override

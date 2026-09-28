@@ -358,6 +358,8 @@
   "answeredByDrawing": "met een tekening, dus er is geen tekst om te tonen",
   "givenSuffix": "· gegeven",
   "signInToStudyGo": "Inloggen bij StudyGo",
+  "loginStillExpired": "Dat is de sessie die verlopen is. Log eerst in op deze pagina.",
+  "loginNothingYet": "Nog niet ingelogd. Log eerst in op deze pagina.",
   "iHaveSignedIn": "Ik ben ingelogd",
   "doneSigningIn": "Klaar",
   "sessionCaptured": "Ingelogd. Je kunt deze pagina sluiten.",

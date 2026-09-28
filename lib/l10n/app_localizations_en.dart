@@ -1468,6 +1468,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get signInToStudyGo => 'Sign in to StudyGo';
 
   @override
+  String get loginStillExpired =>
+      'That is the sign-in that ran out. Sign in on this page first.';
+
+  @override
+  String get loginNothingYet =>
+      'Not signed in yet. Sign in on this page first.';
+
+  @override
   String get iHaveSignedIn => 'I\'ve signed in';
 
   @override

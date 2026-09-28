@@ -110,6 +110,7 @@ void main() {
     required DateTime at,
     Future<(AppDatabase, File)> Function()? openStore,
     http.Client? httpClient,
+    Future<void> Function()? clearCookies,
   }) async {
     await tester.pumpWidget(localisedApp(
       home: HomePage(
@@ -117,6 +118,9 @@ void main() {
         openStore: openStore ?? () => seededStore(at),
         clock: () => at,
         httpClient: httpClient,
+        // A no-op by default: the real one is a platform channel, and a
+        // test that reached it would pass only by the error being caught.
+        clearBrowserCookies: clearCookies ?? () async {},
       ),
     ));
     await tester.pumpAndSettle();
@@ -646,6 +650,57 @@ void main() {
       );
 
       expect(find.widgetWithText(TextButton, 'Sign in'), findsNothing);
+    });
+  });
+
+  group('signing in over a session the app holds', () {
+    // **The browser keeps the sign-in being replaced.** Its cookie jar
+    // outlives the app's session, so the page could hand back a refused
+    // token — which the capture rules now decline, but which may still leave
+    // StudyGo's page looking signed in — or a still-live one they cannot tell
+    // from new, whose expiry would never move. Replacing starts from empty.
+
+    testWidgets('starts from an empty browser, before the page opens',
+        (tester) async {
+      final cleared = <bool>[];
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.add(const Duration(days: 4)),
+        clearCookies: () async =>
+            cleared.add(find.byType(LoginPage).evaluate().isEmpty),
+      );
+
+      await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
+      await tester.pumpAndSettle();
+      tester.takeException();
+
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(cleared, [true], reason: 'once, and before the page existed');
+      // And as a parent's page, not Diagnostics': no cookie names in English
+      // on every load, and no "take whatever is there" behind the button.
+      expect(tester.widget<LoginPage>(find.byType(LoginPage)).diagnostics,
+          isFalse);
+    });
+
+    testWidgets('a first sign-in keeps what the browser already holds',
+        (tester) async {
+      // Nothing is being replaced, and whatever the browser holds may be a
+      // live StudyGo session — which saves typing a password.
+      var cleared = 0;
+      await launch(
+        tester,
+        sessionStore: InMemorySessionStore(),
+        at: expiry.subtract(const Duration(days: 2)),
+        clearCookies: () async => cleared++,
+      );
+
+      await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
+      await tester.pumpAndSettle();
+      tester.takeException();
+
+      expect(find.byType(LoginPage), findsOneWidget);
+      expect(cleared, 0);
     });
   });
 

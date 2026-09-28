@@ -1383,6 +1383,11 @@
   },
   "givenSuffix": "· given",
   "signInToStudyGo": "Sign in to StudyGo",
+  "loginStillExpired": "That is the sign-in that ran out. Sign in on this page first.",
+  "@loginStillExpired": {
+    "description": "Shown when a parent presses \"I've signed in\" while the page still holds the session StudyGo already refused or that has expired."
+  },
+  "loginNothingYet": "Not signed in yet. Sign in on this page first.",
   "iHaveSignedIn": "I've signed in",
   "@iHaveSignedIn": {
     "description": "The manual fallback for a session not picked up automatically. Named for what the parent has done rather than for the mechanism — it read 'Capture cookies now'."

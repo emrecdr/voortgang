@@ -2251,6 +2251,18 @@ abstract class AppLocalizations {
   /// **'Sign in to StudyGo'**
   String get signInToStudyGo;
 
+  /// Shown when a parent presses "I've signed in" while the page still holds the session StudyGo already refused or that has expired.
+  ///
+  /// In en, this message translates to:
+  /// **'That is the sign-in that ran out. Sign in on this page first.'**
+  String get loginStillExpired;
+
+  /// No description provided for @loginNothingYet.
+  ///
+  /// In en, this message translates to:
+  /// **'Not signed in yet. Sign in on this page first.'**
+  String get loginNothingYet;
+
   /// The manual fallback for a session not picked up automatically. Named for what the parent has done rather than for the mechanism — it read 'Capture cookies now'.
   ///
   /// In en, this message translates to:

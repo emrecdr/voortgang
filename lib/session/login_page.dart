@@ -61,11 +61,21 @@ class LoginPage extends StatefulWidget {
   /// has nothing to be stale against.
   final bool Function(SessionCookies cookies)? isDead;
 
+  /// Whether this page was opened from Diagnostics, where cookie names are
+  /// the finding and "take whatever is there" is the tool.
+  ///
+  /// False for a parent signing in, who used to be shown "Cookies found:
+  /// __Host-token-master, …" on every page load — Phase 1's discovery aid,
+  /// in English, on the one screen a Dutch household meets whenever a sign-in
+  /// runs out.
+  final bool diagnostics;
+
   const LoginPage({
     super.key,
     required this.onSessionCaptured,
     this.onEndpointObserved,
     this.isDead,
+    this.diagnostics = false,
   });
 
   @override
@@ -90,7 +100,7 @@ class _LoginPageState extends State<LoginPage> {
   /// so a guess-list miss is a visible finding instead of a silent dead
   /// end. This is the one fact Phase 1 exists to discover.
   void _showCookieNames(SessionCookies cookies) {
-    if (!mounted) return;
+    if (!mounted || !widget.diagnostics) return;
     final names = cookies.names;
     final message = names.isEmpty
         ? 'No cookies found yet.'
@@ -133,17 +143,18 @@ class _LoginPageState extends State<LoginPage> {
     _showCookieNames(cookies);
 
     if (_captured) return; // another call may have succeeded while we awaited
-    if (cookies.hasAny(sessionCookieNames) &&
-        !(widget.isDead?.call(cookies) ?? false)) {
-      _capture(cookies);
-    }
+    final verdict = captureVerdict(cookies,
+        manual: false, diagnostics: widget.diagnostics, isDead: widget.isDead);
+    if (verdict == CaptureVerdict.capture) _capture(cookies);
   }
 
-  /// Manual override: captures whatever is in the jar right now,
-  /// regardless of name matching. Covers both a guess-list miss and
-  /// StudyGo's SPA setting the session via XHR with no navigation, in
-  /// which case neither `onLoadStop` nor `onUpdateVisitedHistory` fires
-  /// again after the cookie appears.
+  /// "I've signed in": covers StudyGo's SPA setting the session via XHR with
+  /// no navigation, in which case neither `onLoadStop` nor
+  /// `onUpdateVisitedHistory` fires again after the cookie appears.
+  ///
+  /// Decided by [captureVerdict], like the automatic check, and refusing out
+  /// loud where that one waits silently — the parent pressed something and is
+  /// owed an answer.
   Future<void> _captureNow() async {
     if (_captured) return;
 
@@ -151,7 +162,22 @@ class _LoginPageState extends State<LoginPage> {
     _showCookieNames(cookies);
 
     if (_captured) return; // same TOCTOU guard as _checkForSession
-    _capture(cookies);
+    final verdict = captureVerdict(cookies,
+        manual: true, diagnostics: widget.diagnostics, isDead: widget.isDead);
+    if (verdict == CaptureVerdict.capture) {
+      _capture(cookies);
+      return;
+    }
+    if (!mounted) return;
+    final l = AppLocalizations.of(context);
+    if (l == null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(verdict == CaptureVerdict.stillExpired
+            ? l.loginStillExpired
+            : l.loginNothingYet),
+      ));
   }
 
   /// Observes a resource the page loaded. Read-only: this never modifies,
@@ -201,6 +227,48 @@ class _LoginPageState extends State<LoginPage> {
 }
 
 /// File extensions that are page furniture rather than API surface.
+/// What the login page does with what its browser holds. See [captureVerdict].
+enum CaptureVerdict {
+  /// A sign-in: hand it to the app.
+  capture,
+
+  /// Not yet, and nothing to say — the automatic check runs again on the next
+  /// navigation.
+  wait,
+
+  /// The jar holds the sign-in the app already knows ran out.
+  stillExpired,
+
+  /// A parent pressed "I've signed in" and there is no session in the jar.
+  nothingYet,
+}
+
+/// Whether [jar] counts as a sign-in — one rule for both ways the page asks.
+///
+/// **Added 2026-09-28, closing a hole `7d14735` left.** The automatic check
+/// declined a token the app knew was dead; "I've signed in" took the jar
+/// regardless — the dead token, or an empty jar that signs nobody in — and
+/// reported success either way. A parent following the expired strip's own
+/// instruction was put straight back on it.
+///
+/// [manual] is the button. It refuses out loud where the automatic check
+/// waits in silence, and in [diagnostics] keeps its original "whatever is
+/// there" override, which is what finding cookie names needs. A dead token is
+/// refused everywhere: it is never anybody's sign-in.
+CaptureVerdict captureVerdict(
+  SessionCookies jar, {
+  required bool manual,
+  required bool diagnostics,
+  bool Function(SessionCookies cookies)? isDead,
+}) {
+  if (isDead?.call(jar) ?? false) {
+    return manual ? CaptureVerdict.stillExpired : CaptureVerdict.wait;
+  }
+  if (jar.hasAny(sessionCookieNames)) return CaptureVerdict.capture;
+  if (!manual) return CaptureVerdict.wait;
+  return diagnostics ? CaptureVerdict.capture : CaptureVerdict.nothingYet;
+}
+
 const _staticSuffixes = [
   '.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp',
   '.ico', '.woff', '.woff2', '.ttf', '.mp4', '.map',
