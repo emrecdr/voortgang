@@ -54,11 +54,17 @@ jobs:
   # `key.properties` here, so it is signed with the runner's throwaway debug
   # key and the log says so; nothing is uploaded.
   #
-  # Nothing is installed or accepted either. `ubuntu-latest` (24.04) ships
-  # the SDK as GitHub configures it, including platform 36 and NDK
-  # 28.2.13676358 — the exact NDK Flutter 3.47.3 pins.
+  # Nothing is installed or accepted either. Ubuntu 24.04 ships the SDK as
+  # GitHub configures it, including platform 36 and NDK 28.2.13676358 — the
+  # exact NDK Flutter 3.47.3 pins.
+  #
+  # **Pinned to `ubuntu-24.04`, not `ubuntu-latest`,** because that sentence
+  # is a claim about one image. GitHub announced `ubuntu-latest` moves to
+  # Ubuntu 26 from 2026-10-19, and whether that image carries the same NDK
+  # was never checked; `-latest` would have swapped it underneath this build
+  # without a commit. Moving is an upgrade, and an upgrade is a commit.
   android:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
