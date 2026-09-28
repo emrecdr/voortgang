@@ -95,6 +95,7 @@ class HomePage extends StatefulWidget {
     this.clock,
     this.pickBackup,
     this.clearBrowserCookies,
+    this.sendEarnedTime,
   });
 
   /// Reports the stored language up to [SkeletonApp], which owns the locale.
@@ -159,6 +160,17 @@ class HomePage extends StatefulWidget {
   ///
   /// Null means production: every cookie in the WebView's store.
   final Future<void> Function()? clearBrowserCookies;
+
+  /// Sends earned PC time to the linked Nestwatch and says what happened, or
+  /// null when nothing is linked. See `_State._sendEarnedTime`.
+  ///
+  /// A seam because *when* this is called — at launch, after a sync, again on
+  /// coming back after the PC was unreachable, and not on every other switch
+  /// — is the behaviour, and the real one needs a paired PC on the LAN.
+  ///
+  /// Null means production.
+  final Future<PushReport?> Function(AppDatabase database, DateTime now)?
+      sendEarnedTime;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -575,22 +587,16 @@ class _HomePageState extends State<HomePage> {
     setState(() => _stopRequested = true);
   }
 
-  /// Pushes earned bonus time to the paired Nestwatch, if there is one and
-  /// today's practice has cleared the bar.
-  ///
-  /// Best-effort and quiet: a household that never paired sees nothing, and a
-  /// server that cannot be reached is retried on the next sync rather than
-  /// surfaced as an error over the numbers the parent came to read. The one
-  /// thing worth saying is the good news — that minutes were just granted —
-  /// because it happened without the parent doing anything and they would
-  /// otherwise learn it only by looking at the PC.
-  Future<void> _pushEarnedTime(AppDatabase database) async {
+  /// The production [HomePage.sendEarnedTime]: builds the push from the
+  /// stored pairing and sends what today's — or yesterday's unpaid — practice
+  /// earned. Null when this install is not linked to a Nestwatch.
+  Future<PushReport?> _sendEarnedTime(AppDatabase database, DateTime now) async {
     final push = await PracticePushFactory(
       preferences: PreferencesStore(database),
       sessions: NestwatchSessionStore(),
       engine: const MetricsEngine.device(),
     ).build();
-    if (push == null) return;
+    if (push == null) return null;
 
     // Only today's practice decides this, so only a few days are loaded.
     // `allEvents()` decodes the *entire* history — its own doc measures 7.2ms
@@ -607,12 +613,59 @@ class _HomePageState extends State<HomePage> {
     //
     // The window itself belongs to `PracticePush`, next to the rule that
     // defines which attempts count.
-    final now = _now();
     final window = PracticePush.windowContaining(now);
     final events =
         await ParsedEventStore(database).eventsInRange(window.from, window.to);
-    final report = await push.pushIfEarned(events, now);
+    return push.pushIfEarned(events, now);
+  }
+
+  /// Whether the last push could not reach the PC, so coming back to the app
+  /// should try again. The only result worth retrying unprompted: every
+  /// other one either landed or needs a person, and repeating those on each
+  /// Cmd-Tab would be a nag.
+  bool _pushOwed = false;
+
+  /// Whether this launch has pushed at all yet. See [_catchUp].
+  bool _pushTried = false;
+
+  /// Pushes in flight or queued, and the tail they queue behind.
+  int _pushesPending = 0;
+  Future<void> _pushTail = Future<void>.value();
+
+  /// Pushes earned bonus time to the paired Nestwatch, if there is one and
+  /// today's practice has cleared the bar.
+  ///
+  /// Best-effort and quiet: a household that never paired sees nothing, and a
+  /// server that cannot be reached is tried again when the app is next
+  /// brought forward rather than surfaced as an error over the numbers the
+  /// parent came to read. The one thing worth saying is the good news — that
+  /// minutes were just granted — because it happened without the parent
+  /// doing anything and they would otherwise learn it only by looking at the
+  /// PC.
+  ///
+  /// **Queued, never dropped.** A push already in flight when a sync finishes
+  /// was built from the store *before* that sync; skipping the second one
+  /// would lose exactly the practice the sync just fetched. Each waits for
+  /// the one before, which costs nothing when the first landed: the next
+  /// finds the day already granted without touching the network.
+  Future<void> _pushEarnedTime(AppDatabase database) {
+    _pushesPending++;
+    final run = _pushTail.then((_) => _pushOnce(database));
+    _pushTail = run.catchError((Object _) {});
+    return run.whenComplete(() => _pushesPending--);
+  }
+
+  Future<void> _pushOnce(AppDatabase database) async {
+    _pushTried = true;
+    final report =
+        await (widget.sendEarnedTime ?? _sendEarnedTime)(database, _now());
+    if (report == null) {
+      _pushOwed = false;
+      return;
+    }
+    _pushOwed = report.result == PushResult.unreached;
     if (!mounted) return;
+
     // Which sentence, if any, is `push_copy.dart`'s — exhaustively, so a ninth
     // `PushResult` is a compile error rather than a silence. All this does is
     // show it.
@@ -685,12 +738,12 @@ class _HomePageState extends State<HomePage> {
     // Foreground only, and that is the whole promise. `AppLifecycleListener`
     // fires when the app is brought back to the front by a person; nothing
     // here runs while it is closed, so "no background sync" is untouched.
-    _lifecycle = AppLifecycleListener(onResume: _refreshIfStale);
+    _lifecycle = AppLifecycleListener(onResume: _catchUp);
     _loadSession();
     _openDatabase();
   }
 
-  /// Fires when the app is brought back to the front. See [_refreshIfStale].
+  /// Fires when the app is brought back to the front. See [_catchUp].
   AppLifecycleListener? _lifecycle;
 
   /// The age at which opening the app is worth four requests.
@@ -716,16 +769,49 @@ class _HomePageState extends State<HomePage> {
   /// the database and the lock, so a failure here is the same failure as a
   /// press of the button, reported the same way and retried on the next
   /// resume rather than in a loop.
-  Future<void> _refreshIfStale() async {
+  ///
+  /// True when it started a sync — which pushes at its end, so [_catchUp]
+  /// need not.
+  Future<bool> _refreshIfStale() async {
     final database = _database;
-    if (database == null || _session == null || _busy.value != null) return;
+    if (database == null || _session == null || _busy.value != null) {
+      return false;
+    }
 
     final last = await SnapshotStore(database).lastFetchedAt();
     // Never synced: the backfill is the parent's to start.
-    if (last == null) return;
-    if (_now().difference(last) < autoRefreshAfter) return;
-    if (!mounted) return;
+    if (last == null) return false;
+    if (_now().difference(last) < autoRefreshAfter) return false;
+    if (!mounted) return false;
     await _refresh();
+    return true;
+  }
+
+  /// What opening the app — or coming back to it — owes the household: a
+  /// sync if the store is stale, and otherwise any PC time not yet sent.
+  ///
+  /// **The push used to ride on the sync alone**, and an unreachable PC was
+  /// silent on the premise that "the next sync will try again". Once syncs
+  /// waited for an hour of staleness that stopped being soon — and since
+  /// Nestwatch deferred its own check (#669), a push that does not land holds
+  /// the child at the allowance. So this pushes once per launch whether or
+  /// not a sync is due, and again on coming back only while the last attempt
+  /// could not reach the PC: the result that heals by itself when the phone
+  /// is home, or when Apple's local-network alert has been answered — which
+  /// can refuse the very first connection while it is still on screen
+  /// (TN3179). Every other result either landed or needs a person.
+  ///
+  /// Not gated on a StudyGo sign-in: the practice is already on disk, and an
+  /// expired session is no reason to hold back time already earned. Cheap
+  /// when there is nothing to send — `pushIfEarned` checks the stored
+  /// granted-on day and today's progress before it touches the network — and
+  /// never two at once from here: a retry already queued is enough.
+  Future<void> _catchUp() async {
+    final database = _database;
+    if (database == null || _busy.value != null) return;
+    if (await _refreshIfStale()) return;
+    if (!mounted || _pushesPending > 0) return;
+    if (!_pushTried || _pushOwed) await _pushEarnedTime(database);
   }
 
   Future<void> _loadSession() async {
@@ -739,7 +825,7 @@ class _HomePageState extends State<HomePage> {
       if (session != null) {
         // See `_openDatabase`: the store may already be open, in which case
         // this is the call that finds both halves ready.
-        await _refreshIfStale();
+        await _catchUp();
       }
     } catch (e) {
       // A genuine keystore fault (e.g. the macOS keychain entitlement is
@@ -813,7 +899,7 @@ class _HomePageState extends State<HomePage> {
       // than in `initState` because it needs the store open and the session
       // read, and those are two futures racing: whichever finishes second is
       // the one that can act. `_loadSession` calls this too.
-      await _refreshIfStale();
+      await _catchUp();
     } catch (e) {
       if (mounted) {
         setState(() {

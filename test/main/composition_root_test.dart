@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/main.dart';
+import 'package:voortgang/nestwatch/practice_push.dart';
 import 'package:voortgang/session/session_cookies.dart';
 import 'package:voortgang/session/session_store.dart';
 import 'package:voortgang/store/database.dart';
@@ -111,6 +112,7 @@ void main() {
     Future<(AppDatabase, File)> Function()? openStore,
     http.Client? httpClient,
     Future<void> Function()? clearCookies,
+    Future<PushReport?> Function(AppDatabase, DateTime)? sendEarnedTime,
   }) async {
     await tester.pumpWidget(localisedApp(
       home: HomePage(
@@ -121,6 +123,9 @@ void main() {
         // A no-op by default: the real one is a platform channel, and a
         // test that reached it would pass only by the error being caught.
         clearBrowserCookies: clearCookies ?? () async {},
+        // Not linked to a Nestwatch, unless a test says otherwise — which is
+        // also what the real path answers for a store with no pairing.
+        sendEarnedTime: sendEarnedTime ?? (_, _) async => null,
       ),
     ));
     await tester.pumpAndSettle();
@@ -650,6 +655,160 @@ void main() {
       );
 
       expect(find.widgetWithText(TextButton, 'Sign in'), findsNothing);
+    });
+  });
+
+  group('sending PC time', () {
+    // **Since Nestwatch deferred its own check (#669), a push that does not
+    // land holds the child at the allowance.** A push used to happen only at
+    // the end of a sync, and an unreachable PC was silent on the premise that
+    // "the next sync will try again" — which stopped being soon once syncs
+    // waited for an hour of staleness. The parent opens the app at work, the
+    // push cannot reach a home-LAN PC; they get home, the store is fresh, and
+    // nothing is sent until somebody presses Sync. Apple adds a second way
+    // in: the first local-network connection can be refused while the
+    // permission alert is still on screen (TN3179).
+    //
+    // Re-sending is safe by construction: `pushIfEarned` checks the stored
+    // granted-on day and today's progress before touching the network, and
+    // Nestwatch latches one grant per day.
+    late List<DateTime> sent;
+    Future<PushReport?> Function(AppDatabase, DateTime) answering(
+            List<PushResult> results) =>
+        (_, now) async {
+          sent.add(now);
+          final result = results.length > 1 ? results.removeAt(0) : results.first;
+          return PushReport(result,
+              grantedMinutes: result == PushResult.granted ? 25 : null);
+        };
+    setUp(() => sent = []);
+
+    void resume(WidgetTester tester) {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    }
+
+    testWidgets('is sent when the app opens, with nothing to sync',
+        (tester) async {
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+        sendEarnedTime: answering([PushResult.granted]),
+      );
+
+      expect(sent, hasLength(1),
+          reason: 'fresh store, so no sync — and still a push');
+      expect(screenText(tester), contains('Earned 25 minutes of PC time'));
+    });
+
+    testWidgets('is tried again on coming back, after the PC was not reached',
+        (tester) async {
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+        sendEarnedTime:
+            answering([PushResult.unreached, PushResult.granted]),
+      );
+      expect(sent, hasLength(1));
+      expect(screenText(tester), isNot(contains('Earned 25 minutes')),
+          reason: 'unreached says nothing');
+      expect(screenText(tester), contains('STREAK'),
+          reason: 'the silence is on a screen that rendered');
+
+      resume(tester);
+      await tester.pumpAndSettle();
+
+      expect(sent, hasLength(2));
+      expect(screenText(tester), contains('Earned 25 minutes of PC time'));
+    });
+
+    testWidgets('once it has landed, coming back sends nothing',
+        (tester) async {
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+        sendEarnedTime: answering([PushResult.granted]),
+      );
+      resume(tester);
+      await tester.pumpAndSettle();
+      resume(tester);
+      await tester.pumpAndSettle();
+
+      expect(sent, hasLength(1));
+    });
+
+    testWidgets('a refusal that needs a person is not repeated on every switch',
+        (tester) async {
+      // On a Mac, resume is every Cmd-Tab. "Link again" is a message with a
+      // button that stays up until used — re-asking on each switch would be
+      // a nag, and nothing has changed that could make it land.
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+        sendEarnedTime: answering([PushResult.needsPairing]),
+      );
+      resume(tester);
+      await tester.pumpAndSettle();
+
+      expect(sent, hasLength(1));
+      expect(screenText(tester), contains('link this device to Nestwatch again'));
+    });
+
+    testWidgets('a sync that finishes mid-push still sends what it fetched',
+        (tester) async {
+      // **Queued, never dropped.** The push already in flight was built from
+      // the store before the sync; skipping the sync's own push would lose
+      // exactly the practice it just fetched. The launch push hangs here
+      // until the sync has asked for its own.
+      final hanging = Completer<PushReport?>();
+      var calls = 0;
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+        httpClient: MockClient((_) async => http.Response('{}', 401)),
+        sendEarnedTime: (_, _) {
+          calls++;
+          return calls == 1
+              ? hanging.future
+              : Future.value(const PushReport(PushResult.granted,
+                  grantedMinutes: 25));
+        },
+      );
+      expect(calls, 1, reason: 'the launch push, still waiting on the PC');
+
+      await tester.tap(find.byTooltip('Sync now'));
+      // Stepped rather than settled: the sync holds its lock — and its
+      // one-second progress ticker — until its own push has run, and that
+      // push is queued behind the one hanging here. In production the wait
+      // is bounded by the client's five-second timeout.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 2));
+      expect(calls, 1, reason: 'queued behind the one in flight');
+
+      hanging.complete(const PushReport(PushResult.unreached));
+      await tester.pumpAndSettle();
+      expect(calls, 2);
+      expect(screenText(tester), contains('Earned 25 minutes of PC time'));
+    });
+
+    testWidgets('does not need a StudyGo sign-in to send what is stored',
+        (tester) async {
+      // The practice is already on disk; the PC is another machine. An
+      // expired StudyGo session is no reason to hold back time already
+      // earned.
+      await launch(
+        tester,
+        sessionStore: InMemorySessionStore(),
+        at: expiry.subtract(const Duration(days: 2)),
+        sendEarnedTime: answering([PushResult.granted]),
+      );
+
+      expect(sent, hasLength(1));
     });
   });
 
