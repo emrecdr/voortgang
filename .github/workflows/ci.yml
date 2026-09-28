@@ -27,6 +27,14 @@ on:
     - cron: '17 6 * * 1'
   workflow_dispatch:
 
+# Read-only, and said here rather than inherited: the repository default is
+# already read, but a default is a setting somebody can change, and every
+# job checks out a private repository. Every action is pinned to a commit
+# for the same reason — a tag can be repointed (the 2025 tj-actions
+# compromise), a SHA cannot. test/ci_pinning_test.dart holds both.
+permissions:
+  contents: read
+
 jobs:
   # Everything whose verdict does not depend on a rasteriser. Cheap, and the
   # platform is irrelevant to it — which is a claim this job's own history
@@ -34,8 +42,8 @@ jobs:
   analyze-and-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           # Pinned to the version this project is developed against, and
           # exactly rather than by channel: `stable` moves, and a toolchain
@@ -72,8 +80,8 @@ jobs:
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: macos-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: 3.47.3
           channel: stable
@@ -82,7 +90,7 @@ jobs:
       # So a failure can be looked at rather than guessed at. `matchesGoldenFile`
       # writes the actual, expected and diff images beside the originals.
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: rendered-failures
           path: test/ui_preview/shots/failures/

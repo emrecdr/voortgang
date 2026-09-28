@@ -44,6 +44,14 @@ on:
 
 # A newer push to the same ref makes an unfinished build of the older one
 # worthless, and on a macOS runner that is money.
+# Read-only, and said here rather than inherited: the repository default is
+# already read, but a default is a setting somebody can change, and every
+# job checks out a private repository. Every action is pinned to a commit
+# for the same reason — a tag can be repointed (the 2025 tj-actions
+# compromise), a SHA cannot. test/ci_pinning_test.dart holds both.
+permissions:
+  contents: read
+
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true
@@ -67,14 +75,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v6
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           # What `build.gradle.kts` targets, pinned rather than inherited
           # from the image's default, which is not ours to fix.
           distribution: temurin
           java-version: '17'
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           # Same pin as `ci.yml`; move them together.
           flutter-version: 3.47.3
@@ -87,8 +95,8 @@ jobs:
     runs-on: macos-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v5
-      - uses: subosito/flutter-action@v2
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           flutter-version: 3.47.3
           channel: stable
