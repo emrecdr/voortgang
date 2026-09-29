@@ -119,13 +119,18 @@ the fail-closed failure §1.1 rejects).
 ```
 Voortgang (parent's phone / Mac)               Nestwatch (child's PC)
   sync StudyGo ─→ parse ─→ metrics
-    └─ floored questions today ≥ threshold?
-         └── POST /api/extra-time ───────────→ Idempotency-Key seen? day already granted?
-             { minutes, source }                   └─→ extra.add(today, minutes)
-             Idempotency-Key: <uuid>                    (the existing grant path)
+    └─ floored questions today ≥ Voortgang's own bar?
+         └── POST /api/extra-time ───────────→ judges the report against its own
+             { minutes: 0, source,                 providers, tiers and gate
+               progress: { questions, minutes } }  (Nestwatch's business, §12)
+             Idempotency-Key: <uuid>
              (pinned TLS, paired session)
-         └── then GET /api/usage/today ──────→ confirm extra_mins moved
+         └── then GET /api/usage/today ──────→ confirm the grant landed: in the
+                                                gate's ledger if it has one,
+                                                in extra_mins if not
 ```
+
+*Redrawn 2026-09-29.* Until then the push carried `{ minutes, source }` and no counts — see §12.
 
 Nestwatch never dials out. Voortgang pushes. That is the whole of the security argument.
 (If the parent's phone is on the router-WireGuard arrangement `REMOTE-ACCESS.md` recommends,
@@ -154,6 +159,10 @@ Voortgang evaluates the threshold and, if met and not yet granted today, pushes 
 No new isolate, no new permission, no scheduler. The honest cost is **latency**: the grant
 lands when a parent next opens the app, not when the child finishes practising. For an
 evening-homework household that may be entirely enough; that is a fact to learn, not guess.
+
+*Since 2026-09-26/29:* opening the app, or coming back to it, syncs a store over an hour stale
+(`154c11b`) and pushes once per launch regardless, again on return while the last push could not
+reach the PC (`888633a`). Still no background work.
 
 ### 4.2 A2a — a periodic timer while the app is open
 
@@ -199,6 +208,11 @@ spec §3.2 forbids guessing at one. So the feature silently stops working every 
 half, and because it correctly fails open, nothing breaks loudly: the child simply stops
 earning. **Voortgang must warn before expiry** — the `TokenInfo` machinery exists for
 exactly this. A silent-failing feature is worse than none.
+
+*Shipped 2026-09-29 (`812f0c9`), a month late:* the warning was designed in `edcb8f0`, never
+shown, and deleted as dead code before it was wired. The header now says the sign-in runs out
+in the last three days, with a Sign in button that starts from an empty login browser so the
+token actually renews.
 
 ---
 
@@ -486,3 +500,52 @@ drawn from it that the signal does not carry. Reading a route list tells you wha
 tells you nothing about which routes the middleware governs, and the second question is the one that
 was actually being asked. The route enumeration in `nestwatch_contract_test.dart` now records this
 next to `/session`, because the mistake is cheap to make twice.
+
+---
+
+## 12. Voortgang's practice report (2026-09-29)
+
+**Voortgang owns what it publishes; a consumer adapts to it.** The household's rule, stated on
+2026-09-29: this app does not depend on Nestwatch, and Nestwatch may depend on it. Everything in
+this section is written from that side — what Voortgang sends and why — and Nestwatch's handling
+of it is Nestwatch's to document and to make safe.
+
+### 12.1 What the report is
+
+Every push now carries the work: `progress: { questions, minutes }`, today's **honest
+questions** (attempts that clear the pace floor, `EarnedProgress`) and the **capped minutes of
+the same attempts** (five minutes a question at most, as the dashboard caps them). One definition
+of practice for both numbers: an attempt too fast to count adds neither, and one left open adds
+its cap rather than the wall clock. Rounded down — a consumer pays on this. The top-level
+`minutes: 0` stays for older consumers that required it; it has never chosen a reward (§0).
+
+Yesterday's catch-up (practice that finished before midnight, pushed the next morning) carries
+**no** counts, on purpose: they would be reported as today's.
+
+The exact request bytes are a pure function (`NestwatchClient.grantBody`) pinned in
+`nestwatch_contract_test.dart` — nothing pinned them before, which is how the gap below was
+possible.
+
+### 12.2 The gap it closed
+
+Until `7e37f8b` the push was `{"minutes": 0, "source": "studygo"}`. The count decided *whether*
+to push and never went on the wire — and this repository told Nestwatch it did (#646), a claim a
+household decision there rested on. A consumer that decides from counts, as Nestwatch's gate
+does, could therefore never be moved by practice. Same shape as §11.1: a claim about a wire
+format drawn from the call graph instead of from the bytes written. The fix for the habit is the
+pinned request body; the fix for the instance is the report above.
+
+### 12.3 What Voortgang decides, and what it does not
+
+- **When to publish** is Voortgang's decision: once its own bar ("questions needed each day") is
+  met, then on every later sync that day, and at launch and on return (§4.1). Not before the
+  bar, because a consumer that pays on *any* push — measured: a Nestwatch provider with no tiers
+  paid 30 minutes for a report of zero practice — would be paid for nothing. That payout rule is
+  the consumer's to make safe; Voortgang's bar is simply its own statement of "enough".
+- **How a consumer judges the report** is not Voortgang's decision. It reads back whether a
+  grant landed — in a gate's ledger when the consumer reports one, in `extra_mins` otherwise —
+  and tells the parent when the PC wanted more than Voortgang's bar. It does not model the
+  consumer's tiers or gate, and it does not wait on the consumer's roadmap.
+- **A consumer's bar higher or lower than Voortgang's** is the parent's to reconcile. Voortgang
+  shows its own; if a consumer ever exposes its bar, showing both is a Voortgang decision then.
+
