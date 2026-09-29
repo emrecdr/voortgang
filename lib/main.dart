@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import 'api/studygo_client.dart';
 import 'dashboard/dashboard_screen.dart';
+import 'dashboard/header.dart';
 import 'dashboard/theme.dart';
 import 'l10n/app_localizations.dart';
 import 'l10n/strings.dart';
@@ -444,10 +445,14 @@ class _HomePageState extends State<HomePage> {
         // here claimed otherwise.
         //
         // Left as it is rather than moved to `Isolate.run`, because the claim
-        // to fix was the comment. A `vacuum into` of a few megabytes is
-        // milliseconds; the size is the parent's history rather than a number
-        // this app chose, so if it ever stops being milliseconds this is the
-        // line to change — and then the lock above is what makes doing so safe.
+        // to fix was the comment. **It is no longer milliseconds:** since
+        // `fefc2b8` the passphrase is stretched at 600,000 rounds, twice here
+        // (re-key, then verify) — about a quarter of a second on a Mac, which
+        // `StoreBackup.kdfIterations` accepts for something done twice a year,
+        // and more on a slow phone. This is the line to change if that stops
+        // being acceptable, `_restore`'s too — and then the lock above is what
+        // makes doing so safe. `restore_test` drives both under fake time, so
+        // it would need `runAsync` for an isolate to finish.
         await Future(() => StoreBackup.write(
               store: file,
               deviceKey: deviceKey,
@@ -623,10 +628,10 @@ class _HomePageState extends State<HomePage> {
   /// should try again. The only result worth retrying unprompted: every
   /// other one either landed or needs a person, and repeating those on each
   /// Cmd-Tab would be a nag.
-  bool _pushOwed = false;
-
-  /// Whether this launch has pushed at all yet. See [_catchUp].
-  bool _pushTried = false;
+  ///
+  /// Null until this launch has pushed at all, which [_catchUp] reads as
+  /// owed: the launch push is the first retry.
+  bool? _pushOwed;
 
   /// Pushes in flight or queued, and the tail they queue behind.
   int _pushesPending = 0;
@@ -646,8 +651,8 @@ class _HomePageState extends State<HomePage> {
   /// **Queued, never dropped.** A push already in flight when a sync finishes
   /// was built from the store *before* that sync; skipping the second one
   /// would lose exactly the practice the sync just fetched. Each waits for
-  /// the one before, which costs nothing when the first landed: the next
-  /// finds the day already granted without touching the network.
+  /// the one before; a repeat after a grant is one more request, which
+  /// Nestwatch's day latch answers without paying twice.
   Future<void> _pushEarnedTime(AppDatabase database) {
     _pushesPending++;
     final run = _pushTail.then((_) => _pushOnce(database));
@@ -656,7 +661,7 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _pushOnce(AppDatabase database) async {
-    _pushTried = true;
+    _pushOwed ??= false;
     final report =
         await (widget.sendEarnedTime ?? _sendEarnedTime)(database, _now());
     if (report == null) {
@@ -679,13 +684,16 @@ class _HomePageState extends State<HomePage> {
     final bar = earnedTimeSnackBar(
       l,
       report,
-      // The same dialog the settings menu opens. Checked for `mounted` when
-      // pressed, not now: the bar stays up until somebody uses it.
+      // The same dialog the settings menu opens. Checked for `mounted` and
+      // the store when pressed, not now: the bar stays up until somebody uses
+      // it, and a restore or a discard in between closes the store this push
+      // read.
       onLink: () {
-        if (!mounted) return;
+        final open = _database;
+        if (!mounted || open == null) return;
         showDialog<void>(
           context: context,
-          builder: (_) => NestwatchDialog(database: database),
+          builder: (_) => NestwatchDialog(database: open),
         );
       },
     );
@@ -708,6 +716,30 @@ class _HomePageState extends State<HomePage> {
   bool get _sessionTokenExpired =>
       TokenInfo.parse(_session?.values[StudyGoClient.authCookieName])
           .isExpiredAt(_now());
+
+  /// What the dashboard says about the sign-in — decided here, once, in the
+  /// order the remedies call for. See [SignInStanding].
+  SignInStanding get _signIn {
+    // Either way of knowing. The 401 is the observed fact and the token's
+    // expiry is the one available before any request has been made; both
+    // mean the same thing to a parent, and the strip says the same to both.
+    if (sessionIsUnusable(
+      sawExpiredResponse: _sessionRefused,
+      storedTokenExpired: _sessionTokenExpired,
+    )) {
+      return const SignInExpired();
+    }
+    // Looked for and not there — a restored backup on a new device, or Clear
+    // session. Not merely null: see `_sessionRead`.
+    if (_sessionRead && _session == null) return const SignedOut();
+    // Said ahead, and only within the window — which also answers null once
+    // it has run out, the first case above.
+    return switch (daysUntilSignInRunsOut(
+        _session?.values[StudyGoClient.authCookieName], _now())) {
+      final days? => SignInRunsOut(days),
+      null => const SignInFine(),
+    };
+  }
 
   /// Whether the Phase 1-4 debug shell is showing instead of the dashboard.
   ///
@@ -756,7 +788,8 @@ class _HomePageState extends State<HomePage> {
   /// is not shorter.
   static const Duration autoRefreshAfter = Duration(hours: 1);
 
-  /// Syncs if the store is stale enough to be worth it, quietly.
+  /// Whether [database] is stale enough that opening the app is worth a
+  /// sync.
   ///
   /// **Three states, and the third is why this needs a query rather than a
   /// timestamp in memory.** Never fetched is not the same as fetched long
@@ -764,27 +797,10 @@ class _HomePageState extends State<HomePage> {
   /// minutes, and starting one because somebody opened the app would be a
   /// surprise rather than a convenience. The first-run screen asks them to
   /// press Sync, and this leaves that ask alone.
-  ///
-  /// Everything else is [_refresh]'s own business — it re-checks the session,
-  /// the database and the lock, so a failure here is the same failure as a
-  /// press of the button, reported the same way and retried on the next
-  /// resume rather than in a loop.
-  ///
-  /// True when it started a sync — which pushes at its end, so [_catchUp]
-  /// need not.
-  Future<bool> _refreshIfStale() async {
-    final database = _database;
-    if (database == null || _session == null || _busy.value != null) {
-      return false;
-    }
-
+  Future<bool> _isStale(AppDatabase database) async {
     final last = await SnapshotStore(database).lastFetchedAt();
     // Never synced: the backfill is the parent's to start.
-    if (last == null) return false;
-    if (_now().difference(last) < autoRefreshAfter) return false;
-    if (!mounted) return false;
-    await _refresh();
-    return true;
+    return last != null && _now().difference(last) >= autoRefreshAfter;
   }
 
   /// What opening the app — or coming back to it — owes the household: a
@@ -803,15 +819,23 @@ class _HomePageState extends State<HomePage> {
   ///
   /// Not gated on a StudyGo sign-in: the practice is already on disk, and an
   /// expired session is no reason to hold back time already earned. Cheap
-  /// when there is nothing to send — `pushIfEarned` checks the stored
-  /// granted-on day and today's progress before it touches the network — and
-  /// never two at once from here: a retry already queued is enough.
+  /// when there is nothing to send — `pushIfEarned` checks today's progress
+  /// before it touches the network — and never two at once from here: a
+  /// retry already queued is enough.
   Future<void> _catchUp() async {
     final database = _database;
     if (database == null || _busy.value != null) return;
-    if (await _refreshIfStale()) return;
+    // Quietly, and otherwise [_refresh]'s own business — it re-checks the
+    // session, the database and the lock, so a failure here is the same
+    // failure as a press of the button, reported the same way and retried on
+    // the next resume rather than in a loop. It pushes at its end, so this
+    // need not.
+    if (_session != null && await _isStale(database)) {
+      if (mounted) await _refresh();
+      return;
+    }
     if (!mounted || _pushesPending > 0) return;
-    if (!_pushTried || _pushOwed) await _pushEarnedTime(database);
+    if (_pushOwed ?? true) await _pushEarnedTime(database);
   }
 
   Future<void> _loadSession() async {
@@ -1132,22 +1156,7 @@ class _HomePageState extends State<HomePage> {
             // one would do nothing when pressed.
             syncing: job != null,
             syncIncomplete: _lastReport?.incomplete ?? false,
-            // Either way of knowing. The 401 is the observed fact and the
-            // token's expiry is the one available before any request has been
-            // made; both mean the same thing to a parent, and the banner says
-            // the same thing to both.
-            sessionExpired: sessionIsUnusable(
-              sawExpiredResponse: _sessionRefused,
-              storedTokenExpired: _sessionTokenExpired,
-            ),
-            // Looked for and not there — a restored backup on a new device,
-            // or Clear session. Not merely null: see `_sessionRead`.
-            signedOut: _sessionRead && _session == null,
-            // Said ahead, and only within the window: see
-            // `daysUntilSignInRunsOut`, which also answers null once it has
-            // run out, when the strip above has its own words.
-            signInRunsOutInDays: daysUntilSignInRunsOut(
-                _session?.values[StudyGoClient.authCookieName], _now()),
+            signIn: _signIn,
             syncError: _refreshError,
             // `_now()`, not `DateTime.now()`. `_refreshStartedAt` is set
             // from the injected clock, so reading the real one here

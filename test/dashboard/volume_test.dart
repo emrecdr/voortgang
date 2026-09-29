@@ -14,33 +14,6 @@ import '../support/localised.dart';
 void main() {
   _windowTests();
 
-  IsoWeek weekOf(int year, int month, int day) =>
-      IsoWeek.containing(CalendarDay(year, month, day));
-
-  WeeklySummary summary(IsoWeek week, {int minutes = 0, int questions = 0}) =>
-      PeriodSummary(
-        bucket: week,
-        attemptCount: questions == 0 ? 0 : 1,
-        timeSpent: Duration(minutes: minutes),
-        questionsAttempted: questions,
-        questionsCorrect: questions,
-        questionsIncorrect: 0,
-        topicsPractised: questions == 0 ? 0 : 1,
-        chaptersTouched: questions == 0 ? 0 : 1,
-      );
-
-  Future<void> pump(
-    WidgetTester tester,
-    Map<IsoWeek, WeeklySummary> weeks,
-  ) async {
-    await tester.pumpWidget(localisedApp(
-      home: Scaffold(body: SingleChildScrollView(
-        child: VolumeSection(weeks: weeks),
-      )),
-    ));
-    await tester.pumpAndSettle();
-  }
-
   testWidgets('one week is a number, not a shape', (tester) async {
     // A single bar has nothing to compare itself with, and drawing it invites
     // a reader to see a direction that is not there.
@@ -84,12 +57,7 @@ void main() {
     });
 
     // The semantic label lists one value per slot, so it counts the bars.
-    final labels = tester
-        .widgetList<Semantics>(find.byType(Semantics))
-        .map((s) => s.properties.label)
-        .whereType<String>()
-        .where((l) => l.startsWith('Minutes:'))
-        .toList();
+    final labels = minuteLabels(tester);
 
     expect(labels, hasLength(1));
     expect(labels.single, 'Minutes: 40, 0, 25',
@@ -143,28 +111,6 @@ void main() {
 /// intervening span, one bar object and one semantic-label entry per week, on
 /// every build.
 void _windowTests() {
-  IsoWeek weekOf(int year, int month, int day) =>
-      IsoWeek.containing(CalendarDay(year, month, day));
-
-  WeeklySummary summary(IsoWeek week, {int minutes = 0, int questions = 0}) =>
-      PeriodSummary(
-        bucket: week,
-        attemptCount: questions == 0 ? 0 : 1,
-        timeSpent: Duration(minutes: minutes),
-        questionsAttempted: questions,
-        questionsCorrect: questions,
-        questionsIncorrect: 0,
-        topicsPractised: questions == 0 ? 0 : 1,
-        chaptersTouched: questions == 0 ? 0 : 1,
-      );
-
-  List<String> minuteLabels(WidgetTester tester) => tester
-      .widgetList<Semantics>(find.byType(Semantics))
-      .map((s) => s.properties.label)
-      .whereType<String>()
-      .where((l) => l.startsWith('Minutes:'))
-      .toList();
-
   testWidgets('a long history is windowed to the recent end', (tester) async {
     // Three years of weekly practice. Without the window this draws about 156
     // bars into a 64-pixel box.
@@ -176,11 +122,7 @@ void _windowTests() {
     }
     final newest = week.addWeeks(-1);
 
-    await tester.pumpWidget(localisedApp(
-      home: Scaffold(
-          body: SingleChildScrollView(child: VolumeSection(weeks: weeks))),
-    ));
-    await tester.pumpAndSettle();
+    await pump(tester, weeks);
 
     final values = minuteLabels(tester).single.split(': ')[1].split(', ');
     expect(values, hasLength(VolumeSection.maximumWeeks));
@@ -202,18 +144,11 @@ void _windowTests() {
     final first = weekOf(2026, 8, 17);
     final second = weekOf(2026, 8, 24);
 
-    await tester.pumpWidget(localisedApp(
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: VolumeSection(weeks: {
-            ancient: summary(ancient, minutes: 5, questions: 1),
-            first: summary(first, minutes: 40, questions: 12),
-            second: summary(second, minutes: 25, questions: 8),
-          }),
-        ),
-      ),
-    ));
-    await tester.pumpAndSettle();
+    await pump(tester, {
+      ancient: summary(ancient, minutes: 5, questions: 1),
+      first: summary(first, minutes: 40, questions: 12),
+      second: summary(second, minutes: 25, questions: 8),
+    });
 
     final values = minuteLabels(tester).single.split(': ')[1].split(', ');
     expect(values, hasLength(VolumeSection.maximumWeeks),
@@ -221,3 +156,39 @@ void _windowTests() {
     expect(values.last, '25');
   });
 }
+
+IsoWeek weekOf(int year, int month, int day) =>
+    IsoWeek.containing(CalendarDay(year, month, day));
+
+WeeklySummary summary(IsoWeek week, {int minutes = 0, int questions = 0}) =>
+    PeriodSummary(
+      bucket: week,
+      attemptCount: questions == 0 ? 0 : 1,
+      timeSpent: Duration(minutes: minutes),
+      questionsAttempted: questions,
+      questionsCorrect: questions,
+      questionsIncorrect: 0,
+      topicsPractised: questions == 0 ? 0 : 1,
+      chaptersTouched: questions == 0 ? 0 : 1,
+    );
+
+Future<void> pump(
+  WidgetTester tester,
+  Map<IsoWeek, WeeklySummary> weeks,
+) async {
+  await tester.pumpWidget(localisedApp(
+    home: Scaffold(body: SingleChildScrollView(
+      child: VolumeSection(weeks: weeks),
+    )),
+  ));
+  await tester.pumpAndSettle();
+}
+
+/// The minutes series as its semantic label reads it — one value per slot,
+/// so it counts the bars.
+List<String> minuteLabels(WidgetTester tester) => tester
+    .widgetList<Semantics>(find.byType(Semantics))
+    .map((s) => s.properties.label)
+    .whereType<String>()
+    .where((l) => l.startsWith('Minutes:'))
+    .toList();

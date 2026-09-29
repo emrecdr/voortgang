@@ -45,9 +45,7 @@ class DashboardScreen extends StatefulWidget {
     this.onSync,
     this.syncing = false,
     this.syncIncomplete = false,
-    this.sessionExpired = false,
-    this.signedOut = false,
-    this.signInRunsOutInDays,
+    this.signIn = const SignInFine(),
     this.syncError,
     this.onStopSync,
     this.onBackUp,
@@ -175,18 +173,9 @@ class DashboardScreen extends StatefulWidget {
   /// survives the restart but the app's knowledge of it does not.
   final bool syncIncomplete;
 
-  /// The StudyGo session is known to be unusable — see
-  /// [SyncFreshness.sessionExpired] for the two ways that is known.
-  final bool sessionExpired;
-
-  /// Nobody is signed in, and the saved session has been looked for. See
-  /// [SyncFreshness.signedOut]; the composition root is what knows the look
-  /// has finished.
-  final bool signedOut;
-
-  /// Calendar days until the sign-in runs out, inside the warning window, or
-  /// null. See [SyncFreshness.signInRunsOutInDays].
-  final int? signInRunsOutInDays;
+  /// What the header says about the StudyGo sign-in. See [SignInStanding];
+  /// the composition root is what knows which one holds.
+  final SignInStanding signIn;
 
   /// Why the last refresh ended badly, or null when it did not.
   ///
@@ -734,7 +723,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   ///
   /// **The key above covered what this state loads and none of what it is
   /// given**, and that was the failure its own doc predicts: signing in again
-  /// changes `sessionExpired` and nothing else — no reload, no new data — so
+  /// changes the sign-in standing and nothing else — no reload, no new data — so
   /// the header went on saying the session had expired, over a session that
   /// had just been renewed, until the minute ticked over. With a fixed test
   /// clock, forever. Found on 2026-09-26 through the strip that now offers
@@ -746,9 +735,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// because they are already covered — the minute is in the key, and a new
   /// database reloads [_data].
   ({
-    bool sessionExpired,
-    bool signedOut,
-    int? signInRunsOutInDays,
+    SignInStanding signIn,
     bool syncIncomplete,
     bool canSignIn,
   })? _cachedGiven;
@@ -808,9 +795,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         DateTime(now.year, now.month, now.day, now.hour, now.minute);
 
     final given = (
-      sessionExpired: widget.sessionExpired,
-      signedOut: widget.signedOut,
-      signInRunsOutInDays: widget.signInRunsOutInDays,
+      signIn: widget.signIn,
       syncIncomplete: widget.syncIncomplete,
       canSignIn: widget.onLogin != null,
     );
@@ -1069,9 +1054,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       newest: newest,
       reference: now,
       incomplete: widget.syncIncomplete,
-      sessionExpired: widget.sessionExpired,
-      signedOut: widget.signedOut,
-      signInRunsOutInDays: widget.signInRunsOutInDays,
+      signIn: widget.signIn,
     );
   }
 

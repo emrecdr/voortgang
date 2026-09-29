@@ -87,6 +87,7 @@ void main() {
   /// its own screen, and it explains the three steps rather than showing an
   /// aged header with nothing under it". A banner test against an empty store
   /// therefore passes or fails for the wrong reason.
+  ///
   /// [fetchedAt] is when this store last heard from StudyGo, and it defaults
   /// to the test's own clock — i.e. just now.
   ///
@@ -356,9 +357,7 @@ void main() {
       expect(requested, isEmpty, reason: 'ten minutes old at launch');
 
       now = now.add(const Duration(hours: 2));
-      tester.binding
-          .handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      resume(tester);
       await tester.pumpAndSettle();
 
       expect(requested, isNotEmpty,
@@ -402,17 +401,13 @@ void main() {
           reason: 'four hours stale: it went once, and was refused');
 
       now = now.add(const Duration(minutes: 10));
-      tester.binding
-          .handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      resume(tester);
       await tester.pumpAndSettle();
       expect(requested, hasLength(1),
           reason: 'refused ten minutes ago is fresh, not stale');
 
       now = now.add(const Duration(hours: 2));
-      tester.binding
-          .handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      resume(tester);
       await tester.pumpAndSettle();
       expect(requested, hasLength(2),
           reason: 'bounded rather than banned: after an hour it may try once');
@@ -547,22 +542,6 @@ void main() {
 
 
   group('an expired session over a store that has data', () {
-    /// The sign-in the strip offers, through the real `_login`, finishing
-    /// with [token] — see `signInAndCapture` in the next group for why the
-    /// WebView's own exception is drained rather than prevented.
-    Future<void> signInFromTheStrip(WidgetTester tester, String token) async {
-      await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
-      await tester.pumpAndSettle();
-      tester
-          .widget<LoginPage>(find.byType(LoginPage))
-          .onSessionCaptured(
-              SessionCookies({StudyGoClient.authCookieName: token}));
-      await tester.pumpAndSettle();
-      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-      await tester.pumpAndSettle();
-      tester.takeException();
-    }
-
     testWidgets('offers a way to sign in, where it says to sign in',
         (tester) async {
       // **Reported from use, 2026-09-26: "there is no link, no place to log
@@ -578,11 +557,10 @@ void main() {
       );
       expect(screenText(tester), contains('The StudyGo session has expired'));
 
-      await signInFromTheStrip(
+      await signIn(
           tester, realShapedToken(expiry.add(const Duration(days: 30))));
 
-      // What *is* there, first: an absence proves nothing on a blank screen.
-      expect(screenText(tester), contains('No practice today'));
+      expectDrawn(tester, 'No practice today');
       expect(screenText(tester),
           isNot(contains('The StudyGo session has expired')));
     });
@@ -607,7 +585,7 @@ void main() {
       expect(screenText(tester), contains('The StudyGo session has expired'),
           reason: 'stale on launch, so it synced, and StudyGo said 401');
 
-      await signInFromTheStrip(
+      await signIn(
           tester, realShapedToken(DateTime.now().add(const Duration(days: 31))));
 
       expect(screenText(tester), contains('Last practised'));
@@ -665,8 +643,7 @@ void main() {
         at: expiry.subtract(const Duration(days: 5)),
       );
 
-      expect(screenText(tester), contains('STREAK'),
-          reason: 'an absence proves nothing on a screen that never drew');
+      expectDrawn(tester, 'STREAK');
       expect(find.widgetWithText(TextButton, 'Sign in'), findsNothing);
     });
   });
@@ -682,9 +659,9 @@ void main() {
     // in: the first local-network connection can be refused while the
     // permission alert is still on screen (TN3179).
     //
-    // Re-sending is safe by construction: `pushIfEarned` checks the stored
-    // granted-on day and today's progress before touching the network, and
-    // Nestwatch latches one grant per day.
+    // Re-sending is safe by construction: `pushIfEarned` checks today's
+    // progress before touching the network, and Nestwatch latches one grant
+    // per day.
     late List<DateTime> sent;
     Future<PushReport?> Function(AppDatabase, DateTime) answering(
             List<PushResult> results) =>
@@ -695,11 +672,6 @@ void main() {
               grantedMinutes: result == PushResult.granted ? 25 : null);
         };
     setUp(() => sent = []);
-
-    void resume(WidgetTester tester) {
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    }
 
     testWidgets('is sent when the app opens, with nothing to sync',
         (tester) async {
@@ -727,8 +699,7 @@ void main() {
       expect(sent, hasLength(1));
       expect(screenText(tester), isNot(contains('Earned 25 minutes')),
           reason: 'unreached says nothing');
-      expect(screenText(tester), contains('STREAK'),
-          reason: 'the silence is on a screen that rendered');
+      expectDrawn(tester, 'STREAK');
 
       resume(tester);
       await tester.pumpAndSettle();
@@ -860,20 +831,9 @@ void main() {
       );
       expect(screenText(tester), contains('runs out tomorrow'));
 
-      await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
-      await tester.pumpAndSettle();
-      tester
-          .widget<LoginPage>(find.byType(LoginPage))
-          .onSessionCaptured(SessionCookies({
-            StudyGoClient.authCookieName:
-                realShapedToken(now.add(const Duration(days: 10))),
-          }));
-      await tester.pumpAndSettle();
-      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-      await tester.pumpAndSettle();
-      tester.takeException();
+      await signIn(tester, realShapedToken(now.add(const Duration(days: 10))));
 
-      expect(screenText(tester), contains('STREAK'));
+      expectDrawn(tester, 'STREAK');
       expect(screenText(tester), isNot(contains('runs out')));
     });
 
@@ -886,7 +846,7 @@ void main() {
         at: now,
       );
 
-      expect(screenText(tester), contains('STREAK'));
+      expectDrawn(tester, 'STREAK');
       expect(screenText(tester), isNot(contains('runs out')));
     });
   });
@@ -956,24 +916,14 @@ void main() {
       );
       expect(screenText(tester), contains('Not signed in to StudyGo'));
 
-      await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
-      await tester.pumpAndSettle();
-      tester
-          .widget<LoginPage>(find.byType(LoginPage))
-          .onSessionCaptured(SessionCookies({
-            StudyGoClient.authCookieName:
-                realShapedToken(expiry.add(const Duration(days: 30))),
-          }));
-      await tester.pumpAndSettle();
-      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-      await tester.pumpAndSettle();
-      tester.takeException();
+      await signIn(
+          tester, realShapedToken(expiry.add(const Duration(days: 30))));
 
       // `STREAK`, not "No practice today": the fixture's attempt is on
       // 1 September and the clock is 22:08Z that day, which is the 2nd in
       // Amsterdam and still the 1st on CI's UTC runner. The anchor has to be
       // true in both.
-      expect(screenText(tester), contains('STREAK'));
+      expectDrawn(tester, 'STREAK');
       expect(screenText(tester), isNot(contains('Not signed in to StudyGo')));
     });
 
@@ -993,7 +943,7 @@ void main() {
       // 1 September and the clock is 22:08Z that day, which is the 2nd in
       // Amsterdam and still the 1st on CI's UTC runner. The anchor has to be
       // true in both.
-      expect(screenText(tester), contains('STREAK'));
+      expectDrawn(tester, 'STREAK');
       expect(screenText(tester), isNot(contains('Not signed in to StudyGo')));
     });
   });
@@ -1020,28 +970,10 @@ void main() {
       return _RefusingSessionStore(refused);
     }
 
-    /// Signs in and captures a session, without the WebView doing anything.
-    ///
-    /// `LoginPage` builds an `InAppWebView`, which asserts in a test because
-    /// no platform implementation is registered — so its subtree throws and
-    /// the exception is drained below. That is not the thing under test:
-    /// what is under test is the callback the composition root handed the
-    /// page, which is reached by calling it on the real widget the real
-    /// `_login` pushed. Registering a fake webview platform would be a lot
-    /// of machinery to make a screenshot nobody asserts on.
-    Future<void> signInAndCapture(WidgetTester tester) async {
-      await tester.tap(find.widgetWithText(FilledButton, 'Sign in'));
-      await tester.pumpAndSettle();
-      tester
-          .widget<LoginPage>(find.byType(LoginPage))
-          .onSessionCaptured(SessionCookies({
-            StudyGoClient.authCookieName: realShapedToken(expiry),
-          }));
-      await tester.pumpAndSettle();
-      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-      await tester.pumpAndSettle();
-      tester.takeException();
-    }
+    /// The first-run screen's button, which is a [FilledButton] rather than
+    /// the strip's [TextButton].
+    Future<void> signInAndCapture(WidgetTester tester) =>
+        signIn(tester, realShapedToken(expiry), button: FilledButton);
 
     testWidgets('says so, rather than looking like it worked', (tester) async {
       // **Everything worked, and then nothing was kept.** The save failure
@@ -1203,6 +1135,39 @@ class _PendingSessionStore implements SessionStore {
 
   @override
   Future<void> clear() async {}
+}
+
+/// Signs in through the real `_login` and captures [token], without the
+/// WebView doing anything — pressing the Sign in [button] wherever the
+/// screen offers it.
+///
+/// `LoginPage` builds an `InAppWebView`, which asserts in a test because no
+/// platform implementation is registered — so its subtree throws and the
+/// exception is drained below. That is not the thing under test: what is
+/// under test is the callback the composition root handed the page, which is
+/// reached by calling it on the real widget the real `_login` pushed.
+/// Registering a fake webview platform would be a lot of machinery to make a
+/// screenshot nobody asserts on.
+Future<void> signIn(
+  WidgetTester tester,
+  String token, {
+  Type button = TextButton,
+}) async {
+  await tester.tap(find.widgetWithText(button, 'Sign in'));
+  await tester.pumpAndSettle();
+  tester
+      .widget<LoginPage>(find.byType(LoginPage))
+      .onSessionCaptured(SessionCookies({StudyGoClient.authCookieName: token}));
+  await tester.pumpAndSettle();
+  tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+  await tester.pumpAndSettle();
+  tester.takeException();
+}
+
+/// The app brought back to the front, as a Cmd-Tab or a phone unlock does.
+void resume(WidgetTester tester) {
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+  tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 }
 
 /// Accepts a save and loses it, by throwing. Records what it was handed, so a

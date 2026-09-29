@@ -131,9 +131,9 @@ class SweepRow {
   /// dated field. It does not claim the dates are practice — that is the
   /// judgement this class refuses to make — only that the endpoint cleared
   /// the bar below which no amount of reading would help.
-  bool get carriesDates => (statusCode ?? 0) >= 200 &&
-      (statusCode ?? 0) < 300 &&
-      (dateFieldCount ?? 0) > 0;
+  bool get carriesDates => _succeeded && (dateFieldCount ?? 0) > 0;
+
+  bool get _succeeded => (statusCode ?? 0) >= 200 && (statusCode ?? 0) < 300;
 
   /// The time fields whose own names do not call them estimates.
   List<String> get spentPaths => durationPaths
@@ -143,10 +143,7 @@ class SweepRow {
   /// Whether a 2xx body holds an amount of time that is not named as a
   /// forecast — the candidate for "time he actually spent". Estimates alone
   /// do not count: they are the same for every student.
-  bool get carriesTimeSpent =>
-      (statusCode ?? 0) >= 200 &&
-      (statusCode ?? 0) < 300 &&
-      spentPaths.isNotEmpty;
+  bool get carriesTimeSpent => _succeeded && spentPaths.isNotEmpty;
 
   /// One line, aligned enough to scan a column at a time.
   @override

@@ -709,13 +709,13 @@ abstract class AppLocalizations {
   /// **'{count} right'**
   String answersRight(int count);
 
-  /// Today's incorrect answers. See dailyRight.
+  /// Today's incorrect answers. See answersRight.
   ///
   /// In en, this message translates to:
   /// **'{count} wrong'**
   String answersWrong(int count);
 
-  /// Questions counted in today's total that came back neither right nor wrong, because StudyGo's payload carries a skipped flag. Shown ONLY when the three counts do not reconcile — naming the gap rather than leaving the reader to do arithmetic and then distrust it. Folding it into dailyWrong would invent wrong answers the child never gave.
+  /// Questions counted in today's total that came back neither right nor wrong, because StudyGo's payload carries a skipped flag. Shown ONLY when the three counts do not reconcile — naming the gap rather than leaving the reader to do arithmetic and then distrust it. Folding it into answersWrong would invent wrong answers the child never gave.
   ///
   /// In en, this message translates to:
   /// **'{count} unanswered'**

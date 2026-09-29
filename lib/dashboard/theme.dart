@@ -260,9 +260,9 @@ class DrillDownRow extends StatelessWidget {
 /// nag.
 class Interrupt extends StatelessWidget {
   /// Full-bleed against the window's edges, above everything else.
-  const Interrupt.banner(
-      {super.key, required this.icon, required this.text, this.action})
-      : _inset = false;
+  const Interrupt.banner({super.key, required this.icon, required this.text})
+      : action = null,
+        _inset = false;
 
   /// Inset and rounded, sitting inside a card with the content it qualifies.
   const Interrupt.panel(
@@ -273,6 +273,7 @@ class Interrupt extends StatelessWidget {
   final String text;
 
   /// The remedy, where the sentence names one and the screen can perform it.
+  /// A [panel]'s only: no banner names one yet.
   ///
   /// **Added because a strip said "Sign in again to sync" with nothing to
   /// press.** Reported from use on 2026-09-26: the only Sign in button was on

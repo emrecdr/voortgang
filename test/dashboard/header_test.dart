@@ -140,8 +140,10 @@ void main() {
     EarnedProgress? earned,
     int questionsToday = 0,
     int? rewardMinutes,
+    Locale locale = const Locale('en'),
   }) => tester.pumpWidget(
     localisedApp(
+      locale: locale,
       theme: ThemeData(useMaterial3: true),
       home: Scaffold(
         // Scrolled so a tall header on a small test surface is a layout
@@ -285,28 +287,17 @@ void main() {
     });
 
     testWidgets('and reads in Dutch', (tester) async {
-      await tester.pumpWidget(localisedApp(
-        locale: const Locale('nl'),
-        theme: ThemeData(useMaterial3: true),
-        home: Scaffold(
-          body: SingleChildScrollView(
-            child: DashboardHeader(
-              report: reportOf(
-                summary: summaryFor(today,
-                    attempts: 1,
-                    time: const Duration(minutes: 52),
-                    questions: 64,
-                    correct: 48),
-              ),
-              freshness: SyncFreshness.observed(
-                newest: reference.subtract(const Duration(minutes: 5)),
-                reference: reference,
-              ),
-              week: weekOf(),
-            ),
-          ),
+      await pump(
+        tester,
+        reportOf(
+          summary: summaryFor(today,
+              attempts: 1,
+              time: const Duration(minutes: 52),
+              questions: 64,
+              correct: 48),
         ),
-      ));
+        locale: const Locale('nl'),
+      );
       await tester.pumpAndSettle();
 
       expect(screenText(tester), contains('48 goed · 16 fout · 75%'));
@@ -683,7 +674,7 @@ void main() {
           newest: reference.subtract(const Duration(minutes: 30)),
           reference: reference,
           incomplete: true,
-          sessionExpired: true,
+          signIn: const SignInExpired(),
         ),
       );
 
@@ -703,7 +694,7 @@ void main() {
         reportOf(noRecord: true),
         freshness: const SyncFreshness.never(
           incomplete: true,
-          sessionExpired: true,
+          signIn: SignInExpired(),
         ),
       );
 
@@ -1044,7 +1035,8 @@ void main() {
       await pump(
         tester,
         reportOf(summary: summaryFor(today, attempts: 2, time: const Duration(minutes: 9), questions: 12, correct: 6)),
-        earned: const EarnedProgress(honestQuestions: 12, required: 20),
+        earned: const EarnedProgress(
+            honestQuestions: 12, honestMinutes: 0, required: 20),
         questionsToday: 12,
       );
 
@@ -1063,7 +1055,8 @@ void main() {
       await pump(
         tester,
         reportOf(summary: summaryFor(today, attempts: 2, time: const Duration(minutes: 9), questions: 30, correct: 15)),
-        earned: const EarnedProgress(honestQuestions: 12, required: 20),
+        earned: const EarnedProgress(
+            honestQuestions: 12, honestMinutes: 0, required: 20),
         questionsToday: 30,
       );
 
@@ -1079,7 +1072,8 @@ void main() {
         tester,
         reportOf(summary: summaryFor(today, attempts: 2,
             time: const Duration(minutes: 9), questions: 12, correct: 6)),
-        earned: const EarnedProgress(honestQuestions: 12, required: 20),
+        earned: const EarnedProgress(
+            honestQuestions: 12, honestMinutes: 0, required: 20),
         questionsToday: 12,
         rewardMinutes: 25,
       );
@@ -1098,7 +1092,8 @@ void main() {
         tester,
         reportOf(summary: summaryFor(today, attempts: 2,
             time: const Duration(minutes: 9), questions: 12, correct: 6)),
-        earned: const EarnedProgress(honestQuestions: 12, required: 20),
+        earned: const EarnedProgress(
+            honestQuestions: 12, honestMinutes: 0, required: 20),
         questionsToday: 12,
       );
 
@@ -1116,7 +1111,8 @@ void main() {
       await pump(
         tester,
         reportOf(summary: summaryFor(today, attempts: 2, time: const Duration(minutes: 9), questions: 24, correct: 12)),
-        earned: const EarnedProgress(honestQuestions: 24, required: 20),
+        earned: const EarnedProgress(
+            honestQuestions: 24, honestMinutes: 0, required: 20),
         questionsToday: 24,
       );
 
@@ -1133,7 +1129,8 @@ void main() {
       await pump(
         tester,
         reportOf(summary: summaryFor(today, attempts: 2, time: const Duration(minutes: 9), questions: 24, correct: 12)),
-        earned: const EarnedProgress(honestQuestions: 24, required: 20),
+        earned: const EarnedProgress(
+            honestQuestions: 24, honestMinutes: 0, required: 20),
         questionsToday: 24,
       );
 
@@ -1198,7 +1195,7 @@ void main() {
         freshness: SyncFreshness.observed(
           newest: reference.subtract(const Duration(hours: 1)),
           reference: reference,
-          sessionExpired: true,
+          signIn: const SignInExpired(),
         ),
       );
 

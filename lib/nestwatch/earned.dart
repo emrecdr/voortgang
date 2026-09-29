@@ -54,8 +54,8 @@ final class EarnedProgress {
 
   const EarnedProgress({
     required this.honestQuestions,
+    required this.honestMinutes,
     required this.required,
-    this.honestMinutes = 0,
   });
 
   /// Whether enough has been practised to push a grant.

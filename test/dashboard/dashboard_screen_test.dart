@@ -386,7 +386,8 @@ void main() {
       await tester.pumpWidget(localisedApp(
         home: DashboardScreen(
           database: database,
-          sessionExpired: sessionExpired,
+          signIn:
+              sessionExpired ? const SignInExpired() : const SignInFine(),
           syncIncomplete: syncIncomplete,
         ),
       ));

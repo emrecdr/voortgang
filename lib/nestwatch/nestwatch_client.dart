@@ -339,18 +339,10 @@ final class GrantOutcome {
   /// Whether minutes were added by this call.
   final bool granted;
 
-  /// Whether the server declined because this source already granted today —
-  /// a success from the parent's point of view, not an error.
-  final bool alreadyGrantedToday;
-
-  /// Whether the server judged the reported work short of every rung: *not
-  /// yet*. Nothing is recorded there, and the next push should try again.
-  final bool belowThreshold;
-
-  /// Whether this source has been paid all a day allows. Under a gate that is
-  /// not the end: the bar is recorded on the work before any refusal, so a
-  /// push refused minutes can still be the one that lifts the gate.
-  final bool dailyCapReached;
+  /// Why the server granted nothing, as it said it, or null when it gave no
+  /// reason. One field because the wire has one: the three reasons this app
+  /// knows are exclusive by construction, and [kind] is where each is placed.
+  final String? reason;
 
   /// Minutes the server actually added, as *it* reported them, or null when
   /// nothing was granted or the response carried no figure.
@@ -365,9 +357,7 @@ final class GrantOutcome {
 
   const GrantOutcome._({
     required this.granted,
-    this.alreadyGrantedToday = false,
-    this.belowThreshold = false,
-    this.dailyCapReached = false,
+    this.reason,
     this.minutes,
     required this.status,
   });
@@ -375,19 +365,24 @@ final class GrantOutcome {
   /// A grant that reached the server and was applied, worth [minutes].
   const GrantOutcome.granted_({this.minutes})
       : granted = true,
-        alreadyGrantedToday = false,
-        belowThreshold = false,
-        dailyCapReached = false,
+        reason = null,
         status = 200;
 
   /// A grant the server declined because this source already granted today.
   const GrantOutcome.alreadyToday()
       : granted = false,
-        alreadyGrantedToday = true,
-        belowThreshold = false,
-        dailyCapReached = false,
+        reason = _alreadyGrantedToday,
         minutes = null,
         status = 200;
+
+  // The reasons Nestwatch sends with `200 {"ok": false}`.
+  static const _alreadyGrantedToday = 'already_granted_today';
+  static const _belowThreshold = 'below_threshold';
+  static const _dailyCapReached = 'daily_cap_reached';
+
+  /// Whether the server declined because this source already granted today —
+  /// a success from the parent's point of view, not an error.
+  bool get alreadyGrantedToday => reason == _alreadyGrantedToday;
 
   /// Reads one `POST /api/extra-time` response.
   ///
@@ -413,11 +408,10 @@ final class GrantOutcome {
       return GrantOutcome._(granted: false, status: 0);
     }
     final granted = decoded['minutes'];
+    final reason = decoded['reason'];
     return GrantOutcome._(
       granted: decoded['ok'] == true,
-      alreadyGrantedToday: decoded['reason'] == 'already_granted_today',
-      belowThreshold: decoded['reason'] == 'below_threshold',
-      dailyCapReached: decoded['reason'] == 'daily_cap_reached',
+      reason: reason is String ? reason : null,
       // **The server's number, not ours.** Nestwatch reads the reward from the
       // provider's own configuration, so what this app proposed is not what
       // was granted — reporting a local guess would put a figure on screen
@@ -431,9 +425,7 @@ final class GrantOutcome {
   /// installed there, or is switched off.
   const GrantOutcome.refused()
       : granted = false,
-        alreadyGrantedToday = false,
-        belowThreshold = false,
-        dailyCapReached = false,
+        reason = null,
         minutes = null,
         status = 400;
 
@@ -485,8 +477,8 @@ final class GrantOutcome {
   ///
   /// Switching on this instead makes the analyzer refuse a `switch` that does
   /// not cover every case, so a sixth outcome is a compile error rather than a
-  /// silently mislabelled push. The flags stay public: the contract test pins
-  /// them individually against captured bodies, which is a different job.
+  /// silently mislabelled push. The contract test pins [granted] and
+  /// [alreadyGrantedToday] against captured bodies, which is a different job.
   GrantOutcomeKind get kind {
     if (refused) return GrantOutcomeKind.refused;
     if (pairingRejected) return GrantOutcomeKind.pairingRejected;
@@ -498,17 +490,19 @@ final class GrantOutcome {
     // Nestwatch sends, and if one ever arrives it is an answer this app cannot
     // place — not a grant to announce because the check happened to run first.
     //
-    // The three refusals are read the same way: exactly one reason, and not
+    // The refusals are read the same way: a reason this app knows, and not
     // also a grant. Nestwatch sends each as `200 {"ok": false, "reason": …}`.
-    final reasons = [alreadyGrantedToday, belowThreshold, dailyCapReached]
-        .where((reason) => reason)
-        .length;
-    if (granted && reasons == 0) return GrantOutcomeKind.granted;
-    if (!granted && reasons == 1) {
-      if (alreadyGrantedToday) return GrantOutcomeKind.alreadyGrantedToday;
-      if (belowThreshold) return GrantOutcomeKind.belowThreshold;
-      return GrantOutcomeKind.dailyCapReached;
-    }
+    // A reason it does not know is no refusal it can place, so a grant that
+    // carries one is still a grant and a refusal that carries one is not
+    // understood — as when each reason was its own flag.
+    final refusal = switch (reason) {
+      _alreadyGrantedToday => GrantOutcomeKind.alreadyGrantedToday,
+      _belowThreshold => GrantOutcomeKind.belowThreshold,
+      _dailyCapReached => GrantOutcomeKind.dailyCapReached,
+      _ => null,
+    };
+    if (granted && refusal == null) return GrantOutcomeKind.granted;
+    if (!granted && refusal != null) return refusal;
     return GrantOutcomeKind.notUnderstood;
   }
 }

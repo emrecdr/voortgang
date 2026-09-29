@@ -12,7 +12,7 @@
 # minutes in the thirty days to 2026-09-26. Building both Apple platforms on
 # every push would roughly triple that for nothing: a platform build can only
 # break when what it compiles against changes — the dependency versions, the
-# platform projects, or the toolchain pinned in these files — and 17 of the
+# platform projects, or the toolchain pinned in this file — and 17 of the
 # 173 commits in that window touched any of them. Dart that compiles for the
 # analyzer and the test runner compiles here too.
 #
@@ -31,7 +31,10 @@ on:
       - android/**
       - ios/**
       - macos/**
-      - .github/workflows/**
+      # This file only: `ci.yml` pins its own copy of the toolchain and builds
+      # nothing, so a change there cannot break a build. `d0da5af` changed
+      # only `ci.yml` and paid for a full macOS run under `workflows/**`.
+      - .github/workflows/build.yml
   pull_request:
     paths:
       - pubspec.yaml
@@ -39,11 +42,9 @@ on:
       - android/**
       - ios/**
       - macos/**
-      - .github/workflows/**
+      - .github/workflows/build.yml
   workflow_dispatch:
 
-# A newer push to the same ref makes an unfinished build of the older one
-# worthless, and on a macOS runner that is money.
 # Read-only, and said here rather than inherited: the repository default is
 # already read, but a default is a setting somebody can change, and every
 # job checks out a private repository. Every action is pinned to a commit
@@ -52,6 +53,8 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same ref makes an unfinished build of the older one
+# worthless, and on a macOS runner that is money.
 concurrency:
   group: build-${{ github.ref }}
   cancel-in-progress: true

@@ -72,7 +72,8 @@ void main() {
           freshness: SyncFreshness.observed(
             newest: observedAt.subtract(const Duration(hours: 3)),
             reference: observedAt,
-            sessionExpired: sessionExpired,
+            signIn:
+                sessionExpired ? const SignInExpired() : const SignInFine(),
           ),
           // Always passed, as the app always passes it; it only draws
           // anything when [sessionExpired] is set.

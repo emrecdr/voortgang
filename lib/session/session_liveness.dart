@@ -1,3 +1,4 @@
+import '../metrics/time_buckets.dart';
 import 'token_info.dart';
 
 /// Combining the two independent ways of knowing the session is finished.
@@ -87,21 +88,17 @@ const Duration signInWarningWindow = Duration(days: 3);
 /// own words — and for a token with no readable expiry, since unknown is not
 /// expiring.
 ///
-/// **Calendar days, counted on dates rather than durations.** Four hours
-/// away past midnight is "tomorrow", not "today"; and the difference is taken
-/// between UTC dates built from the local ones, because subtracting local
-/// midnights loses a day across the spring clock change: 29 March 2026 is 23
-/// hours long in Amsterdam, so two local midnights apart is 47 hours, which
-/// `inDays` floors to one.
+/// **Calendar days, counted on dates rather than durations** — four hours
+/// away past midnight is "tomorrow", not "today" — by the same
+/// [TimeBuckets.daysBetween] a streak counts with. Subtracting local
+/// midnights instead loses a day across the spring clock change: 29 March
+/// 2026 is 23 hours long in Amsterdam, so two local midnights apart is 47
+/// hours, which `inDays` floors to one.
 int? daysUntilSignInRunsOut(String? token, DateTime now) {
   final expires = TokenInfo.parse(token).expiresAt;
   if (expires == null) return null;
   final remaining = expires.difference(now.toUtc());
   if (remaining.isNegative || remaining > signInWarningWindow) return null;
-  final today = now.toLocal();
-  final day = expires.toLocal();
-  return DateTime.utc(day.year, day.month, day.day)
-      .difference(DateTime.utc(today.year, today.month, today.day))
-      .inDays;
+  return const TimeBuckets.device().daysBetween(now, expires);
 }
 

@@ -612,10 +612,12 @@ class SnapshotStore {
   /// has.
   ///
   /// **The cheapest honest answer to "is the store worth refreshing".** It
-  /// reads one column of one row and decodes nothing, where the freshness the
-  /// header shows is derived from every event's `observedAt` — which lives
-  /// inside the payload JSON and so cannot be reached without decoding the
-  /// whole table. On the launch path that difference is the whole point.
+  /// reads one column and decodes nothing, where the freshness the header
+  /// shows is derived from every event's `observedAt` — which lives inside
+  /// the payload JSON and so cannot be reached without decoding the whole
+  /// table. On the launch path that difference is the whole point. It is
+  /// still a scan of that column: `fetched_at` has no index, and the table
+  /// grows by a few rows a sync.
   ///
   /// Observations rather than snapshots, for the reason [latestFor] gives:
   /// a fetch that found nothing new writes an observation and no snapshot,

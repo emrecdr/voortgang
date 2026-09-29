@@ -128,10 +128,16 @@ class _DebugShellState extends State<DebugShell> {
   /// it" true by construction rather than by care at twelve call sites, and
   /// clearing it on every write means no message ever appears over a stale
   /// response from an earlier probe.
-  void _show(String text, {String? rawBody}) => setState(() {
-        _dump = text;
-        _rawBody = rawBody;
-      });
+  ///
+  /// A no-op once the screen has gone, so a probe that finishes after the
+  /// parent left needs no guard of its own.
+  void _show(String text, {String? rawBody}) {
+    if (!mounted) return;
+    setState(() {
+      _dump = text;
+      _rawBody = rawBody;
+    });
+  }
 
   @override
   void dispose() {
@@ -203,7 +209,6 @@ class _DebugShellState extends State<DebugShell> {
     );
     try {
       final result = await client.fetch(target);
-      if (!mounted) return;
       // Digest first: it answers "is there dated history here?" — and now
       // "is there time here?" — at a glance, where the raw body can run to
       // tens of thousands of characters of vocabulary.
@@ -216,13 +221,11 @@ class _DebugShellState extends State<DebugShell> {
       // treated as a URL at all, and it is `Uri.parse` on the concatenation
       // that moves the host. `StudyGoClient` is where that is caught, because
       // that is where the token is attached.
-      if (!mounted) return;
       _show(refusal());
     } catch (e) {
       // SocketException (no network/DNS), HandshakeException (TLS/cert),
       // ClientException, etc. all throw before reaching the line above.
       // Without this catch the button visibly does nothing.
-      if (!mounted) return;
       _show('$path -> failed: ${e.runtimeType}');
     }
   }
@@ -249,9 +252,7 @@ class _DebugShellState extends State<DebugShell> {
         StudyGoClient(httpClient: widget.httpClient, session: session),
         // Rendered as it goes: a sweep takes a couple of seconds and one that
         // appears only at the end looks hung for all of them.
-        onProgress: (rows) {
-          if (mounted) _show(EndpointSweep.report(rows));
-        },
+        onProgress: (rows) => _show(EndpointSweep.report(rows)),
       );
     } finally {
       if (mounted) setState(() => _sweeping = false);
@@ -311,9 +312,7 @@ class _DebugShellState extends State<DebugShell> {
       // "Sign in" next, get instantly re-signed-in from a jar or keystore
       // entry that was never actually cleared, and mistake that for I2
       // having regressed.
-      if (mounted) {
-        _show('Failed to clear session: ${e.runtimeType}');
-      }
+      _show('Failed to clear session: ${e.runtimeType}');
     }
   }
 
@@ -438,10 +437,7 @@ class _DebugShellState extends State<DebugShell> {
         const SizedBox(height: 8),
         Wrap(spacing: 8, children: [
           ElevatedButton(
-              onPressed: () => widget.onLogin(
-                  note: (text) {
-                    if (mounted) _show(text);
-                  }),
+              onPressed: () => widget.onLogin(note: _show),
               child: const Text('Sign in')),
           ElevatedButton(
               onPressed: _sweeping ? null : _sweepUnmapped,

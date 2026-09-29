@@ -84,7 +84,7 @@ String screenText(WidgetTester tester) => paintedStrings(tester).join('\n');
 /// rendered at all. [landmark] is something that screen really says in that
 /// test's state — not `find.byType`, which finds a widget that drew nothing.
 void expectDrawn(WidgetTester tester, String landmark) {
-  expect(paintedStrings(tester).join('\n'), contains(landmark),
+  expect(screenText(tester), contains(landmark),
       reason: 'the screen under test must have drawn before an absence '
           'on it can mean anything');
 }

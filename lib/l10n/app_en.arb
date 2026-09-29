@@ -498,7 +498,7 @@
   },
   "answersWrong": "{count} wrong",
   "@answersWrong": {
-    "description": "Today's incorrect answers. See dailyRight.",
+    "description": "Today's incorrect answers. See answersRight.",
     "placeholders": { "count": { "type": "int" } }
   },
   "answersUnanswered": "{count} unanswered",
@@ -533,7 +533,7 @@
     "placeholders": { "exercises": { "type": "String" }, "topics": { "type": "String" } }
   },
   "@answersUnanswered": {
-    "description": "Questions counted in today's total that came back neither right nor wrong, because StudyGo's payload carries a skipped flag. Shown ONLY when the three counts do not reconcile — naming the gap rather than leaving the reader to do arithmetic and then distrust it. Folding it into dailyWrong would invent wrong answers the child never gave.",
+    "description": "Questions counted in today's total that came back neither right nor wrong, because StudyGo's payload carries a skipped flag. Shown ONLY when the three counts do not reconcile — naming the gap rather than leaving the reader to do arithmetic and then distrust it. Folding it into answersWrong would invent wrong answers the child never gave.",
     "placeholders": { "count": { "type": "int" } }
   },
   "@headlinePractised": {

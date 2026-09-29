@@ -207,6 +207,29 @@ void main() {
     );
   });
 
+  /// Every line of code in the directories whose output a parent reads —
+  /// comments and directives aside — except in [exempt] files, which each
+  /// guard below lists with its reasons.
+  Iterable<({String path, int line, String text})> parentFacingLines(
+      Set<String> exempt) sync* {
+    for (final dir in ['lib/dashboard', 'lib/session', 'lib/nestwatch']) {
+      for (final entity in Directory(dir).listSync(recursive: true)) {
+        if (entity is! File || !entity.path.endsWith('.dart')) continue;
+        if (exempt.contains(entity.path)) continue;
+        final lines = entity.readAsLinesSync();
+        for (var i = 0; i < lines.length; i++) {
+          final trimmed = lines[i].trim();
+          if (trimmed.startsWith('//') ||
+              trimmed.startsWith('import ') ||
+              trimmed.startsWith('export ')) {
+            continue;
+          }
+          yield (path: entity.path, line: i + 1, text: lines[i]);
+        }
+      }
+    }
+  }
+
   test('no parent-facing screen writes its own English', () {
     // **The rule the two guards above cannot reach.** They compare the .arb
     // files to each other, so a sentence that never became a key is invisible
@@ -241,23 +264,10 @@ void main() {
       'lib/dashboard/dashboard_screen.dart',
     };
 
-    final offenders = <String>[];
-    for (final dir in ['lib/dashboard', 'lib/session', 'lib/nestwatch']) {
-      final sources = Directory(dir)
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where((f) => f.path.endsWith('.dart'))
-          .where((f) => !allowed.contains(f.path));
-      for (final source in sources) {
-        final lines = source.readAsLinesSync();
-        for (var i = 0; i < lines.length; i++) {
-          final trimmed = lines[i].trimLeft();
-          if (trimmed.startsWith('//')) continue;
-          if (!prose.hasMatch(lines[i])) continue;
-          offenders.add('${source.path}:${i + 1}\n      ${lines[i].trim()}');
-        }
-      }
-    }
+    final offenders = [
+      for (final (:path, :line, :text) in parentFacingLines(allowed))
+        if (prose.hasMatch(text)) '$path:$line\n      ${text.trim()}',
+    ];
 
     expect(
       offenders,
@@ -367,27 +377,14 @@ void main() {
     };
 
     final offenders = <String>[];
-    for (final dir in ['lib/dashboard', 'lib/session', 'lib/nestwatch']) {
-      for (final entity in Directory(dir).listSync(recursive: true)) {
-        if (entity is! File || !entity.path.endsWith('.dart')) continue;
-        if (allowedFiles.contains(entity.path)) continue;
-        final lines = entity.readAsLinesSync();
-        for (var i = 0; i < lines.length; i++) {
-          final trimmed = lines[i].trim();
-          if (trimmed.startsWith('//') ||
-              trimmed.startsWith('import ') ||
-              trimmed.startsWith('export ')) {
-            continue;
-          }
-          for (final (literal, interpolated) in literalsIn(lines[i])) {
-            final bare = literal
-                .replaceAll(RegExp(r'\$[A-Za-z_][A-Za-z0-9_]*'), '')
-                .trim();
-            if (allowed.contains(bare)) continue;
-            if (readsAsProse(literal, interpolated)) {
-              offenders.add('${entity.path}:${i + 1}  $literal');
-            }
-          }
+    for (final (:path, :line, :text) in parentFacingLines(allowedFiles)) {
+      for (final (literal, interpolated) in literalsIn(text)) {
+        final bare = literal
+            .replaceAll(RegExp(r'\$[A-Za-z_][A-Za-z0-9_]*'), '')
+            .trim();
+        if (allowed.contains(bare)) continue;
+        if (readsAsProse(literal, interpolated)) {
+          offenders.add('$path:$line  $literal');
         }
       }
     }

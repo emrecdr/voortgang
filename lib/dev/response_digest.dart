@@ -39,8 +39,10 @@ class ResponseDigest {
   /// whatever it measures. The digest does not judge a field; it repeats what
   /// the name admits, because "is this time he actually spent?" is exactly
   /// what a reader pastes it to ask.
-  static bool isNamedAsEstimate(String path) =>
-      RegExp(r'estimate|remaining', caseSensitive: false).hasMatch(path);
+  static bool isNamedAsEstimate(String path) => _estimateKey.hasMatch(path);
+
+  static final RegExp _estimateKey =
+      RegExp(r'estimate|remaining', caseSensitive: false);
 
   /// The date-carrying paths in [body], keyed by path, or null when the body
   /// is not JSON at all.
@@ -50,16 +52,8 @@ class ResponseDigest {
   /// not have to read it back out of a rendered string. One scan, one answer,
   /// and no second implementation of "does this look like a date".
   static Map<String, List<String>>? dateFields(String body) {
-    final Object? root;
-    try {
-      root = jsonDecode(body);
-    } on FormatException {
-      return null;
-    }
-    final dates = <String, List<String>>{};
-    _scan(root, '', dates,
-        (key, value) => _dateKey.hasMatch(key) && _looksTemporal(value));
-    return dates;
+    final decoded = _decode(body);
+    return decoded == null ? null : _fields(decoded.root, _isDate);
   }
 
   /// The paths in [body] holding an amount of time, or null when the body is
@@ -71,16 +65,24 @@ class ResponseDigest {
   /// holding only estimates is itself the answer "StudyGo does not send what
   /// he spent here".
   static Map<String, List<String>>? durationFields(String body) {
-    final Object? root;
+    final decoded = _decode(body);
+    return decoded == null ? null : _fields(decoded.root, _isDuration);
+  }
+
+  static bool _isDate(String key, Object? value) =>
+      _dateKey.hasMatch(key) && _looksTemporal(value);
+
+  static bool _isDuration(String key, Object? value) =>
+      _durationKey.hasMatch(key) && value is num;
+
+  /// [body] decoded, or null when it is not JSON — a record, so a body that
+  /// is JSON's own `null` is still told apart from one that is not JSON.
+  static ({Object? root})? _decode(String body) {
     try {
-      root = jsonDecode(body);
+      return (root: jsonDecode(body));
     } on FormatException {
       return null;
     }
-    final durations = <String, List<String>>{};
-    _scan(root, '', durations,
-        (key, value) => _durationKey.hasMatch(key) && value is num);
-    return durations;
   }
 
   /// How many samples one path keeps before it stops learning anything.
@@ -142,41 +144,49 @@ class ResponseDigest {
 
   /// Renders [body] as a digest, or explains why it could not.
   static String of(String body) {
-    final Object? root;
-    try {
-      root = jsonDecode(body);
-    } on FormatException {
-      return 'not JSON (${body.length} bytes)';
-    }
+    final decoded = _decode(body);
+    if (decoded == null) return 'not JSON (${body.length} bytes)';
+    final root = decoded.root;
 
-    final dates = dateFields(body)!;
-
-    final buffer = StringBuffer()
-      ..writeln('shape: ${_sketch(root, 0)}')
-      ..write(dates.isEmpty
-          ? 'DATE FIELDS: none found'
-          : 'DATE FIELDS (${dates.length}):');
-    dates.forEach((path, samples) {
-      final unique = samples.toSet().toList();
-      buffer.write('\n  $path = ${unique.take(3).join(', ')}'
-          '${unique.length > 3 ? ' … ${unique.length} distinct' : ''}');
-    });
-
-    final durations = durationFields(body)!;
-    buffer.write(durations.isEmpty
-        ? '\nDURATION FIELDS: none found'
-        : '\nDURATION FIELDS (${durations.length}):');
-    durations.forEach((path, samples) {
-      final unique = samples.toSet().toList();
-      buffer.write('\n  $path = ${unique.take(3).join(', ')}'
-          '${unique.length > 3 ? ' … ${unique.length} distinct' : ''}'
-          '${isNamedAsEstimate(path) ? '  (named as an estimate)' : ''}');
-    });
+    final buffer = StringBuffer('shape: ${_sketch(root, 0)}');
+    _section(buffer, 'DATE FIELDS', _fields(root, _isDate));
+    _section(buffer, 'DURATION FIELDS', _fields(root, _isDuration),
+        note: (path) =>
+            isNamedAsEstimate(path) ? '  (named as an estimate)' : '');
     return buffer.toString();
   }
 
-  /// Collects every value [keep] admits, by path. One traversal for both
-  /// passes, so the bounds and the list handling below are decided once.
+  /// One section of [of]: a heading, then each path with up to three of its
+  /// distinct values.
+  static void _section(
+    StringBuffer buffer,
+    String heading,
+    Map<String, List<String>> fields, {
+    String Function(String path)? note,
+  }) {
+    buffer.write(fields.isEmpty
+        ? '\n$heading: none found'
+        : '\n$heading (${fields.length}):');
+    fields.forEach((path, samples) {
+      final unique = samples.toSet().toList();
+      buffer.write('\n  $path = ${unique.take(3).join(', ')}'
+          '${unique.length > 3 ? ' … ${unique.length} distinct' : ''}'
+          '${note?.call(path) ?? ''}');
+    });
+  }
+
+  /// Every value in [root] that [keep] admits, by path.
+  static Map<String, List<String>> _fields(
+    Object? root,
+    bool Function(String key, Object? value) keep,
+  ) {
+    final out = <String, List<String>>{};
+    _scan(root, '', out, keep);
+    return out;
+  }
+
+  /// Collects every value [keep] admits, by path. One walk for both passes,
+  /// so the bounds and the list handling below are decided once.
   static void _scan(
     Object? node,
     String path,

@@ -16,10 +16,10 @@ import 'nestwatch_client.dart';
 ///
 /// The source of truth for "granted today" is the *server's* per-day latch,
 /// judged against the PC's tamper-anchored clock. This class keeps a local
-/// `earnGrantedOn` only as a courtesy: it lets a doomed push be skipped and
-/// the parent told "already earned today" without a round-trip. The two can
-/// disagree harmlessly — a local record that is stale simply costs one
-/// declined push, which the server answers correctly.
+/// `earnGrantedOn` only to bound yesterday's catch-up: a late grant is not
+/// asked for twice. Today's practice is pushed whenever it clears the bar,
+/// with no local skip, so every such push is a round-trip — the server's
+/// latch and cap answer a repeat cheaply and correctly.
 final class PracticePush {
   final GrantSink client;
   final PreferencesStore preferences;
@@ -66,7 +66,8 @@ final class PracticePush {
   });
 
   /// Evaluates [events] as of [now] and pushes a grant if today's practice
-  /// clears the bar and nothing has been granted here today.
+  /// clears the bar, or — when today's does not yet — if yesterday's did and
+  /// was never paid.
   ///
   /// Returns what happened, for the caller to surface. Never throws for a
   /// network or pin failure — a push that cannot reach the server leaves the
@@ -201,17 +202,32 @@ final class PracticePush {
       GrantOutcomeKind.notUnderstood => PushResult.notUnderstood,
     };
 
+    // Which answers record the day, decided per result and exhaustively, so a
+    // new one is a compile error here rather than a day recorded by default.
+    //
     // A refusal is news; an unreachable server is not. Neither records the
     // day, so both retry — but only one of them has something to say, and
-    // `result` already knows which.
-    if (!outcome.reached) return PushReport(result);
-
-    // **Not every 200 is terminal any more, and this is the line that said
-    // so.** It read "every 200 from `/api/extra-time` is terminal", which was
-    // nestwatch's guarantee until the counts contract: `below_threshold` is a
-    // 200 that means *not yet*, and nothing is recorded there. Nor may it be
-    // here — the record would read the day as paid to yesterday's catch-up.
-    if (result == PushResult.belowThreshold) return PushReport(result);
+    // `result` already knows which. **Nor does every 200:** this read "every
+    // 200 from `/api/extra-time` is terminal", which was nestwatch's guarantee
+    // until the counts contract. `below_threshold` is a 200 that means *not
+    // yet*, and the record would read the day as paid to yesterday's catch-up.
+    final recordsTheDay = switch (result) {
+      PushResult.granted ||
+      PushResult.grantedForYesterday ||
+      PushResult.alreadyGrantedToday ||
+      PushResult.dailyCapReached ||
+      PushResult.notUnderstood =>
+        true,
+      PushResult.belowThreshold ||
+      PushResult.unreached ||
+      PushResult.needsPairing ||
+      PushResult.notConfigured ||
+      // Never mapped from an answer; decided before or after one.
+      PushResult.notYetEarned ||
+      PushResult.notGrantedToday =>
+        false,
+    };
+    if (!recordsTheDay) return PushReport(result);
 
     // Today's key even for a late grant. The record bounds the retry — "this
     // app already got a 200 today" — and the server credited *its* today,

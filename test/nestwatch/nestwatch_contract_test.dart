@@ -175,6 +175,7 @@ void main() {
       expect(outcome.granted, isFalse);
       expect(outcome.alreadyGrantedToday, isFalse);
       expect(outcome.reached, isTrue, reason: 'the server did answer');
+      expect(outcome.kind, GrantOutcomeKind.notUnderstood);
     });
 
     test('both refusals look the same to this app, deliberately', () {
@@ -669,6 +670,23 @@ void main() {
       // not the end of the day.
       expect(GrantOutcome.fromResponse(200, dailyCapBody).kind,
           GrantOutcomeKind.dailyCapReached);
+    });
+
+    test('a grant that also gives a reason is one this app cannot place', () {
+      // Not a shape Nestwatch sends. Believing either half would be believing
+      // whichever was checked first, so neither is announced. Found missing
+      // on 2026-09-29 by mutation, when the three reason flags became one
+      // field: dropping the "and not also a grant" half left every test green.
+      for (final reason in [
+        'already_granted_today',
+        'below_threshold',
+        'daily_cap_reached',
+      ]) {
+        final body = '{"ok":true,"minutes":16,"reason":"$reason"}';
+        expect(GrantOutcome.fromResponse(200, body).kind,
+            GrantOutcomeKind.notUnderstood,
+            reason: reason);
+      }
     });
 
     test("a gated provider's read-back says where its minutes landed", () {

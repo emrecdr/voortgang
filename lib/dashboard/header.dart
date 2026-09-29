@@ -123,34 +123,8 @@ final class SyncFreshness {
   /// `_HomePageState._lastReport`.
   final bool incomplete;
 
-  /// The StudyGo session is known to be unusable.
-  ///
-  /// Two things set this, and the banner is the same for both because the
-  /// answer is: a run that stopped on a 401 (`SyncReport.sessionExpired`),
-  /// and a stored token whose own `exp` has passed (`TokenInfo.isExpiredAt`).
-  /// The first is an observed fact and needs a sync to have been attempted;
-  /// the second is available on a cold launch, before any request, which is
-  /// when a parent returning after a week most needs it.
-  final bool sessionExpired;
-
-  /// There is no StudyGo session at all, and the saved one has been looked
-  /// for — so this is "nobody is signed in", not "still reading the keychain".
-  ///
-  /// Distinct from [sessionExpired], which is about a session that exists and
-  /// is dead; that one wins when both could be said. Arrives with data in two
-  /// ordinary ways: a backup restored on a new device, and Clear session.
-  /// Either way the sync button has nothing to sync with and is withheld, so
-  /// until 2026-09-26 the screen showed old numbers with no way to refresh
-  /// them and nothing saying why.
-  final bool signedOut;
-
-  /// Calendar days until the stored sign-in runs out, inside the warning
-  /// window — 0 today, 1 tomorrow — or null. See `daysUntilSignInRunsOut`.
-  ///
-  /// Said ahead because since Nestwatch deferred its own check, meeting
-  /// expiry as a failed sync is an evening the child is held short. The two
-  /// facts above win over it: a session already dead, or none at all.
-  final int? signInRunsOutInDays;
+  /// What there is to say about the StudyGo sign-in. See [SignInStanding].
+  final SignInStanding signIn;
 
   /// Nothing has ever been observed.
   ///
@@ -159,9 +133,7 @@ final class SyncFreshness {
   /// reason would send a parent looking for a child who had done nothing.
   const SyncFreshness.never({
     this.incomplete = false,
-    this.sessionExpired = false,
-    this.signedOut = false,
-    this.signInRunsOutInDays,
+    this.signIn = const SignInFine(),
   }) : newestObservation = null,
        age = null;
 
@@ -173,9 +145,7 @@ final class SyncFreshness {
     required DateTime newest,
     required DateTime reference,
     this.incomplete = false,
-    this.sessionExpired = false,
-    this.signedOut = false,
-    this.signInRunsOutInDays,
+    this.signIn = const SignInFine(),
   }) : newestObservation = newest,
        age = reference.difference(newest);
 
@@ -194,9 +164,79 @@ final class SyncFreshness {
       'SyncFreshness(${newestObservation ?? 'never'}'
       '${age == null ? '' : ', $age old'}'
       '${incomplete ? ', incomplete' : ''}'
-      '${sessionExpired ? ', session expired' : ''}'
-      '${signedOut ? ', signed out' : ''}'
-      '${signInRunsOutInDays == null ? '' : ', runs out in $signInRunsOutInDays d'})';
+      '${signIn is SignInFine ? '' : ', $signIn'})';
+}
+
+/// What the header has to say about the StudyGo sign-in — at most one thing,
+/// the most urgent already chosen.
+///
+/// **One value, not a flag per fact.** It was three — expired, signed out,
+/// days left — carried side by side through the dashboard and its frame
+/// cache, so a fourth fact was nine edits, and two could be true at once
+/// with the header deciding which to believe. They exclude each other, so the
+/// composition root decides once, in the order the remedies call for: a
+/// session already dead, then none at all, then one about to run out. All
+/// three offer the same remedy, *Sign in*.
+///
+/// Declared here rather than in `lib/session/` so `lib/dashboard/` stays off
+/// it, the boundary this file keeps with `lib/sync/`.
+sealed class SignInStanding {
+  const SignInStanding();
+}
+
+/// Nothing to say: signed in and not about to run out — or not yet known,
+/// while the saved session is still being read.
+final class SignInFine extends SignInStanding {
+  const SignInFine();
+}
+
+/// A session is held and known to be unusable: a sync stopped on a 401
+/// (`SyncReport.sessionExpired`), or the token's own `exp` has passed
+/// (`TokenInfo.isExpiredAt`). The first needs a sync to have been attempted;
+/// the second is there on a cold launch, before any request, which is when a
+/// parent returning after a week most needs it.
+final class SignInExpired extends SignInStanding {
+  const SignInExpired();
+
+  @override
+  String toString() => 'SignInExpired';
+}
+
+/// There is no session at all, and the saved one has been looked for — so
+/// "nobody is signed in", not "still reading the keychain".
+///
+/// Arrives with data in two ordinary ways: a backup restored on a new device,
+/// and Clear session. Either way the sync button has nothing to sync with and
+/// is withheld, so until 2026-09-26 the screen showed old numbers with no way
+/// to refresh them and nothing saying why.
+final class SignedOut extends SignInStanding {
+  const SignedOut();
+
+  @override
+  String toString() => 'SignedOut';
+}
+
+/// The sign-in runs out in [days] calendar days — 0 today, 1 tomorrow —
+/// inside the warning window. See `daysUntilSignInRunsOut`.
+///
+/// Said ahead because since Nestwatch deferred its own check, meeting expiry
+/// as a failed sync is an evening the child is held short.
+final class SignInRunsOut extends SignInStanding {
+  const SignInRunsOut(this.days);
+
+  final int days;
+
+  // Value equality, because the dashboard's frame cache compares what it was
+  // given and a new instance each rebuild would miss it every time.
+  @override
+  bool operator ==(Object other) =>
+      other is SignInRunsOut && other.days == days;
+
+  @override
+  int get hashCode => days.hashCode;
+
+  @override
+  String toString() => 'SignInRunsOut($days)';
 }
 
 /// The answer-in-one-second block at the top of the dashboard.
@@ -293,23 +333,24 @@ class DashboardHeader extends StatelessWidget {
   /// nothing ever set — it announced thirty minutes whatever was granted.
   final int? rewardMinutes;
 
-  /// Which strip, if any, goes above the numbers — and whether it offers
-  /// the sign-in.
-  static ({String text, IconData icon, bool signIn})? _strip(
-      AppLocalizations l, SyncFreshness freshness) {
-    if (freshness.sessionExpired) {
-      return (text: l.sessionExpired, icon: Icons.error_outline, signIn: true);
-    }
-    if (freshness.signedOut) {
-      return (text: l.notSignedIn, icon: Icons.error_outline, signIn: true);
-    }
-    if (freshness.signInRunsOutInDays case final days?) {
-      return (text: l.signInRunsOut(days), icon: Icons.schedule, signIn: true);
-    }
-    if (freshness.isStale) {
-      return (text: l.staleWarning, icon: Icons.schedule, signIn: false);
-    }
-    return null;
+  /// The strip above the numbers, if there is one: what the sign-in standing
+  /// says, or — when it says nothing — that the numbers are merely old.
+  Widget? _strip(AppLocalizations l) {
+    final signIn = switch (onSignIn) {
+      final open? => (label: l.stepSignIn, onPressed: open),
+      null => null,
+    };
+    return switch (freshness.signIn) {
+      SignInExpired() => Interrupt.panel(
+          icon: Icons.error_outline, text: l.sessionExpired, action: signIn),
+      SignedOut() => Interrupt.panel(
+          icon: Icons.error_outline, text: l.notSignedIn, action: signIn),
+      SignInRunsOut(:final days) => Interrupt.panel(
+          icon: Icons.schedule, text: l.signInRunsOut(days), action: signIn),
+      SignInFine() when freshness.isStale =>
+        Interrupt.panel(icon: Icons.schedule, text: l.staleWarning),
+      SignInFine() => null,
+    };
   }
 
   @override
@@ -347,20 +388,10 @@ class DashboardHeader extends StatelessWidget {
         // used for caveats *inside* a panel. This is the opposite job: it sits
         // above the panel, on a filled error surface, because it says the
         // numbers below it may not be what they look like.
-        // One strip, the most specific fact winning: a session already dead,
-        // then none at all, then one about to run out, then numbers that are
-        // merely old. The first three carry the same remedy.
-        if (_strip(l, freshness) case (:final text, :final icon, :final signIn))
-        ...[
-          Interrupt.panel(
-            icon: icon,
-            text: text,
-            action: switch (onSignIn) {
-              final open? when signIn =>
-                (label: l.stepSignIn, onPressed: () => open()),
-              _ => null,
-            },
-          ),
+        // One strip, the most specific fact winning: whatever the sign-in
+        // standing says, then numbers that are merely old.
+        if (_strip(l) case final strip?) ...[
+          strip,
           const SizedBox(height: Gap.inner),
         ],
         Card(
@@ -965,7 +996,7 @@ class _LastSynced extends StatelessWidget {
         // shown when an expiry has not already explained it — SyncReport sets
         // both, and "did not get everything" underneath "the session expired"
         // adds a sentence and no information.
-        if (!freshness.sessionExpired && freshness.incomplete) ...[
+        if (freshness.signIn is! SignInExpired && freshness.incomplete) ...[
           const SizedBox(height: 6),
           _Note(l.syncIncomplete),
         ],

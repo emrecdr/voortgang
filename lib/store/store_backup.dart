@@ -35,9 +35,10 @@ import 'database_sidecars.dart';
 ///   question — a snapshot that landed in the clear and was encrypted
 ///   afterwards would put a child's answers on the filesystem every time a
 ///   parent pressed Back up.
-/// - `pragma rekey` with text runs it through the cipher's own PBKDF2, where
-///   `hexrekey` takes 32 raw bytes. So the passphrase needs no key derivation
-///   written here, which is the kind of code that is wrong quietly.
+/// - `pragma rekey` with text runs it through the cipher's own PBKDF2, so the
+///   passphrase needs no key derivation written here, which is the kind of
+///   code that is wrong quietly. A hex key goes through that PBKDF2 too —
+///   measured 2026-09-28, and the reason `_adoptAt` resets its rounds.
 /// - After re-keying, the device key no longer opens the copy, and a wrong
 ///   passphrase is refused rather than returning rubbish.
 class StoreBackup {
@@ -134,7 +135,9 @@ class StoreBackup {
     }
   }
 
-  /// Re-keys [backup] to [deviceKey] and returns it, ready to become the store.
+  /// Re-keys [backup] from [passphrase] to [deviceKey] in place, ready to
+  /// become the store — trying the stretching backups are written with now,
+  /// then the one earlier backups were.
   ///
   /// Works on the file it is given, so callers hand it a copy rather than the
   /// parent's only backup — see `StoreBackup.restoreInto`.
@@ -143,8 +146,6 @@ class StoreBackup {
   /// which is by far the likeliest failure and the one a parent can act on. A
   /// wrong passphrase and a corrupt file are told apart here rather than at
   /// the screen, because only this layer can see the difference.
-  /// Re-keys [backup] from [passphrase] to [deviceKey], trying the stretching
-  /// backups are written with now and then the one earlier backups were.
   static void _adopt(File backup, String passphrase, String deviceKey) {
     try {
       _adoptAt(backup, passphrase, deviceKey, kdfIterations);
@@ -265,8 +266,8 @@ class StoreBackup {
   ///
   /// A passphrase cannot be hex. The reason to want one at all is the
   /// cipher's own PBKDF2, and that is reachable only through `pragma key` and
-  /// `pragma rekey` with text — `hexkey` takes 32 raw bytes and derives
-  /// nothing. Pragmas cannot be parameterised, so the choice is between this
+  /// `pragma rekey` with text — the hex forms take a key, not a passphrase.
+  /// Pragmas cannot be parameterised, so the choice is between this
   /// and deriving a key here by hand, which would mean writing PBKDF2
   /// against `crypto`'s HMAC and getting the salt and the iteration count
   /// right with nothing to check them against. A wrong KDF is silent and

@@ -100,17 +100,24 @@ class _LoginPageState extends State<LoginPage> {
   /// so a guess-list miss is a visible finding instead of a silent dead
   /// end. This is the one fact Phase 1 exists to discover.
   void _showCookieNames(SessionCookies cookies) {
-    if (!mounted || !widget.diagnostics) return;
+    if (!widget.diagnostics) return;
     final names = cookies.names;
-    final message = names.isEmpty
+    _say((_) => names.isEmpty
         ? 'No cookies found yet.'
-        : 'Cookies found: ${names.join(', ')}';
+        : 'Cookies found: ${names.join(', ')}');
+  }
+
+  /// One snackbar, replacing whatever the last one said.
+  void _say(
+    String Function(AppLocalizations l) text, {
+    Duration duration = const Duration(seconds: 4),
+  }) {
+    if (!mounted) return;
+    final l = AppLocalizations.of(context);
+    if (l == null) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(message),
-        duration: const Duration(seconds: 4),
-      ));
+      ..showSnackBar(SnackBar(content: Text(text(l)), duration: duration));
   }
 
   void _capture(SessionCookies cookies) {
@@ -122,62 +129,36 @@ class _LoginPageState extends State<LoginPage> {
     // The last thing they saw was a diagnostic naming cookies, which is a
     // sentence about the mechanism rather than about them, and they then had
     // to guess that "Done" was now the right button.
-    if (!mounted) return;
-    final l = AppLocalizations.of(context);
-    if (l == null) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(l.sessionCaptured),
-        duration: const Duration(seconds: 6),
-      ));
+    _say((l) => l.sessionCaptured, duration: const Duration(seconds: 6));
   }
 
-  /// Automatic check fired on navigation events. Only captures when one of
-  /// the guessed names is present, so it doesn't fire on every unrelated
-  /// page load before a session exists.
-  Future<void> _checkForSession() async {
+  /// Reads the jar and does what [captureVerdict] says with it — the one
+  /// check behind both ways the page asks.
+  ///
+  /// Fired automatically on navigation events, and by "I've signed in"
+  /// ([manual]), which covers StudyGo's SPA setting the session via XHR with
+  /// no navigation — then neither `onLoadStop` nor `onUpdateVisitedHistory`
+  /// fires again after the cookie appears. The button refuses out loud where
+  /// the automatic check waits silently: the parent pressed something and is
+  /// owed an answer.
+  Future<void> _check({bool manual = false}) async {
     if (_captured) return;
 
     final cookies = await _readJar();
     _showCookieNames(cookies);
 
     if (_captured) return; // another call may have succeeded while we awaited
-    final verdict = captureVerdict(cookies,
-        manual: false, diagnostics: widget.diagnostics, isDead: widget.isDead);
-    if (verdict == CaptureVerdict.capture) _capture(cookies);
-  }
-
-  /// "I've signed in": covers StudyGo's SPA setting the session via XHR with
-  /// no navigation, in which case neither `onLoadStop` nor
-  /// `onUpdateVisitedHistory` fires again after the cookie appears.
-  ///
-  /// Decided by [captureVerdict], like the automatic check, and refusing out
-  /// loud where that one waits silently — the parent pressed something and is
-  /// owed an answer.
-  Future<void> _captureNow() async {
-    if (_captured) return;
-
-    final cookies = await _readJar();
-    _showCookieNames(cookies);
-
-    if (_captured) return; // same TOCTOU guard as _checkForSession
-    final verdict = captureVerdict(cookies,
-        manual: true, diagnostics: widget.diagnostics, isDead: widget.isDead);
-    if (verdict == CaptureVerdict.capture) {
-      _capture(cookies);
-      return;
+    switch (captureVerdict(cookies,
+        manual: manual, diagnostics: widget.diagnostics, isDead: widget.isDead)) {
+      case CaptureVerdict.capture:
+        _capture(cookies);
+      case CaptureVerdict.wait:
+        break;
+      case CaptureVerdict.stillExpired:
+        _say((l) => l.loginStillExpired);
+      case CaptureVerdict.nothingYet:
+        _say((l) => l.loginNothingYet);
     }
-    if (!mounted) return;
-    final l = AppLocalizations.of(context);
-    if (l == null) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text(verdict == CaptureVerdict.stillExpired
-            ? l.loginStillExpired
-            : l.loginNothingYet),
-      ));
   }
 
   /// Observes a resource the page loaded. Read-only: this never modifies,
@@ -203,7 +184,7 @@ class _LoginPageState extends State<LoginPage> {
             // highest-stakes screen in the app, beside a "Done" of equal
             // weight, when its own doc describes it as a rare fallback for a
             // session the automatic check missed.
-            onPressed: _captureNow,
+            onPressed: () => _check(manual: true),
             child: Text(l.iHaveSignedIn),
           ),
           // The page deliberately does NOT close itself once the session is
@@ -218,15 +199,14 @@ class _LoginPageState extends State<LoginPage> {
       body: InAppWebView(
         initialUrlRequest: URLRequest(url: WebUri(studyGoLoginUrl)),
         initialSettings: InAppWebViewSettings(useOnLoadResource: true),
-        onLoadStop: (_, _) => _checkForSession(),
-        onUpdateVisitedHistory: (_, _, _) => _checkForSession(),
+        onLoadStop: (_, _) => _check(),
+        onUpdateVisitedHistory: (_, _, _) => _check(),
         onLoadResource: (_, resource) => _observeResource(resource.url),
       ),
     );
   }
 }
 
-/// File extensions that are page furniture rather than API surface.
 /// What the login page does with what its browser holds. See [captureVerdict].
 enum CaptureVerdict {
   /// A sign-in: hand it to the app.
@@ -269,11 +249,11 @@ CaptureVerdict captureVerdict(
   return diagnostics ? CaptureVerdict.capture : CaptureVerdict.nothingYet;
 }
 
+/// File extensions that are page furniture rather than API surface.
 const _staticSuffixes = [
   '.js', '.css', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp',
   '.ico', '.woff', '.woff2', '.ttf', '.mp4', '.map',
 ];
-
 
 /// The endpoint worth recording for [url], or null to ignore it.
 ///
