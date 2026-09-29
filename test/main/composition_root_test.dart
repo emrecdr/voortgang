@@ -567,10 +567,10 @@ void main() {
 
     testWidgets('and forgets the refusal once there is a new session',
         (tester) async {
-      // **The 401 was a verdict on the old token.** `_sessionRefused` is set
-      // by a run StudyGo refused and was cleared by nothing but the next
-      // run — so a parent who signed in again, as told, was still told the
-      // session had expired, with a live token in hand. The token's own
+      // **The 401 was a verdict on the old token.** The refusal was once a
+      // flag that nothing but the next run cleared — so a parent who signed
+      // in again, as told, was still told the session had expired, with a
+      // live token in hand. The token's own
       // `exp` is live here on purpose: only the refusal can be keeping the
       // strip up.
       final live = realShapedToken(DateTime.now().add(const Duration(days: 30)));
@@ -589,6 +589,57 @@ void main() {
           tester, realShapedToken(DateTime.now().add(const Duration(days: 31))));
 
       expect(screenText(tester), contains('Last practised'));
+      expect(screenText(tester),
+          isNot(contains('The StudyGo session has expired')));
+    });
+
+    testWidgets('and a refusal that lands after a new sign-in is not pinned on it',
+        (tester) async {
+      // **A sync presents the token it started with.** StudyGo refusing that
+      // token is a verdict on the old sign-in — including when the answer
+      // arrives after the parent has already renewed, from the "runs out"
+      // strip, while the sync was still out. Recorded as "the session was
+      // refused", it called the brand-new sign-in expired and put the strip
+      // back over it.
+      final now = DateTime.now();
+      final respond = Completer<http.Response>();
+      await tester.pumpWidget(localisedApp(
+        home: HomePage(
+          sessionStore:
+              storeHolding(realShapedToken(now.add(const Duration(days: 1)))),
+          openStore: () => seededStore(now.subtract(const Duration(hours: 4))),
+          clock: () => now,
+          httpClient: MockClient((_) => respond.future),
+          clearBrowserCookies: () async {},
+          sendEarnedTime: (_, _) async => null,
+        ),
+      ));
+      // Pumped by hand: the sync is waiting on [respond] and its elapsed
+      // counter ticks every second, so nothing would ever settle.
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(screenText(tester), contains('runs out tomorrow'));
+
+      await tester.tap(find.widgetWithText(TextButton, 'Sign in'));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      tester.widget<LoginPage>(find.byType(LoginPage)).onSessionCaptured(
+          SessionCookies({
+        StudyGoClient.authCookieName:
+            realShapedToken(now.add(const Duration(days: 31))),
+      }));
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      tester.takeException();
+
+      respond.complete(http.Response('{"error_type":"invalid_token"}', 401));
+      await tester.pumpAndSettle();
+
+      expectDrawn(tester, 'STREAK');
       expect(screenText(tester),
           isNot(contains('The StudyGo session has expired')));
     });

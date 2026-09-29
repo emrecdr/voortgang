@@ -56,7 +56,7 @@ void main() {
         onBack: () {},
         onLogin: ({void Function(String)? note}) async {},
         onSessionCleared: () {},
-        onReport: (_) {},
+        onReport: (_, _) {},
       ),
     ));
     await tester.pumpAndSettle();

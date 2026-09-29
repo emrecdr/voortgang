@@ -95,7 +95,7 @@ class DebugShell extends StatefulWidget {
   final VoidCallback onSessionCleared;
 
   /// A sync run from this screen still feeds the dashboard\'s banners.
-  final void Function(SyncReport) onReport;
+  final void Function(SyncReport report, SessionCookies session) onReport;
 
   /// A line to show before anything has been probed — how the load of a saved
   /// session went, which happens before this screen exists.

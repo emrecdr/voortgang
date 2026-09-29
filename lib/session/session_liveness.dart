@@ -24,21 +24,22 @@ import 'token_info.dart';
 /// `&&` left all 1257 tests green.
 ///
 /// The failure that hides behind is silent and user-facing. With `&&`, a cold
-/// launch has no report, `sawExpiredResponse` is null, and the whole
+/// launch has seen no refusal, `sawExpiredResponse` is false, and the whole
 /// expression collapses to false no matter how long the token has been dead —
 /// so a parent returning after a week gets an empty dashboard and no reason
 /// for it. `header.dart` names that exact outcome as the thing the flag
 /// exists to prevent: showing the emptiness without the reason sends them
 /// looking for a child who had done nothing.
 ///
-/// [sawExpiredResponse] is null when no sync has run yet, which is the cold
-/// launch this whole function is about. It is deliberately *not* defaulted to
-/// false at the call site — the null is the interesting input, and collapsing
-/// it before it arrives here would put the untested part back where it was.
+/// [sawExpiredResponse] is about the session held *now*: false on the cold
+/// launch this whole function is about, when no sync has run, and false again
+/// once a new sign-in replaces the one StudyGo refused. It was a nullable
+/// "was the last sync refused", which a refusal landing after a new sign-in
+/// pinned on the wrong session — see `_HomePageState._refusedSession`.
 bool sessionIsUnusable({
-  required bool? sawExpiredResponse,
+  required bool sawExpiredResponse,
   required bool storedTokenExpired,
-}) => (sawExpiredResponse ?? false) || storedTokenExpired;
+}) => sawExpiredResponse || storedTokenExpired;
 
 /// Whether [token] is one this app already knows StudyGo will refuse — so
 /// that finding it in the login page's cookie jar is not a sign-in.

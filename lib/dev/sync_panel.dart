@@ -43,15 +43,16 @@ class SyncPanel extends StatefulWidget {
     this.requestInterval = SyncService.defaultRequestInterval,
   });
 
-  /// Called with each completed run, so the dashboard can say what the last
-  /// sync could not do.
+  /// Called with each completed run and the session it presented, so the
+  /// dashboard can say what the last sync could not do — and which sign-in a
+  /// 401 was about, which is not always the one held by the time it lands.
   ///
   /// A callback rather than lifting the sync into [_HomePageState]: this panel
   /// owns the whole run — the lock, the ticker, the guard against a second
   /// press — and moving that to the root to expose two booleans would trade a
   /// tested unit for an untestable one. Null in the widget tests, which care
   /// about the panel and not about who is listening.
-  final ValueChanged<SyncReport>? onReport;
+  final void Function(SyncReport report, SessionCookies session)? onReport;
 
   /// Null until a login is captured. The sync button is disabled in that
   /// state rather than hidden, so the reason ("Sign in first") has somewhere
@@ -214,7 +215,7 @@ class _SyncPanelState extends State<SyncPanel> {
       // dashboard mid-run disposes this panel, and that is exactly the case
       // where the dashboard needs the outcome — a report dropped here would
       // be dropped precisely when someone had gone to look at it.
-      widget.onReport?.call(report);
+      widget.onReport?.call(report, session);
       if (!mounted) return;
       setState(() => _report = report);
     } catch (e) {

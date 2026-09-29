@@ -3,8 +3,8 @@ import 'package:voortgang/session/session_liveness.dart';
 
 import '../support/tokens.dart';
 
-/// Every input combination, because the expression is three lines long and
-/// each of its three parts fails differently.
+/// Every input combination, because each operand of the `||` fails
+/// differently.
 ///
 /// This file exists because the expression it covers was inline in the
 /// composition root and a `||` → `&&` mutation left the whole suite green.
@@ -13,34 +13,20 @@ import '../support/tokens.dart';
 /// fail together proves only that the function is reachable.
 void main() {
   group('sessionIsUnusable', () {
-    test('a cold launch with a live token is not a dead session', () {
-      // Kills `?? true`: with no report and nothing wrong, the answer is no.
-      expect(
-        sessionIsUnusable(sawExpiredResponse: null, storedTokenExpired: false),
-        isFalse,
-      );
-    });
-
-    test('a cold launch with an expired token is a dead session', () {
-      // **The case the whole function exists for, and the one that kills
-      // `&&`.** No sync has run, so the observed signal is absent; the token's
-      // own `exp` is the only thing that can speak, and it must be enough.
-      expect(
-        sessionIsUnusable(sawExpiredResponse: null, storedTokenExpired: true),
-        isTrue,
-      );
-    });
-
-    test('a clean sync with a live token is not a dead session', () {
+    test('no refusal and a live token is not a dead session', () {
+      // A cold launch, or a clean sync. Kills a constant `true`.
       expect(
         sessionIsUnusable(sawExpiredResponse: false, storedTokenExpired: false),
         isFalse,
       );
     });
 
-    test('a token that expired since the last clean sync is believed', () {
-      // The store outlives the process. A report saying the session was fine
-      // does not stop the clock, so a later expiry still counts.
+    test('an expired token is believed with no refusal to back it', () {
+      // **The case the whole function exists for, and the one that kills
+      // `&&`.** On a cold launch no sync has run, so the observed signal is
+      // absent and the token's own `exp` is the only thing that can speak. The
+      // same holds after a clean sync: the store outlives the process, and a
+      // report saying the session was fine does not stop the clock.
       expect(
         sessionIsUnusable(sawExpiredResponse: false, storedTokenExpired: true),
         isTrue,

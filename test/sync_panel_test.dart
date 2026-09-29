@@ -107,7 +107,7 @@ void main() {
     Object? withSession = _unset,
     AppDatabase? withDatabase,
     bool useDatabase = true,
-    ValueChanged<SyncReport>? onReport,
+    void Function(SyncReport report, SessionCookies session)? onReport,
   }) {
     return tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -237,10 +237,14 @@ void main() {
     final reports = <SyncReport>[];
     final routes = oneTopicOneExercise()
       ..[Endpoints.userData] = http.Response('<html>Unauthorized</html>', 401);
+    final presented = <SessionCookies>[];
     await pumpPanel(
       tester,
       client: serving(routes),
-      onReport: reports.add,
+      onReport: (report, used) {
+        reports.add(report);
+        presented.add(used);
+      },
     );
 
     await tester.tap(find.text('Sync now'));
@@ -248,6 +252,9 @@ void main() {
 
     expect(reports, hasLength(1));
     expect(reports.single.sessionExpired, isTrue);
+    expect(presented.single, same(session),
+        reason: 'a 401 is about the session this run presented, which is '
+            'not always the one held by the time it lands');
     expect(reports.single.incomplete, isTrue);
   });
 
@@ -256,7 +263,7 @@ void main() {
     await pumpPanel(
       tester,
       client: serving(oneTopicOneExercise()),
-      onReport: reports.add,
+      onReport: (report, _) => reports.add(report),
     );
 
     await tester.tap(find.text('Sync now'));

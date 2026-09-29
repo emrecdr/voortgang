@@ -270,7 +270,17 @@ class _HomePageState extends State<HomePage> {
   /// it.
   SyncReport? _lastReport;
 
-  /// Whether the last sync was refused with a 401, or null before any ran.
+  /// The session the last sync presented and StudyGo refused with a 401, or
+  /// null when the last sync was not refused — or none has run.
+  ///
+  /// **The session, not a yes/no about "the session".** A sync presents the
+  /// session it started with, and a 401 is a verdict on that one. Held as a
+  /// bool, a refusal that arrived after the parent had already signed in
+  /// again — renewing from the "runs out" strip while a sync was still out —
+  /// was read as a verdict on the new sign-in: the expired strip went straight
+  /// back over it, and the login page would have refused it as dead. Held as
+  /// the session itself, the refusal names what it was about, a new sign-in is
+  /// simply a different session, and capture has nothing to reset.
   ///
   /// **Session state, which is why it is not read back out of [_lastReport]
   /// even though it arrives inside one.** The two facts a report carries have
@@ -284,11 +294,16 @@ class _HomePageState extends State<HomePage> {
   /// explaining why the dashboard was empty, and keeping the report kept a
   /// completeness claim about a database that no longer exists.
   ///
-  /// Null until a sync has run, deliberately: that is the cold-launch input
-  /// [sessionIsUnusable] documents as the interesting one, where the token's
-  /// own expiry is the only evidence there is. Last-write rather than sticky,
-  /// so a good sync after signing back in clears it.
-  bool? _sessionRefused;
+  /// Last-write rather than sticky, so a good sync clears it.
+  SessionCookies? _refusedSession;
+
+  /// Whether StudyGo refused the session this app holds now. False on a cold
+  /// launch, before any sync — the input [sessionIsUnusable] documents as the
+  /// interesting one, where the token's own expiry is the only evidence.
+  bool get _sessionRefused {
+    final refused = _refusedSession;
+    return refused != null && identical(refused, _session);
+  }
 
   /// Why the last dashboard refresh threw, or null.
   ///
@@ -320,17 +335,18 @@ class _HomePageState extends State<HomePage> {
   /// which is what stops one Stop from cancelling the next sync too.
   bool _stopRequested = false;
 
-  /// Record what a finished sync said, wherever it was started from.
+  /// Record what a finished sync said about the [session] it presented,
+  /// wherever it was started from.
   ///
   /// One method rather than the two assignments repeated at each call site,
-  /// because [_lastReport] and [_sessionRefused] have to be written together
+  /// because [_lastReport] and [_refusedSession] have to be written together
   /// and the reason they are two fields at all is that a path forgot which
   /// half it owned. A caller that sets only one is the bug this prevents.
-  void _recordReport(SyncReport report) {
+  void _recordReport(SyncReport report, SessionCookies session) {
     if (!mounted) return;
     setState(() {
       _lastReport = report;
-      _sessionRefused = report.sessionExpired;
+      _refusedSession = report.sessionExpired ? session : null;
     });
   }
 
@@ -364,7 +380,7 @@ class _HomePageState extends State<HomePage> {
         httpClient: _httpClient,
         shouldCancel: () => _stopRequested,
       ).run();
-      _recordReport(report);
+      _recordReport(report, session);
       // A snackbar rather than a banner, because this confirms an action
       // instead of describing a state: the parent pressed Stop and the one
       // thing they cannot see is whether stopping threw away the part that
@@ -566,7 +582,7 @@ class _HomePageState extends State<HomePage> {
     // describes a database that no longer exists, and the dashboard would go
     // on saying "the last sync did not get everything" about it.
     //
-    // [_sessionRefused] deliberately survives both: a restored backup is not
+    // [_refusedSession] deliberately survives both: a restored backup is not
     // a fresh login. See its own note.
     if (failure == null && mounted) setState(() => _lastReport = null);
 
@@ -1050,9 +1066,8 @@ class _HomePageState extends State<HomePage> {
         // refusal are whatever they are at that moment.
         isDead: (cookies) => isKnownDeadToken(
           cookies.values[StudyGoClient.authCookieName],
-          refusedToken: _sessionRefused == true
-              ? _session?.values[StudyGoClient.authCookieName]
-              : null,
+          refusedToken:
+              _refusedSession?.values[StudyGoClient.authCookieName],
           now: _now(),
         ),
         onSessionCaptured: (cookies) async {
@@ -1064,15 +1079,10 @@ class _HomePageState extends State<HomePage> {
           }
           if (!mounted) return;
           setState(() {
+            // A new session, so no refusal applies to it: [_refusedSession]
+            // names the one StudyGo turned down. Its own `exp` still speaks
+            // through `_sessionTokenExpired`.
             _session = cookies;
-            // **The 401 was a verdict on the token this replaces.** Left
-            // set, it kept the expired strip up over a session that had just
-            // been renewed — so a parent who signed in again, as the strip
-            // told them to, was told again that it had expired. Null rather
-            // than false: nobody has asked StudyGo about this token yet.
-            // Its own `exp` still speaks through `_sessionTokenExpired`,
-            // which reads whatever `_session` now holds.
-            _sessionRefused = null;
             // Through the bundle and onto the dashboard, for the reason
             // `_loadSession` does it: `_dump` is rendered by the debug shell
             // and by nothing else, so until 2026-09-09 a keychain that
