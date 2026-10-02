@@ -116,10 +116,20 @@ class SyncReport {
   /// Exercise ids already stored in full, costing nothing.
   final int exercisesSkipped;
 
-  /// `recent_items` entries whose `link.type` was not `topic`. Not an error —
-  /// the feed carries other kinds — but worth surfacing, because a rise here
-  /// means the account is doing work this traversal cannot follow.
-  final int nonTopicItems;
+  /// `recent_items` entries whose `link.type` was not `topic`, counted by that
+  /// type. Not an error — the feed carries other kinds — but worth surfacing,
+  /// because a rise here means the account is doing work this traversal
+  /// cannot follow.
+  ///
+  /// **By kind since 2026-10-03.** A count could not say *what* was being
+  /// skipped, and that was the open question: whether StudyGo's chapter tests
+  /// reach this feed at all. A kind is StudyGo's own enum value — never an id
+  /// or a title — and one that does not look like an enum value is counted
+  /// as `other` rather than repeated.
+  final Map<String, int> nonTopicKinds;
+
+  /// How many entries [nonTopicKinds] counts, of every kind.
+  int get nonTopicItems => nonTopicKinds.values.fold(0, (a, b) => a + b);
 
   /// Entries that could not be read at all: no id, no timestamp, or not an
   /// object. Always accompanied by [incomplete].
@@ -146,12 +156,13 @@ class SyncReport {
     required this.topicsSkipped,
     required this.exercisesFetched,
     required this.exercisesSkipped,
-    required this.nonTopicItems,
+    required Map<String, int> nonTopicKinds,
     required this.unreadableItems,
     required List<SyncFailure> failures,
     required this.startedAt,
     required this.finishedAt,
-  }) : failures = List.unmodifiable(failures);
+  })  : nonTopicKinds = Map.unmodifiable(nonTopicKinds),
+        failures = List.unmodifiable(failures);
 
   /// Wall-clock duration of the run. Includes time spent writing to sqlite,
   /// which is the honest number for "how long did pressing Sync take".

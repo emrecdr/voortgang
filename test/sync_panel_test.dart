@@ -275,6 +275,40 @@ void main() {
     expect(reports.single.sessionExpired, isFalse);
   });
 
+  testWidgets('says which kinds of recent item it did not follow',
+      (tester) async {
+    // A count of skipped entries could not say whether StudyGo's chapter
+    // tests are among them, which is the question a parent's Sync from here
+    // is now meant to answer. Kinds only: a value that does not look like
+    // StudyGo's enum — here a title — is counted, never repeated.
+    final routes = oneTopicOneExercise();
+    routes[Endpoints.recentItems] = http.Response(
+      jsonEncode({
+        'recent_items': [
+          {
+            'link': {'type': 'topic', 'id': 1620},
+            'last_touched': {'timestamp': 1756000000},
+          },
+          for (final type in ['list', 'chapter_test', 'list', 'Planten en dieren'])
+            {
+              'link': {'type': type, 'id': 305},
+              'last_touched': {'timestamp': 1756000000},
+            },
+        ],
+        'total_count': 5,
+      }),
+      200,
+    );
+    await pumpPanel(tester, client: serving(routes));
+
+    await tester.tap(find.text('Sync now'));
+    await tester.pumpAndSettle();
+
+    final text = screenText(tester);
+    expect(text, contains('4 non-topic (list 2, chapter_test 1, other 1)'));
+    expect(text, isNot(contains('Planten')));
+  });
+
   testWidgets('no token value can reach the screen', (tester) async {
     // The token is planted in both places it could plausibly leak from: the
     // session the client authenticates with, and a response body the store

@@ -883,7 +883,30 @@ void main() {
       expect(api.requests, [...fixedCalls, Endpoints.topic(1780)],
           reason: 'a list id must never be requested as a topic id');
       expect(report.nonTopicItems, 1);
+      expect(report.nonTopicKinds, {'list': 1});
       expect(report.topicsFetched, 1);
+    });
+
+    test('names a skipped kind only when it looks like StudyGo\'s enum', () async {
+      // The kinds reach the Diagnostics screen, which gets copied. A `type`
+      // that ever carried a title — or anything else free-form — is counted
+      // as `other` and not repeated.
+      api.serve(
+        Endpoints.recentItems,
+        recentItemsBody({1780: 1787590467}, alsoInclude: [
+          for (final type in <Object?>['chapter_test', 'Planten & dieren', 42, null])
+            {
+              'link': {'type': type, 'id': 305},
+              'last_touched': {'timestamp': 1787590000, 'display': '24 aug'},
+            },
+        ]),
+      );
+      api.serve(Endpoints.topic(1780), topicBody(1780, []));
+
+      final report = await buildService().sync();
+
+      expect(report.nonTopicKinds, {'chapter_test': 1, 'other': 3});
+      expect(report.nonTopicItems, 4);
     });
 
     test('skips a malformed entry without aborting the sync', () async {

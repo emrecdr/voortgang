@@ -395,6 +395,18 @@ class _SyncPanelState extends State<SyncPanel> {
 }
 
 
+/// " (list 2, chapter 1)": the kinds skipped, most first — or nothing when
+/// none were. Which kinds is the point: a count cannot say whether StudyGo's
+/// chapter tests are among them.
+String _kinds(Map<String, int> kinds) {
+  if (kinds.isEmpty) return '';
+  final ranked = kinds.entries.toList()
+    ..sort((a, b) => b.value != a.value
+        ? b.value.compareTo(a.value)
+        : a.key.compareTo(b.key));
+  return ' (${ranked.map((e) => '${e.key} ${e.value}').join(', ')})';
+}
+
 /// The report as text, in the order the questions get asked: what did it
 /// cost, what did it get, and can the result be trusted.
 String _describeReport(SyncReport report) {
@@ -414,7 +426,7 @@ String _describeReport(SyncReport report) {
   ];
   if (report.nonTopicItems > 0 || report.unreadableItems > 0) {
     lines.add('recent_items entries not followed: '
-        '${report.nonTopicItems} non-topic, '
+        '${report.nonTopicItems} non-topic${_kinds(report.nonTopicKinds)}, '
         '${report.unreadableItems} unreadable');
   }
   final unpaginated = report.recentItemsTotal > report.recentItemsReceived;

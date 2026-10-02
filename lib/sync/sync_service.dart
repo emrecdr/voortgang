@@ -650,7 +650,8 @@ class SyncService {
           draft.unreadableItems++;
           draft.incomplete = true;
         } else {
-          draft.nonTopicItems++;
+          final kind = _kindName(type);
+          draft.nonTopicKinds[kind] = (draft.nonTopicKinds[kind] ?? 0) + 1;
         }
         continue;
       }
@@ -712,6 +713,15 @@ class SyncService {
         if (_at(exercise, 'id') case final int id) id,
     ];
   }
+
+  /// A `link.type` as it may be repeated in a report: StudyGo's own enum
+  /// value when it looks like one, and `other` when it does not — so a field
+  /// that ever carried a title or an id could not be echoed onto a screen
+  /// that gets copied.
+  static String _kindName(Object? type) =>
+      type is String && _enumValue.hasMatch(type) ? type : 'other';
+
+  static final RegExp _enumValue = RegExp(r'^[a-z][a-z0-9_]{0,39}$');
 
   /// `source[key]`, or null if [source] is not a map. Keeps every read above
   /// total: StudyGo's payloads are not validated by anything, so a cast that
@@ -892,7 +902,7 @@ class _ReportDraft {
   int topicsDiscovered = 0;
   int exercisesFetched = 0;
   int exercisesSkipped = 0;
-  int nonTopicItems = 0;
+  final nonTopicKinds = <String, int>{};
   int unreadableItems = 0;
   int recentItemsReceived = 0;
   int recentItemsTotal = 0;
@@ -940,7 +950,7 @@ class _ReportDraft {
         topicsSkipped: topicsSkipped,
         exercisesFetched: exercisesFetched,
         exercisesSkipped: exercisesSkipped,
-        nonTopicItems: nonTopicItems,
+        nonTopicKinds: nonTopicKinds,
         unreadableItems: unreadableItems,
         failures: failures,
         startedAt: startedAt,
