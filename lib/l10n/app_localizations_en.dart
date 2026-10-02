@@ -864,6 +864,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Practice counted, but the PC asks for more before it adds time.';
 
   @override
+  String get earnedTimeGateOpened =>
+      'Practice counted: the PC is unlocked for today. Extra time takes more practice.';
+
+  @override
   String get earnedTimeNeedsPairing =>
       'Practice done, but PC time was not added — link this device to Nestwatch again.';
 

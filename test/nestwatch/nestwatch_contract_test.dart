@@ -595,6 +595,38 @@ void main() {
     });
   });
 
+  group('a gate opened by work no rung pays — captured from nestwatch a39649b, '
+      '2026-10-03', () {
+    // Nestwatch `ad21b41`, local and not yet pushed when captured: work that
+    // meets a gate's bar and none of its rungs opens the gate. Captured in a
+    // scratch clone with a raw-bytes reader, a provider with one rung (30
+    // questions / 40 minutes) above a gate (15 / 10, allowance 35), pushed
+    // 20/15 — and, as the control, 5/3.
+    // Both pushes were answered with these bytes, exactly.
+    const notYetAnswer = '{"ok":false,"reason":"below_threshold"}';
+    const openedBody =
+        '{"extra_mins":0,"gate":{"earned_mins":0,"lifted":true}}';
+    const controlBody =
+        '{"extra_mins":0,"gate":{"earned_mins":0,"lifted":false}}';
+
+    test('the push answer is the ordinary "not yet"', () {
+      // **Why `PracticePush` reads the gate back after one.** The opening
+      // push and the control were answered alike; the gate is where the
+      // difference lands.
+      expect(GrantOutcome.fromResponse(200, notYetAnswer).kind,
+          GrantOutcomeKind.belowThreshold);
+    });
+
+    test('the read-back can: an open gate with nothing earned', () {
+      final opened = UsageToday.fromResponse(200, openedBody)!;
+      expect(opened.gate!.lifted, isTrue);
+      expect(opened.gate!.earnedMinutes, 0);
+      expect(opened.extraMinutes, 0);
+
+      expect(UsageToday.fromResponse(200, controlBody)!.gate!.lifted, isFalse);
+    });
+  });
+
   group('what an integration-scoped usage response now carries', () {
     test('one field is enough, and is what arrives', () {
       expect(UsageToday.fromResponse(200, usageBody)!.extraMinutes, 60);

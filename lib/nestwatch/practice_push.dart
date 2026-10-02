@@ -224,9 +224,18 @@ final class PracticePush {
       PushResult.notConfigured ||
       // Never mapped from an answer; decided before or after one.
       PushResult.notYetEarned ||
-      PushResult.notGrantedToday =>
+      PushResult.notGrantedToday ||
+      PushResult.gateOpened =>
         false,
     };
+    // Whether a "not yet" opened the gate anyway — see [PushResult.gateOpened].
+    // A read that fails says nothing about the gate, and the answer stands.
+    if (result == PushResult.belowThreshold) {
+      final usage = await _usageToday();
+      return PushReport(usage?.gate?.lifted ?? false
+          ? PushResult.gateOpened
+          : PushResult.belowThreshold);
+    }
     if (!recordsTheDay) return PushReport(result);
 
     // Today's key even for a late grant. The record bounds the retry — "this
@@ -260,12 +269,7 @@ final class PracticePush {
     // absence means an ungated provider, confirmed exactly as before.
     final claimed = outcome.minutes;
     if (claimed != null) {
-      final UsageToday? usage;
-      try {
-        usage = await client.usageToday();
-      } catch (_) {
-        return PushReport(result, grantedMinutes: claimed);
-      }
+      final usage = await _usageToday();
       final actual = switch (usage) {
         null => null,
         UsageToday(gate: final gate?) => gate.earnedMinutes,
@@ -276,6 +280,16 @@ final class PracticePush {
       }
     }
     return PushReport(result, grantedMinutes: claimed);
+  }
+
+  /// Today's usage as the PC reads it back, or null when the read fails —
+  /// thrown or unreadable alike, since neither says anything either way.
+  Future<UsageToday?> _usageToday() async {
+    try {
+      return await client.usageToday();
+    } catch (_) {
+      return null;
+    }
   }
 
   /// `yyyy-mm-dd` in the same local calendar the metrics use, so the local
@@ -324,6 +338,18 @@ enum PushResult {
   /// disagree — the PC asks for more than the setting here. Worth a sentence
   /// for exactly that reason: the header has just said "enough practice".
   belowThreshold,
+
+  /// The same "not yet" — no rung met, no minutes added — from a provider
+  /// whose *gate* the work did open: the PC is unlocked for today.
+  ///
+  /// **Told apart only by reading the gate back.** Since nestwatch `ad21b41`
+  /// work that meets a gate's bar and no rung opens the gate and is still
+  /// answered `below_threshold`, byte for byte what work short of the bar
+  /// gets. Saying [belowThreshold]'s "the PC asks for more" over an unlocked
+  /// PC would send a parent to make the child practise for nothing. A PC on
+  /// an older nestwatch keeps the gate shut there, reads back `lifted:
+  /// false`, and gets [belowThreshold] — the read decides, not the version.
+  gateOpened,
 
   /// This source has been paid all today allows. Under a gate that is not the
   /// end of the day: the bar is recorded on the work first, so a push refused

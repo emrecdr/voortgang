@@ -66,6 +66,11 @@ String? earnedTimeSentence(AppLocalizations l, PushReport report) =>
       // so — and nestwatch's rungs want more. See `PushResult.belowThreshold`.
       PushResult.belowThreshold => l.earnedTimeBelowThreshold,
 
+      // The same "not yet", over a PC the work did unlock. Said, because the
+      // sentence above would be false here and the header has just said
+      // "enough practice".
+      PushResult.gateOpened => l.earnedTimeGateOpened,
+
       // Nothing happened that a parent did not already know or cannot act on.
       // Each of these is silent in `PushResult`'s own documentation; this is
       // that intent made executable rather than restated.

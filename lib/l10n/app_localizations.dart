@@ -1261,6 +1261,12 @@ abstract class AppLocalizations {
   /// **'Practice counted, but the PC asks for more before it adds time.'**
   String get earnedTimeBelowThreshold;
 
+  /// After a push: Nestwatch added no minutes (no rung met) but the work met its gate's bar, so the PC is unlocked. Read back from the gate, because the answer to the push is identical to earnedTimeBelowThreshold's.
+  ///
+  /// In en, this message translates to:
+  /// **'Practice counted: the PC is unlocked for today. Extra time takes more practice.'**
+  String get earnedTimeGateOpened;
+
   /// Shown when the child cleared the bar but Nestwatch rejected the pairing itself (401/403). Names re-linking, which is the remedy — distinct from the integration being switched off.
   ///
   /// In en, this message translates to:

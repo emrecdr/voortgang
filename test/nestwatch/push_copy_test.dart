@@ -71,6 +71,15 @@ void main() {
       expect(sentence, contains('PC'));
       expect(sentence, contains('more'));
     });
+
+    test('unless the work opened the gate, when the PC is open', () {
+      // The same answer from nestwatch, over a PC the work unlocked.
+      // "The PC asks for more" there would send a parent to make the child
+      // practise for nothing.
+      final sentence = sentenceFor(PushResult.gateOpened)!;
+      expect(sentence, contains('unlocked'));
+      expect(sentence, isNot(sentenceFor(PushResult.belowThreshold)));
+    });
   });
 
   group('what is not said', () {
@@ -100,8 +109,9 @@ void main() {
     // and watching `non_exhaustive_switch_expression` fire — so this asserts
     // the count, which is what tells a reader the list below is complete.
     // Eleven since 2026-09-29: `belowThreshold` and `dailyCapReached` came
-    // with nestwatch's counts contract, each decided on purpose above.
-    expect(PushResult.values, hasLength(11));
+    // with nestwatch's counts contract, each decided on purpose above. Twelve
+    // since 2026-10-03: `gateOpened`, read back after a `below_threshold`.
+    expect(PushResult.values, hasLength(12));
 
     for (final result in PushResult.values) {
       // Every one must be reachable without throwing. A `switch` missing a
@@ -112,9 +122,10 @@ void main() {
   });
 
   test('nothing quiet is quiet by accident', () {
-    // Exactly five results say something. If a sixth starts to, that is a
+    // Exactly six results say something. If a seventh starts to, that is a
     // decision about interrupting a parent and should be made on purpose —
-    // as the fifth, `belowThreshold`, was on 2026-09-29.
+    // as the fifth, `belowThreshold`, was on 2026-09-29, and the sixth,
+    // `gateOpened`, on 2026-10-03.
     //
     // The fourth is [PushResult.grantedForYesterday], and it speaks for the
     // same reason [PushResult.granted] does: the child did the work and the
@@ -130,6 +141,7 @@ void main() {
       PushResult.granted,
       PushResult.grantedForYesterday,
       PushResult.belowThreshold,
+      PushResult.gateOpened,
       PushResult.notConfigured,
       PushResult.needsPairing,
     });

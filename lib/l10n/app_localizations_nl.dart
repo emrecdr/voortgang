@@ -869,6 +869,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Oefenen geteld, maar de pc vraagt meer voordat er tijd bijkomt.';
 
   @override
+  String get earnedTimeGateOpened =>
+      'Oefenen geteld: de pc is vandaag vrijgegeven. Extra tijd vraagt meer oefenen.';
+
+  @override
   String get earnedTimeNeedsPairing =>
       'Oefenen gelukt, maar er is geen pc-tijd bijgekomen — koppel dit apparaat opnieuw aan Nestwatch.';
 

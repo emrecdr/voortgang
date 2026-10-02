@@ -285,6 +285,45 @@ void main() {
       expect(await prefs.earnGrantedOn(), isNull);
     });
 
+    group('a "not yet" that opened the gate (nestwatch ad21b41)', () {
+      // Nestwatch answers work that meets a gate's bar and no rung exactly as
+      // it answers work short of the bar — `below_threshold` — and opens the
+      // gate for one of them. Only the gate, read back, says which.
+      GrantOutcome notYet() => GrantOutcome.fromResponse(
+          200, '{"ok":false,"reason":"below_threshold"}');
+
+      test('says the PC is open when the gate opened', () async {
+        final sink = _FakeSink(notYet,
+            todayMinutes: 0,
+            gate: const GateReadBack(lifted: true, earnedMinutes: 0));
+        final report = await push(sink)
+            .pushIfEarned(attempts(questions: 20, seconds: 600), now);
+
+        expect(report.result, PushResult.gateOpened);
+        expect(report.grantedMinutes, isNull, reason: 'no minutes were added');
+        expect(await prefs.earnGrantedOn(), isNull,
+            reason: 'still "not yet" to the rungs, so the next sync pushes');
+      });
+
+      test('keeps "the PC asks for more" while the gate is shut', () async {
+        final sink = _FakeSink(notYet,
+            todayMinutes: 0,
+            gate: const GateReadBack(lifted: false, earnedMinutes: 0));
+        final report = await push(sink)
+            .pushIfEarned(attempts(questions: 20, seconds: 600), now);
+
+        expect(report.result, PushResult.belowThreshold);
+      });
+
+      test('and when the read fails, claims nothing about the gate', () async {
+        final sink = _FakeSink(notYet, todayMinutes: null);
+        final report = await push(sink)
+            .pushIfEarned(attempts(questions: 20, seconds: 600), now);
+
+        expect(report.result, PushResult.belowThreshold);
+      });
+    });
+
     test('a gated grant is confirmed by the gate, not by extra_mins', () async {
       // **The misreport this fixes.** A gated provider's minutes raise its
       // gate and never `extra_mins`, so the old read-back saw 0 after being

@@ -542,10 +542,17 @@ pinned request body; the fix for the instance is the report above.
   bar, because a consumer that pays on *any* push — measured: a Nestwatch provider with no tiers
   paid 30 minutes for a report of zero practice — would be paid for nothing. That payout rule is
   the consumer's to make safe; Voortgang's bar is simply its own statement of "enough".
+  *2026-10-03:* Nestwatch `542206b` (local, unpushed when this was written) pays such a provider
+  for work only. Publishing before the bar becomes Voortgang's question again once that build is
+  the one running on the household's PC — not before, since an older one still pays for nothing.
 - **How a consumer judges the report** is not Voortgang's decision. It reads back whether a
   grant landed — in a gate's ledger when the consumer reports one, in `extra_mins` otherwise —
-  and tells the parent when the PC wanted more than Voortgang's bar. It does not model the
-  consumer's tiers or gate, and it does not wait on the consumer's roadmap.
+  and tells the parent when the PC wanted more than Voortgang's bar. After such a "not yet" it
+  also reads whether the work opened the gate anyway: Nestwatch `ad21b41` answers work that meets
+  a gate's bar and no rung with the same `below_threshold` bytes as work short of it (captured at
+  `a39649b`), so only the read-back keeps "the PC asks for more" off a PC that is already
+  unlocked. It does not model the consumer's tiers or gate, and it does not wait on the
+  consumer's roadmap.
 - **A consumer's bar higher or lower than Voortgang's** is the parent's to reconcile. Voortgang
   shows its own; if a consumer ever exposes its bar, showing both is a Voortgang decision then.
 

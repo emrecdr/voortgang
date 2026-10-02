@@ -908,6 +908,10 @@
   "@earnedTimeBelowThreshold": {
     "description": "After a push: this app's own bar was met, but Nestwatch judged the work short of every rung it pays on — the two bars disagree. Said because the header has just told the parent there was enough."
   },
+  "earnedTimeGateOpened": "Practice counted: the PC is unlocked for today. Extra time takes more practice.",
+  "@earnedTimeGateOpened": {
+    "description": "After a push: Nestwatch added no minutes (no rung met) but the work met its gate's bar, so the PC is unlocked. Read back from the gate, because the answer to the push is identical to earnedTimeBelowThreshold's."
+  },
   "earnedTimeNeedsPairing": "Practice done, but PC time was not added — link this device to Nestwatch again.",
   "@earnedTimeNeedsPairing": { "description": "Shown when the child cleared the bar but Nestwatch rejected the pairing itself (401/403). Names re-linking, which is the remedy — distinct from the integration being switched off." },
   "earnedTimeNotConfigured": "Practice done, but PC time was not added — switch the StudyGo integration on in Nestwatch.",
