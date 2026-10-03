@@ -1,12 +1,14 @@
 #!/bin/sh
 #
-# Runs the checks before a commit is written, because nothing else does.
+# Runs the checks before a commit is written.
 #
-# This project has 927 tests, source-reading guards, and a golden harness, and
-# until 2026-08-31 every one of them fired only when somebody remembered to
-# type `flutter test`. There is no git remote, so a CI workflow — the ordinary
-# answer — would be a file that has never executed. A hook is the only trigger
-# that exists on this machine.
+# Until 2026-08-31 every test, source-reading guard and golden here fired only
+# when somebody remembered to type `flutter test`, and there was no git remote
+# for a CI workflow to run on. There is one now (`.github/workflows/`), and
+# this stays anyway: CI runs after a push and this before the commit, it is
+# the only gate that runs the rendered goldens on every change — CI keeps
+# those to a weekly job — and from 2026-09-28 to 10-02, when GitHub refused to
+# start jobs over billing, it was the only gate there was.
 #
 # Enable with:
 #     git config core.hooksPath tool/hooks
