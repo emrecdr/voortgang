@@ -43,7 +43,12 @@
 # Inverted, the default is to run, and a new kind of file has to be added here
 # deliberately before it can be ignored. `test/dev/hook_skips_only_inert_test`
 # asserts that this list contains nothing the suite reads.
-INERT='^README\.md$|^LICENSE$|^\.gitignore$|^\.github/|^docs/superpowers/plans/|^docs/superpowers/PHASE1-HANDOVER\.md$'
+#
+# `.github/` was on it until 2026-10-03, and wrong for the six days since
+# `ci_pinning_test` began reading the workflows: a workflow-only commit
+# skipped the suite that checks them. The guard now also scans the tests'
+# string literals for paths, which is how that would have been caught.
+INERT='^README\.md$|^LICENSE$|^\.gitignore$|^docs/superpowers/plans/|^docs/superpowers/PHASE1-HANDOVER\.md$'
 
 if git diff --cached --name-only --diff-filter=ACMR | grep -qvE "$INERT"
 then

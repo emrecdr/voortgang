@@ -65,6 +65,7 @@ void main() {
       'lib/dev/endpoint_sweep.dart',
       'lib/metrics/metrics.dart',
       'tool/hooks/pre-commit',
+      '.github/workflows/build.yml',
     ];
 
     for (final path in read) {
@@ -74,13 +75,40 @@ void main() {
     }
   });
 
+  test('no path a test spells out is treated as inert', () {
+    // The hand list above is only as good as its upkeep, and it went stale:
+    // `ci_pinning_test` began reading `.github/workflows` on 2026-09-28, the
+    // hook still called `.github/` inert, and a workflow-only commit on
+    // 2026-10-03 skipped the suite that checks those files. So, beside the
+    // list: every string literal in a test that names a path existing in this
+    // repository must not be on the allowlist. A constant still counts — it
+    // is a literal somewhere. This file is left out, since its examples of
+    // inert paths are literals too.
+    final literal = RegExp(r'''['"]([A-Za-z0-9_.\-/]+)['"]''');
+    final offenders = <String>{};
+    for (final file in Directory('test').listSync(recursive: true)) {
+      if (file is! File || !file.path.endsWith('.dart')) continue;
+      if (file.path.endsWith('hook_skips_only_inert_test.dart')) continue;
+      for (final match in literal.allMatches(file.readAsStringSync())) {
+        final path = match.group(1)!;
+        if (FileSystemEntity.typeSync(path) == FileSystemEntityType.notFound) {
+          continue;
+        }
+        if (isInert(path)) offenders.add('${file.path}: $path');
+      }
+    }
+
+    expect(offenders, isEmpty,
+        reason: 'a test reads these, so a commit that changes only them must '
+            'not skip the suite');
+  });
+
   test('the files it does skip are genuinely read by nothing', () {
     // The other direction, so the allowlist cannot quietly grow to cover
     // everything and turn the hook into a no-op.
     for (final path in const [
       'README.md',
       'LICENSE',
-      '.github/workflows/ci.yml',
       'docs/superpowers/plans/2026-08-31-phase8-hardening-and-intent.md',
     ]) {
       expect(isInert(path), isTrue, reason: '$path should not cost a suite');
