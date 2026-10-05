@@ -1375,12 +1375,6 @@ abstract class AppLocalizations {
   /// **'Diagnostics'**
   String get diagnostics;
 
-  /// No description provided for @debugShell.
-  ///
-  /// In en, this message translates to:
-  /// **'Debug shell'**
-  String get debugShell;
-
   /// No description provided for @daysAWeekToAimFor.
   ///
   /// In en, this message translates to:

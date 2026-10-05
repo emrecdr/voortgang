@@ -943,9 +943,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get diagnostics => 'Diagnostics';
 
   @override
-  String get debugShell => 'Debug shell';
-
-  @override
   String get daysAWeekToAimFor => 'Days a week to aim for';
 
   @override

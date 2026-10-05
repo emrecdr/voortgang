@@ -966,7 +966,6 @@
   "@diagnostics": {
     "description": "The settings-menu route into the debug shell. Named for what a parent would be looking for rather than for what the screen is: they reach it because an error screen told them to, not because they wanted to debug. The bar it left holds three actions — Sync, Export, Settings — where a fourth tool icon sat beside them looking like an equal."
   },
-  "debugShell": "Debug shell",
   "daysAWeekToAimFor": "Days a week to aim for",
   "noAim": "No aim",
   "openingDatabase": "Opening the local database…",

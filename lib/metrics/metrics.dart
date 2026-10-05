@@ -1054,28 +1054,6 @@ final class MetricsEngine {
     return rows;
   }
 
-  /// Everything about one period, in one call.
-  ///
-  /// The single entry point the plan asks for, so that Phase 5 renders a
-  /// report rather than assembling one: it picks the day, week or month
-  /// [reference] falls in, totals it, compares it with the period before, and
-  /// attaches where things stand right now. Which of the three you asked for
-  /// is recorded on the result as [PeriodReport.period], because the return
-  /// type has to be one type and `PeriodReport<Object>` cannot say.
-  ///
-  /// Use [dailyReport], [weeklyReport] or [monthlyReport] directly when the
-  /// bucket type matters to the caller, or when the period wanted is not the
-  /// one the reference falls in.
-  PeriodReport<Object> report(
-    Iterable<StudyGoEvent> events,
-    ReportPeriod period,
-    DateTime reference,
-  ) => switch (period) {
-    ReportPeriod.day => dailyReport(events, reference),
-    ReportPeriod.week => weeklyReport(events, reference),
-    ReportPeriod.month => monthlyReport(events, reference),
-  };
-
   /// One local day, against the day before it.
   ///
   /// [day] defaults to the one [reference] falls in, which is the ordinary

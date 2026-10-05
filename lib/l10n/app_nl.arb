@@ -212,7 +212,6 @@
   "earnedTimeTooFast": "{skipped} gingen te snel om mee te tellen.",
   "earnedTimeReached": "Genoeg geoefend voor pc-tijd vandaag.",
   "diagnostics": "Diagnose",
-  "debugShell": "Debugscherm",
   "daysAWeekToAimFor": "Dagen per week om naar te streven",
   "noAim": "Geen doel",
   "openingDatabase": "Bezig met openen van de lokale database…",
