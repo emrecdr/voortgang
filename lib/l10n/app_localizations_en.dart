@@ -28,6 +28,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String goalNoDaysLeft(String counted) {
+    return '$counted. No days left this week.';
+  }
+
+  @override
   String goalOutOfReach(String counted, String left, int target) {
     return '$counted. $left left, which cannot reach $target.';
   }

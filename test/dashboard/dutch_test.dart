@@ -29,12 +29,14 @@ void main() {
   final monday = CalendarDay(2026, 8, 24);
   final week = IsoWeek.containing(monday);
 
-  PracticeWeek weekOf({int practised = 0, int elapsed = 2}) => PracticeWeek(
+  PracticeWeek weekOf({int practised = 0, int elapsed = 2, bool over = false}) =>
+      PracticeWeek(
         week: week,
         through: week.start.addDays(elapsed - 1),
         practised: {
           for (var i = 0; i < practised; i++) week.start.addDays(i),
         },
+        over: over,
       );
 
   group('the words come from the bundle, not from the code', () {
@@ -57,7 +59,7 @@ void main() {
     test('a finished week drops "so far" in both languages', () {
       // Separate messages rather than one with a suffix, because Dutch does
       // not attach that idea where English does.
-      final over = weekOf(practised: 2, elapsed: 7);
+      final over = weekOf(practised: 2, elapsed: 7, over: true);
       expect(practiceWeekSummary(nl, over), 'Op 2 dagen geoefend.');
       expect(practiceWeekSummary(en, over), 'Practised on 2 days.');
     });

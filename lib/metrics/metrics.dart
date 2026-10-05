@@ -643,6 +643,43 @@ final class MetricsEngine {
   }
 
 
+  /// Which days of a week had a finished exercise, as of [reference].
+  ///
+  /// The observation [goalProgress] is a verdict on, and separated from it so
+  /// that it can be shown without one. See [PracticeWeek].
+  ///
+  /// [week] is the week containing [reference] unless one is given. The
+  /// dashboard gives one when the parent has stepped back to an earlier week,
+  /// and passes now as [reference]: that is what lets the week say it is
+  /// over, which a reference inside it — its own Sunday — cannot.
+  ///
+  /// Pure, like everything in this file: [reference] is supplied and no clock
+  /// is read.
+  PracticeWeek practiceWeek(
+    Iterable<StudyGoEvent> events,
+    DateTime reference, {
+    IsoWeek? week,
+  }) {
+    final referenceDay = buckets.dayOf(reference);
+    final measured = week ?? IsoWeek.containing(referenceDay);
+    final over = referenceDay.compareTo(measured.end) > 0;
+    // Clamped to the week, so a week that is over counts all seven days and
+    // one in progress counts only what has happened.
+    final through = over ? measured.end : referenceDay;
+
+    final days = <CalendarDay>{};
+    for (final attempt in attemptsOf(events)) {
+      final day = buckets.dayOf(attempt.finishedAt);
+      if (day.compareTo(measured.start) < 0 || day.compareTo(through) > 0) {
+        continue;
+      }
+      days.add(day);
+    }
+
+    return PracticeWeek(
+        week: measured, through: through, practised: days, over: over);
+  }
+
   /// The week containing [reference], measured against [goal].
   ///
   /// Counts *days with a finished exercise*, not attempts: four exercises on
@@ -651,37 +688,7 @@ final class MetricsEngine {
   ///
   /// Days after the reference day are excluded, so a week in progress reports
   /// what has happened rather than what the whole week will hold — and a
-  /// report about a past week counts all seven. Both fall out of one clamp
-  /// rather than out of a branch.
-  /// Which days of [reference]'s week had a finished exercise.
-  ///
-  /// The observation [goalProgress] is a verdict on, and separated from it so
-  /// that it can be shown without one. See [PracticeWeek].
-  ///
-  /// Pure, like everything in this file: [reference] is supplied and no clock
-  /// is read.
-  PracticeWeek practiceWeek(
-    Iterable<StudyGoEvent> events,
-    DateTime reference,
-  ) {
-    final referenceDay = buckets.dayOf(reference);
-    final week = IsoWeek.containing(referenceDay);
-    // Clamped so a reference outside the week — which cannot happen here, but
-    // is one refactor away — cannot produce a negative day count or an
-    // eighth day.
-    final through =
-        referenceDay.compareTo(week.end) < 0 ? referenceDay : week.end;
-
-    final days = <CalendarDay>{};
-    for (final attempt in attemptsOf(events)) {
-      final day = buckets.dayOf(attempt.finishedAt);
-      if (day.compareTo(week.start) < 0 || day.compareTo(through) > 0) continue;
-      days.add(day);
-    }
-
-    return PracticeWeek(week: week, through: through, practised: days);
-  }
-
+  /// report about a past week counts all seven.
   GoalProgress goalProgress(
     Iterable<StudyGoEvent> events,
     DateTime reference, {
@@ -704,6 +711,8 @@ final class MetricsEngine {
       // Inclusive of the reference day itself: on Monday one day has
       // happened, not none.
       daysElapsed: observed.daysElapsed,
+      todayOpen: !observed.over && !observed.practisedOn(observed.through),
+      weekOver: observed.over,
     );
   }
 

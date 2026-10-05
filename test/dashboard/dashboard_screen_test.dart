@@ -529,6 +529,48 @@ void main() {
     });
   });
 
+  group('the week card', () {
+    // Which week it is about, and whether it is over, now come from the
+    // cursor's week asked about as of now — rather than from an instant
+    // inside the week, whose own Sunday cannot tell "today is Sunday" from
+    // "this week has ended".
+    final sunday = DateTime(2026, 8, 30, 12);
+
+    testWidgets('on Sunday, this week is still "so far"', (tester) async {
+      final database = await databaseWithOneAttempt(sunday);
+      addTearDown(database.close);
+      await pump(tester, DashboardScreen(database: database, clock: () => sunday));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('This week so far'), findsOneWidget);
+    });
+
+    testWidgets('a week stepped back to is "that week"', (tester) async {
+      final database = await databaseWithOneAttempt(sunday);
+      addTearDown(database.close);
+      await pump(tester, DashboardScreen(database: database, clock: () => sunday));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+      // Scrolled to, as a parent would: the card inserted above the switcher
+      // pushes the arrows below what the list has built.
+      await tester.scrollUntilVisible(find.byTooltip('Previous week'), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.tap(find.byTooltip('Previous week'));
+      await tester.pumpAndSettle();
+      // And back up to the card, which sits above the arrows.
+      await tester.scrollUntilVisible(find.text('That week'), -200,
+          scrollable: find.byType(Scrollable).first);
+
+      expect(find.text('That week'), findsOneWidget);
+      expect(find.text('This week so far'), findsNothing);
+    });
+  });
+
   group('the first screen a parent meets', () {
     // **The header has a ceiling and nothing measured it.** Every addition to
     // it has been individually justified — the weekly aim, the seven-mark week

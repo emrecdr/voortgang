@@ -32,6 +32,15 @@
       }
     }
   },
+  "goalNoDaysLeft": "{counted}. No days left this week.",
+  "@goalNoDaysLeft": {
+    "description": "Sunday, with today's exercise already counted and the aim not met: no day can add one, but the week has not ended, so goalWeekOver would be early.",
+    "placeholders": {
+      "counted": {
+        "type": "String"
+      }
+    }
+  },
   "goalOutOfReach": "{counted}. {left} left, which cannot reach {target}.",
   "@goalOutOfReach": {
     "description": "Stated as arithmetic, never as a verdict.",

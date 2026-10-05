@@ -73,9 +73,9 @@ class WeekSummaryCard extends StatelessWidget {
                   child: Text(
                     // "so far" only while the week is still running, the same
                     // distinction `practiceWeekSummary` draws in the sentence
-                    // below — on Sunday night "this week so far" implies a
-                    // Monday that is no longer coming.
-                    week.daysElapsed >= 7 ? l.weekWhole : l.weekSoFar,
+                    // below — once the week has ended "this week so far"
+                    // implies days that are no longer coming.
+                    week.over ? l.weekWhole : l.weekSoFar,
                     style: theme.textTheme.labelSmall?.copyWith(
                       color: theme.colorScheme.onSurfaceVariant,
                       letterSpacing: 1.2,

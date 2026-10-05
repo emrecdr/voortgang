@@ -562,10 +562,21 @@ final class PracticeWeek {
   /// reach the endpoints this app reads.
   final Set<CalendarDay> practised;
 
+  /// Whether the week has ended, as opposed to having reached its last day.
+  ///
+  /// [through] cannot say: it is the reference day, or the week's last day
+  /// once the week is over, so on a Sunday the two read the same. And they
+  /// mean different things — a Sunday still has a day in it, and "the week is
+  /// over" or "practised on three days" (without "so far") said on Sunday
+  /// morning tells a parent there is nothing left to act on. False for the
+  /// week containing now, which is the week the header shows.
+  final bool over;
+
   const PracticeWeek({
     required this.week,
     required this.through,
     required this.practised,
+    this.over = false,
   });
 
   /// All seven days, Monday first, whether or not they have happened.
@@ -593,6 +604,7 @@ final class PracticeWeek {
       other is PracticeWeek &&
           other.week == week &&
           other.through == through &&
+          other.over == over &&
           // Set equality, not identity: two engines given the same events
           // must produce equal weeks, and the dashboard's memo compares by
           // value.
@@ -603,6 +615,7 @@ final class PracticeWeek {
   int get hashCode => Object.hash(
         week,
         through,
+        over,
         // Order-independent, so a set that hashes the same is the same week
         // however it was built.
         practised.fold<int>(0, (a, d) => a ^ d.hashCode),
@@ -610,5 +623,5 @@ final class PracticeWeek {
 
   @override
   String toString() => 'PracticeWeek($week, through $through, '
-      '$daysPractised of $daysElapsed days practised)';
+      '$daysPractised of $daysElapsed days practised${over ? ', over' : ''})';
 }

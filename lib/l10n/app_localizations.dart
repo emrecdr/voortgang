@@ -128,6 +128,12 @@ abstract class AppLocalizations {
   /// **'{counted}. The week is over.'**
   String goalWeekOver(String counted);
 
+  /// Sunday, with today's exercise already counted and the aim not met: no day can add one, but the week has not ended, so goalWeekOver would be early.
+  ///
+  /// In en, this message translates to:
+  /// **'{counted}. No days left this week.'**
+  String goalNoDaysLeft(String counted);
+
   /// Stated as arithmetic, never as a verdict.
   ///
   /// In en, this message translates to:

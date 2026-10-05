@@ -5,6 +5,7 @@
   "goalHeadline": "{practised} van {target} dagen",
   "goalCounted": "Dagen deze week met een afgeronde oefening",
   "goalWeekOver": "{counted}. De week is voorbij.",
+  "goalNoDaysLeft": "{counted}. Deze week zijn er geen dagen meer over.",
   "goalOutOfReach": "{counted}. Nog {left}, en dat haalt de {target} niet.",
   "goalDaysLeft": "{counted}. Nog {left}.",
   "goalMet": "{counted}.",

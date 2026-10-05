@@ -57,7 +57,9 @@ void main() {
       // shortfall on Tuesday read differently from the same one on Sunday.
       final result = progress([]);
       expect(result.daysElapsed, 2);
-      expect(result.daysLeft, 5);
+      expect(result.daysLeft, 6,
+          reason: 'Tuesday has happened and can still count: nothing is '
+              'finished on it yet');
     });
 
     test('four exercises in one evening are one day', () {
@@ -89,17 +91,21 @@ void main() {
     });
 
     test('a week that is over counts all seven days', () {
-      final result = progress(
-        [
-          on(DateTime.utc(2026, 8, 24, 15), exerciseId: 1),
-          on(DateTime.utc(2026, 8, 30, 15), exerciseId: 2),
-        ],
-        // Midday UTC, not late evening: 30 Aug 23:00 UTC is 31 Aug 01:00 in
-        // Amsterdam, which is the *following* Monday and a different week
-        // entirely. The engine was right and the first version of this test
-        // was not.
-        reference: DateTime.utc(2026, 8, 30, 12),
+      final events = [
+        on(DateTime.utc(2026, 8, 24, 15), exerciseId: 1),
+        on(DateTime.utc(2026, 8, 30, 15), exerciseId: 2),
+      ];
+      // Asked about from the Wednesday after, the way the dashboard asks
+      // about a week the parent has stepped back to.
+      final wednesdayAfter = DateTime.utc(2026, 9, 2, 12);
+      final result = engine.goalProgress(
+        events,
+        wednesdayAfter,
+        goal: const PracticeGoal(4),
+        week: engine.practiceWeek(events, wednesdayAfter,
+            week: IsoWeek.containing(CalendarDay(2026, 8, 24))),
       );
+      expect(result.weekOver, isTrue);
       expect(result.daysElapsed, 7);
       expect(result.daysLeft, 0);
       expect(result.daysPractised, 2);
@@ -133,11 +139,12 @@ void main() {
 
     test('an aim of seven is already out of reach by Tuesday with none done',
         () {
-      // Seven needed, five days left. Arithmetic, not a judgement, and the
-      // point of surfacing it on Tuesday rather than the following Monday.
+      // Seven needed, six days left: Monday went by with nothing finished.
+      // Arithmetic, not a judgement, and the point of surfacing it on Tuesday
+      // rather than the following Monday.
       final result = progress([], days: 7);
       expect(result.shortfall, 7);
-      expect(result.daysLeft, 5);
+      expect(result.daysLeft, 6);
       expect(result.stillPossible, isFalse);
     });
 
@@ -152,6 +159,52 @@ void main() {
       expect(result.shortfall, 5);
       expect(result.daysLeft, 5);
       expect(result.stillPossible, isTrue);
+    });
+  });
+
+  group('the day the parent is looking on', () {
+    // `daysElapsed` counts today, so `7 - daysElapsed` left today out even
+    // before anything was finished on it. On Sunday morning that read "The
+    // week is over"; on Saturday morning a reachable aim read as lost — the
+    // two moments the feature exists for.
+    final mon = on(DateTime.utc(2026, 8, 24, 15), exerciseId: 1);
+    final tue = on(DateTime.utc(2026, 8, 25, 15), exerciseId: 2);
+    final wed = on(DateTime.utc(2026, 8, 26, 15), exerciseId: 3);
+
+    test('Sunday morning, three of four done: today can still make it', () {
+      final result = progress([mon, tue, wed],
+          reference: DateTime.utc(2026, 8, 30, 8)); // 10:00 in Amsterdam
+      expect(result.weekOver, isFalse);
+      expect(result.daysLeft, 1);
+      expect(result.stillPossible, isTrue);
+      expect(goalDetail(stringsFor(), result), isNot(contains('over')));
+    });
+
+    test('Saturday morning, two of four done: both days are still open', () {
+      final result = progress([mon, tue],
+          reference: DateTime.utc(2026, 8, 29, 8));
+      expect(result.daysLeft, 2);
+      expect(result.stillPossible, isTrue);
+    });
+
+    test('Monday morning, an aim of seven is still possible', () {
+      final result =
+          progress([], days: 7, reference: DateTime.utc(2026, 8, 24, 6));
+      expect(result.daysLeft, 7);
+      expect(result.stillPossible, isTrue);
+    });
+
+    test('a day already practised is not counted again as left', () {
+      final sunday = on(DateTime.utc(2026, 8, 30, 9), exerciseId: 4);
+      final result = progress([mon, tue, wed, sunday],
+          days: 5, reference: DateTime.utc(2026, 8, 30, 16));
+      expect(result.daysLeft, 0);
+      expect(result.stillPossible, isFalse);
+      expect(result.weekOver, isFalse,
+          reason: 'Sunday evening is still Sunday');
+      final detail = goalDetail(stringsFor(), result);
+      expect(detail, isNot(contains('The week is over')));
+      expect(detail, contains('No days left this week'));
     });
   });
 
@@ -182,12 +235,13 @@ void main() {
     });
 
     test('it says how long is left while there is time', () {
-      expect(goalDetail(l, progress([])), contains('5 days left'));
+      // Tuesday, nothing finished yet: Tuesday is still one of them.
+      expect(goalDetail(l, progress([])), contains('6 days left'));
     });
 
     test('it says so plainly when the days left cannot reach the aim', () {
       expect(goalDetail(l, progress([], days: 7)),
-          contains('5 days left, which cannot reach 7'));
+          contains('6 days left, which cannot reach 7'));
     });
 
     test('a met aim gets no praise and no extra clause', () {
@@ -199,9 +253,17 @@ void main() {
     });
 
     test('a finished week says so rather than counting down to nothing', () {
-      final over = progress(
-        [on(DateTime.utc(2026, 8, 24, 15))],
-        reference: DateTime.utc(2026, 8, 30, 12),
+      // Finished means ended: asked about from the following Wednesday. On
+      // its own Sunday it still has a day in it — see 'the day the parent is
+      // looking on'.
+      final events = [on(DateTime.utc(2026, 8, 24, 15))];
+      final wednesdayAfter = DateTime.utc(2026, 9, 2, 12);
+      final over = engine.goalProgress(
+        events,
+        wednesdayAfter,
+        goal: const PracticeGoal(4),
+        week: engine.practiceWeek(events, wednesdayAfter,
+            week: IsoWeek.containing(CalendarDay(2026, 8, 24))),
       );
       expect(goalDetail(l, over), contains('The week is over.'));
     });
@@ -232,12 +294,20 @@ void main() {
     });
 
     test('progress compares every field it carries', () {
-      GoalProgress p({int target = 4, int practised = 2, int elapsed = 2}) =>
+      GoalProgress p({
+        int target = 4,
+        int practised = 2,
+        int elapsed = 2,
+        bool todayOpen = false,
+        bool weekOver = false,
+      }) =>
           GoalProgress(
             goal: PracticeGoal(target),
             week: IsoWeek.containing(CalendarDay(2026, 8, 25)),
             daysPractised: practised,
             daysElapsed: elapsed,
+            todayOpen: todayOpen,
+            weekOver: weekOver,
           );
       expect(p(), p());
       expect(p(), isNot(p(target: 5)));
@@ -245,6 +315,8 @@ void main() {
       expect(p(), isNot(p(elapsed: 3)),
           reason: 'days elapsed changes "5 days left", so it is not '
               'incidental to the value');
+      expect(p(), isNot(p(todayOpen: true)), reason: 'it changes days left');
+      expect(p(), isNot(p(weekOver: true)), reason: 'it changes the sentence');
     });
   });
 }

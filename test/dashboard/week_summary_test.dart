@@ -17,12 +17,14 @@ void main() {
   final monday = CalendarDay(2026, 8, 24);
   final week = IsoWeek.containing(monday);
 
-  PracticeWeek weekOf({int practised = 0, int elapsed = 2}) => PracticeWeek(
+  PracticeWeek weekOf({int practised = 0, int elapsed = 2, bool over = false}) =>
+      PracticeWeek(
         week: week,
         through: week.start.addDays(elapsed - 1),
         practised: {
           for (var i = 0; i < practised; i++) week.start.addDays(i),
         },
+        over: over,
       );
 
   late AppLocalizations en;
@@ -60,17 +62,27 @@ void main() {
     });
 
     test('stops saying "so far" once the week is over', () {
-      // On Sunday night "three days so far" implies a fourth that is no
-      // longer possible. `practiceWeekSummary` already draws the distinction;
-      // this is the assertion that the paragraph inherits it rather than
-      // rebuilding the sentence.
+      // Once the week has ended "three days so far" implies a fourth that is
+      // no longer possible. `practiceWeekSummary` already draws the
+      // distinction; this is the assertion that the paragraph inherits it
+      // rather than rebuilding the sentence.
+      final lines = weekParagraph(
+        en,
+        week: weekOf(practised: 3, elapsed: 7, over: true),
+        timeSpent: const Duration(minutes: 42),
+      );
+
+      expect(lines.first, isNot(contains('so far')));
+    });
+
+    test('still says "so far" on Sunday, which is not over yet', () {
       final lines = weekParagraph(
         en,
         week: weekOf(practised: 3, elapsed: 7),
         timeSpent: const Duration(minutes: 42),
       );
 
-      expect(lines.first, isNot(contains('so far')));
+      expect(lines.first, contains('so far'));
     });
 
     test('never rounds a real session down to no minutes', () {
@@ -151,7 +163,7 @@ void main() {
       await tester.pumpWidget(localisedApp(
         home: Scaffold(
           body: WeekSummaryCard(
-            week: weekOf(practised: 3, elapsed: 7),
+            week: weekOf(practised: 3, elapsed: 7, over: true),
             timeSpent: const Duration(minutes: 42),
           ),
         ),

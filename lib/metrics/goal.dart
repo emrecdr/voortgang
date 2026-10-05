@@ -95,18 +95,34 @@ final class GoalProgress {
   /// on Wednesday read differently from the same shortfall on Sunday night.
   final int daysElapsed;
 
+  /// Whether the reference day can still add a day: the week is not over and
+  /// nothing is finished on that day yet.
+  ///
+  /// [daysElapsed] counts the reference day, so without this a Sunday morning
+  /// had no days left and read "The week is over", and a Saturday morning
+  /// two short read as out of reach — with both days still to come.
+  final bool todayOpen;
+
+  /// Whether the week has ended, rather than reached its last day. See
+  /// `PracticeWeek.over`.
+  final bool weekOver;
+
   const GoalProgress({
     required this.goal,
     required this.week,
     required this.daysPractised,
     required this.daysElapsed,
+    this.todayOpen = false,
+    this.weekOver = false,
   });
 
   /// Whether the target has been reached. Never un-reached by later days.
   bool get met => daysPractised >= goal.daysPerWeek;
 
-  /// Days of this week still to come. Zero once the week is over.
-  int get daysLeft => 7 - daysElapsed;
+  /// Days of this week that can still add one: those still to come, and the
+  /// reference day itself while nothing is finished on it. Zero once the
+  /// week is over.
+  int get daysLeft => 7 - daysElapsed + (todayOpen ? 1 : 0);
 
   /// How many more days are needed. Zero once [met].
   int get shortfall =>
@@ -127,10 +143,13 @@ final class GoalProgress {
           other.goal == goal &&
           other.week == week &&
           other.daysPractised == daysPractised &&
-          other.daysElapsed == daysElapsed;
+          other.daysElapsed == daysElapsed &&
+          other.todayOpen == todayOpen &&
+          other.weekOver == weekOver;
 
   @override
-  int get hashCode => Object.hash(goal, week, daysPractised, daysElapsed);
+  int get hashCode => Object.hash(
+      goal, week, daysPractised, daysElapsed, todayOpen, weekOver);
 
   @override
   String toString() => 'GoalProgress($daysPractised of ${goal.daysPerWeek} '

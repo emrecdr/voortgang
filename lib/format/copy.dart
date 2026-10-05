@@ -132,12 +132,13 @@ String weekdayInitial(AppLocalizations l, CalendarDay day) =>
 /// here to be short of, and inventing one in the wording would be the nagging
 /// `PracticeGoal` refuses.
 ///
-/// Says "so far" only while the week is unfinished. On Sunday night "three
+/// Says "so far" only while the week is unfinished. Once it has ended "three
 /// days so far" implies a fourth that is no longer possible — which is why
 /// the two cases are separate messages rather than one with a suffix: Dutch
-/// does not attach that idea in the same place English does.
+/// does not attach that idea in the same place English does. Sunday is not
+/// the end; see [PracticeWeek.over].
 String practiceWeekSummary(AppLocalizations l, PracticeWeek week) =>
-    week.daysElapsed >= 7
+    week.over
         ? l.practiceWeekSummaryOver(week.daysPractised)
         : l.practiceWeekSummary(week.daysPractised);
 
@@ -523,7 +524,13 @@ String goalHeadline(AppLocalizations l, GoalProgress progress) =>
 String goalDetail(AppLocalizations l, GoalProgress progress) {
   final counted = l.goalCounted;
   if (progress.met) return l.goalMet(counted);
-  if (progress.daysLeft == 0) return l.goalWeekOver(counted);
+  // No days left is two states: the week has ended, or it is Sunday and today
+  // is already counted. "The week is over" is true only of the first.
+  if (progress.daysLeft == 0) {
+    return progress.weekOver
+        ? l.goalWeekOver(counted)
+        : l.goalNoDaysLeft(counted);
+  }
   final left = l.days(progress.daysLeft);
   if (!progress.stillPossible) {
     return l.goalOutOfReach(counted, left, progress.goal.daysPerWeek);
