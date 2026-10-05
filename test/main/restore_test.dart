@@ -83,7 +83,11 @@ void main() {
   /// screen on `_firstRun` — and `_firstRun` is the only screen that offers
   /// restoring at all. Restoring over an existing history is deliberately not
   /// on offer, so this is not a shortcut around the UI but the only way in.
-  Future<void> launch(WidgetTester tester, {File? picked}) async {
+  Future<void> launch(
+    WidgetTester tester, {
+    File? picked,
+    AppDatabase Function()? database,
+  }) async {
     // In the test body rather than `setUp`, exactly as [KeystoreQueue] says.
     // `_restore` reads the device key through the queue, and a test that ends
     // with one in flight leaves the static tail unresolved — every later
@@ -96,7 +100,8 @@ void main() {
     await tester.pumpWidget(localisedApp(
       home: HomePage(
         sessionStore: InMemorySessionStore(),
-        openStore: () async => (AppDatabase(NativeDatabase.memory()), store),
+        openStore: () async =>
+            ((database ?? () => AppDatabase(NativeDatabase.memory()))(), store),
         clock: () => DateTime.utc(2026, 9, 10),
         pickBackup: () async => picked == null ? null : XFile(picked.path),
       ),
@@ -145,6 +150,28 @@ void main() {
       reason: 'the restored store must open under this device key, not the '
           'passphrase the backup travelled under',
     );
+  });
+
+  testWidgets('a store that will not close does not keep the lock', (
+      tester) async {
+    // `_restore` took the store lock and then closed the store outside any
+    // `try`, so a close that threw left every store job — sync, backup, this
+    // restore — refused until the app was restarted, with nothing on screen
+    // saying why.
+    var opened = 0;
+    await launch(
+      tester,
+      picked: backup,
+      database: () => opened++ == 0
+          ? _RefusesToClose()
+          : AppDatabase(NativeDatabase.memory()),
+    );
+    await restoreWith(tester, passphrase);
+
+    expect(screenText(tester), contains('StateError'),
+        reason: 'said, by type, rather than thrown into nowhere');
+    expect(find.text('Restore a backup'), findsOneWidget,
+        reason: 'offered again, so the lock was released');
   });
 
   testWidgets('says which failure it was when the passphrase is wrong',
@@ -201,4 +228,12 @@ void main() {
         reason: 'no passphrase is asked for when there is nothing to open');
     expect(store.readAsBytesSync(), before);
   });
+}
+
+/// An open store whose close throws, as drift's can when its isolate has gone.
+class _RefusesToClose extends AppDatabase {
+  _RefusesToClose() : super(NativeDatabase.memory());
+
+  @override
+  Future<void> close() async => throw StateError('the isolate has gone');
 }

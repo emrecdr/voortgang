@@ -567,20 +567,33 @@ class _HomePageState extends State<HomePage> {
     final passphrase = await BackupFlow.askForPassphrase(context);
     if (passphrase == null || !mounted) return;
 
-    final store = _databaseFile ?? await appDatabaseFile();
-    final deviceKey = await DatabaseKeyStore().loadOrCreate();
+    final File store;
+    final String deviceKey;
+    try {
+      store = _databaseFile ?? await appDatabaseFile();
+      deviceKey = await DatabaseKeyStore().loadOrCreate();
+    } catch (e) {
+      // Said, by type, before anything is touched: these two ran outside any
+      // `try`, so a keychain that refused here ended the restore in silence.
+      messenger.showSnackBar(
+        SnackBar(content: Text(l.restoreFailed('${e.runtimeType}'))),
+      );
+      return;
+    }
     // Taken only now, after the two dialogs: holding it across a file picker
     // would block syncing for as long as somebody browsed, and they may yet
     // back out.
     if (_busy.value != null) return;
     _busy.value = StoreJob.restore;
-    // Closed before the file is touched. drift's isolate holds it open, and a
-    // rename underneath a live connection is how a store becomes unreadable.
-    await _database?.close();
-    if (mounted) setState(() => _database = null);
 
     String? failure;
     try {
+      // Closed before the file is touched. drift's isolate holds it open, and
+      // a rename underneath a live connection is how a store becomes
+      // unreadable. Inside the `try`: a close that threw outside it left the
+      // lock held, and every store job refused, until the app restarted.
+      await _database?.close();
+      if (mounted) setState(() => _database = null);
       await Future(() => StoreBackup.restoreInto(
             backup: File(picked.path),
             store: store,
@@ -592,12 +605,12 @@ class _HomePageState extends State<HomePage> {
     } catch (e) {
       // The type only, for the reason every other handler here gives.
       failure = l.restoreFailed('${e.runtimeType}');
+    } finally {
+      // Released before reopening, and whatever happened: `_openDatabase` is
+      // the ordinary path and has no opinion about the lock, and a failure
+      // must not leave the store owned by a job that has finished.
+      _busy.value = null;
     }
-
-    // Released before reopening: `_openDatabase` is the ordinary path and
-    // has no opinion about the lock, and a failure below must not leave the
-    // store permanently owned by a job that has finished.
-    _busy.value = null;
 
     // Only on success, and only the report. `restoreInto` copies to a scratch
     // file and verifies it before renaming, so a failure leaves the original
