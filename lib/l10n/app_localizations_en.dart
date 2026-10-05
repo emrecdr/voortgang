@@ -583,7 +583,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionExpired =>
-      'The StudyGo session has expired. Sign in again to sync.';
+      'The StudyGo sign-in has expired. Sign in again to sync.';
 
   @override
   String get notSignedIn => 'Not signed in to StudyGo. Sign in to sync.';
@@ -918,7 +918,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String syncDidNotFinish(String type) {
-    return 'The refresh did not finish ($type).\n\nThe debug shell shows what each step did.';
+    return 'The sync did not finish ($type), so nothing new came in.\n\nDiagnostics, in the settings menu, shows what each step did.';
   }
 
   @override
@@ -977,7 +977,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get stepSignInDetail =>
-      'Opens StudyGo\'s own login page. The app never sees the password — it reads the session afterwards.';
+      'Opens StudyGo\'s own login page. The app never sees the password — it reads the sign-in afterwards.';
 
   @override
   String get stepSync => 'Sync';
@@ -987,7 +987,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Fetches the practice history and works out the numbers on this screen. The first run takes a few minutes and is paced deliberately; later runs are seconds.';
 
   @override
-  String get openDebugShell => 'Open the debug shell';
+  String get openDebugShell => 'Open Diagnostics';
 
   @override
   String fetchingFromStudyGo(String elapsed) {

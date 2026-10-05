@@ -585,7 +585,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get sessionExpired =>
-      'De StudyGo-sessie is verlopen. Log opnieuw in om op te halen.';
+      'De StudyGo-login is verlopen. Log opnieuw in om op te halen.';
 
   @override
   String get notSignedIn => 'Niet ingelogd bij StudyGo. Log in om op te halen.';
@@ -599,7 +599,7 @@ class AppLocalizationsNl extends AppLocalizations {
       one: 'morgen',
       zero: 'vandaag',
     );
-    return 'De StudyGo-sessie verloopt $_temp0. Log nu opnieuw in om te blijven ophalen.';
+    return 'De StudyGo-login verloopt $_temp0. Log nu opnieuw in om te blijven ophalen.';
   }
 
   @override
@@ -923,7 +923,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String syncDidNotFinish(String type) {
-    return 'Het verversen is niet afgerond ($type).\n\nHet debugscherm laat zien wat elke stap deed.';
+    return 'Het ophalen is niet afgerond ($type), dus er is niets nieuws binnengekomen.\n\nDiagnose, in het instellingenmenu, laat zien wat elke stap deed.';
   }
 
   @override
@@ -982,7 +982,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get stepSignInDetail =>
-      'Opent de eigen inlogpagina van StudyGo. De app ziet het wachtwoord nooit — hij leest daarna de sessie.';
+      'Opent de eigen inlogpagina van StudyGo. De app ziet het wachtwoord nooit — hij leest daarna de login.';
 
   @override
   String get stepSync => 'Ophalen';
@@ -992,7 +992,7 @@ class AppLocalizationsNl extends AppLocalizations {
       'Haalt de oefengeschiedenis op en rekent de getallen op dit scherm uit. De eerste keer duurt een paar minuten en gaat met opzet rustig; daarna is het een kwestie van seconden.';
 
   @override
-  String get openDebugShell => 'Open het debugscherm';
+  String get openDebugShell => 'Open Diagnose';
 
   @override
   String fetchingFromStudyGo(String elapsed) {
@@ -1007,7 +1007,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get syncStopped =>
-      'Synchroniseren gestopt. Wat er al binnen was, is bewaard.';
+      'Ophalen gestopt. Wat er al binnen was, is bewaard.';
 
   @override
   String get whyStreaksDiffer => 'Waarom de twee getallen verschillen';
@@ -1513,7 +1513,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get questionsNotFetched =>
-      'De vragen bij dit onderwerp zijn nog niet opgehaald. Synchroniseer opnieuw, dan verschijnen ze hier.';
+      'De vragen bij dit onderwerp zijn nog niet opgehaald. Haal opnieuw op, dan verschijnen ze hier.';
 
   @override
   String get hideTheQuestion => 'Verberg de vraag';
@@ -1529,7 +1529,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get questionTextNotKept =>
-      'De vraag zelf is niet bewaard toen dit voor het laatst werd gelezen. Synchroniseer één keer, dan wordt hij hersteld uit wat er al is opgeslagen.';
+      'De vraag zelf is niet bewaard toen dit voor het laatst werd gelezen. Haal één keer op, dan wordt hij hersteld uit wat er al is opgeslagen.';
 
   @override
   String get answeredNothingSkipped => 'niets — deze is overgeslagen';
@@ -1546,7 +1546,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get loginStillExpired =>
-      'Dat is de sessie die verlopen is. Log eerst in op deze pagina.';
+      'Dat is de login die verlopen is. Log eerst in op deze pagina.';
 
   @override
   String get loginNothingYet =>
@@ -1572,6 +1572,6 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String sessionCouldNotBeSaved(String type) {
-    return 'Ingelogd, maar de login kon niet in de beveiligde opslag van dit apparaat bewaard worden ($type).\n\nSynchroniseren werkt tot de app sluit. Daarna wordt er telkens opnieuw om inloggen gevraagd, totdat de opslag het wel accepteert.';
+    return 'Ingelogd, maar de login kon niet in de beveiligde opslag van dit apparaat bewaard worden ($type).\n\nOphalen werkt tot de app sluit. Daarna wordt er telkens opnieuw om inloggen gevraagd, totdat de opslag het wel accepteert.';
   }
 }

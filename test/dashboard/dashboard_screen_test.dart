@@ -437,7 +437,7 @@ void main() {
     testWidgets('an expired session is named on the screen', (tester) async {
       await pumpDashboard(tester, sessionExpired: true);
       expect(
-        find.textContaining('session has expired'),
+        find.textContaining('sign-in has expired'),
         findsOneWidget,
       );
     });
@@ -454,7 +454,7 @@ void main() {
     testWidgets('a clean run says neither', (tester) async {
       await pumpDashboard(tester);
       expectDrawn(tester, 'STREAK');
-      expect(find.textContaining('session has expired'), findsNothing);
+      expect(find.textContaining('sign-in has expired'), findsNothing);
       expect(find.textContaining('did not get everything'), findsNothing);
     });
 
@@ -464,7 +464,7 @@ void main() {
       // "did not get everything" underneath "the session has expired" adds a
       // sentence and no information.
       await pumpDashboard(tester, sessionExpired: true, syncIncomplete: true);
-      expect(find.textContaining('session has expired'), findsOneWidget);
+      expect(find.textContaining('sign-in has expired'), findsOneWidget);
       expect(find.textContaining('did not get everything'), findsNothing);
     });
   });
@@ -948,9 +948,9 @@ void main() {
       );
 
       expect(find.widgetWithText(FilledButton, 'Sign in'), findsOneWidget);
-      expect(find.widgetWithText(TextButton, 'Open the debug shell'),
+      expect(find.widgetWithText(TextButton, 'Open Diagnostics'),
           findsOneWidget);
-      expect(find.widgetWithText(OutlinedButton, 'Open the debug shell'),
+      expect(find.widgetWithText(OutlinedButton, 'Open Diagnostics'),
           findsNothing);
     });
   });

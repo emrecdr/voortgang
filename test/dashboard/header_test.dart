@@ -679,7 +679,7 @@ void main() {
       );
 
       expect(
-        find.text('The StudyGo session has expired. Sign in again to sync.'),
+        find.text('The StudyGo sign-in has expired. Sign in again to sync.'),
         findsOneWidget,
       );
       // SyncReport sets both flags on a 401; saying the run was incomplete
@@ -701,7 +701,7 @@ void main() {
       expect(find.text('Nothing on record yet'), findsOneWidget);
       expect(find.text('Never synced.'), findsOneWidget);
       expect(
-        find.text('The StudyGo session has expired. Sign in again to sync.'),
+        find.text('The StudyGo sign-in has expired. Sign in again to sync.'),
         findsOneWidget,
       );
     });
@@ -1199,7 +1199,7 @@ void main() {
         ),
       );
 
-      final warning = find.textContaining('session has expired');
+      final warning = find.textContaining('sign-in has expired');
       expect(warning, findsOneWidget);
       expect(yOf(tester, warning),
           lessThan(yOf(tester, find.byType(Card).first)));
@@ -1215,7 +1215,7 @@ void main() {
       expectDrawn(tester, 'STREAK');
 
       expect(find.textContaining('not on this screen'), findsNothing);
-      expect(find.textContaining('session has expired'), findsNothing);
+      expect(find.textContaining('sign-in has expired'), findsNothing);
     });
 
     testWidgets('the age itself stays a footnote', (tester) async {

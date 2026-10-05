@@ -844,7 +844,7 @@ abstract class AppLocalizations {
   /// No description provided for @sessionExpired.
   ///
   /// In en, this message translates to:
-  /// **'The StudyGo session has expired. Sign in again to sync.'**
+  /// **'The StudyGo sign-in has expired. Sign in again to sync.'**
   String get sessionExpired;
 
   /// Over a store that has data but no session at all — a backup restored on a new device, or a cleared session. Offered with a Sign in button, like sessionExpired, and never shown while the saved session is still being read.
@@ -1342,7 +1342,7 @@ abstract class AppLocalizations {
   /// Banner on the dashboard when a sync or parse threw. Names the exception type only — never its message, because a sqlite exception can quote a statement parameter holding a raw StudyGo response body.
   ///
   /// In en, this message translates to:
-  /// **'The refresh did not finish ({type}).\n\nThe debug shell shows what each step did.'**
+  /// **'The sync did not finish ({type}), so nothing new came in.\n\nDiagnostics, in the settings menu, shows what each step did.'**
   String syncDidNotFinish(String type);
 
   /// Shown on the cannot-open screen when discarding the unreadable store failed too. Type only, for the same reason as databaseOpenFailed.
@@ -1438,7 +1438,7 @@ abstract class AppLocalizations {
   /// No description provided for @stepSignInDetail.
   ///
   /// In en, this message translates to:
-  /// **'Opens StudyGo\'s own login page. The app never sees the password — it reads the session afterwards.'**
+  /// **'Opens StudyGo\'s own login page. The app never sees the password — it reads the sign-in afterwards.'**
   String get stepSignInDetail;
 
   /// No description provided for @stepSync.
@@ -1456,7 +1456,7 @@ abstract class AppLocalizations {
   /// No description provided for @openDebugShell.
   ///
   /// In en, this message translates to:
-  /// **'Open the debug shell'**
+  /// **'Open Diagnostics'**
   String get openDebugShell;
 
   /// No description provided for @fetchingFromStudyGo.

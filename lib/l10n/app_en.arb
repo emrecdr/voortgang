@@ -606,7 +606,7 @@
     }
   },
   "staleWarning": "Anything practised since then is not on this screen.",
-  "sessionExpired": "The StudyGo session has expired. Sign in again to sync.",
+  "sessionExpired": "The StudyGo sign-in has expired. Sign in again to sync.",
   "notSignedIn": "Not signed in to StudyGo. Sign in to sync.",
   "signInRunsOut": "The StudyGo sign-in runs out {days, plural, =0{today} =1{tomorrow} other{in {days} days}}. Sign in again now to keep syncing.",
   "@signInRunsOut": {
@@ -952,7 +952,7 @@
   "@nestwatchScopeSwitchedOff": {"description": "Pairing screen. The link is correct and the session is valid; the integration behind it is installed but disabled, so every grant is refused. Names the remedy and where it is. Said \"switches it on there\" until 2026-09-06, which pointed at the PC: the integration runs there, but the on/off toggle is the dashboard's (saveProvider posts {enabled, minutes} to POST /api/providers/{name} from the Integrations card), so a parent could act from the phone they are holding. Third string in this file to name the PC for an action that was always a dashboard one — see nestwatchScopeNoIntegration and nestwatchExplain."},
   "nestwatchScopeNoIntegration": "Linked, but that PC has no StudyGo integration installed. Add StudyGo under Integrations in Nestwatch — pairing again will not install it.",
   "@nestwatchScopeNoIntegration": {"description": "Pairing screen. The session is valid but the PC reports no such integration at all — distinct from it being switched off, because the remedy is to add it rather than to enable it. Names the Integrations card because installing is a dashboard action (POST /api/providers/{name}); the label stays English because the Nestwatch dashboard is lang=\"en\". Until 2026-09-06 this string said 'run: nestwatch pair --integration studygo', which mints a credential rather than installing anything — nestwatch's print_pairing doc: a token for an uninstalled name 'grants nothing until the parent installs it from the dashboard'. The remedy contradicted this very description."},
-  "syncDidNotFinish": "The refresh did not finish ({type}).\n\nThe debug shell shows what each step did.",
+  "syncDidNotFinish": "The sync did not finish ({type}), so nothing new came in.\n\nDiagnostics, in the settings menu, shows what each step did.",
   "@syncDidNotFinish": {"description": "Banner on the dashboard when a sync or parse threw. Names the exception type only — never its message, because a sqlite exception can quote a statement parameter holding a raw StudyGo response body.", "placeholders": {"type": {"type": "String"}}},
   "localCopyNotDeleted": "The local copy could not be deleted ({type}).",
   "@localCopyNotDeleted": {"description": "Shown on the cannot-open screen when discarding the unreadable store failed too. Type only, for the same reason as databaseOpenFailed.", "placeholders": {"type": {"type": "String"}}},
@@ -984,13 +984,13 @@
   "nothingToShowYet": "Nothing to show yet",
   "firstRunIntro": "This screen shows practice once it has been fetched. There are two steps, and they only need doing in order the first time:",
   "stepSignIn": "Sign in",
-  "stepSignInDetail": "Opens StudyGo's own login page. The app never sees the password — it reads the session afterwards.",
+  "stepSignInDetail": "Opens StudyGo's own login page. The app never sees the password — it reads the sign-in afterwards.",
   "stepSync": "Sync",
   "stepSyncDetail": "Fetches the practice history and works out the numbers on this screen. The first run takes a few minutes and is paced deliberately; later runs are seconds.",
   "@stepSyncDetail": {
     "description": "Step 2 of 2 on the first-run screen. There was a step 3, 'Parse — turns the stored responses into the numbers on this screen', and it described something the parent never does: the dashboard's Sync fetches and parses in one press, which is the entire reason StoreRefresh exists. Parse is a button in the debug shell only, and that screen explains itself in its own words. So the sentence was folded into this one rather than moved: a first-run screen that teaches three steps for a two-button app is teaching the app's internals."
   },
-  "openDebugShell": "Open the debug shell",
+  "openDebugShell": "Open Diagnostics",
   "fetchingFromStudyGo": "Fetching practice from StudyGo — {elapsed}",
   "@fetchingFromStudyGo": {
     "placeholders": {

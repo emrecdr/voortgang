@@ -152,7 +152,7 @@ void main() {
 
       expect(
         screenText(tester),
-        contains('The StudyGo session has expired'),
+        contains('The StudyGo sign-in has expired'),
       );
     });
 
@@ -170,7 +170,7 @@ void main() {
 
       expect(
         screenText(tester),
-        isNot(contains('The StudyGo session has expired')),
+        isNot(contains('The StudyGo sign-in has expired')),
       );
     });
 
@@ -189,7 +189,7 @@ void main() {
 
       expect(
         screenText(tester),
-        isNot(contains('The StudyGo session has expired')),
+        isNot(contains('The StudyGo sign-in has expired')),
       );
     });
 
@@ -562,14 +562,14 @@ void main() {
         sessionStore: storeHolding(realShapedToken(expiry)),
         at: expiry.add(const Duration(days: 4)),
       );
-      expect(screenText(tester), contains('The StudyGo session has expired'));
+      expect(screenText(tester), contains('The StudyGo sign-in has expired'));
 
       await signIn(
           tester, realShapedToken(expiry.add(const Duration(days: 30))));
 
       expectDrawn(tester, 'No finished exercise today');
       expect(screenText(tester),
-          isNot(contains('The StudyGo session has expired')));
+          isNot(contains('The StudyGo sign-in has expired')));
     });
 
     testWidgets('and forgets the refusal once there is a new session',
@@ -589,7 +589,7 @@ void main() {
             DateTime.now().subtract(const Duration(hours: 4))),
         httpClient: MockClient((_) async => http.Response('{}', 401)),
       );
-      expect(screenText(tester), contains('The StudyGo session has expired'),
+      expect(screenText(tester), contains('The StudyGo sign-in has expired'),
           reason: 'stale on launch, so it synced, and StudyGo said 401');
 
       await signIn(
@@ -597,7 +597,7 @@ void main() {
 
       expect(screenText(tester), contains('Last practised'));
       expect(screenText(tester),
-          isNot(contains('The StudyGo session has expired')));
+          isNot(contains('The StudyGo sign-in has expired')));
     });
 
     testWidgets('and a refusal that lands after a new sign-in is not pinned on it',
@@ -648,7 +648,7 @@ void main() {
 
       expectDrawn(tester, 'STREAK');
       expect(screenText(tester),
-          isNot(contains('The StudyGo session has expired')));
+          isNot(contains('The StudyGo sign-in has expired')));
     });
 
     testWidgets('and the login page it opens will not take the dead token back',
