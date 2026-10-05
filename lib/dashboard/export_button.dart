@@ -22,7 +22,6 @@ class ExportButton extends StatefulWidget {
     super.key,
     required this.report,
     required this.events,
-    required this.childName,
     required this.now,
     required this.buckets,
     this.service,
@@ -35,8 +34,6 @@ class ExportButton extends StatefulWidget {
   /// Needed for the attempt-level CSV, which is finer-grained than any
   /// report: one row per exercise rather than one per period.
   final List<StudyGoEvent> events;
-
-  final String childName;
 
   /// Passed in rather than read here, so the whole screen agrees on one
   /// instant. See `DashboardScreen`.
@@ -80,7 +77,15 @@ class _ExportButtonState extends State<ExportButton> {
           ),
         _Format.pdf => (
             await PdfReportExport(
-              childName: widget.childName,
+              // What the document calls the child, and deliberately not his
+              // name. `ProfileSnapshot` carries `userId`, the streak and the
+              // grade and no name at all — Phase 3 kept only what a metric
+              // needs — and reaching around the parser to put one back would
+              // undo that where it matters most, since an export is the one
+              // artefact that leaves the device. The parent knows whose report
+              // it is. From the bundle, read when pressed, so it follows a
+              // language change without a cache to invalidate.
+              childName: l.practiceReport,
               // The local day, not the instant: a document dated by a UTC
               // timestamp would read as yesterday for anyone who exported
               // before 02:00 in summer.

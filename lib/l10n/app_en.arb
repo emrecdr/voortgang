@@ -1252,13 +1252,45 @@
       }
     }
   },
-  "reportRecordBeginsLater": "This app has no record reaching back to the start of this {period}; the record begins on {date}.",
+  "reportRecordBeginsLater": "This app has no record reaching back to the start of this {period}, so the figures below are a floor rather than a count: the record begins on {date}.",
   "@reportRecordBeginsLater": {
     "placeholders": {
       "period": {
         "type": "String"
       },
       "date": {
+        "type": "String"
+      }
+    }
+  },
+  "acrossExercises": "{figure}, over {exercises}",
+  "@acrossExercises": {
+    "description": "A subject's accuracy in the PDF, then how many exercises it was spread over: '87% of 30 questions, over 3 exercises'.",
+    "placeholders": {
+      "figure": {
+        "type": "String"
+      },
+      "exercises": {
+        "type": "String"
+      }
+    }
+  },
+  "reportTrendMeasuredFrom": "Measured from the day this report was taken, not from the period above.",
+  "reportStreakNotSynced": "StudyGo's own count has not been synced.",
+  "reportStreakNone": "StudyGo counts no streak.",
+  "reportStreakDays": "StudyGo counts {days}.",
+  "@reportStreakDays": {
+    "placeholders": {
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "reportStreakSnapshot": "StudyGo's count, from a snapshot taken {when}.",
+  "@reportStreakSnapshot": {
+    "description": "Under the streak in the PDF. {when} is a timestamp rather than an age, because a page read months later outlives '3 hours ago'.",
+    "placeholders": {
+      "when": {
         "type": "String"
       }
     }

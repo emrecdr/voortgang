@@ -1870,8 +1870,44 @@ abstract class AppLocalizations {
   /// No description provided for @reportRecordBeginsLater.
   ///
   /// In en, this message translates to:
-  /// **'This app has no record reaching back to the start of this {period}; the record begins on {date}.'**
+  /// **'This app has no record reaching back to the start of this {period}, so the figures below are a floor rather than a count: the record begins on {date}.'**
   String reportRecordBeginsLater(String period, String date);
+
+  /// A subject's accuracy in the PDF, then how many exercises it was spread over: '87% of 30 questions, over 3 exercises'.
+  ///
+  /// In en, this message translates to:
+  /// **'{figure}, over {exercises}'**
+  String acrossExercises(String figure, String exercises);
+
+  /// No description provided for @reportTrendMeasuredFrom.
+  ///
+  /// In en, this message translates to:
+  /// **'Measured from the day this report was taken, not from the period above.'**
+  String get reportTrendMeasuredFrom;
+
+  /// No description provided for @reportStreakNotSynced.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo\'s own count has not been synced.'**
+  String get reportStreakNotSynced;
+
+  /// No description provided for @reportStreakNone.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo counts no streak.'**
+  String get reportStreakNone;
+
+  /// No description provided for @reportStreakDays.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo counts {days}.'**
+  String reportStreakDays(String days);
+
+  /// Under the streak in the PDF. {when} is a timestamp rather than an age, because a page read months later outlives '3 hours ago'.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo\'s count, from a snapshot taken {when}.'**
+  String reportStreakSnapshot(String when);
 
   /// No description provided for @sectionPractice.
   ///

@@ -856,7 +856,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       exportButton: ExportButton(
         report: report,
         events: events,
-        childName: _exportSubject,
         now: now,
         buckets: engine.buckets,
       ),
@@ -1020,16 +1019,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
     });
   }
-
-  /// What an exported document calls the child.
-  ///
-  /// Deliberately not his name. `ProfileSnapshot` carries `userId`, the
-  /// streak and the grade, and no name at all — Phase 3 kept only what a
-  /// metric needs, and a name is personal data no metric needs. Reaching
-  /// around the parser to put it back would undo that decision at exactly
-  /// the point it matters most, since an export is the one artefact that
-  /// leaves the device. The parent knows whose report it is.
-  static const String _exportSubject = 'Practice report';
 
   /// How stale the screen is, from the newest thing actually observed, and
   /// what the app knows is wrong with syncing.

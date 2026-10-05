@@ -300,9 +300,10 @@ final class PdfReportExport {
         if (report.fullyObserved) return const [];
         return [
           _paragraph(
-            'This app has no record reaching back to the start of this '
-            '$period, so the figures below are a floor rather than a count: '
-            'the record begins on ${dayLabel(strings, report.recordStartsOn!, style: MonthStyle.full, alwaysYear: true)}.',
+            strings.reportRecordBeginsLater(
+                period,
+                dayLabel(strings, report.recordStartsOn!,
+                    style: MonthStyle.full, alwaysYear: true)),
           ),
         ];
     }
@@ -343,10 +344,12 @@ final class PdfReportExport {
       // printing it beside the two it sits between is the other half of that.
       _figure(
         strings.figureOfThose,
-        '${summary.questionsCorrect} right, '
-            '${summary.questionsIncorrect} wrong'
-            '${summary.questionsUnresolved == 0 ? '' : ', '
-                '${summary.questionsUnresolved} neither right nor wrong'}',
+        [
+          strings.answersRight(summary.questionsCorrect),
+          strings.answersWrong(summary.questionsIncorrect),
+          if (summary.questionsUnresolved > 0)
+            strings.answersUnanswered(summary.questionsUnresolved),
+        ].join(', '),
       ),
       _figure(strings.figureAccuracy, _accuracyPhrase(strings, summary.accuracy)),
       _figure(strings.figureTopicsPractised, '${summary.topicsPractised}'),
@@ -397,8 +400,13 @@ final class PdfReportExport {
           ),
           _figure(
             strings.figureAccuracy,
-            '${_accuracyPhrase(strings, current.accuracy)}, against '
-            '${_accuracyPhrase(strings, previous.accuracy)}',
+            // The dashboard's own pairing, so a language that orders the
+            // two figures differently can.
+            strings.trendPair(
+              _accuracyPhrase(strings, current.accuracy),
+              strings.against,
+              _accuracyPhrase(strings, previous.accuracy),
+            ),
           ),
         ];
     }
@@ -414,14 +422,15 @@ final class PdfReportExport {
       _sectionTitle(strings.sectionStreak),
       if (reported == null)
         _text(
-          "StudyGo's own count has not been synced.",
+          strings.reportStreakNotSynced,
           style: _headlineStyle,
         )
       else ...[
         _text(
           reported.days == 0
-              ? "StudyGo counts no streak."
-              : "StudyGo counts ${counted(strings, reported.days, CountedNoun.day)}.",
+              ? strings.reportStreakNone
+              : strings.reportStreakDays(
+                  counted(strings, reported.days, CountedNoun.day)),
           style: _headlineStyle,
         ),
         pw.SizedBox(height: 3),
@@ -431,8 +440,7 @@ final class PdfReportExport {
         // page that may be read in April a stamp survives where "3 hours ago"
         // does not.
         _text(
-          "StudyGo's count, from a snapshot taken "
-          '${_instant(reported.observedAt)}.',
+          strings.reportStreakSnapshot(_instant(reported.observedAt)),
           style: _mutedStyle,
         ),
         if (!reported.isActive)
@@ -466,9 +474,15 @@ final class PdfReportExport {
         for (final subject in subjects)
           _figure(
             subject.subjectName,
-            '${_accuracyPhrase(strings, subject.accuracy)} of '
-            '${counted(strings, subject.questionsAttempted, CountedNoun.question)}, over '
-            '${counted(strings, subject.attemptCount, CountedNoun.exercise)}',
+            strings.acrossExercises(
+              subject.accuracy == null
+                  ? strings.notMeasured
+                  : strings.percentOfQuestions(
+                      percent(subject.accuracy!),
+                      counted(strings, subject.questionsAttempted,
+                          CountedNoun.question)),
+              counted(strings, subject.attemptCount, CountedNoun.exercise),
+            ),
           ),
     ];
   }
@@ -498,10 +512,8 @@ final class PdfReportExport {
     return [
       _sectionTitle(strings.sectionAccuracyTrend),
       _text(
-        '${trends.first.windowDays} days to '
-        '${dayLabel(strings, window.recentEnd, style: MonthStyle.full, alwaysYear: true)}, against the '
-        '${trends.first.windowDays} before. Measured from the day this '
-        'report was taken, not from the period above.',
+        '${strings.trendWindow(trends.first.windowDays, dayLabel(strings, window.recentEnd, style: MonthStyle.full, alwaysYear: true))}. '
+        '${strings.reportTrendMeasuredFrom}',
         style: _mutedStyle,
       ),
       pw.SizedBox(height: 4),
@@ -542,8 +554,8 @@ final class PdfReportExport {
           _entry(
             title: spot.topicTitle,
             lines: [
-              '${spot.subjectName} - ${_evidence(strings, spot)}',
-              _history(strings, spot),
+              '${spot.subjectName} - ${weakSpotEvidence(strings, spot)}',
+              weakSpotHistory(strings, spot, style: MonthStyle.full, alwaysYear: true),
               // "also", because layer 5 never lists a topic on this flag
               // alone. The flag broke a near-tie in StudyGo's favour; it did
               // not put the row here.
@@ -764,49 +776,6 @@ String _when(AppLocalizations strings, UpcomingLesson lesson) {
   if (days == 1) return strings.theNextDay(date);
   return strings.inDaysLower(days, date);
 }
-
-/// What was got wrong on a weak spot, in the units the child was asked in.
-///
-/// Wrong and skipped stay apart. `TopicWeakSpot.skippedWeight` is a paragraph
-/// on why "did not try" is weaker evidence than "got it wrong", and a line
-/// that added them would throw that away at the last possible moment. The
-/// denominator is [TopicWeakSpot.questionsSeen] in both clauses, so the two
-/// are comparable rather than two rates against different bases.
-///
-/// The last branch cannot be reached through `MetricsEngine.weakSpots`, which
-/// drops any topic with no misses. It is written out anyway: a row that
-/// silently rendered no evidence would be a row that looked like an
-/// accusation, and on a page that may go to a school that matters more than
-/// it does on a screen.
-String _evidence(AppLocalizations strings, TopicWeakSpot spot) {
-  final seen = counted(strings, spot.questionsSeen, CountedNoun.question);
-  if (spot.questionsWrong > 0 && spot.questionsSkipped > 0) {
-    return '${spot.questionsWrong} of $seen wrong, '
-        '${spot.questionsSkipped} skipped';
-  }
-  if (spot.questionsWrong > 0) return '${spot.questionsWrong} of $seen wrong';
-  if (spot.questionsSkipped > 0) {
-    return '${spot.questionsSkipped} of $seen skipped';
-  }
-  return '$seen on record, none wrong or skipped';
-}
-
-/// When the misses were, and whether he has been back since.
-///
-/// Two dates rather than one because they answer different questions.
-/// `lastStruggledOn` is what the ranking decayed; `lastPractisedOn` being
-/// later means he was asked again and the topic still did not clear. Saying
-/// only the first would let a reader think he has not looked at it since.
-String _history(AppLocalizations strings, TopicWeakSpot spot) {
-  final missed = strings.lastMissedOn(dayLabel(strings, spot.lastStruggledOn,
-      style: MonthStyle.full, alwaysYear: true));
-  if (spot.lastPractisedOn.compareTo(spot.lastStruggledOn) <= 0) {
-    return '$missed.';
-  }
-  return '$missed, practised again on ${dayLabel(strings, spot.lastPractisedOn, style: MonthStyle.full, alwaysYear: true)}.';
-}
-
-
 
 /// Every text run in this document goes through here.
 ///

@@ -1250,7 +1250,33 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String reportRecordBeginsLater(String period, String date) {
-    return 'This app has no record reaching back to the start of this $period; the record begins on $date.';
+    return 'This app has no record reaching back to the start of this $period, so the figures below are a floor rather than a count: the record begins on $date.';
+  }
+
+  @override
+  String acrossExercises(String figure, String exercises) {
+    return '$figure, over $exercises';
+  }
+
+  @override
+  String get reportTrendMeasuredFrom =>
+      'Measured from the day this report was taken, not from the period above.';
+
+  @override
+  String get reportStreakNotSynced =>
+      'StudyGo\'s own count has not been synced.';
+
+  @override
+  String get reportStreakNone => 'StudyGo counts no streak.';
+
+  @override
+  String reportStreakDays(String days) {
+    return 'StudyGo counts $days.';
+  }
+
+  @override
+  String reportStreakSnapshot(String when) {
+    return 'StudyGo\'s count, from a snapshot taken $when.';
   }
 
   @override

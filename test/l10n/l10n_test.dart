@@ -212,7 +212,17 @@ void main() {
   /// guard below lists with its reasons.
   Iterable<({String path, int line, String text})> parentFacingLines(
       Set<String> exempt) sync* {
-    for (final dir in ['lib/dashboard', 'lib/session', 'lib/nestwatch']) {
+    // `lib/export` because the PDF is the one thing that leaves the device,
+    // possibly for a school, and it was half English for a Dutch household
+    // while this list did not look there; `lib/format` because the PDF and
+    // the screens share their wording through it.
+    for (final dir in [
+      'lib/dashboard',
+      'lib/session',
+      'lib/nestwatch',
+      'lib/export',
+      'lib/format',
+    ]) {
       for (final entity in Directory(dir).listSync(recursive: true)) {
         if (entity is! File || !entity.path.endsWith('.dart')) continue;
         if (exempt.contains(entity.path)) continue;
@@ -255,13 +265,9 @@ void main() {
       // the one fact that screen exists to discover. A diagnostic surface,
       // like the debug shell, and held to the same rule as one.
       'lib/session/login_page.dart',
-      // `_exportSubject` is the generic label standing in for a child's name
-      // in an exported report — deliberately not his name, and deliberately
-      // the same word as the file it names. Localising it would also have to
-      // put the locale into `_buildView`'s memo key, which is currently
-      // (events, cursor, minute, goal, bar, reward, linked): without that a
-      // language switch would leave the old subject cached.
-      'lib/dashboard/dashboard_screen.dart',
+      // Machine-readable on purpose: column names a spreadsheet keys on, and
+      // the same in every language so two households' files line up.
+      'lib/export/csv_export.dart',
     };
 
     final offenders = [
@@ -290,7 +296,12 @@ void main() {
     final out = <(String, bool)>[];
     var i = 0;
     while (i < line.length) {
-      if (line[i] != "'") {
+      // Either quote, closed by the one that opened it. Double quotes were
+      // read past, and the PDF's streak block — four sentences, all of them
+      // double-quoted because each holds an apostrophe — printed English on
+      // a Dutch household's page under a guard that had never seen them.
+      final quote = line[i];
+      if (quote != "'" && quote != '"') {
         i++;
         continue;
       }
@@ -316,7 +327,7 @@ void main() {
             continue;
           }
         }
-        if (c == "'") break;
+        if (c == quote) break;
         buffer.write(c);
         j++;
       }
@@ -361,13 +372,14 @@ void main() {
     // A Dutch household read `2 goed · 1 fout` in the header and `2 right,
     // 1 wrong` one tap below it.
 
-    /// The one literal that reads as a phrase and is not one.
-    const allowed = {'PeriodCursor(, )'};
+    /// Literals that read as phrases and are not: debug `toString`s.
+    const allowed = {'PeriodCursor(, )', 'HtmlRun( chars'};
 
     /// Files whose English is deliberate.
     const allowedFiles = {
       'lib/session/login_page.dart',
-      'lib/dashboard/dashboard_screen.dart',
+      // See the guard above.
+      'lib/export/csv_export.dart',
       // `TokenInfo`'s sentences describe the *shape* of a token for whoever
       // is diagnosing one. Checked rather than assumed: `describeShapeAt` has
       // exactly one caller in `lib/` — `dev/debug_shell.dart`, which is

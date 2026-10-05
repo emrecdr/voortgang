@@ -736,3 +736,54 @@ List<String> weekParagraph(
       l.weekTotalMinutes(minutesPhrase(l, timeSpent)),
       if (weakestTopic != null) l.weekWorthSittingWith(weakestTopic),
     ];
+
+/// What was got wrong on a weak spot, in the units the child was asked in.
+///
+/// One home for the sentence the focus panel and the PDF both print. The PDF
+/// had its own English copy of it, so a Dutch household read "3 of 12 vragen
+/// wrong, 2 skipped" on the one page that leaves the device.
+///
+/// Wrong and skipped are kept apart: `TopicWeakSpot.skippedWeight` is a
+/// whole paragraph on why "did not try" is weaker evidence than "got it
+/// wrong". The final branch cannot be reached through
+/// `MetricsEngine.weakSpots`, which drops topics with no misses; it is
+/// written out so a hand-built list cannot render a row with no evidence,
+/// which would read as an accusation.
+String weakSpotEvidence(AppLocalizations l, TopicWeakSpot spot) {
+  final seen = counted(l, spot.questionsSeen, CountedNoun.question);
+  if (spot.questionsWrong > 0 && spot.questionsSkipped > 0) {
+    return '${l.wrongOfQuestions(spot.questionsWrong, seen)}, '
+        '${l.answersSkipped(spot.questionsSkipped)}';
+  }
+  if (spot.questionsWrong > 0) {
+    return l.wrongOfQuestions(spot.questionsWrong, seen);
+  }
+  if (spot.questionsSkipped > 0) {
+    return l.skippedOfQuestions(spot.questionsSkipped, seen);
+  }
+  return l.noneWrongOrSkipped(seen);
+}
+
+/// When a weak spot's misses were, and whether he has been back since.
+///
+/// Two dates rather than one because they answer different questions:
+/// `lastStruggledOn` is what the ranking decayed, and `lastPractisedOn`
+/// being later means he was asked again and the topic still did not clear.
+/// Saying only the first would let a reader think he has not looked at it
+/// since. [relativeTo], [style] and [alwaysYear] are [dayLabel]'s, so a
+/// screen can drop the year and a document can keep it.
+String weakSpotHistory(
+  AppLocalizations l,
+  TopicWeakSpot spot, {
+  CalendarDay? relativeTo,
+  MonthStyle style = MonthStyle.short,
+  bool alwaysYear = false,
+}) {
+  String day(CalendarDay d) => dayLabel(l, d,
+      relativeTo: relativeTo, style: style, alwaysYear: alwaysYear);
+  final missed = l.lastMissedOn(day(spot.lastStruggledOn));
+  if (spot.lastPractisedOn.compareTo(spot.lastStruggledOn) <= 0) {
+    return '$missed.';
+  }
+  return l.lastMissedThenPractised(missed, day(spot.lastPractisedOn));
+}

@@ -1255,7 +1255,33 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String reportRecordBeginsLater(String period, String date) {
-    return 'Deze app heeft geen gegevens die teruggaan tot het begin van deze $period; de gegevens beginnen op $date.';
+    return 'Deze app heeft geen gegevens die teruggaan tot het begin van deze $period, dus de cijfers hieronder zijn een ondergrens en geen telling: de gegevens beginnen op $date.';
+  }
+
+  @override
+  String acrossExercises(String figure, String exercises) {
+    return '$figure, verdeeld over $exercises';
+  }
+
+  @override
+  String get reportTrendMeasuredFrom =>
+      'Gemeten vanaf de dag waarop dit rapport is opgesteld, niet vanaf de periode hierboven.';
+
+  @override
+  String get reportStreakNotSynced =>
+      'De eigen telling van StudyGo is nog niet opgehaald.';
+
+  @override
+  String get reportStreakNone => 'StudyGo telt geen reeks.';
+
+  @override
+  String reportStreakDays(String days) {
+    return 'StudyGo telt $days.';
+  }
+
+  @override
+  String reportStreakSnapshot(String when) {
+    return 'De telling van StudyGo, uit een momentopname van $when.';
   }
 
   @override

@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/export/pdf_export.dart';
 import 'package:voortgang/metrics/metric_types.dart';
@@ -65,6 +66,54 @@ void main() {
   final export = PdfReportExport(
       childName: 'Sem', generatedOn: generatedOn, strings: stringsFor());
 
+
+  group('in Dutch', () {
+    // The one thing that leaves the device, possibly for a school, and it was
+    // half English for a Dutch household: translated nouns and dates inside
+    // English sentences — "3 of 12 vragen wrong, 2 skipped". No guard looked
+    // at `lib/export`, and every test here ran in English.
+    final dutch = PdfReportExport(
+        childName: 'Sem',
+        generatedOn: generatedOn,
+        strings: stringsFor(const Locale('nl')));
+
+    test('no English sentence reaches the page', () async {
+      final events = fixtureEvents(reference);
+      final text = [
+        for (final report in [
+          engine.dailyReport(events, reference, day: CalendarDay(2026, 8, 23)),
+          engine.weeklyReport(events, reference,
+              week: IsoWeek.containing(CalendarDay(2026, 8, 17))),
+          engine.monthlyReport(events, reference,
+              month: const CalendarMonth(2026, 8)),
+        ])
+          drawnText(await dutch.renderOne(report)),
+      ].join('\n');
+
+      for (final english in [
+        ' wrong',
+        ' skipped',
+        ' right',
+        'neither',
+        'none wrong',
+        'on record',
+        'practised again',
+        'This app',
+        'Measured from',
+        ', against',
+        ', over',
+        'days to',
+        'StudyGo counts',
+        'snapshot taken',
+      ]) {
+        expect(text, isNot(contains(english)),
+            reason: '"$english" on a Dutch page');
+      }
+      // And the sentences are there, in Dutch: not an empty page passing.
+      expect(text, contains('fout'));
+      expect(text, contains('tegenover'));
+    });
+  });
 
   group('a document is produced at all', () {
     test('a populated report renders bytes that begin %PDF', () async {

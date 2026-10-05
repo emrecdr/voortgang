@@ -317,56 +317,14 @@ class WeakSpotTile extends StatelessWidget {
   /// caller, never read from ambient state.
   final AppLocalizations strings;
 
-  /// What was got wrong, in the units the child was actually asked in.
-  ///
-  /// Wrong and skipped are kept apart because they are different facts about
-  /// a child: `TopicWeakSpot.skippedWeight` is a whole paragraph on why "did
-  /// not try" is weaker evidence than "got it wrong", and a row that added
-  /// them together would throw that distinction away at the last possible
-  /// moment. The denominator is [TopicWeakSpot.questionsSeen] in both
-  /// clauses, so the two numbers are comparable rather than two rates against
-  /// different bases.
-  ///
-  /// The final branch cannot be reached through `MetricsEngine.weakSpots`,
-  /// which drops any topic with no misses. It is written out anyway rather
-  /// than left as a `!` or an empty string: this widget is one refactor away
-  /// from being handed a hand-built list, and a row that silently rendered no
-  /// evidence would be a row that looked like an accusation.
-  String get evidence {
-    final seen = spot.questionsSeen;
-    if (spot.questionsWrong > 0 && spot.questionsSkipped > 0) {
-      return '${strings.wrongOfQuestions(spot.questionsWrong, counted(strings, seen, CountedNoun.question))}, '
-          '${strings.answersSkipped(spot.questionsSkipped)}';
-    }
-    if (spot.questionsWrong > 0) {
-      return strings.wrongOfQuestions(
-          spot.questionsWrong, counted(strings, seen, CountedNoun.question));
-    }
-    if (spot.questionsSkipped > 0) {
-      return strings.skippedOfQuestions(
-          spot.questionsSkipped, counted(strings, seen, CountedNoun.question));
-    }
-    return strings
-        .noneWrongOrSkipped(counted(strings, seen, CountedNoun.question));
-  }
+  /// What was got wrong, in the units the child was actually asked in. See
+  /// [weakSpotEvidence], which the PDF prints too.
+  String get evidence => weakSpotEvidence(strings, spot);
 
-  /// When the misses were, and whether he has been back since.
-  ///
-  /// Two dates rather than one because they answer different questions.
-  /// `lastStruggledOn` is what the ranking decayed and is the one a parent
-  /// would quote; `lastPractisedOn` being later means he was asked again and
-  /// the topic still did not clear — either the retry was not error-free or
-  /// it was shorter than `TopicWeakSpot.recoveryQuestions`. Saying only the
-  /// first would let a parent think he has not looked at it since.
-  String get history {
-    final missed = strings.lastMissedOn(
-        dayLabel(strings, spot.lastStruggledOn, relativeTo: referenceDay));
-    if (spot.lastPractisedOn.compareTo(spot.lastStruggledOn) <= 0) {
-      return '$missed.';
-    }
-    return strings.lastMissedThenPractised(missed,
-        dayLabel(strings, spot.lastPractisedOn, relativeTo: referenceDay));
-  }
+  /// When the misses were, and whether he has been back since. See
+  /// [weakSpotHistory], which the PDF prints too.
+  String get history =>
+      weakSpotHistory(strings, spot, relativeTo: referenceDay);
 
   @override
   Widget build(BuildContext context) {
