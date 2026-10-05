@@ -838,6 +838,69 @@ void main() {
       expect(screenText(tester), contains('Earned 25 minutes of PC time'));
     });
 
+    testWidgets('a push that throws is still owed, and is tried on coming back',
+        (tester) async {
+      // A keychain that will not hand over the Nestwatch cookie, or a store
+      // read that fails: nothing reached the PC, so it is owed exactly as an
+      // unreachable PC is — and says as little.
+      var calls = 0;
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+        sendEarnedTime: (_, _) async {
+          if (calls++ == 0) throw PlatformException(code: 'refused');
+          return const PushReport(PushResult.granted, grantedMinutes: 25);
+        },
+      );
+      expect(calls, 1);
+
+      resume(tester);
+      await tester.pumpAndSettle();
+
+      expect(calls, 2);
+      expect(screenText(tester), contains('Earned 25 minutes of PC time'));
+    });
+
+    testWidgets('a push that throws at launch is not called a broken store',
+        (tester) async {
+      // The launch push runs from `_openDatabase`; its failure landed in that
+      // method's catch and became "the local copy cannot be read", whose
+      // only button deletes the store. An empty store is where it shows: a
+      // store with data draws the dashboard over the error.
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+        openStore: () async => (
+          AppDatabase(NativeDatabase.memory()),
+          File('composition-root-test.sqlite'),
+        ),
+        sendEarnedTime: (_, _) async => throw PlatformException(code: 'x'),
+      );
+
+      expect(find.text('Delete the local copy and start again'), findsNothing);
+      expect(find.text('Nothing to show yet'), findsOneWidget,
+          reason: 'the first-run screen, which is what an empty store is');
+    });
+
+    testWidgets('a push that throws after a sync is not called a failed sync',
+        (tester) async {
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.subtract(const Duration(days: 2)),
+        httpClient: MockClient((_) async => http.Response('{}', 401)),
+        sendEarnedTime: (_, _) async => throw PlatformException(code: 'x'),
+      );
+
+      await tester.tap(find.byTooltip('Sync now'));
+      await tester.pumpAndSettle();
+
+      expect(screenText(tester), isNot(contains('did not finish')),
+          reason: 'the sync finished; it was the PC that was not told');
+    });
+
     testWidgets('does not need a StudyGo sign-in to send what is stored',
         (tester) async {
       // The practice is already on disk; the PC is another machine. An

@@ -702,8 +702,19 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _pushOnce(AppDatabase database) async {
     _pushOwed ??= false;
-    final report =
-        await (widget.sendEarnedTime ?? _sendEarnedTime)(database, _now());
+    PushReport? report;
+    try {
+      report =
+          await (widget.sendEarnedTime ?? _sendEarnedTime)(database, _now());
+    } catch (_) {
+      // Nothing reached the PC — a keychain that would not hand over the
+      // Nestwatch cookie, a store read that failed — so the time is owed
+      // exactly as an unreachable PC's is, and says as little. Thrown, it
+      // landed in whichever caller's catch it met: the launch push in
+      // `_openDatabase`'s, as a store that could not be opened, and the
+      // sync's in `_refresh`'s, as a sync that did not finish.
+      report = const PushReport(PushResult.unreached);
+    }
     if (report == null) {
       _pushOwed = false;
       return;
