@@ -55,6 +55,8 @@ void main() {
         'a link on a card': (s.primary, s.surfaceContainerLow),
         // The sync-failure strip.
         'the error strip': (s.onErrorContainer, s.errorContainer),
+        // The notices: a sign-in that runs out soon, numbers a few hours old.
+        'the advisory strip': (s.onSecondaryContainer, s.secondaryContainer),
       };
 
   for (final theme in [('light', AppTheme.light()), ('dark', AppTheme.dark())]) {

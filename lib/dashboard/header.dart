@@ -353,11 +353,16 @@ class DashboardHeader extends StatelessWidget {
           icon: Icons.error_outline, text: l.sessionExpired, action: signIn),
       SignedOut() => Interrupt.panel(
           icon: Icons.error_outline, text: l.notSignedIn, action: signIn),
+      // A notice, not a fault: the sign-in still works.
       SignInRunsOut(:final days) => Interrupt.panel(
-          icon: Icons.schedule, text: l.signInRunsOut(days), action: signIn),
+          icon: Icons.schedule,
+          text: l.signInRunsOut(days),
+          action: signIn,
+          advisory: true),
       SignInFine() when freshness.isStale => Interrupt.panel(
           icon: Icons.schedule,
           text: l.staleWarning,
+          advisory: true,
           action: switch (onSync) {
             final sync? => (label: l.syncNow, onPressed: sync),
             null => null,
@@ -513,7 +518,14 @@ class _TodayStatus extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(headline, style: theme.textTheme.displaySmall),
+        // Capped at 1.5x, and only this line. At 2x a 36sp headline took
+        // three lines of a phone's first screen, which then held a strip and
+        // a headline and nothing else; at 1.5x it is still the largest type
+        // on the screen, and everything else scales in full.
+        MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.5,
+          child: Text(headline, style: theme.textTheme.displaySmall),
+        ),
         if (detail != null) ...[
           const SizedBox(height: 6),
           Text(
@@ -851,6 +863,7 @@ class _ThisWeek extends StatelessWidget {
                     strings: l,
                     practised: week.practisedOn(day),
                     happened: week.hasHappened(day),
+                    today: !week.over && day == week.through,
                   ),
                 ),
             ],
@@ -893,6 +906,7 @@ class _DayMark extends StatelessWidget {
     required this.strings,
     required this.practised,
     required this.happened,
+    this.today = false,
   });
 
   final CalendarDay day;
@@ -902,6 +916,10 @@ class _DayMark extends StatelessWidget {
   final AppLocalizations strings;
   final bool practised;
   final bool happened;
+
+  /// Whether this is today, whose letter is set heavier so the strip says
+  /// where in the week it is being read — the marks alone did not.
+  final bool today;
 
   /// The diameter of a mark.
   ///
@@ -941,8 +959,10 @@ class _DayMark extends StatelessWidget {
           style: theme.textTheme.labelSmall?.copyWith(
             // The letters are furniture, not data. `onSurfaceVariant` is one
             // of the pairs `contrast_test.dart` checks, so this stays inside
-            // the palette that has been measured.
-            color: scheme.onSurfaceVariant,
+            // the palette that has been measured; today's is `onSurface`,
+            // which is too.
+            color: today ? scheme.onSurface : scheme.onSurfaceVariant,
+            fontWeight: today ? FontWeight.w700 : null,
           ),
         ),
       ],

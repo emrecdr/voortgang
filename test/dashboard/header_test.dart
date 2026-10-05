@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/header.dart';
 import 'package:voortgang/metrics/goal.dart';
@@ -655,6 +656,62 @@ void main() {
       );
       expect(find.widgetWithText(TextButton, 'Sync now'), findsNothing,
           reason: 'no sync to offer without one wired');
+    });
+
+    testWidgets('a sign-in that runs out soon is a notice, not a fault', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        reportOf(),
+        freshness: SyncFreshness.observed(
+          newest: reference.subtract(const Duration(minutes: 5)),
+          reference: reference,
+          signIn: const SignInRunsOut(3),
+        ),
+      );
+      final scheme = ThemeData(useMaterial3: true).colorScheme;
+      final notice = tester.widget<Text>(find.textContaining('runs out'));
+      expect(notice.style?.color, scheme.onSecondaryContainer);
+    });
+
+    testWidgets('the headline stops growing at one and a half times', (
+      tester,
+    ) async {
+      // At 2x a 36sp headline took three lines of a phone's first screen.
+      await tester.pumpWidget(localisedApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+          child: Scaffold(
+            body: SingleChildScrollView(
+              child: DashboardHeader(
+                report: reportOf(),
+                freshness: SyncFreshness.observed(
+                  newest: reference.subtract(const Duration(minutes: 5)),
+                  reference: reference,
+                ),
+                week: weekOf(practised: 0, elapsed: 2),
+              ),
+            ),
+          ),
+        ),
+      ));
+      final headline = tester.renderObject<RenderParagraph>(
+          find.text('No finished exercise today'));
+      expect(headline.textScaler.scale(10), 15);
+    });
+
+    testWidgets("today's letter is set apart in the week strip", (
+      tester,
+    ) async {
+      await pump(tester, reportOf(), week: weekOf(practised: 0, elapsed: 2));
+      // Tuesday: one of the two T's, and the only bold letter.
+      final bold = tester
+          .widgetList<Text>(find.byType(Text))
+          .where((t) => t.style?.fontWeight == FontWeight.w700)
+          .map((t) => t.data)
+          .toList();
+      expect(bold, ['T']);
     });
 
     testWidgets('a stale store offers the sync it says is missing', (

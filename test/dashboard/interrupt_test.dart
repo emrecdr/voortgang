@@ -68,10 +68,15 @@ void main() {
     ));
     await tester.pumpAndSettle();
 
-    final onError = theme.colorScheme.onErrorContainer;
+    // Either strip colour: the staleness panel is a notice, drawn in the
+    // secondary container, and the failed-sync banner a fault.
+    final inks = {
+      theme.colorScheme.onErrorContainer,
+      theme.colorScheme.onSecondaryContainer,
+    };
     final strips = tester
         .widgetList<Text>(find.byType(Text))
-        .where((t) => t.style?.color == onError)
+        .where((t) => inks.contains(t.style?.color))
         .toList();
 
     // The positive control, and the reason the assertion below means
@@ -134,5 +139,61 @@ void main() {
     expect(decorationOf('banner').borderRadius, isNull,
         reason: 'a rounded corner against the window edge is a gap, not a '
             'radius');
+  });
+
+  testWidgets('a notice is not dressed as a fault', (tester) async {
+    // A sign-in that runs out in three days, or numbers a few hours behind,
+    // in the same red as a sign-in that has failed read as an alarm.
+    await tester.pumpWidget(localisedApp(
+      home: const Scaffold(
+        body: Interrupt.panel(
+            icon: Icons.schedule, text: 'notice', advisory: true),
+      ),
+    ));
+
+    final scheme = ThemeData().colorScheme;
+    expect(styleOf(tester, 'notice').color, scheme.onSecondaryContainer);
+    expect(styleOf(tester, 'notice').color, isNot(scheme.onErrorContainer));
+    final grounds = tester
+        .widgetList<Container>(find.byType(Container))
+        .map((c) => (c.decoration as BoxDecoration?)?.color)
+        .toList();
+    expect(grounds, contains(scheme.secondaryContainer));
+    expect(grounds, isNot(contains(scheme.errorContainer)));
+  });
+
+  testWidgets('at large text the button goes under the sentence',
+      (tester) async {
+    // Beside it, at 2x on a 360dp phone, the button kept its width and left
+    // the sentence about 160dp: eight lines of a word or two.
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    Future<void> pumpAt(double scale) => tester.pumpWidget(localisedApp(
+          home: MediaQuery(
+            data: MediaQueryData(
+                size: const Size(360, 800),
+                textScaler: TextScaler.linear(scale)),
+            child: Scaffold(
+              body: Interrupt.panel(
+                icon: Icons.error_outline,
+                text: 'The StudyGo sign-in has expired. Sign in again to sync.',
+                action: (label: 'Sign in', onPressed: () {}),
+              ),
+            ),
+          ),
+        ));
+
+    await pumpAt(2.0);
+    final sentence = tester.getRect(find.textContaining('has expired'));
+    final button = tester.getRect(find.widgetWithText(TextButton, 'Sign in'));
+    expect(button.top, greaterThanOrEqualTo(sentence.bottom - 1),
+        reason: 'under the sentence, not beside it');
+
+    await pumpAt(1.0);
+    final sentence1 = tester.getRect(find.textContaining('has expired'));
+    final button1 = tester.getRect(find.widgetWithText(TextButton, 'Sign in'));
+    expect(button1.left, greaterThan(sentence1.right - 1),
+        reason: 'at ordinary sizes it still sits beside it');
   });
 }

@@ -262,15 +262,26 @@ class Interrupt extends StatelessWidget {
   /// Full-bleed against the window's edges, above everything else.
   const Interrupt.banner({super.key, required this.icon, required this.text})
       : action = null,
+        advisory = false,
         _inset = false;
 
   /// Inset and rounded, sitting inside a card with the content it qualifies.
-  const Interrupt.panel(
-      {super.key, required this.icon, required this.text, this.action})
-      : _inset = true;
+  const Interrupt.panel({
+    super.key,
+    required this.icon,
+    required this.text,
+    this.action,
+    this.advisory = false,
+  }) : _inset = true;
 
   final IconData icon;
   final String text;
+
+  /// A notice rather than a fault: a sign-in that runs out in a few days, or
+  /// numbers a few hours behind. Drawn in the secondary container, not the
+  /// error one — in the same red as a sign-in that has failed, a reminder
+  /// read as an alarm, which is the nagging this app's copy refuses.
+  final bool advisory;
 
   /// The remedy, where the sentence names one and the screen can perform it.
   /// A [panel]'s only: no banner names one yet.
@@ -290,6 +301,34 @@ class Interrupt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final ink = advisory ? scheme.onSecondaryContainer : scheme.onErrorContainer;
+    final glyph = Icon(icon, size: 18, color: ink);
+    const gap = SizedBox(width: Gap.inner);
+    // `bodyMedium`, which is the larger of the two sizes this replaced. A
+    // strip that exists to say the numbers below it may be wrong should not
+    // be set smaller than the numbers.
+    final sentence = Text(
+      text,
+      style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: ink),
+    );
+    final button = switch (action) {
+      (:final label, :final onPressed) => TextButton(
+          // Default density, not compact. Compact would keep the strip a few
+          // pixels slimmer and drew a 40dp target — measured by
+          // `accessibility_test`, which fails anything under Android's 48. On
+          // the one control a parent is being asked to press, that trade goes
+          // to the thumb.
+          style: TextButton.styleFrom(foregroundColor: ink),
+          onPressed: onPressed,
+          child: Text(label),
+        ),
+      null => null,
+    };
+    // Below the sentence once text is large. Beside it, at 2x on a phone the
+    // button kept its width and left the sentence about 160dp — eight lines,
+    // a word or two each.
+    final stacked =
+        button != null && MediaQuery.textScalerOf(context).scale(1) >= 1.3;
     return Container(
       width: _inset ? null : double.infinity,
       padding: const EdgeInsets.symmetric(
@@ -297,44 +336,33 @@ class Interrupt extends StatelessWidget {
         vertical: Gap.inner + Gap.tight,
       ),
       decoration: BoxDecoration(
-        color: scheme.errorContainer,
+        color: advisory ? scheme.secondaryContainer : scheme.errorContainer,
         borderRadius: _inset ? BorderRadius.circular(12) : null,
       ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: scheme.onErrorContainer),
-          const SizedBox(width: Gap.inner),
-          Expanded(
-            // `bodyMedium`, which is the larger of the two sizes this
-            // replaced. A strip that exists to say the numbers below it may
-            // be wrong should not be set smaller than the numbers.
-            child: Text(
-              text,
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.copyWith(color: scheme.onErrorContainer),
-            ),
-          ),
-          if (action case (:final label, :final onPressed))
-            Padding(
-              padding: const EdgeInsets.only(left: Gap.inner),
-              child: TextButton(
-                // Default density, not compact. Compact would keep the strip
-                // a few pixels slimmer and drew a 40dp target — measured by
-                // `accessibility_test`, which fails anything under Android's
-                // 48. On the one control a parent is being asked to press,
-                // that trade goes to the thumb.
-                style: TextButton.styleFrom(
-                  foregroundColor: scheme.onErrorContainer,
+      child: stacked
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [glyph, gap, Expanded(child: sentence)],
                 ),
-                onPressed: onPressed,
-                child: Text(label),
-              ),
+                Align(alignment: AlignmentDirectional.centerEnd, child: button),
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                glyph,
+                gap,
+                Expanded(child: sentence),
+                if (button != null)
+                  Padding(
+                    padding: const EdgeInsets.only(left: Gap.inner),
+                    child: button,
+                  ),
+              ],
             ),
-        ],
-      ),
     );
   }
 }
