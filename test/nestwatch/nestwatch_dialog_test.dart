@@ -493,6 +493,34 @@ void main() {
           reason: 'linked again, the key is here; the old sentence was stale');
     });
 
+    testWidgets('the questions needed step back to where they started',
+        (tester) async {
+      // In fives, and 1 at the bottom. It went 20, 15, 10, 5, 1 — and then
+      // 6, 11, 16, 21: once at 1, the default of 20 could not be set again.
+      keychain['nestwatch_session_v1'] = 'hh_session=scoped';
+      await open(
+        tester,
+        server: _FakeNestwatch(
+          cookie: null,
+          scope: const PairingScope(PairingScopeKind.ours, source: 'studygo'),
+        ),
+      );
+      Future<void> press(String tooltip, int times) async {
+        for (var i = 0; i < times; i++) {
+          await tester.tap(find.byTooltip(tooltip));
+          await settle(tester);
+        }
+      }
+
+      expect(find.text('20'), findsOneWidget);
+      await press('5 fewer questions', 4);
+      expect(find.text('1'), findsOneWidget);
+      await press('5 more questions', 1);
+      expect(find.text('5'), findsOneWidget);
+      await press('5 more questions', 3);
+      expect(find.text('20'), findsOneWidget);
+    });
+
     testWidgets('a stored link that turns out to be the wrong kind says which',
         (tester) async {
       // **The branch nothing reached.** `_scopeSentence` has answered

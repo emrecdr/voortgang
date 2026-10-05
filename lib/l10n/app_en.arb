@@ -913,6 +913,8 @@
   },
   "syncing": "Syncing…",
   "syncNow": "Sync now",
+  "signInAnotherAccount": "Sign in with another account",
+  "@signInAnotherAccount": {"description": "First-run screen, once signed in. A text button rather than the filled Sign in: signing in over a session the app holds starts from an empty browser and asks for the password, which is right for another account and a surprise for anyone who pressed it to continue."},
   "earnedTimeBelowThreshold": "Practice counted, but the PC asks for more before it adds time.",
   "@earnedTimeBelowThreshold": {
     "description": "After a push: this app's own bar was met, but Nestwatch judged the work short of every rung it pays on — the two bars disagree. Said because the header has just told the parent there was enough."
@@ -979,7 +981,7 @@
   "loading": "Loading…",
   "practiceReport": "Practice report",
   "nothingToShowYet": "Nothing to show yet",
-  "firstRunIntro": "This screen reads practice that has already been fetched and parsed. There are three steps, and they only need doing in order the first time:",
+  "firstRunIntro": "This screen shows practice once it has been fetched. There are two steps, and they only need doing in order the first time:",
   "stepSignIn": "Sign in",
   "stepSignInDetail": "Opens StudyGo's own login page. The app never sees the password — it reads the session afterwards.",
   "stepSync": "Sync",

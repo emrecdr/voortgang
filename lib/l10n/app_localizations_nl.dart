@@ -870,6 +870,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get syncNow => 'Nu ophalen';
 
   @override
+  String get signInAnotherAccount => 'Met een ander account inloggen';
+
+  @override
   String get earnedTimeBelowThreshold =>
       'Oefenen geteld, maar de pc vraagt meer voordat er tijd bijkomt.';
 
@@ -972,7 +975,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get firstRunIntro =>
-      'Dit scherm leest oefenwerk dat al is opgehaald en verwerkt. Er zijn drie stappen, en alleen de eerste keer moeten ze op volgorde.';
+      'Dit scherm toont oefenwerk zodra het is opgehaald. Er zijn twee stappen, en alleen de eerste keer moeten ze op volgorde.';
 
   @override
   String get stepSignIn => 'Inloggen';

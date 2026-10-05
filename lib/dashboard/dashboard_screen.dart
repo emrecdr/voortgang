@@ -1050,6 +1050,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// showing three empty panels, which look like breakage.
   Widget _firstRun(BuildContext context) {
     final l = AppLocalizations.of(context)!;
+    final signedIn = widget.onSync != null;
     return ListView(
         padding: scrollPadding(context, const EdgeInsets.all(24)),
         children: [
@@ -1069,18 +1070,35 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // comment says a parent "has no reason to know there are two
           // steps". Numbering them 1..3 taught the app's internals as if
           // they were chores.
-          _Step(1, l.stepSignIn, l.stepSignInDetail),
+          // Signed in is when there is something to sync with: `onSync` is
+          // null without a session, which is the rule its own doc gives.
+          _Step(1, l.stepSignIn, l.stepSignInDetail, done: signedIn),
           _Step(2, l.stepSync, l.stepSyncDetail),
           const SizedBox(height: Gap.panel),
-          // Step 1, made pressable. The three steps above are a description
-          // of what will happen; this is the only one the parent has to
-          // start, and it used to be a sentence with no door behind it.
-          if (widget.onLogin case final signIn?)
+          // The step the parent is on, made pressable. Step 1 was a sentence
+          // with no door behind it once; after signing in, the screen stayed
+          // as it was — Sign in still the filled button, Sync only an icon in
+          // the bar — and pressing Sign in again empties the browser.
+          if (widget.onSync case final sync?)
+            FilledButton.icon(
+              onPressed: widget.syncing ? null : sync,
+              icon: const Icon(Icons.sync),
+              label: Text(l.syncNow),
+            )
+          else if (widget.onLogin case final signIn?)
             FilledButton.icon(
               onPressed: signIn,
               icon: const Icon(Icons.login),
               label: Text(l.stepSignIn),
             ),
+          if (signedIn && widget.onLogin != null) ...[
+            const SizedBox(height: Gap.inner),
+            TextButton.icon(
+              onPressed: widget.onLogin,
+              icon: const Icon(Icons.login),
+              label: Text(l.signInAnotherAccount),
+            ),
+          ],
           if (widget.onRestore case final restore?) ...[
             const SizedBox(height: Gap.inner),
             // Text rather than filled, and below Sign in: restoring is the
@@ -1117,11 +1135,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
 }
 
 class _Step extends StatelessWidget {
-  const _Step(this.number, this.title, this.detail);
+  const _Step(this.number, this.title, this.detail, {this.done = false});
 
   final int number;
   final String title;
   final String detail;
+
+  /// Ticked rather than numbered, so the screen says where the parent is.
+  final bool done;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -1129,7 +1150,12 @@ class _Step extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            CircleAvatar(radius: 12, child: Text('$number')),
+            CircleAvatar(
+              radius: 12,
+              child: done
+                  ? const Icon(Icons.check, size: 16)
+                  : Text('$number'),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

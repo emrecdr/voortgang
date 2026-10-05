@@ -865,6 +865,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncNow => 'Sync now';
 
   @override
+  String get signInAnotherAccount => 'Sign in with another account';
+
+  @override
   String get earnedTimeBelowThreshold =>
       'Practice counted, but the PC asks for more before it adds time.';
 
@@ -967,7 +970,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get firstRunIntro =>
-      'This screen reads practice that has already been fetched and parsed. There are three steps, and they only need doing in order the first time:';
+      'This screen shows practice once it has been fetched. There are two steps, and they only need doing in order the first time:';
 
   @override
   String get stepSignIn => 'Sign in';

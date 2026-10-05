@@ -1261,6 +1261,12 @@ abstract class AppLocalizations {
   /// **'Sync now'**
   String get syncNow;
 
+  /// First-run screen, once signed in. A text button rather than the filled Sign in: signing in over a session the app holds starts from an empty browser and asks for the password, which is right for another account and a surprise for anyone who pressed it to continue.
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in with another account'**
+  String get signInAnotherAccount;
+
   /// After a push: this app's own bar was met, but Nestwatch judged the work short of every rung it pays on — the two bars disagree. Said because the header has just told the parent there was enough.
   ///
   /// In en, this message translates to:
@@ -1420,7 +1426,7 @@ abstract class AppLocalizations {
   /// No description provided for @firstRunIntro.
   ///
   /// In en, this message translates to:
-  /// **'This screen reads practice that has already been fetched and parsed. There are three steps, and they only need doing in order the first time:'**
+  /// **'This screen shows practice once it has been fetched. There are two steps, and they only need doing in order the first time:'**
   String get firstRunIntro;
 
   /// No description provided for @stepSignIn.

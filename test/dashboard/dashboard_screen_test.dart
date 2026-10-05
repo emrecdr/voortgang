@@ -723,6 +723,8 @@ void main() {
       Future<void> Function()? onLogin,
       VoidCallback? onOpenDebugShell,
       Future<void> Function()? onRestore,
+      Future<void> Function()? onSync,
+      bool syncing = false,
     }) async {
       // An empty store is what routes here: `_buildView` returns null and
       // `_placeholder` falls through to `_firstRun`.
@@ -734,9 +736,18 @@ void main() {
           onLogin: onLogin,
           onRestore: onRestore,
           onOpenDebugShell: onOpenDebugShell,
+          onSync: onSync,
+          syncing: syncing,
         ),
       ));
-      await tester.pumpAndSettle();
+      if (syncing) {
+        // Stepped, not settled: a running sync shows a spinner, and a
+        // spinner never settles.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+      } else {
+        await tester.pumpAndSettle();
+      }
     }
 
     testWidgets('a keystore fault is explained, not shown as a blank slate',
@@ -855,6 +866,48 @@ void main() {
       expect(text, contains('Sync'));
       expect(text, isNot(contains('Parse')),
           reason: 'a step the parent cannot take is not a step');
+      // Case-sensitive, so "parsed" in the intro slipped past the line above
+      // for a month, beside "There are three steps".
+      expect(text, contains('two steps'));
+      expect(text, isNot(contains('three')));
+      expect(text, isNot(contains('parsed')));
+    });
+
+    testWidgets('once signed in, it moves on to the second step',
+        (tester) async {
+      // It used to look the same after signing in: no tick, Sign in still the
+      // filled button — and pressing it again now empties the browser and
+      // asks for the password — while Sync had no button on the screen.
+      var synced = false;
+      await pumpFirstRun(
+        tester,
+        onLogin: () async {},
+        onSync: () async => synced = true,
+      );
+
+      expect(find.byIcon(Icons.check), findsOneWidget,
+          reason: 'step one is done');
+      expect(find.widgetWithText(FilledButton, 'Sign in'), findsNothing);
+      expect(
+          find.widgetWithText(TextButton, 'Sign in with another account'),
+          findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Sync now'));
+      await tester.pumpAndSettle();
+      expect(synced, isTrue);
+    });
+
+    testWidgets('and the first sync cannot be started twice', (tester) async {
+      await pumpFirstRun(
+        tester,
+        onLogin: () async {},
+        onSync: () async {},
+        syncing: true,
+      );
+
+      final button = tester.widget<FilledButton>(
+          find.widgetWithText(FilledButton, 'Sync now'));
+      expect(button.onPressed, isNull);
     });
 
     testWidgets('offers a way to sign in, not only a way to debug',

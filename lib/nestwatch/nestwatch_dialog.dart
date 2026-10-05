@@ -438,6 +438,16 @@ class _QuestionsField extends StatelessWidget {
   static const int _max = 80;
   static const int _step = 5;
 
+  /// One, then the multiples of [_step]. Adding and subtracting five went
+  /// 20, 15, 10, 5, 1 — and then 6, 11, 16, 21, so once at one the default of
+  /// twenty could never be set again. A value stored off the grid snaps to it.
+  static int _fewer(int value) => value <= _step
+      ? _min
+      : (value % _step == 0 ? value - _step : value - value % _step);
+
+  static int _more(int value) =>
+      ((value ~/ _step + 1) * _step).clamp(_min, _max);
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
@@ -451,7 +461,7 @@ class _QuestionsField extends StatelessWidget {
           // untranslated strings on a parent-facing screen.
           tooltip: l.nestwatchFewerQuestions(_step),
           onPressed: enabled && value > _min
-              ? () => onChanged((value - _step).clamp(_min, _max))
+              ? () => onChanged(_fewer(value))
               : null,
           icon: const Icon(Icons.remove_circle_outline),
         ),
@@ -466,7 +476,7 @@ class _QuestionsField extends StatelessWidget {
         IconButton(
           tooltip: l.nestwatchMoreQuestions(_step),
           onPressed: enabled && value < _max
-              ? () => onChanged((value + _step).clamp(_min, _max))
+              ? () => onChanged(_more(value))
               : null,
           icon: const Icon(Icons.add_circle_outline),
         ),
