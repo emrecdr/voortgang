@@ -644,6 +644,25 @@ class SnapshotStore {
     return row?.read(newest);
   }
 
+  /// When StudyGo last answered this app with a success, or null if it never
+  /// has.
+  ///
+  /// What the header ages, where [lastFetchedAt] is what the resume rule
+  /// ages, and they differ on purpose. A refused or failed run must leave the
+  /// screen saying how old its numbers are; a run that succeeded and found
+  /// nothing new must not. Aging by the events instead missed the second: a
+  /// body StudyGo had sent before writes an observation and no snapshot, so
+  /// no event moves, and the header said "Synced 3 days ago" a minute after a
+  /// sync that worked — on exactly the days nothing changed.
+  Future<DateTime?> lastSuccessfulFetchAt() async {
+    final newest = _db.observations.fetchedAt.max();
+    final row = await (_db.selectOnly(_db.observations)
+          ..addColumns([newest])
+          ..where(_db.observations.statusCode.isBetweenValues(200, 299)))
+        .getSingleOrNull();
+    return row?.read(newest);
+  }
+
   /// The body [endpoint] returned when it was last fetched, or null if it
   /// never was.
   ///

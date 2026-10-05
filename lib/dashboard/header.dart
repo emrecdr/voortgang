@@ -99,9 +99,11 @@ final class SyncFreshness {
   /// When the newest thing in the store was observed, or null when the store
   /// holds nothing.
   ///
-  /// The newest *observation*, not the last time Sync was pressed. A run that
-  /// fetched nothing new moves the second and not the first, and it is the
-  /// first that decides whether the numbers on screen can be trusted.
+  /// The last time StudyGo answered with a success, not the last time Sync
+  /// was pressed. A run that was refused or failed moves the second and not
+  /// the first, and it is the first that decides whether the numbers on
+  /// screen can be trusted. A run that succeeded and found nothing new moves
+  /// it: it established that there was nothing new.
   final DateTime? newestObservation;
 
   /// How old [newestObservation] was at the report's reference instant, or

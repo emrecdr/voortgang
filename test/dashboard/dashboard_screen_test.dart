@@ -9,6 +9,7 @@ import 'package:voortgang/dashboard/trends.dart';
 import 'package:voortgang/store/database.dart';
 import '../support/seeded_database.dart';
 import '../support/screen_text.dart';
+import '../support/seed_snapshot.dart';
 import '../support/localised.dart';
 import '../support/real_fonts.dart';
 
@@ -527,6 +528,30 @@ void main() {
       expect(bodyOf(tester), isNot(same(onDay)),
           reason: 'switching period showed the previous period\'s report');
     });
+  });
+
+  testWidgets('a sync that found nothing new still counts as a sync',
+      (tester) async {
+    // Snapshots are content-addressed: when StudyGo sends a body this app
+    // already holds, the run writes an observation and no snapshot, so no
+    // event moves. Aged by its events, the screen said "Synced 3 days ago"
+    // and "Anything practised since then is not on this screen" a minute
+    // after a sync that succeeded — on exactly the days nothing changed,
+    // which is when the child has stopped.
+    final practisedAt = DateTime(2026, 9, 1, 18);
+    final database = await databaseWithOneAttempt(practisedAt);
+    addTearDown(database.close);
+    final now = practisedAt.add(const Duration(days: 3));
+    // The seed's own body, answered again a minute ago.
+    await seedSnapshot(database,
+        fetchedAt: now.subtract(const Duration(minutes: 1)));
+
+    await pump(tester, DashboardScreen(database: database, clock: () => now));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Anything practised since then is not on this screen.'),
+        findsNothing);
+    expect(screenText(tester), isNot(contains('3 days ago')));
   });
 
   testWidgets('the weekly chart runs to this week, quiet weeks included',

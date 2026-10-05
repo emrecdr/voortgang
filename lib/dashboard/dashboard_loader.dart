@@ -44,8 +44,12 @@ class DashboardLoader {
       // select — four sequential round-trips to drift's background isolate,
       // on every load, every pull-to-refresh and after every sync.
       final settings = await PreferencesStore(database).dashboardSettings();
+      // One column, no decoding. See `SnapshotStore.lastSuccessfulFetchAt`
+      // for why the header cannot take this from the events.
+      final lastAnswered = await SnapshotStore(database).lastSuccessfulFetchAt();
       return DashboardData(
         events: events,
+        lastAnswered: lastAnswered,
         goal: settings.goal,
         earnBar: settings.earnQuestions,
         earnReward: settings.earnMinutes,
@@ -69,6 +73,7 @@ class DashboardLoader {
 class DashboardData {
   const DashboardData({
     required this.events,
+    this.lastAnswered,
     this.goal,
     this.earnBar,
     this.earnReward,
@@ -77,12 +82,16 @@ class DashboardData {
 
   const DashboardData.failed(String this.errorType)
       : events = const [],
+        lastAnswered = null,
         goal = null,
         earnBar = null,
         earnReward = null,
         nestwatchLinked = false;
 
   final List<StudyGoEvent> events;
+
+  /// When StudyGo last answered with a success, or null if it never has.
+  final DateTime? lastAnswered;
 
   /// The weekly aim, or null when none is set.
   final PracticeGoal? goal;

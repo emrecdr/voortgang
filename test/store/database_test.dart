@@ -159,6 +159,37 @@ void main() {
     });
   });
 
+  group('SnapshotStore.lastSuccessfulFetchAt', () {
+    // What the header ages. A run that found nothing new is still StudyGo
+    // answering; a run StudyGo refused or failed is not.
+    test('is null before StudyGo has ever answered', () async {
+      expect(await store.lastSuccessfulFetchAt(), isNull);
+      await store.record(response('/topics/1', 'denied', status: 401));
+      expect(await store.lastSuccessfulFetchAt(), isNull);
+    });
+
+    test('moves when an unchanged body comes back', () async {
+      // An observation and no snapshot: the case aging by events missed.
+      await store.record(response('/topics/1', '{"a":1}'));
+      final later = t0.add(const Duration(days: 3));
+      await store.record(response('/topics/1', '{"a":1}', at: later));
+
+      expect(await store.lastSuccessfulFetchAt(), later);
+    });
+
+    test('does not move for an answer that was not a success', () async {
+      // Unlike `lastFetchedAt`, which counts a 401 on purpose — that is what
+      // keeps a dead token to one request an hour.
+      await store.record(response('/topics/1', '{"a":1}'));
+      final later = t0.add(const Duration(days: 3));
+      await store.record(response('/topics/1', 'denied', status: 401, at: later));
+      await store.record(response('/topics/2', 'oops', status: 500, at: later));
+
+      expect(await store.lastSuccessfulFetchAt(), t0);
+      expect(await store.lastFetchedAt(), later);
+    });
+  });
+
   group('SnapshotStore.latestFor', () {
     test('returns null for an endpoint that was never fetched', () async {
       expect(await store.latestFor('/topics/1'), isNull);

@@ -1044,6 +1044,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     for (final event in events) {
       if (event.observedAt.isAfter(newest)) newest = event.observedAt;
     }
+    // And the last time StudyGo answered at all. An event is stamped with
+    // when its body was *first* seen, so a sync that got nothing new moves no
+    // event; it still established that nothing was new.
+    final answered = _data?.lastAnswered;
+    if (answered != null && answered.isAfter(newest)) newest = answered;
     return SyncFreshness.observed(
       newest: newest,
       reference: now,

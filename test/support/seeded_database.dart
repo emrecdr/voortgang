@@ -36,7 +36,11 @@ Future<AppDatabase> databaseWithOneAttempt(DateTime observedAt) async {
   );
   await database.into(database.parsedEvents).insert(
         EventCodec.toCompanion(attempt,
-            snapshotId: await seedSnapshot(database),
+            // Fetched when the event says its body was first seen, which is
+            // what `observedAt` means. The seed's fixed default made every
+            // store claim StudyGo answered on 25 Aug at 09:00, whatever the
+            // test said — and the header now ages a store by that answer.
+            snapshotId: await seedSnapshot(database, fetchedAt: observedAt),
             parserVersion: ParserVersion.current),
       );
   return database;
