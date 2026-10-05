@@ -66,17 +66,19 @@ dependencies:
   #
   # The exact pin keeps a future 6.2.x *stable* from being adopted without
   # someone re-running that build first. The revisit trigger is written down
-  # and has not fired: a stable release with working SPM support. Worth
-  # watching, because the CocoaPods registry goes read-only on 2026-12-02 —
-  # existing builds keep working, so this is a migration to schedule.
+  # and has not fired: a stable release with working SPM support.
   #
-  # 2026-09-05: still not fired, and the shape of the wait has changed enough
-  # to be worth a line. 6.1.5 is now 23 months old and 6.2.0-beta.3 has sat
-  # unchanged for 7, so the trigger is not "any day now" — it is a thing that
-  # may not happen before the registry freezes. `macos/` still builds through
-  # CocoaPods (there is a Podfile and a Pods/), and 88 days from this date no
-  # newer version of *any* pod can be published. Nothing breaks on the date;
-  # what closes is the escape hatch this pin is waiting on.
+  # **The CocoaPods registry freezing on 2026-12-02 does not force this.**
+  # Only `OrderedSet` comes from that registry (see both Podfile.lock files):
+  # this plugin is a local path pod whose podspec ships in its Dart package,
+  # so a later release needs no registry, and published pods keep installing
+  # after the freeze. What can force the move is Flutter itself: 3.44 made
+  # Swift Package Manager the default with CocoaPods as a fallback, and its
+  # docs say turning SPM off "won't be allowed in the future". Read each
+  # Flutter release note for the fallback going; `build.yml`'s iOS and macOS
+  # jobs are the alarm if it goes unnoticed. 6.2.0-beta.3's Package.swift
+  # also lacks the FlutterFramework dependency Flutter now requires of
+  # plugins, so the beta is no ready answer either. Checked 2026-10-05.
   flutter_inappwebview: 6.1.5
 
   # `flutter_secure_storage` — 11.0.0 exists (2026-08-06) and was backed out

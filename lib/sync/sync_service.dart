@@ -19,11 +19,15 @@ export 'sync_report.dart';
 /// requests. Running that on every app open would be both rude and
 /// conspicuous, so incrementality here is a correctness requirement rather
 /// than a performance tweak: the traversal is *defined* by what it refuses to
-/// fetch. Steady state is four requests.
+/// fetch. Steady state is the account's own calls and the practice list:
+/// about eleven requests while that list holds 105 items, one more per twenty
+/// items it grows by — see [_readAllRecentItems].
 ///
 /// ```
 /// 1. userData, itemsOverview, scheduledLessons   3 calls, always
-/// 2. recentItems                                 1 call
+///    publicLessons, recommended lessons          1 each, when the profile
+///                                                names a year and an id
+/// 2. recentItems, a page at a time               total ÷ 20 calls (6 at 105)
 /// 3. topic(id)      for each recent item whose last_touched advanced
 /// 4. results(id), questions(id)  for each exercise id not already stored
 /// ```
@@ -462,8 +466,8 @@ class SyncService {
     // Paced here, on the single line in this file that touches the network,
     // rather than in the traversal loops. A skipped topic and an exercise
     // already on disk never reach this method at all, so the steady-state
-    // sync — four requests against tens of skips — waits three intervals and
-    // not one more, however much the store grows.
+    // sync — about eleven requests against tens of skips — waits ten
+    // intervals and not one more, however many topics are on disk.
     //
     // Before the request, not after: a trailing wait would add a quarter
     // second to the end of every run for nobody's benefit. So the first

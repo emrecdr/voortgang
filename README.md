@@ -8,7 +8,7 @@ A private app for following one child's practice on [studygo.com](https://studyg
 
 It signs in as the account holder through StudyGo's own login page, fetches practice history, and turns it into the things a parent actually wants to know: did he practise today, how accurate is he, which topics are worth sitting down with, and what is coming up.
 
-Runs on **macOS**, **Android** and **iOS**. Everything stays on the device — no server, no account, nothing sent anywhere.
+Runs on **macOS**, **Android** and **iOS**. Everything stays on the device — no server, no account. The one thing it ever sends anywhere but StudyGo is optional: once linked to a [Nestwatch](#pc-time-optional) PC on the home network, it tells that PC how much practice today counted, so the PC can unlock.
 
 ---
 
@@ -68,11 +68,10 @@ read is how the database key gets lost.
 
 ## Using it
 
-Three steps, and only the first time:
+Two steps, and only the first time:
 
 1. **Sign in.** Opens StudyGo's real login page in an embedded browser. The app never sees the password; it reads the session afterwards.
-2. **Sync.** Fetches practice history. The first run takes a few minutes and is paced on purpose. Later runs take seconds.
-3. **Parse.** Turns stored responses into the numbers on the dashboard.
+2. **Sync.** Fetches practice history and works out the numbers. The first run takes a few minutes and is paced on purpose. Later runs take seconds.
 
 After that, **Sync** from the dashboard is the only thing you need. Sessions last about ten days; the app warns before one expires and you sign in again.
 
@@ -83,6 +82,10 @@ The **weekly aim** is the one thing here that is not an observation. Set it from
 Two panels name topics, and they are a partition rather than two views of one list. **Weak spots** are topics with wrong or skipped answers on record. **Worth going back to** are topics he got right and has not opened since — the ones no error-based ranking can find, and where most of a term's work ends up. A topic is never in both: if there are errors on it, that is the more urgent framing. The second panel's ordering uses a small model of forgetting with two chosen parameters, and none of its output reaches the screen; a row says when he last practised, what he got right, and over how many sittings, so a parent who disagrees with the order can still read every row.
 
 Tapping a period opens the **practice detail**: every attempt in it, grouped by topic, each with what the time actually bought — minutes per correct answer, which is the one number that relates effort to outcome. Tapping an attempt opens the **questions** view, which is the one place the app shows what he actually typed, next to the answer StudyGo expected. That last screen is deliberately the exception to the rule below about answers; it exists because "he keeps getting this wrong" is not useful without "here is what he wrote".
+
+### PC time (optional)
+
+If the household runs Nestwatch, its parental screen-time tool for a Windows PC, practice can earn PC time. Link the two from **Settings — PC time** with an integration link made by the **Pair** button on Nestwatch's Integrations card. After that, whenever today's practice clears the number of questions set there, the app tells that PC so — today's honest question count and minutes, over the home network, to a certificate pinned when linking — and reads back whether the time was added. That is all it sends, and only to the PC it was linked to. The PC decides how many minutes practice is worth; this app only reports the practice. Unlinked, nothing is sent at all.
 
 The **debug shell** (**Diagnostics**, in the settings menu) holds the raw responses, parse failures, endpoint discovery and store statistics. It is where anything unexpected gets diagnosed.
 
@@ -137,14 +140,14 @@ The store keeps **unmodified** API responses and derives everything else. One ta
 - **No password handling.** Credentials are typed into StudyGo's own page inside a real browser.
 - **No endpoint guessing.** Every path it calls was observed being requested by StudyGo's own client. It does not probe for others.
 - **No bot-detection circumvention**, no CAPTCHA solving, no fingerprint spoofing.
-- **No background sync.** It fetches when opened, and says how stale its numbers are. "When opened" became literally true on 2026-09-19: bringing the app to the front refreshes a store that has not heard from StudyGo for an hour, which is four requests. Nothing runs while it is closed — the rule is on `AppLifecycleListener.onResume`, so a person bringing the app forward is what starts it. A store that has *never* synced is left alone, because the first one is a backfill of about a hundred paced requests and the first-run screen asks for it by name.
+- **No background sync.** It fetches when opened, and says how stale its numbers are. "When opened" became literally true on 2026-09-19: bringing the app to the front refreshes a store that has not heard from StudyGo for an hour, which is about eleven requests. Nothing runs while it is closed — the rule is on `AppLifecycleListener.onResume`, so a person bringing the app forward is what starts it. A store that has *never* synced is left alone, because the first one is a backfill of about a hundred paced requests and the first-run screen asks for it by name.
 - **No child's answers in any exported file.** Answer text is stored and used to rank weak spots. It reaches exactly one screen — the per-question drill-down, where seeing what he typed is the whole point — and nothing the CSV or PDF writer imports can carry it. This bullet used to say "on screen or in a file"; the screen half was given up deliberately when the drill-down shipped, and `lib/dashboard/questions_screen.dart` records why.
 
 ## Known limits
 
 - `recent_items` is walked page by page with the `offset` parameter StudyGo's own client was observed sending — observed, not guessed. The walk stops at `total_count`, at an empty page, or at a ten-page cap, and a run that fails part-way is reported as incomplete rather than silently short.
 - Session refresh is not implemented: the token carries a `refresh_token` claim but the exchange endpoint has not been observed. Signing in again works.
-- iOS and Windows are not built. iOS needs weekly re-signing or a paid Apple account.
+- Windows is not built. iOS needs re-signing every seven days with a free Apple ID, or a paid Apple account.
 
 ## Developing
 
@@ -171,7 +174,7 @@ Turn on the pre-commit hook once, per clone:
 git config core.hooksPath tool/hooks
 ```
 
-It runs `tool/check.sh` before each commit, and skips itself entirely when nothing staged is Dart — a documentation fix should not wait for a suite that cannot have changed. `git commit --no-verify` skips it for one commit. The suite is compilation-bound and takes somewhere between twenty-five seconds and a minute depending on what else the machine is doing, which is the honest reason the skip exists.
+It runs `tool/check.sh` before each commit, and skips itself only when everything staged is on its short list of files the suite cannot read (this README, the licence, the plans) — a documentation fix should not wait for a suite that cannot have changed, and any file not on that list runs it. `git commit --no-verify` skips it for one commit. The suite is compilation-bound and takes somewhere between twenty-five seconds and a minute depending on what else the machine is doing, which is the honest reason the skip exists.
 
 `.github/workflows/ci.yml` runs the same script on every push to `github.com/emrecdr/voortgang`, and has been green since it started running. It said **has never executed — there is no remote** until 2026-09-09, which was true when it was written and had stopped being true without anybody editing the sentence. The goldens live in their own macOS job there, because font rasterisation differs by platform and the images in `test/ui_preview/shots/` were rendered on macOS. That job runs weekly and from the Actions tab rather than on every push — since 2026-09-28, when it was 90% of the Actions bill — because the pre-commit hook already runs it, with the rest of the suite, before every commit; run it by hand after changing goldens on purpose. Platform builds are a separate workflow, `.github/workflows/build.yml` — a release APK on Linux, macOS and iOS on macOS — which runs only when the dependencies, a platform project or the workflows change, and is the only place Android is built.
 

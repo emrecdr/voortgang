@@ -829,14 +829,14 @@ class _HomePageState extends State<HomePage> {
   /// Fires when the app is brought back to the front. See [_catchUp].
   AppLifecycleListener? _lifecycle;
 
-  /// The age at which opening the app is worth four requests.
+  /// The age at which opening the app is worth a steady-state sync.
   ///
   /// An hour, so a parent who checks in the evening gets today's practice
   /// without pressing anything, and one who switches apps four times in ten
-  /// minutes costs StudyGo nothing. A steady-state sync is four requests, so
-  /// this is about one page load a day against an account the household owns
-  /// — which is the volume `spec §3.2` commits to and the reason the interval
-  /// is not shorter.
+  /// minutes costs StudyGo nothing. A steady-state sync is about eleven
+  /// requests (see `SyncService`), so this is a handful of page loads a day
+  /// against an account the household owns — which is the volume `spec §3.2`
+  /// commits to and the reason the interval is not shorter.
   static const Duration autoRefreshAfter = Duration(hours: 1);
 
   /// Whether [database] is stale enough that opening the app is worth a
