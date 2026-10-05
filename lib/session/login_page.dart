@@ -123,13 +123,14 @@ class _LoginPageState extends State<LoginPage> {
   void _capture(SessionCookies cookies) {
     _captured = true;
     widget.onSessionCaptured(cookies);
-    // **Said, rather than left to be inferred.** This page deliberately does
-    // not close itself — staying open is how endpoints get discovered — so
-    // from the parent's side sign-in succeeded and nothing visibly happened.
-    // The last thing they saw was a diagnostic naming cookies, which is a
-    // sentence about the mechanism rather than about them, and they then had
-    // to guess that "Done" was now the right button.
-    _say((l) => l.sessionCaptured, duration: const Duration(seconds: 6));
+    // **Said, rather than left to be inferred** — in Diagnostics, where this
+    // page stays open because staying is how endpoints get discovered. A
+    // parent's sign-in closes the page instead (the app does that once the
+    // capture is saved), and a sentence telling them to close it would
+    // outlive the page onto the dashboard.
+    if (widget.diagnostics) {
+      _say((l) => l.sessionCaptured, duration: const Duration(seconds: 6));
+    }
   }
 
   /// Reads the jar and does what [captureVerdict] says with it — the one
@@ -187,13 +188,16 @@ class _LoginPageState extends State<LoginPage> {
             onPressed: () => _check(manual: true),
             child: Text(l.iHaveSignedIn),
           ),
-          // The page deliberately does NOT close itself once the session is
-          // captured: staying here is how endpoints get discovered. Browse to
-          // the progress pages, then close manually.
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(l.doneSigningIn),
-          ),
+          // Diagnostics only: there the page stays open once the session is
+          // captured, because staying is how endpoints get discovered. A
+          // parent's sign-in closes the page itself, and Back is the way out
+          // before then — a second exit squeezed the title to "Sign in t…"
+          // on a phone.
+          if (widget.diagnostics)
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text(l.doneSigningIn),
+            ),
         ],
       ),
       body: InAppWebView(

@@ -572,6 +572,37 @@ void main() {
           isNot(contains('The StudyGo sign-in has expired')));
     });
 
+    testWidgets('syncs once the new sign-in is in, without another press',
+        (tester) async {
+      // The strip said "Sign in again to sync", and after signing in nothing
+      // synced: the dashboard went on showing days-old numbers under a strip
+      // with no button, and earned PC time waited for a press nobody had
+      // been told to make. Not gated on the hour the resume rule uses
+      // `lastFetchedAt` for: the refused run counts there, so signing in
+      // again within the hour would have synced nothing.
+      final withNewToken = <Uri>[];
+      final renewed = realShapedToken(expiry.add(const Duration(days: 30)));
+      await launch(
+        tester,
+        sessionStore: storeHolding(realShapedToken(expiry)),
+        at: expiry.add(const Duration(days: 4)),
+        // Last answered successfully two days before the expiry: stale.
+        openStore: () => seededStore(expiry.subtract(const Duration(days: 2))),
+        httpClient: MockClient((request) async {
+          if (request.headers[StudyGoClient.authHeaderName] == renewed) {
+            withNewToken.add(request.url);
+          }
+          return http.Response('{"error_type":"invalid_token"}', 401);
+        }),
+      );
+      expect(withNewToken, isEmpty);
+
+      await signIn(tester, renewed);
+
+      expect(withNewToken, isNotEmpty,
+          reason: 'the new sign-in synced without another press');
+    });
+
     testWidgets('and forgets the refusal once there is a new session',
         (tester) async {
       // **The 401 was a verdict on the old token.** The refusal was once a
@@ -587,7 +618,13 @@ void main() {
         at: DateTime.now(),
         openStore: () => seededStore(
             DateTime.now().subtract(const Duration(hours: 4))),
-        httpClient: MockClient((_) async => http.Response('{}', 401)),
+        // StudyGo refuses the old token and takes a new one, as it would:
+        // signing in now syncs, and a server refusing everything would make
+        // that sync refuse the new sign-in too.
+        httpClient: MockClient((request) async =>
+            request.headers[StudyGoClient.authHeaderName] == live
+                ? http.Response('{}', 401)
+                : http.Response('{}', 200)),
       );
       expect(screenText(tester), contains('The StudyGo sign-in has expired'),
           reason: 'stale on launch, so it synced, and StudyGo said 401');
@@ -1438,9 +1475,11 @@ Future<void> signIn(
       .widget<LoginPage>(find.byType(LoginPage))
       .onSessionCaptured(SessionCookies({StudyGoClient.authCookieName: token}));
   await tester.pumpAndSettle();
-  tester.state<NavigatorState>(find.byType(Navigator).first).pop();
-  await tester.pumpAndSettle();
   tester.takeException();
+  // A parent's sign-in closes its own page; the page stays open only for
+  // Diagnostics, which browses on with the session it captured.
+  expect(find.byType(LoginPage), findsNothing,
+      reason: 'the page closes once the sign-in is in');
 }
 
 /// The app brought back to the front, as a Cmd-Tab or a phone unlock does.

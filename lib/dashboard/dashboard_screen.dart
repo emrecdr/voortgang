@@ -750,6 +750,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     SignInStanding signIn,
     bool syncIncomplete,
     bool canSignIn,
+    bool canSync,
   })? _cachedGiven;
 
   /// Everything one frame needs, computed once — and once per *frame* was the
@@ -810,6 +811,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       signIn: widget.signIn,
       syncIncomplete: widget.syncIncomplete,
       canSignIn: widget.onLogin != null,
+      canSync: widget.onSync != null,
     );
 
     final cached = _cached;
@@ -891,6 +893,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       freshness: freshness,
       week: week,
       onSignIn: widget.onLogin,
+      onSync: widget.onSync,
       goal: goal == null
           ? null
           : engine.goalProgress(events, now, goal: goal, week: week),

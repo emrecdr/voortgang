@@ -141,6 +141,7 @@ void main() {
     int questionsToday = 0,
     int? rewardMinutes,
     Locale locale = const Locale('en'),
+    Future<void> Function()? onSync,
   }) => tester.pumpWidget(
     localisedApp(
       locale: locale,
@@ -168,6 +169,7 @@ void main() {
             earned: earned,
             questionsToday: questionsToday,
             rewardMinutes: rewardMinutes,
+            onSync: onSync,
           ),
         ),
       ),
@@ -651,6 +653,29 @@ void main() {
         find.text('Anything practised since then is not on this screen.'),
         findsOneWidget,
       );
+      expect(find.widgetWithText(TextButton, 'Sync now'), findsNothing,
+          reason: 'no sync to offer without one wired');
+    });
+
+    testWidgets('a stale store offers the sync it says is missing', (
+      tester,
+    ) async {
+      // After signing in again, this strip replaced the expired one with
+      // nothing to press beside it.
+      var synced = false;
+      await pump(
+        tester,
+        reportOf(),
+        freshness: SyncFreshness.observed(
+          newest: reference.subtract(const Duration(hours: 19)),
+          reference: reference,
+        ),
+        onSync: () async => synced = true,
+      );
+
+      await tester.tap(find.widgetWithText(TextButton, 'Sync now'));
+      await tester.pumpAndSettle();
+      expect(synced, isTrue);
     });
 
     testWidgets('never synced says so rather than showing an age', (

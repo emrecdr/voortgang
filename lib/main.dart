@@ -1100,6 +1100,7 @@ class _HomePageState extends State<HomePage> {
   /// [note] is Diagnostics asking, which also turns the page's discovery aids
   /// on — and keeps the jar, since a working session is what it browses with.
   Future<void> _login({void Function(String)? note, bool replacing = false}) async {
+    final before = _session;
     if (replacing) {
       try {
         await (widget.clearBrowserCookies ??
@@ -1160,10 +1161,12 @@ class _HomePageState extends State<HomePage> {
                   'below. Press Done when finished.'
               : 'Captured session cookies: ${cookies.names.join(', ')}\n\n'
                   'Could not save to secure storage: $saveError');
-          // Deliberately does NOT pop. Endpoint discovery requires staying in
-          // the web view and navigating to the progress pages; the login page
-          // has its own Done button. A save failure likewise must not cost the
-          // user the capture — the names are already in _dump above.
+          // Closed for a parent, kept open for Diagnostics. Endpoint
+          // discovery needs the page to stay and browse; a parent signing in
+          // was left choosing between Back, "I've signed in" and Done on a
+          // page with nothing left to do. A save failure closes it too: the
+          // dashboard is where that is said.
+          if (note == null && mounted) Navigator.of(context).maybePop();
         },
         onEndpointObserved: (endpoint) {
           // Set semantics dedupe the repeats a SPA generates; only rebuild
@@ -1172,6 +1175,28 @@ class _HomePageState extends State<HomePage> {
         },
       ),
     ));
+    if (!mounted || note != null || !replacing) return;
+    if (identical(_session, before)) return;
+    await _syncAfterSignIn();
+  }
+
+  /// The sync a renewed sign-in was for, when StudyGo has not answered in an
+  /// hour.
+  ///
+  /// The strip said "Sign in again to sync", and after signing in nothing
+  /// synced: days-old numbers under a strip with no button, and earned PC
+  /// time waiting for a press nobody had been told to make. Aged by the last
+  /// *successful* answer rather than [_isStale]'s last fetch: the refused run
+  /// counts as a fetch there, on purpose, so signing in again within the hour
+  /// would have synced nothing. Never on a store that has not synced before —
+  /// the first sync is the backfill, which the first-run screen asks for.
+  Future<void> _syncAfterSignIn() async {
+    final database = _database;
+    if (database == null) return;
+    final answered = await SnapshotStore(database).lastSuccessfulFetchAt();
+    if (answered == null || !mounted) return;
+    if (_now().difference(answered) < autoRefreshAfter) return;
+    await _refresh();
   }
 
 

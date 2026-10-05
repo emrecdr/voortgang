@@ -259,6 +259,7 @@ class DashboardHeader extends StatelessWidget {
     this.questionsToday = 0,
     this.rewardMinutes,
     this.onSignIn,
+    this.onSync,
   });
 
   /// Opens StudyGo's login page, offered on the strip that says the session
@@ -266,6 +267,11 @@ class DashboardHeader extends StatelessWidget {
   /// are the sentences on this header that tell somebody to do something. Null draws no button, for
   /// the reason `DashboardScreen.onLogin` gives.
   final Future<void> Function()? onSignIn;
+
+  /// Syncs, offered on the strip that says the numbers are behind — the
+  /// sentence after a sign-in has been renewed, which had nothing beside it to
+  /// press. Null draws no button.
+  final Future<void> Function()? onSync;
 
   /// The day being reported on. Normally today; the header says which day it
   /// is about whenever `report.bucket` is not `report.referenceDay`, so a
@@ -349,8 +355,13 @@ class DashboardHeader extends StatelessWidget {
           icon: Icons.error_outline, text: l.notSignedIn, action: signIn),
       SignInRunsOut(:final days) => Interrupt.panel(
           icon: Icons.schedule, text: l.signInRunsOut(days), action: signIn),
-      SignInFine() when freshness.isStale =>
-        Interrupt.panel(icon: Icons.schedule, text: l.staleWarning),
+      SignInFine() when freshness.isStale => Interrupt.panel(
+          icon: Icons.schedule,
+          text: l.staleWarning,
+          action: switch (onSync) {
+            final sync? => (label: l.syncNow, onPressed: sync),
+            null => null,
+          }),
       SignInFine() => null,
     };
   }
