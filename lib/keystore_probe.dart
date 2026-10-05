@@ -16,6 +16,10 @@ import 'session/session_store.dart';
 /// reproduces without any StudyGo credentials — session persistence is
 /// independent of what is being persisted. Keep it: it is the only way to
 /// verify the keychain path without a manual sign-in.
+///
+/// It runs against the app's real session entry — that path is the thing
+/// under test — so it puts back whatever sign-in was saved when it started.
+/// Before it did, running it signed the household out.
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const MaterialApp(home: _Probe()));
@@ -43,8 +47,12 @@ class _ProbeState extends State<_Probe> {
     final store = SecureSessionStore();
     final probe = SessionCookies({'__Host-token-master': 'probe-value-12345'});
     var verdict = 'UNKNOWN';
+    SessionCookies? saved;
 
     try {
+      saved = await store.load();
+      _say('saved sign-in ${saved == null ? 'absent' : 'present, kept aside'}');
+
       _say('platform=${Platform.operatingSystemVersion}');
 
       // Deliberately first: clearing when nothing is stored used to raise
@@ -70,6 +78,15 @@ class _ProbeState extends State<_Probe> {
       }
     } catch (e) {
       verdict = 'FAIL: ${e.runtimeType}: $e';
+    } finally {
+      if (saved != null) {
+        try {
+          await store.save(saved);
+          _say('saved sign-in put back');
+        } catch (e) {
+          _say('could not put the saved sign-in back: ${e.runtimeType}');
+        }
+      }
     }
 
     _say(verdict);
