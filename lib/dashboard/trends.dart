@@ -355,6 +355,11 @@ class PeriodTotals extends StatelessWidget {
               ),
             ],
           ),
+          // How well, beside how much: the header's own line for the period.
+          if (answersLine(l, summary) case final line?) ...[
+            const SizedBox(height: Gap.inner),
+            Text(line, style: theme.textTheme.bodyMedium),
+          ],
           // Named rather than swallowed. StudyGo's `elapsed_time_in_seconds`
           // is wall-clock with the exercise open, so an exercise abandoned
           // overnight arrives as a day of "practice"; layer 5 caps those, and

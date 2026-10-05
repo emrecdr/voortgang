@@ -180,6 +180,10 @@ void main() {
       expect(find.text('questions'), findsOneWidget);
       expect(find.text('up from 30 questions'), findsOneWidget);
       expect(find.text('Compared with 10–16 Aug.'), findsOneWidget);
+      // "How accurate was he this week?" had no answer on the dashboard. The
+      // header's own line, with no comparison — a rate against the week
+      // before would be the thin-data comparison the trends refuse to make.
+      expect(find.text('30 right · 12 wrong · 71%'), findsOneWidget);
     });
 
     testWidgets('a period with no predecessor shows no comparison at all', (
@@ -224,7 +228,13 @@ void main() {
       expect(find.textContaining('from'), findsNothing);
       expect(find.textContaining('down'), findsNothing);
       expect(find.textContaining('up'), findsNothing);
-      expect(find.textContaining('%'), findsNothing);
+      // A rate appears only as the accuracy line, never as a change.
+      final rates = tester
+          .widgetList<Text>(find.textContaining('%'))
+          .map((t) => t.data ?? '')
+          .toList();
+      expect(rates, everyElement(contains(' right · ')),
+          reason: 'a percentage here must be an accuracy, not a change');
 
       expect(
         find.text(

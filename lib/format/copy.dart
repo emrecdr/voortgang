@@ -787,3 +787,30 @@ String weakSpotHistory(
   }
   return l.lastMissedThenPractised(missed, day(spot.lastPractisedOn));
 }
+
+/// "9 right · 3 wrong · 75%" — or null when nothing was attempted.
+///
+/// One sentence for the header and the period card, so the same arithmetic
+/// cannot read two ways on one screen. **Null when nothing was attempted**,
+/// which is what [PeriodSummary.accuracy] returning null means: "0 right ·
+/// 0 wrong · 0%" would be a claim about the child where the data has none.
+///
+/// The rate is correct over *attempted*, not over right-plus-wrong — see
+/// [PeriodSummary.accuracy] — so a skipped question lowers it: it was put in
+/// front of him and not answered. Unanswered is named only when the three
+/// counts do not reconcile, and only when positive: [PeriodSummary.
+/// questionsUnresolved] is unclamped so a negative can be seen as the
+/// bookkeeping finding it is, and a parent's screen is not where that is
+/// reported. No comparison: a rate set against the period before is the
+/// thin-data comparison the trends refuse to make.
+String? answersLine(AppLocalizations l, PeriodSummary<Object?> summary) {
+  final accuracy = summary.accuracy;
+  if (accuracy == null) return null;
+  return [
+    l.answersRight(summary.questionsCorrect),
+    l.answersWrong(summary.questionsIncorrect),
+    if (summary.questionsUnresolved > 0)
+      l.answersUnanswered(summary.questionsUnresolved),
+    percent(accuracy),
+  ].join(' · ');
+}

@@ -593,43 +593,12 @@ class _TodayStatus extends StatelessWidget {
   /// Rendered quieter than the effort line for the reason the earned line is
   /// quieter still: this is a fact about the day, not a verdict on it.
   ///
-  /// **Null when nothing was attempted**, which is what
-  /// [PeriodSummary.accuracy] returning null means. "0 right · 0 wrong · 0%"
-  /// would be a claim about the child where the data has none to make, and
-  /// the headline above already says he did not practise.
-  ///
-  /// The rate is correct over *attempted*, not over right-plus-wrong — see
-  /// [PeriodSummary.accuracy]. A skipped question therefore lowers it, which
-  /// is the honest reading: it was put in front of him and not answered.
-  ///
-  /// The phrasing deliberately matches the per-run line in
-  /// `practice_detail_screen.dart`. That screen is the drill-down from this
-  /// one, so the same arithmetic appears twice at two levels, and this
-  /// library's own rule is that two counts on one screen must not disagree.
-  String? _accuracyLine(AppLocalizations l, DailySummary summary) {
-    final accuracy = summary.accuracy;
-    if (accuracy == null) return null;
-    return [
-      l.answersRight(summary.questionsCorrect),
-      l.answersWrong(summary.questionsIncorrect),
-      // Named rather than left as arithmetic the reader has to do and then
-      // distrust. StudyGo's payload carries a `skipped` flag, so a question
-      // can be in the total and in neither counter; this only appears when
-      // the three counts do not reconcile.
-      //
-      // **Positive only, though [PeriodSummary.questionsUnresolved] is
-      // deliberately unclamped.** It is unclamped so a caller can see the
-      // anomaly — its own doc says a negative "would mean StudyGo
-      // double-counted something and is a finding". A parent is not that
-      // caller: "-2 unanswered" on the home screen is not a fact about his
-      // day, it is a fact about somebody else's bookkeeping, and this is not
-      // the surface that reports those. `practice_detail.dart` clamps its
-      // own version for the same reason.
-      if (summary.questionsUnresolved > 0)
-        l.answersUnanswered(summary.questionsUnresolved),
-      percent(accuracy),
-    ].join(' · ');
-  }
+  /// The words and the arithmetic are [answersLine]'s, which the period card
+  /// prints too, and which deliberately matches the per-run line in
+  /// `practice_detail_screen.dart`: two counts on one screen must not
+  /// disagree.
+  String? _accuracyLine(AppLocalizations l, DailySummary summary) =>
+      answersLine(l, summary);
 
   /// What to say on a day with nothing in it.
   ///
