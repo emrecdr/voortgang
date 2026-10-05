@@ -167,17 +167,24 @@ class StudyGoClient {
   Future<RawResponse> fetch(String path) async {
     final uri = urlFor(path);
     final headers = <String, String>{'Accept': 'application/json'};
-    if (!_session.isEmpty) {
-      headers['Cookie'] = _session.toHeaderValue();
+    final token = _session.values[authCookieName];
+    if (token != null && token.isNotEmpty) {
+      // **The sign-in cookie, and not the rest of the jar.** The jar holds
+      // whatever studygo.com set — consent, analytics, a load balancer's —
+      // and one value with a character HTTP cannot carry made dart:io throw
+      // on every request, quoting the whole header, token included, in a
+      // message the sync then stored. This cookie has carried every sync so
+      // far; the others never authenticated anything.
+      headers['Cookie'] = '$authCookieName=$token';
     }
 
     headers.addAll(clientHeaders);
 
     // Sent in addition to the cookie, not instead of it. The capture shows the
     // real client sends no cookie here, so this header is what authenticates;
-    // the cookie is left in place only because removing it is a second change
-    // and this one needs to be provable on its own.
-    final token = _session.values[authCookieName];
+    // the cookie is kept because it has worked for every sync this app has
+    // run, and dropping it is a change that can only be checked against the
+    // live server.
     if (token != null && token.isNotEmpty) {
       headers[authHeaderName] = token;
     }

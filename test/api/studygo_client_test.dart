@@ -13,7 +13,12 @@ void main() {
   _redirectTests();
 
   group('StudyGoClient', () {
-    test('sends the session as a Cookie header', () async {
+    test('sends the sign-in cookie and nothing else the browser held',
+        () async {
+      // The jar holds whatever studygo.com set — consent, analytics, a
+      // load balancer's — and none of it is the sign-in. One value with a
+      // character HTTP cannot carry made every request throw, and the error
+      // quoted the whole header, token included, into the failure list.
       String? sentCookie;
       final mock = MockClient((req) async {
         sentCookie = req.headers['cookie'];
@@ -22,11 +27,31 @@ void main() {
 
       final client = StudyGoClient(
         httpClient: mock,
-        session: SessionCookies({'_session': 'abc', 'x': 'y'}),
+        session: SessionCookies({
+          StudyGoClient.authCookieName: 'tok-abc',
+          '_ga': 'GA1.2.3',
+          'consent': 'yes',
+        }),
       );
       await client.fetch('/results');
 
-      expect(sentCookie, '_session=abc; x=y');
+      expect(sentCookie, '${StudyGoClient.authCookieName}=tok-abc');
+    });
+
+    test('a session without the sign-in cookie sends no Cookie header',
+        () async {
+      Map<String, String>? sent;
+      final mock = MockClient((req) async {
+        sent = req.headers;
+        return http.Response('{}', 200);
+      });
+
+      await StudyGoClient(
+        httpClient: mock,
+        session: SessionCookies({'consent': 'yes'}),
+      ).fetch('/results');
+
+      expect(sent!.keys.map((k) => k.toLowerCase()), isNot(contains('cookie')));
     });
 
     test('forwards the session token in the x-auth-token header', () async {
@@ -344,6 +369,32 @@ void _offOriginTests() {
 /// Real sockets on loopback rather than `MockClient`, because following is
 /// done by dart:io's `HttpClient` and a mock never reaches it.
 void _redirectTests() {
+  test('a cookie HTTP cannot carry does not stop the request', () async {
+    // dart:io checks header values and package:http's mock does not, so
+    // this needs a real socket to fail the way it failed.
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    server.listen((request) {
+      request.response
+        ..statusCode = 200
+        ..write('{}')
+        ..close();
+    });
+    final httpClient = http.Client();
+    addTearDown(httpClient.close);
+
+    final response = await StudyGoClient(
+      httpClient: httpClient,
+      session: SessionCookies({
+        StudyGoClient.authCookieName: 'tok-abc',
+        'consent': 'café',
+      }),
+      baseUrl: 'http://127.0.0.1:${server.port}',
+    ).fetch('/results');
+
+    expect(response.statusCode, 200);
+  });
+
   group('a redirect', () {
     late HttpServer studygo;
     late HttpServer elsewhere;

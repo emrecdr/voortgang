@@ -1,4 +1,8 @@
+import 'dart:async' show TimeoutException;
 import 'dart:convert';
+import 'dart:io' show SocketException;
+
+import 'package:http/http.dart' show ClientException;
 
 import '../api/endpoints.dart';
 import '../api/studygo_client.dart';
@@ -474,16 +478,28 @@ class SyncService {
     } catch (error) {
       // A transport failure produced no body, so there is nothing to store —
       // the request is only visible in the report. Recorded as a path plus a
-      // message; no header, and therefore no token, can reach here.
+      // message for the three types that describe the network and nothing
+      // else, and as a type for anything else.
       //
-      // redaction-ok: the whole message, deliberately, and the only such
-      // place in the app. Nothing has been read out of the store or the
-      // response on this path — the request never returned one — so the
-      // exception describes the network and nothing else. `SocketException`
-      // and `TimeoutException` differ in ways a type alone loses, and
-      // distinguishing "the Wi-Fi is off" from "StudyGo stopped answering"
-      // is the whole value of the failure list this feeds.
-      draft.fail(path, null, error.toString());
+      // redaction-ok: the whole message for those three, deliberately, and
+      // the only such place in the app. `SocketException` and
+      // `TimeoutException` differ in ways a type alone loses, and telling
+      // "the Wi-Fi is off" from "StudyGo stopped answering" is the whole
+      // value of the failure list this feeds. **Not for anything else**: this
+      // said no header could reach here, and dart:io's header check throws a
+      // `FormatException` quoting the whole header — the Cookie header held
+      // the token.
+      //
+      // redaction-ok: the three transport types only, for the reason above.
+      draft.fail(
+        path,
+        null,
+        error is SocketException ||
+                error is TimeoutException ||
+                error is ClientException
+            ? error.toString()
+            : '${error.runtimeType}',
+      );
       if (++draft.consecutiveTransportFailures >=
           maxConsecutiveTransportFailures) {
         throw const _NetworkLost();

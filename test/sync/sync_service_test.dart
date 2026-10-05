@@ -202,6 +202,33 @@ void main() {
           reason: 'not asking is not a failure');
     });
 
+    test('a failure that is not the network is recorded by its type alone',
+        () async {
+      // The message stays for transport failures, where "the Wi-Fi is off"
+      // and "StudyGo stopped answering" are the difference worth seeing.
+      // Anything else may quote what it choked on: dart:io's header check
+      // quotes the whole header, and the Cookie header held the token.
+      final service = SyncService(
+        client: StudyGoClient(
+          httpClient: MockClient((_) async => throw const FormatException(
+              'Invalid HTTP header field value: "token=live-secret"')),
+          session: SessionCookies({StudyGoClient.authCookieName: 'tok-fake'}),
+          baseUrl: baseUrl,
+        ),
+        snapshots: snapshots,
+        topicStates: topicStates,
+        delay: (_) async {},
+      );
+
+      final report = await service.sync();
+
+      expect(report.failures, isNotEmpty);
+      for (final failure in report.failures) {
+        expect(failure.reason, isNot(contains('live-secret')));
+        expect(failure.reason, contains('FormatException'));
+      }
+    });
+
     test('a profile that failed to fetch costs only itself', () async {
       // Step 1's contract: none of it gates anything below. The catalogue
       // hangs off the profile, so it is the one call that *can* be gated —
