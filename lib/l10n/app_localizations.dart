@@ -1543,6 +1543,12 @@ abstract class AppLocalizations {
   /// **'Questions'**
   String get volumeQuestions;
 
+  /// Read out for the last bar of a weekly chart when that week is still running, e.g. 'Minutes: 40, 25, 10 so far'.
+  ///
+  /// In en, this message translates to:
+  /// **'{value} so far'**
+  String volumeSoFar(String value);
+
   /// No description provided for @notEnoughWeeks.
   ///
   /// In en, this message translates to:

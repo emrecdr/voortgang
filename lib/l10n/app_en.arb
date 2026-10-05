@@ -1038,6 +1038,15 @@
   "@practiceOverTimeSubtitle": {"description": "Says the thing a reader cannot see: an absent week is a real zero, not a week the app has no record of. `dailySummaries` is documented as sparse for exactly this reason, so the dense series is built here."},
   "volumeMinutes": "Minutes",
   "volumeQuestions": "Questions",
+  "volumeSoFar": "{value} so far",
+  "@volumeSoFar": {
+    "description": "Read out for the last bar of a weekly chart when that week is still running, e.g. 'Minutes: 40, 25, 10 so far'.",
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
   "@volumeQuestions": {"description": "Label for the second of two stacked charts. Two charts rather than two lines on one: minutes and questions are different scales, and a second y-axis is the most reliable way to make a chart say something untrue."},
   "notEnoughWeeks": "Not enough weeks yet.",
   "notEnoughWeeksDetail": "Two weeks of practice on record is the least that can show a change. One bar is a number, not a shape.",

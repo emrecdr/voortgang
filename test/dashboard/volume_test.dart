@@ -1,3 +1,4 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/volume.dart';
@@ -36,7 +37,7 @@ void main() {
     await pump(tester, {
       first: summary(first, minutes: 40, questions: 12),
       second: summary(second, minutes: 25, questions: 8),
-    });
+    }, current: weekOf(2026, 8, 31));
 
     expect(find.text('Minutes'), findsOneWidget);
     expect(find.text('Questions'), findsOneWidget);
@@ -60,9 +61,72 @@ void main() {
     final labels = minuteLabels(tester);
 
     expect(labels, hasLength(1));
-    expect(labels.single, 'Minutes: 40, 0, 25',
+    expect(labels.single, 'Minutes: 40, 0, 25 so far',
         reason: 'the silent middle week is a zero in the series, not a gap '
             'closed up between its neighbours');
+  });
+
+  testWidgets('the quiet weeks since the last practice are drawn too',
+      (tester) async {
+    // The weeks a parent most needs to see. Ending at the last week with
+    // practice made five silent weeks look like steady practice, the last bar
+    // reading as this week — and the panel's own subtitle promises gaps.
+    final first = weekOf(2026, 8, 17);
+    final second = weekOf(2026, 8, 24);
+    await pump(
+      tester,
+      {
+        first: summary(first, minutes: 10, questions: 4),
+        second: summary(second, minutes: 10, questions: 4),
+      },
+      current: weekOf(2026, 9, 28),
+    );
+
+    expect(minuteLabels(tester).single, 'Minutes: 10, 10, 0, 0, 0, 0, 0 so far');
+  });
+
+  testWidgets('one week of practice long ago is a shape, not a number',
+      (tester) async {
+    // A bar and the silence after it is exactly the picture worth drawing.
+    final only = weekOf(2026, 8, 24);
+    await pump(tester, {only: summary(only, minutes: 10, questions: 4)},
+        current: weekOf(2026, 9, 14));
+
+    expect(find.text('Not enough weeks yet.'), findsNothing);
+    expect(minuteLabels(tester).single, 'Minutes: 10, 0, 0, 0 so far');
+  });
+
+  testWidgets('the week in progress is drawn as an outline, the rest filled',
+      (tester) async {
+    // Filled like the others it read as a whole week, and every Monday as a
+    // drop. Outlined in the same hue, so it keeps the contrast they have.
+    final first = weekOf(2026, 8, 17);
+    final second = weekOf(2026, 8, 24);
+    await pump(tester, {
+      first: summary(first, minutes: 40, questions: 12),
+      second: summary(second, minutes: 25, questions: 8),
+    }, current: weekOf(2026, 8, 31));
+
+    final rods = tester
+        .widget<BarChart>(find.byType(BarChart).first)
+        .data
+        .barGroups
+        .map((g) => g.barRods.single)
+        .toList();
+    expect(rods.last.color, Colors.transparent);
+    expect(rods.last.borderSide.width, greaterThan(0));
+    expect(rods.first.color, isNot(Colors.transparent));
+  });
+
+  testWidgets('a first week of practice is not charted against a week '
+      'that has barely started', (tester) async {
+    // Half a week beside a whole one is not a change: the week in progress is
+    // drawn once there is a shape, but it does not make one.
+    final first = weekOf(2026, 8, 17);
+    await pump(tester, {first: summary(first, minutes: 40, questions: 12)},
+        current: weekOf(2026, 8, 24));
+
+    expect(find.text('Not enough weeks yet.'), findsOneWidget);
   });
 
   testWidgets('minutes and questions are read out separately', (tester) async {
@@ -74,7 +138,7 @@ void main() {
     await pump(tester, {
       first: summary(first, minutes: 40, questions: 12),
       second: summary(second, minutes: 25, questions: 8),
-    });
+    }, current: weekOf(2026, 8, 31));
 
     final labels = tester
         .widgetList<Semantics>(find.byType(Semantics))
@@ -82,8 +146,8 @@ void main() {
         .whereType<String>()
         .toList();
 
-    expect(labels, contains('Minutes: 40, 25'));
-    expect(labels, contains('Questions: 12, 8'));
+    expect(labels, contains('Minutes: 40, 25, 0 so far'));
+    expect(labels, contains('Questions: 12, 8, 0 so far'));
   });
 
   testWidgets('fits a 320dp phone', (tester) async {
@@ -131,7 +195,7 @@ void _windowTests() {
     // are the ones just behind them.
     expect(
       values.last,
-      '${weeks[newest]!.timeSpent.inMinutes}',
+      '${weeks[newest]!.timeSpent.inMinutes} so far',
       reason: 'the newest week must be the last bar',
     );
   });
@@ -153,7 +217,7 @@ void _windowTests() {
     final values = minuteLabels(tester).single.split(': ')[1].split(', ');
     expect(values, hasLength(VolumeSection.maximumWeeks),
         reason: 'clamped to the window rather than the 380-odd weeks between');
-    expect(values.last, '25');
+    expect(values.last, '25 so far');
   });
 }
 
@@ -172,13 +236,21 @@ WeeklySummary summary(IsoWeek week, {int minutes = 0, int questions = 0}) =>
       chaptersTouched: questions == 0 ? 0 : 1,
     );
 
+/// [current] is the week containing now; the newest week in [weeks] unless
+/// a test is about the weeks after it.
 Future<void> pump(
   WidgetTester tester,
-  Map<IsoWeek, WeeklySummary> weeks,
-) async {
+  Map<IsoWeek, WeeklySummary> weeks, {
+  IsoWeek? current,
+}) async {
+  final newest = weeks.keys.fold<IsoWeek?>(
+      null, (a, w) => a == null || w.compareTo(a) > 0 ? w : a);
   await tester.pumpWidget(localisedApp(
     home: Scaffold(body: SingleChildScrollView(
-      child: VolumeSection(weeks: weeks),
+      child: VolumeSection(
+        weeks: weeks,
+        current: current ?? newest ?? weekOf(2026, 8, 24),
+      ),
     )),
   ));
   await tester.pumpAndSettle();

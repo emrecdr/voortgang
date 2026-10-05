@@ -300,7 +300,9 @@ void main() {
           onStep: (_) {},
         ),
         const SizedBox(height: 8),
-        VolumeSection(weeks: engine.weeklySummaries(all)),
+        VolumeSection(
+            weeks: engine.weeklySummaries(all),
+            current: engine.buckets.weekOf(observedAt)),
         const SizedBox(height: 8),
         FocusPanel(standing: daily.standing, collapsible: true),
       ],
@@ -353,7 +355,9 @@ void main() {
             onStep: (_) {},
           ),
         const SizedBox(height: 8),
-        VolumeSection(weeks: engine.weeklySummaries(all)),
+        VolumeSection(
+            weeks: engine.weeklySummaries(all),
+            current: engine.buckets.weekOf(observedAt)),
         const SizedBox(height: 8),
         FocusPanel(standing: daily.standing, collapsible: true),
       ],
@@ -408,7 +412,9 @@ void main() {
             onStep: (_) {},
           ),
         const SizedBox(height: 8),
-        VolumeSection(weeks: engine.weeklySummaries(all)),
+        VolumeSection(
+            weeks: engine.weeklySummaries(all),
+            current: engine.buckets.weekOf(observedAt)),
         const SizedBox(height: 8),
         FocusPanel(standing: daily.standing, collapsible: true),
       ],
@@ -469,7 +475,9 @@ void main() {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    VolumeSection(weeks: engine.weeklySummaries(all)),
+                    VolumeSection(
+            weeks: engine.weeklySummaries(all),
+            current: engine.buckets.weekOf(observedAt)),
                   ],
                 ),
               ),

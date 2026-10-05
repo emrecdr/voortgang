@@ -1040,6 +1040,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get volumeQuestions => 'Questions';
 
   @override
+  String volumeSoFar(String value) {
+    return '$value so far';
+  }
+
+  @override
   String get notEnoughWeeks => 'Not enough weeks yet.';
 
   @override

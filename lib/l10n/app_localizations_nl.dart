@@ -1045,6 +1045,11 @@ class AppLocalizationsNl extends AppLocalizations {
   String get volumeQuestions => 'Vragen';
 
   @override
+  String volumeSoFar(String value) {
+    return '$value tot nu toe';
+  }
+
+  @override
   String get notEnoughWeeks => 'Nog niet genoeg weken.';
 
   @override

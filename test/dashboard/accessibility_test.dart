@@ -113,7 +113,9 @@ void main() {
           onStep: (_) {},
         ),
         const SizedBox(height: 8),
-        VolumeSection(weeks: engine.weeklySummaries(fixtureEvents(observedAt))),
+        VolumeSection(
+            weeks: engine.weeklySummaries(fixtureEvents(observedAt)),
+            current: engine.buckets.weekOf(observedAt)),
         const SizedBox(height: 8),
         // Collapsed, as a phone shows it. Every width this file pumps is
         // below `wideLayoutWidth`, so the app would fold these sections here

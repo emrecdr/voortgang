@@ -29,7 +29,7 @@ import 'trends.dart' show volumeHue;
 /// carrying identity and the title does the naming — which is why both plots
 /// use the same one rather than being told apart by colour they do not need.
 class VolumeSection extends StatelessWidget {
-  const VolumeSection({super.key, required this.weeks});
+  const VolumeSection({super.key, required this.weeks, required this.current});
 
   /// One entry per ISO week that has practice in it, in any order.
   ///
@@ -39,6 +39,15 @@ class VolumeSection extends StatelessWidget {
   /// missing from the map is "no practice" only once somebody has decided
   /// where the series starts.
   final Map<IsoWeek, WeeklySummary> weeks;
+
+  /// The week containing now, which is where the series ends.
+  ///
+  /// Not the last week with practice in it. Ending there made every quiet
+  /// week since look like nothing had stopped — five silent weeks drew as the
+  /// steady bars before them, the last of them read as this week — which is
+  /// the one picture this panel must not draw, and exactly when a parent most
+  /// needs it.
+  final IsoWeek current;
 
   /// The least that can show a shape rather than a number.
   static const int minimumWeeks = 2;
@@ -63,7 +72,12 @@ class VolumeSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final series = _dense(weeks);
+    final series = _dense(weeks, current);
+    // Drawn, but not counted towards a shape: half a week beside a whole one
+    // is not a change, and a first week of practice would otherwise always
+    // be charted against an empty week that has barely started.
+    final inProgress = series.isNotEmpty && series.last.bucket == current;
+    final finished = series.length - (inProgress ? 1 : 0);
 
     // One card, two possible bodies. The title and subtitle were written
     // twice, once per branch, which is two places for the same heading to be
@@ -73,7 +87,7 @@ class VolumeSection extends StatelessWidget {
       subtitle: l.practiceOverTimeSubtitle,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: series.length < minimumWeeks
+        children: finished < minimumWeeks
             ? [
                 Text(l.notEnoughWeeks, style: theme.textTheme.bodyLarge),
                 const SizedBox(height: 2),
@@ -86,6 +100,7 @@ class VolumeSection extends StatelessWidget {
             : [
                 _Plot(
                   label: l.volumeMinutes,
+                  lastInProgress: inProgress,
                   values: [
                     for (final week in series)
                       week.timeSpent.inMinutes.toDouble(),
@@ -94,6 +109,7 @@ class VolumeSection extends StatelessWidget {
                 const SizedBox(height: Gap.inner),
                 _Plot(
                   label: l.volumeQuestions,
+                  lastInProgress: inProgress,
                   values: [
                     for (final week in series)
                       week.questionsAttempted.toDouble(),
@@ -104,7 +120,7 @@ class VolumeSection extends StatelessWidget {
     );
   }
 
-  /// [weeks] with the gaps filled, oldest first.
+  /// [weeks] with the gaps filled, oldest first, through [current].
   ///
   /// A week with no practice is a real zero and has to occupy a slot: dropping
   /// it would put a quiet fortnight and a busy one side by side and call the
@@ -113,10 +129,14 @@ class VolumeSection extends StatelessWidget {
   /// Summaries rather than week/summary pairs: the week is needed in here, to
   /// build the empty one, and by nothing outside. Returning it anyway made
   /// every reader write `.$2` and read as though the key mattered.
-  static List<WeeklySummary> _dense(Map<IsoWeek, WeeklySummary> weeks) {
+  static List<WeeklySummary> _dense(
+    Map<IsoWeek, WeeklySummary> weeks,
+    IsoWeek current,
+  ) {
     if (weeks.isEmpty) return const [];
     final present = weeks.keys.toList()..sort();
-    final last = present.last;
+    final last =
+        present.last.compareTo(current) > 0 ? present.last : current;
     // Windowed from the recent end. Trimming the oldest rather than the
     // newest is the only choice that keeps answering the panel's question:
     // the weeks a parent is comparing against are the ones just behind them.
@@ -136,10 +156,19 @@ class VolumeSection extends StatelessWidget {
 
 /// One measure, as bars.
 class _Plot extends StatelessWidget {
-  const _Plot({required this.label, required this.values});
+  const _Plot({
+    required this.label,
+    required this.values,
+    required this.lastInProgress,
+  });
 
   final String label;
   final List<double> values;
+
+  /// Whether the last bar is the week still running, drawn as an outline and
+  /// read as "so far": filled like the others it read as a whole week, and
+  /// every Monday as a drop.
+  final bool lastInProgress;
 
   @override
   Widget build(BuildContext context) {
@@ -170,7 +199,13 @@ class _Plot extends StatelessWidget {
             // below does not.
             container: true,
             excludeSemantics: true,
-            label: '$label: ${values.map((v) => v.round()).join(', ')}',
+            label: '$label: ${[
+              for (var i = 0; i < values.length; i++)
+                lastInProgress && i == values.length - 1
+                    ? AppLocalizations.of(context)!
+                        .volumeSoFar('${values[i].round()}')
+                    : '${values[i].round()}',
+            ].join(', ')}',
             child: BarChart(
               BarChartData(
                 maxY: ceiling,
@@ -187,7 +222,14 @@ class _Plot extends StatelessWidget {
                       barRods: [
                         BarChartRodData(
                           toY: values[i],
-                          color: hue,
+                          // Outlined in the same hue rather than paler, so the
+                          // week in progress keeps the contrast the others have.
+                          color: lastInProgress && i == values.length - 1
+                              ? Colors.transparent
+                              : hue,
+                          borderSide: lastInProgress && i == values.length - 1
+                              ? BorderSide(color: hue, width: 1.5)
+                              : null,
                           width: 6,
                           // Rounded at the top and square on the baseline: a
                           // bar is anchored to zero, and rounding that end

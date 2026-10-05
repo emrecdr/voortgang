@@ -231,6 +231,7 @@
   "practiceOverTimeSubtitle": "E\u00e9n balk per week. Weken zonder oefenwerk staan er als gat in, niet overgeslagen.",
   "volumeMinutes": "Minuten",
   "volumeQuestions": "Vragen",
+  "volumeSoFar": "{value} tot nu toe",
   "notEnoughWeeks": "Nog niet genoeg weken.",
   "notEnoughWeeksDetail": "Twee weken met oefenwerk is het minste dat een verandering kan laten zien. \u00c9\u00e9n balk is een getal, geen vorm.",
   "notNow": "Niet nu",

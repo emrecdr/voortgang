@@ -933,7 +933,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // accuracy panel cannot answer, since it says how well practice went
     // and is silent about whether there was any. Built from the same
     // events the rest of this frame is.
-    final volume = VolumeSection(weeks: engine.weeklySummaries(events));
+    final volume = VolumeSection(
+      weeks: engine.weeklySummaries(events),
+      current: engine.buckets.weekOf(now),
+    );
 
     // **The week the cursor is on, which is often not this one.** The
     // header's strip is always the current week; a card on a screen showing

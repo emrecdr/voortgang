@@ -529,6 +529,28 @@ void main() {
     });
   });
 
+  testWidgets('the weekly chart runs to this week, quiet weeks included',
+      (tester) async {
+    // One attempt late in August, and the parent looking on 1 October: five
+    // silent weeks since, which used to draw as nothing at all.
+    final database = await databaseWithOneAttempt(DateTime(2026, 8, 27, 12));
+    addTearDown(database.close);
+    final october = DateTime(2026, 10, 1, 19);
+    await pump(tester, DashboardScreen(database: database, clock: () => october));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Minutes'), 200,
+        scrollable: find.byType(Scrollable).first);
+
+    final minutes = tester
+        .widgetList<Semantics>(find.byType(Semantics))
+        .map((s) => s.properties.label)
+        .whereType<String>()
+        .singleWhere((l) => l.startsWith('Minutes:'));
+    expect(minutes.split(', '), hasLength(6),
+        reason: 'the practised week and the five since: $minutes');
+    expect(minutes, endsWith('0 so far'));
+  });
+
   group('the week card', () {
     // Which week it is about, and whether it is over, now come from the
     // cursor's week asked about as of now — rather than from an instant
