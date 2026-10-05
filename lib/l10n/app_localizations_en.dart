@@ -1194,6 +1194,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'It is kept inside this app. Share it to put it somewhere you can reach — on a phone that is the only way out.';
 
   @override
+  String exportReady(String name) {
+    return '$name is ready';
+  }
+
+  @override
+  String get exportReadyReach =>
+      'Share it to keep it: the app does not keep exports for long. You can make another at any time.';
+
+  @override
   String get share => 'Share';
 
   @override

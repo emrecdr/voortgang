@@ -9,10 +9,11 @@ import '../support/localised.dart';
 
 /// What the app says after writing a file the parent is meant to keep.
 ///
-/// Both writers put their output in the app's documents directory, which on
-/// Android nothing outside the app can open. Share is therefore not a
-/// convenience but the only way the file leaves the phone — so the assertions
-/// here are about the offer still being there when somebody reaches for it.
+/// Both writers put their output where, on Android, nothing outside the app
+/// can open it — a backup in the documents directory, an export in the
+/// temporary one. Share is therefore not a convenience but the only way the
+/// file leaves the phone — so the assertions here are about the offer still
+/// being there when somebody reaches for it.
 void main() {
   late List<(String path, String subject)> shared;
 
@@ -24,7 +25,8 @@ void main() {
     );
   }
 
-  Future<void> show(WidgetTester tester, {required File file}) async {
+  Future<void> show(WidgetTester tester,
+      {required File file, bool temporary = false}) async {
     final service = recordingService();
     await tester.pumpWidget(localisedApp(
       home: Builder(
@@ -35,6 +37,7 @@ void main() {
               file: file,
               service: service,
               subject: 'StudyGo practice',
+              temporary: temporary,
             ),
             child: const Text('open'),
           ),
@@ -60,6 +63,20 @@ void main() {
     // on screen would otherwise tell them: it is inside the app.
     await show(tester, file: file);
     expect(find.textContaining('kept inside this app'), findsOneWidget);
+  });
+
+  testWidgets('says an export is not kept, and that another is easy',
+      (tester) async {
+    // An export lives in scratch space and is cleared a day later, so "it is
+    // kept inside this app" would be untrue of it — and a parent who closes
+    // the sheet on that promise has nowhere to find it. What is true is that
+    // a new one is a tap away, unlike a backup.
+    await show(tester,
+        file: File('/tmp/voortgang-week-2026-10-06.csv'), temporary: true);
+    expect(find.textContaining('voortgang-week-2026-10-06.csv is ready'),
+        findsOneWidget);
+    expect(find.textContaining('does not keep exports'), findsOneWidget);
+    expect(find.textContaining('kept inside this app'), findsNothing);
   });
 
   testWidgets('is still there a minute later', (tester) async {

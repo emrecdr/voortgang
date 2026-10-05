@@ -23,12 +23,19 @@ import 'package:share_plus/share_plus.dart';
 class ExportService {
   /// Overridable so tests need no real filesystem or plugin.
   final Future<Directory> Function() _directory;
+  final Future<Directory> Function() _scratch;
   final Future<void> Function(String path, String subject)? _share;
+
+  /// How long an export is left in scratch space before the next export
+  /// clears it. See [write].
+  static const keepExportsFor = Duration(days: 1);
 
   ExportService({
     Future<Directory> Function()? directory,
+    Future<Directory> Function()? scratch,
     Future<void> Function(String path, String subject)? share,
   })  : _directory = directory ?? getApplicationDocumentsDirectory,
+        _scratch = scratch ?? _exportsDirectory,
         // Named `share` rather than `_share` on purpose: an initializing
         // formal must reuse the private field's name, which would leave
         // callers outside this library unable to name the argument. The same
@@ -51,7 +58,8 @@ class ExportService {
     await SharePlus.instance.share(ShareParams(text: text, subject: subject));
   }
 
-  /// Where [filename] would be written, with its directory already made.
+  /// Where a file the parent keeps — a backup — would be written as
+  /// [filename], with its directory already made.
   ///
   /// **The operation a caller needs, rather than the ingredient.** `_backUp`
   /// cannot use [write]: `vacuum into` writes the file itself and takes a
@@ -63,9 +71,6 @@ class ExportService {
   /// The `parent.create` goes with it. `_backUp` was relying on
   /// `StoreBackup.write` happening to do the same, which is true and was
   /// nobody's stated contract.
-  ///
-  /// Now the next change to where a handed-to-the-parent file lives — a
-  /// subdirectory, a per-child folder — lands in one place and reaches both.
   Future<File> fileFor(String filename) async {
     final dir = await _directory();
     final file = File('${dir.path}${Platform.pathSeparator}$filename');
@@ -73,20 +78,59 @@ class ExportService {
     return file;
   }
 
-  /// Writes [bytes] as [filename] and returns the file.
+  /// Writes the export [bytes] as [filename] and returns the file.
   ///
-  /// The app's own documents directory, which is writable under every
-  /// combination of platform and sandbox this project targets. Nothing here
-  /// tries to reach `~/Documents` or `Downloads`: under the Release sandbox
-  /// that fails, and a save that works in development and not in the shipped
-  /// build is worse than one that is merely inconvenient in both.
+  /// **Not beside the backups.** A CSV or PDF is plaintext practice data
+  /// outside the encrypted store, and the documents directory is in the
+  /// device's backup — iCloud on iOS, Time Machine for a macOS container —
+  /// where these piled up, one per export, for good. Nothing reads an export
+  /// back once the share sheet has it, so it goes to an `exports` folder of
+  /// the app's temporary directory, which iOS and Android leave out of their
+  /// backups, and whatever is there from more than [keepExportsFor] ago is
+  /// cleared on the way in. Not cleared at once: a share sheet can still be
+  /// reading the file after it has returned.
+  ///
+  /// Still nowhere near `~/Documents` or `Downloads`: under the Release
+  /// sandbox that fails, and a save that works in development and not in the
+  /// shipped build is worse than one that is merely inconvenient in both. The
+  /// temporary directory is writable in every build this project targets.
   Future<File> write(String filename, List<int> bytes) async {
-    final file = await fileFor(filename);
+    final dir = await _scratch();
+    await dir.create(recursive: true);
+    await _clearStale(dir);
+    final file = File('${dir.path}${Platform.pathSeparator}$filename');
     await file.writeAsBytes(
       bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
       flush: true,
     );
     return file;
+  }
+
+  /// The production scratch space: a folder of the temporary directory that
+  /// holds exports and nothing else, so clearing it can touch nothing else.
+  static Future<Directory> _exportsDirectory() async {
+    const folder = 'exports';
+    final temporary = await getTemporaryDirectory();
+    return Directory('${temporary.path}${Platform.pathSeparator}$folder');
+  }
+
+  /// Deletes the files in [dir] last written more than [keepExportsFor] ago.
+  ///
+  /// Best effort: a file that will not go is left for the next export, never
+  /// turned into a failed one. Files only — a folder there is not an export.
+  static Future<void> _clearStale(Directory dir) async {
+    final cutoff = DateTime.now().subtract(keepExportsFor);
+    await for (final entity in dir.list()) {
+      if (entity is! File) continue;
+      try {
+        if ((await entity.lastModified()).isBefore(cutoff)) {
+          await entity.delete();
+        }
+      } on FileSystemException {
+        // Gone already, or locked by whatever has it open. Either way the
+        // export being written does not depend on it.
+      }
+    }
   }
 
   /// Hands [file] to the platform's share sheet.

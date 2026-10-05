@@ -1789,6 +1789,18 @@ abstract class AppLocalizations {
   /// **'It is kept inside this app. Share it to put it somewhere you can reach — on a phone that is the only way out.'**
   String get savedFileReach;
 
+  /// Title of the sheet that follows a CSV or PDF export, in place of savedFile. Not 'saved': an export is written to scratch space and cleared a day later, so nothing keeps it unless it is shared.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} is ready'**
+  String exportReady(String name);
+
+  /// Under the filename on the sheet that follows an export, in place of savedFileReach. True of an export and not of a backup: the file is cleared a day later, and a new one costs a tap because it is rebuilt from the store.
+  ///
+  /// In en, this message translates to:
+  /// **'Share it to keep it: the app does not keep exports for long. You can make another at any time.'**
+  String get exportReadyReach;
+
   /// No description provided for @share.
   ///
   /// In en, this message translates to:

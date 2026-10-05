@@ -117,6 +117,7 @@ class _ExportButtonState extends State<ExportButton> {
         file: file,
         service: service,
         subject: l.shareSubject,
+        temporary: true,
       );
     } catch (error) {
       if (!mounted) return;

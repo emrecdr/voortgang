@@ -9,12 +9,10 @@ import 'theme.dart';
 /// What the app says after it has written a file the parent is meant to keep.
 ///
 /// **A sheet rather than a snackbar, because on Android the file is otherwise
-/// unreachable.** Both writers here put their output in the app's documents
-/// directory, which `export_service.dart` explains is the only location
-/// writable under every platform-and-sandbox combination this project
-/// targets — and which on Android is app-private. Nothing outside the app can
-/// open it. Share is not a convenience there; it is the only way the file
-/// leaves the device.
+/// unreachable.** A backup goes to the app's documents directory and an export
+/// to its temporary one — `export_service.dart` says why each — and on Android
+/// both are app-private. Nothing outside the app can open them. Share is not
+/// a convenience there; it is the only way the file leaves the device.
 ///
 /// It used to be a `SnackBarAction` on an eight-second snackbar. Miss the tap
 /// and an export had to be run again; miss it on a *backup* and the parent is
@@ -26,11 +24,17 @@ import 'theme.dart';
 /// Not `showModalBottomSheet`'s default dismissible behaviour either: the
 /// barrier still dismisses, because trapping somebody in a dialog to make
 /// them share a file would be worse, but nothing takes it away on a timer.
+///
+/// [temporary] is an export: written to scratch space and cleared a day
+/// later (see `ExportService.write`), so the sheet says so instead of saying
+/// it is kept — and that another is a tap away, which is not true of a
+/// backup.
 Future<void> showFileReady(
   BuildContext context, {
   required File file,
   required ExportService service,
   required String subject,
+  bool temporary = false,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -48,12 +52,14 @@ Future<void> showFileReady(
               // Release sandbox on macOS this is a container, and claiming
               // otherwise would send somebody looking where the file is not.
               Text(
-                l.savedFile(file.uri.pathSegments.last),
+                temporary
+                    ? l.exportReady(file.uri.pathSegments.last)
+                    : l.savedFile(file.uri.pathSegments.last),
                 style: theme.textTheme.titleMedium,
               ),
               const SizedBox(height: Gap.inner),
               Text(
-                l.savedFileReach,
+                temporary ? l.exportReadyReach : l.savedFileReach,
                 style: theme.textTheme.bodySmall
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),

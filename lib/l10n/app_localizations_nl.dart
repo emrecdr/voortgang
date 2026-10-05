@@ -1199,6 +1199,15 @@ class AppLocalizationsNl extends AppLocalizations {
       'Het bestand blijft binnen deze app. Deel het om het ergens te zetten waar je erbij kunt — op een telefoon is dat de enige weg naar buiten.';
 
   @override
+  String exportReady(String name) {
+    return '$name staat klaar';
+  }
+
+  @override
+  String get exportReadyReach =>
+      'Deel het om het te bewaren: de app bewaart exports niet lang. Je kunt altijd een nieuwe maken.';
+
+  @override
   String get share => 'Delen';
 
   @override

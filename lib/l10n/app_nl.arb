@@ -281,6 +281,8 @@
   "leftOpenCountedAs": "{measured} open blijven staan, geteld als {counted}",
   "savedFile": "{name} opgeslagen",
   "savedFileReach": "Het bestand blijft binnen deze app. Deel het om het ergens te zetten waar je erbij kunt — op een telefoon is dat de enige weg naar buiten.",
+  "exportReady": "{name} staat klaar",
+  "exportReadyReach": "Deel het om het te bewaren: de app bewaart exports niet lang. Je kunt altijd een nieuwe maken.",
   "share": "Delen",
   "shareSubject": "StudyGo-oefenwerk",
   "exportFailed": "Exporteren mislukt: {error}",

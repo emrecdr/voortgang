@@ -14,7 +14,8 @@ void main() {
   tearDown(() => temp.deleteSync(recursive: true));
 
   ExportService service({List<String>? shared}) => ExportService(
-        directory: () async => temp,
+        directory: () async => Directory('${temp.path}/documents'),
+        scratch: () async => temp,
         share: (path, subject) async => shared?.add('$subject|$path'),
       );
 
@@ -43,9 +44,53 @@ void main() {
 
     test('creates the directory if it is not there yet', () async {
       final nested = Directory('${temp.path}/deep/deeper');
-      final file = await ExportService(directory: () async => nested)
+      final file = await ExportService(scratch: () async => nested)
           .write('a.csv', [1]);
       expect(file.existsSync(), isTrue);
+    });
+
+    test('puts an export beside nothing that is kept', () async {
+      // A CSV or PDF is plaintext practice data outside the encrypted store,
+      // and the documents directory is in the phone's backup — iCloud on
+      // iOS, Time Machine for a macOS container. Nothing reads an export back
+      // once it is shared, so it goes to scratch space, and a backup, which
+      // is encrypted and meant to be kept, stays where it was.
+      final svc = service();
+      final export = await svc.write('a.csv', [1]);
+      final backup = await svc.fileFor('b.voortgang-backup');
+
+      expect(export.parent.path, temp.path);
+      expect(backup.path, startsWith('${temp.path}/documents'));
+    });
+
+    test('clears exports more than a day old when it writes another',
+        () async {
+      final now = DateTime.now();
+      final stale = File('${temp.path}/voortgang-week-2026-09-01.csv')
+        ..writeAsBytesSync([1])
+        ..setLastModifiedSync(now.subtract(const Duration(days: 2)));
+      final fresh = File('${temp.path}/voortgang-day-2026-10-06.pdf')
+        ..writeAsBytesSync([2])
+        ..setLastModifiedSync(now.subtract(const Duration(hours: 3)));
+
+      final written = await service().write('voortgang-week-x.csv', [3]);
+
+      expect(stale.existsSync(), isFalse, reason: 'shared long ago, or never');
+      expect(fresh.existsSync(), isTrue,
+          reason: 'a share sheet may still be reading it');
+      expect(written.existsSync(), isTrue);
+    });
+
+    test('never clears what is kept', () async {
+      final svc = service();
+      final backup = await svc.fileFor('voortgang-2026-09-01.voortgang-backup');
+      backup
+        ..writeAsBytesSync([1])
+        ..setLastModifiedSync(DateTime.now().subtract(const Duration(days: 30)));
+
+      await svc.write('voortgang-week-x.csv', [3]);
+
+      expect(backup.existsSync(), isTrue);
     });
   });
 
