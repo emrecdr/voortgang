@@ -487,9 +487,36 @@ class ParsedEventStore {
   /// equality: two equal events from two answers are two facts). Everything
   /// else — attempts, outcomes, topics — is a record of what happened and
   /// never stops being true, so it is not in the map and not filtered.
+  ///
+  /// **Decoded off the UI isolate where the store has one of its own.** This
+  /// runs after every sync, and decoding is the cost: 6.5–13 ms for 1,160
+  /// events on the UI isolate and 54–109 ms at ten times that, against
+  /// 2–4.5 ms and 4–7 ms decoded elsewhere — what is left is the copy back.
+  /// `computeWithDatabase` reuses the store's one connection rather than
+  /// opening a second, so the one-connection rule holds. See
+  /// [AppDatabase.hasOwnIsolate] for why an in-memory store stays inline.
   Future<({List<StudyGoEvent> events, Map<StudyGoEvent, DateTime> current})>
-      allEventsWithCurrent(bool Function(StudyGoEvent) standsNow) async {
-    final rows = await (_db.select(_db.parsedEvents)
+      allEventsWithCurrent(bool Function(StudyGoEvent) standsNow) async =>
+          await _db.hasOwnIsolate
+              ? _readElsewhere(_db, standsNow)
+              : _readWithCurrent(_db, standsNow);
+
+  /// [_readWithCurrent] on a short-lived isolate. Static, so the closure it
+  /// sends carries [standsNow] and nothing else: one made in an instance
+  /// method could carry this store, and a database cannot be sent.
+  static Future<
+          ({List<StudyGoEvent> events, Map<StudyGoEvent, DateTime> current})>
+      _readElsewhere(AppDatabase db, bool Function(StudyGoEvent) standsNow) =>
+          db.computeWithDatabase(
+            connect: AppDatabase.new,
+            computation: (db) => _readWithCurrent(db, standsNow),
+          );
+
+  static Future<
+          ({List<StudyGoEvent> events, Map<StudyGoEvent, DateTime> current})>
+      _readWithCurrent(
+          AppDatabase db, bool Function(StudyGoEvent) standsNow) async {
+    final rows = await (db.select(db.parsedEvents)
           ..orderBy([(e) => OrderingTerm.asc(e.id)]))
         .get();
     final events = <StudyGoEvent>[];
@@ -504,7 +531,7 @@ class ParsedEventStore {
 
     final current = Map<StudyGoEvent, DateTime>.identity();
     final confirmed =
-        await SnapshotStore(_db).latestSuccessfulAmong(standingBySnapshot.keys);
+        await SnapshotStore(db).latestSuccessfulAmong(standingBySnapshot.keys);
     for (final MapEntry(key: snapshotId, value: at) in confirmed.entries) {
       for (final event in standingBySnapshot[snapshotId]!) {
         current[event] = at;

@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart' as crypto;
 import 'package:drift/drift.dart';
 
 import 'package:drift/extensions/json1.dart';
+import 'package:drift/isolate.dart';
 import 'package:drift/native.dart';
 
 import '../api/studygo_client.dart';
@@ -421,6 +422,17 @@ class AppDatabase extends _$AppDatabase {
 
   @override
   int get schemaVersion => 6;
+
+  /// Whether this connection already lives on a drift isolate: true of the
+  /// store `openAppDatabaseAt` opens, false of an in-memory one.
+  ///
+  /// The question to ask before `computeWithDatabase`. On such a connection
+  /// the short-lived isolate talks to that isolate directly; on any other,
+  /// drift starts a server *here* and every statement goes through the
+  /// calling isolate after all. And fake time cannot wait for an isolate, so
+  /// the in-memory stores every widget test uses have to answer no.
+  Future<bool> get hasOwnIsolate async =>
+      (await connection.connectionData) is DriftIsolate;
 
   /// v1 → v2 adds [TopicStates]. v2 → v3 adds the three derived tables.
   /// v3 → v4 adds [Preferences]. v4 → v5 adds its language column.
