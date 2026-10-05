@@ -146,6 +146,7 @@ final class CsvDialect {
 
   @override
   String toString() =>
+      // l10n-ok: a debug description; no parent is shown a dialect.
       'CsvDialect(delimiter "$delimiter", decimal "$decimalSeparator", '
       'BOM: $byteOrderMark)';
 }
@@ -460,6 +461,7 @@ final class CsvExport {
     // the one place a table is assembled.
     assert(
       rows.every((row) => row.length == header.length),
+      // l10n-ok: an assertion message, for whoever broke the table.
       'a row has ${rows.map((r) => r.length).toSet()} cells for '
       '${header.length} columns',
     );

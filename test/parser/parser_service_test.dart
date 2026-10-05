@@ -368,6 +368,12 @@ void main() {
     // try to. It forces the question to be *asked*. If the change alters what
     // a parser produces, bump `ParserVersion.current`; either way, paste the
     // hash the failure prints into `expected` below to record that you looked.
+    //
+    // Whole-line comments are stripped first, as the codec test below strips
+    // them. Nothing a comment says changes what a parser produces, and
+    // `events.dart` is mostly doc: a guard that fires on every doc fix
+    // teaches the reader to paste the new hash without reading the diff,
+    // which is the one failure this kind of test has.
     test('is reconsidered whenever the parsing logic changes', () {
       // 2026-09-08: `AvailableLesson` and `Parsers.publicLessons` added — the
       // tutoring catalogue. **Asked and answered: no bump.** Every previous
@@ -386,17 +392,22 @@ void main() {
       // missing, which `user_recommended_lessons_test.dart` pins from the
       // outside so the refactor cannot have quietly relaxed it. No existing
       // payload is derived differently, so no row on disk means anything new.
-      // 2026-10-06: `QuestionOutcome`'s doc moved from `QuestionOption` back
-      // onto its own class. Doc lines only, 13 out and the same 13 in: no
-      // bump.
+      // 2026-10-06: comments stripped before hashing, so the hash moved with
+      // no source line changed. No bump.
       const expected =
-          '6f402dc8a7643fa05cb84d67f0c308f0dd966e7af8aa4912ed62d4ade8e6d6b9';
+          '6e4c348a2af6ffed6099675576e368b40acd96d2bbbb3eea2f50c026710e525e';
 
       const sources = ['lib/parser/parsers.dart', 'lib/parser/events.dart'];
-      final bytes = <int>[
-        for (final path in sources) ...File(path).readAsBytesSync(),
-      ];
-      final actual = crypto.sha256.convert(bytes).toString();
+      final code = [
+        for (final path in sources)
+          ...File(path)
+              .readAsLinesSync()
+              .where((line) => !line.trimLeft().startsWith('//')),
+      ].join('\n');
+      expect(code, contains('class Parsers {'),
+          reason: 'the stripping removed code, so this hash would be of the '
+              'wrong text');
+      final actual = crypto.sha256.convert(utf8.encode(code)).toString();
 
       expect(actual, expected,
           reason: '\n\n${sources.join(' and ')} changed.\n'
@@ -440,11 +451,6 @@ void main() {
       // Nothing a comment says can change a stored payload, so this loses no
       // coverage; it only stops the guard crying wolf at the reader it needs
       // to keep honest.
-      //
-      // The sibling test above hashes whole files on purpose and is left
-      // alone: it says outright that it "cannot tell a behavioural change
-      // from a reformat, and does not try to". Different intent, different
-      // treatment.
       final text = File('lib/parser/parser_service.dart').readAsStringSync();
       final start = text.indexOf('abstract final class EventCodec');
       final end = text.indexOf('class _Totals');

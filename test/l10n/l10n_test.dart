@@ -207,9 +207,36 @@ void main() {
     );
   });
 
+  /// Whether line [i] of [lines] sits just under an `l10n-ok:` marker.
+  ///
+  /// A marker beside the line it excuses, rather than a file on a list,
+  /// because a file on a list excuses every line anyone adds to it later:
+  /// `login_page.dart` was exempt whole for one diagnostic snackbar, and it
+  /// also draws the sign-in page's own controls, which a parent reads. The
+  /// redaction guard's `redaction-ok:` is the same idea.
+  ///
+  /// Three lines down, not the redaction guard's twelve: the longest literal
+  /// excused here ends three lines under its marker, and every line more is
+  /// a line new English could hide in.
+  bool excused(List<String> lines, int i) => lines
+      .sublist((i - 3).clamp(0, i), i)
+      .any((line) => line.contains('l10n-ok:'));
+
+  test('an l10n-ok: marker excuses only the lines just under it', () {
+    const lines = [
+      '// l10n-ok: diagnostics only.',
+      "_say((_) => names.isEmpty",
+      "    ? 'No cookies found yet.'",
+      "    : 'Cookies found: \$names');",
+      "Text('Sign in again'),",
+    ];
+    expect([for (var i = 0; i < lines.length; i++) excused(lines, i)],
+        [false, true, true, true, false]);
+  });
+
   /// Every line of code in the directories whose output a parent reads —
-  /// comments and directives aside — except in [exempt] files, which each
-  /// guard below lists with its reasons.
+  /// comments, directives and [excused] lines aside — except in [exempt]
+  /// files, which each guard below lists with its reasons.
   Iterable<({String path, int line, String text})> parentFacingLines(
       Set<String> exempt) sync* {
     // `lib/export` because the PDF is the one thing that leaves the device,
@@ -231,7 +258,8 @@ void main() {
           final trimmed = lines[i].trim();
           if (trimmed.startsWith('//') ||
               trimmed.startsWith('import ') ||
-              trimmed.startsWith('export ')) {
+              trimmed.startsWith('export ') ||
+              excused(lines, i)) {
             continue;
           }
           yield (path: entity.path, line: i + 1, text: lines[i]);
@@ -259,19 +287,10 @@ void main() {
     // `_refreshError` above draws.
     final prose = RegExp(r"'([A-Z][a-z]+(?: [a-z']+){1,})");
 
-    /// Lines that may hold an English sentence, with a reason each.
-    const allowed = {
-      // The Phase 1 diagnostic: it names which cookies were seen, which is
-      // the one fact that screen exists to discover. A diagnostic surface,
-      // like the debug shell, and held to the same rule as one.
-      'lib/session/login_page.dart',
-      // Machine-readable on purpose: column names a spreadsheet keys on, and
-      // the same in every language so two households' files line up.
-      'lib/export/csv_export.dart',
-    };
-
+    // No file is exempt: a line that may be English carries an `l10n-ok:`
+    // marker saying why. See [excused].
     final offenders = [
-      for (final (:path, :line, :text) in parentFacingLines(allowed))
+      for (final (:path, :line, :text) in parentFacingLines(const {}))
         if (prose.hasMatch(text)) '$path:$line\n      ${text.trim()}',
     ];
 
@@ -375,11 +394,9 @@ void main() {
     /// Literals that read as phrases and are not: debug `toString`s.
     const allowed = {'PeriodCursor(, )', 'HtmlRun( chars'};
 
-    /// Files whose English is deliberate.
+    /// Files whose English is deliberate, all of it. A file with some
+    /// English in it marks those lines instead — see [excused].
     const allowedFiles = {
-      'lib/session/login_page.dart',
-      // See the guard above.
-      'lib/export/csv_export.dart',
       // `TokenInfo`'s sentences describe the *shape* of a token for whoever
       // is diagnosing one. Checked rather than assumed: `describeShapeAt` has
       // exactly one caller in `lib/` — `dev/debug_shell.dart`, which is

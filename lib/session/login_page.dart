@@ -102,6 +102,7 @@ class _LoginPageState extends State<LoginPage> {
   void _showCookieNames(SessionCookies cookies) {
     if (!widget.diagnostics) return;
     final names = cookies.names;
+    // l10n-ok: Diagnostics only (see the return above), which is English.
     _say((_) => names.isEmpty
         ? 'No cookies found yet.'
         : 'Cookies found: ${names.join(', ')}');

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -16,37 +17,56 @@ import 'package:flutter_test/flutter_test.dart';
 /// when it need not. This asserts the allowlist stays honest: nothing on it
 /// may be a path the suite reads.
 void main() {
-  /// The `INERT=` pattern out of the hook, as alternatives.
+  /// The `INERT=` pattern out of the hook, as the shell hands it to `grep`.
   ///
   /// Read from the file rather than restated here, for the reason every
   /// source-reading guard in this project gives: a copy of the list would be
   /// a second representation of it, and this test exists precisely because
   /// two representations disagreed.
-  List<String> inertPatterns() {
+  String inertPattern() {
     final line = File('tool/hooks/pre-commit')
         .readAsLinesSync()
         .firstWhere((l) => l.startsWith('INERT='),
             orElse: () => throw StateError(
                 'no INERT= line in tool/hooks/pre-commit — run from the '
                 'package root, and check the hook still works this way'));
-    return line
-        .substring('INERT='.length)
-        .replaceAll("'", '')
-        .split('|')
-        .map((p) => p.replaceAll(r'\', ''))
-        .toList();
+    return line.substring('INERT='.length).replaceAll("'", '');
   }
 
-  bool isInert(String path) => inertPatterns().any((pattern) {
-        final body = pattern.replaceAll('^', '').replaceAll(r'$', '');
-        return pattern.endsWith(r'$') ? path == body : path.startsWith(body);
-      });
+  /// Which of [paths] the hook would skip the suite for, matched by
+  /// `grep -E` itself, as the hook matches them.
+  ///
+  /// Not imitated in Dart, because the imitation is how this guard could
+  /// miss a skip: it read the pattern from the hook and then matched it by a
+  /// simpler rule of its own — exact if it ended in `$`, a prefix otherwise —
+  /// so a `\.md$` added to the hook made a spec-only commit skip the suite
+  /// with every test here passing. One `grep` for the lot, not one per path.
+  Set<String> inertAmong(Iterable<String> paths) {
+    final dir = Directory.systemTemp.createTempSync('inert');
+    try {
+      final list = File('${dir.path}/paths')
+        ..writeAsStringSync('${paths.join('\n')}\n');
+      final grep =
+          Process.runSync('grep', ['-E', '-e', inertPattern(), list.path]);
+      // 0 is a match and 1 is none; anything else is grep refusing the
+      // pattern, which must not read as "nothing is inert".
+      if (grep.exitCode > 1) {
+        throw StateError('grep -E rejected the INERT pattern: ${grep.stderr}');
+      }
+      return const LineSplitter().convert(grep.stdout as String).toSet();
+    } finally {
+      dir.deleteSync(recursive: true);
+    }
+  }
+
+  bool isInert(String path) => inertAmong([path]).contains(path);
 
   test('the hook has an allowlist at all', () {
     // Guards the guard: if the hook goes back to a denylist this test would
     // otherwise pass by finding nothing to object to.
-    expect(inertPatterns(), isNotEmpty);
-    expect(inertPatterns(), anyElement(startsWith('^README')));
+    expect(inertPattern(), startsWith('^README'));
+    expect(isInert('README.md'), isTrue,
+        reason: 'grep itself agrees the pattern matches what it lists');
   });
 
   test('nothing the suite reads is treated as inert', () {
@@ -68,11 +88,9 @@ void main() {
       '.github/workflows/build.yml',
     ];
 
-    for (final path in read) {
-      expect(isInert(path), isFalse,
-          reason: '$path is read by a test, so a commit that changes only it '
-              'must not skip the suite');
-    }
+    expect(inertAmong(read), isEmpty,
+        reason: 'a test reads these, so a commit that changes only them must '
+            'not skip the suite');
   });
 
   test('no path a test spells out is treated as inert', () {
@@ -85,7 +103,7 @@ void main() {
     // is a literal somewhere. This file is left out, since its examples of
     // inert paths are literals too.
     final literal = RegExp(r'''['"]([A-Za-z0-9_.\-/]+)['"]''');
-    final offenders = <String>{};
+    final named = <String, String>{};
     for (final file in Directory('test').listSync(recursive: true)) {
       if (file is! File || !file.path.endsWith('.dart')) continue;
       if (file.path.endsWith('hook_skips_only_inert_test.dart')) continue;
@@ -94,9 +112,13 @@ void main() {
         if (FileSystemEntity.typeSync(path) == FileSystemEntityType.notFound) {
           continue;
         }
-        if (isInert(path)) offenders.add('${file.path}: $path');
+        named[path] = file.path;
       }
     }
+    expect(named, isNotEmpty, reason: 'run from the package root');
+    final offenders = [
+      for (final path in inertAmong(named.keys)) '${named[path]}: $path',
+    ];
 
     expect(offenders, isEmpty,
         reason: 'a test reads these, so a commit that changes only them must '
