@@ -444,6 +444,15 @@ class SyncService {
         draft.skipped++;
         continue;
       }
+      // Gone, by StudyGo's own answer on two separate runs: settled, not
+      // missing. One 404 could be a blip and is asked again; a second means
+      // the item has expired, and asking every sync after cost two requests
+      // and kept the topic — and the "did not get everything" warning — open
+      // for good. The 404s stay in the store for Diagnostics.
+      if (await _snapshots.notFoundCount(url) >= 2) {
+        draft.skipped++;
+        continue;
+      }
       fetchedAnything = true;
       if (await _fetchAndRecord(path, draft) == null) complete = false;
     }

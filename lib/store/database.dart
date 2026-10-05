@@ -757,6 +757,18 @@ class SnapshotStore {
     };
   }
 
+  /// How many times [endpoint] has answered 404.
+  ///
+  /// StudyGo's items expire that way (see `Endpoints`), and sync reads this
+  /// to stop asking for an exercise that has gone — rather than keeping its
+  /// topic open, and the run "incomplete", for good.
+  Future<int> notFoundCount(String endpoint) async {
+    final rows = await (_selectObservationsOf(endpoint)
+          ..where(_db.observations.statusCode.equals(404)))
+        .get();
+    return rows.length;
+  }
+
   /// Whether [endpoint] has ever returned a 2xx that was stored.
   ///
   /// Distinct from `latestFor(endpoint) != null`, and the distinction is the

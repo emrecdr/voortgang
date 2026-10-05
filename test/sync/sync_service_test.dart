@@ -1161,6 +1161,33 @@ void main() {
           reason: 'its parent, named by the stored body');
     });
 
+    test('an exercise StudyGo no longer serves stops holding its topic open',
+        () async {
+      // The endpoint notes say items expire with a 404. One that does kept its
+      // topic unbookmarked for good: two requests and "did not get
+      // everything" on every sync after, which teaches a parent to ignore the
+      // warning. Two 404s on separate runs settle it; one could be a blip.
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [777]));
+      api.serve(Endpoints.exerciseResults(777), '{"exercise":{}}');
+      api.serveStatus(Endpoints.exerciseQuestions(777), 404);
+
+      expect((await buildService().sync()).incomplete, isTrue);
+      expect((await buildService().sync()).incomplete, isTrue,
+          reason: 'one more try, in case the first was a blip');
+
+      api.requests.clear();
+      final third = await buildService().sync();
+
+      expect(api.requests, isNot(contains(Endpoints.exerciseQuestions(777))));
+      expect(third.incomplete, isFalse);
+
+      api.requests.clear();
+      await buildService().sync();
+      expect(api.requests, isNot(contains(Endpoints.topic(1620))),
+          reason: 'the topic is bookmarked now');
+    });
+
     test('a topic body with odd parents does not abort the sync', () async {
       api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
       api.serve(Endpoints.topic(1620), jsonEncode({
