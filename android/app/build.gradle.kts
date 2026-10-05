@@ -40,7 +40,11 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        // Pinned, not flutter.targetSdkVersion: at 37 Android 17 blocks the
+        // LAN connection the Nestwatch push makes unless ACCESS_LOCAL_NETWORK
+        // is declared and granted, and a refusal looks like a timeout. Raise
+        // it on purpose, with the permission. See android_target_sdk_test.
+        targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
