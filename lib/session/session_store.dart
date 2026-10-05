@@ -85,6 +85,32 @@ class SecureSessionStore implements SessionStore {
   static const macOptions =
       MacOsOptions(usesDataProtectionKeychain: false);
 
+  /// Android must never delete an entry it could not read.
+  ///
+  /// `flutter_secure_storage` 10.3.1 defaults `resetOnError` to true, and
+  /// with it on a read that throws deletes the entry and answers null —
+  /// `FlutterSecureStorage.java`, `read` → `handleStorageError` — while any
+  /// other exception in a call wipes every entry and answers "Data has been
+  /// reset" (`FlutterSecureStoragePlugin.java`). For the session that costs a
+  /// sign-in. For the database key `loadOrCreate` takes the null for a first
+  /// run and mints a new key, and a store encrypted under the old one can
+  /// never be opened again: a keystore that was only busy for a moment would
+  /// cost the whole history.
+  ///
+  /// **Every call in all three stores passes this, not just the database
+  /// key's.** The plugin keeps one storage object per preferences file and
+  /// takes its configuration from the first call a process makes
+  /// (`initialize` returns early once set up), so whichever store is asked
+  /// first decides for the others. `keystore_options_test.dart` drives every
+  /// call of each store.
+  ///
+  /// Where entries live does not depend on this flag, so existing installs
+  /// keep what they have. The price is that a key store which is truly broken
+  /// now says so instead of quietly starting over; the way out is the
+  /// parent's own "Delete the local copy and start again", which asks the
+  /// plugin to rebuild — see [DatabaseKeyStore.forget].
+  static const androidOptions = AndroidOptions(resetOnError: false);
+
   /// **iOS deliberately gets no options at all, and that is the safe choice.**
   ///
   /// `usesDataProtectionKeychain` is a macOS key and is ignored on iOS, where
@@ -118,13 +144,15 @@ class SecureSessionStore implements SessionStore {
       _storage.write(
         key: _key,
         value: jsonEncode(cookies.toJson()),
+        aOptions: androidOptions,
         mOptions: _macOptions,
       ));
 
   @override
   Future<SessionCookies?> load() async {
     final raw = await KeystoreQueue.run(
-        () => _storage.read(key: _key, mOptions: _macOptions));
+        () => _storage.read(
+            key: _key, aOptions: androidOptions, mOptions: _macOptions));
     if (raw == null) return null;
     try {
       return SessionCookies.fromJson(
@@ -151,9 +179,11 @@ class SecureSessionStore implements SessionStore {
     // not a failure. Verified by lib/keystore_probe.dart, where a pre-clean
     // delete was the only failing call in an otherwise passing round-trip.
     final existing = await KeystoreQueue.run(
-        () => _storage.read(key: _key, mOptions: _macOptions));
+        () => _storage.read(
+            key: _key, aOptions: androidOptions, mOptions: _macOptions));
     if (existing == null) return;
     await KeystoreQueue.run(
-        () => _storage.delete(key: _key, mOptions: _macOptions));
+        () => _storage.delete(
+            key: _key, aOptions: androidOptions, mOptions: _macOptions));
   }
 }

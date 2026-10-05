@@ -630,9 +630,21 @@ establishes:
 the one that cannot is the one the package exists for: a keystore round-trip
 on a real Android device. Phase 2's Android verification has never been done,
 so the app may never have run on Android at all. Against that, the gain is
-nil — this app passes no `AndroidOptions`, so 10.3.1 already uses the modern
-ciphers by default, and 11.0.0 adds biometric confirmation and Linux/macOS
-keyring fixes that nothing here needs.
+nil — the one `AndroidOptions` field this app sets is `resetOnError`, so
+10.3.1 already uses the modern ciphers by default, and 11.0.0 adds biometric
+confirmation and Linux/macOS keyring fixes that nothing here needs.
+
+**`resetOnError: false`, on every call.** 10.3.1's default is true, and with
+it an Android read that throws deletes the entry and answers null — which
+`DatabaseKeyStore.loadOrCreate` reads as a first run, minting a new key under
+which the existing store can never be opened. The plugin keeps one storage
+object per preferences file and takes its configuration from the first call a
+process makes, so all three stores pass it or none of them reliably do. A key
+store that cannot answer now says so (`KeystoreUnavailable`, with Try again),
+and the parent's confirmed "start again" is the one place the plugin is
+allowed to reset itself (`DatabaseKeyStore.forget`). Read from the plugin's
+Java source and pinned by `keystore_options_test.dart`; not yet exercised on
+a device. Whoever takes 11.0.0 should check the default has not moved.
 
 A change with verified zero benefit and unverifiable risk is not worth
 making. What was worth having is this paragraph: the upgrade is now a

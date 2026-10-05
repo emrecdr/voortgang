@@ -97,6 +97,7 @@ class HomePage extends StatefulWidget {
     this.pickBackup,
     this.clearBrowserCookies,
     this.sendEarnedTime,
+    this.forgetDatabaseKey,
   });
 
   /// Reports the stored language up to [SkeletonApp], which owns the locale.
@@ -172,6 +173,16 @@ class HomePage extends StatefulWidget {
   /// Null means production.
   final Future<PushReport?> Function(AppDatabase database, DateTime now)?
       sendEarnedTime;
+
+  /// Forgets the database key, so the next open makes a new one. Called only
+  /// when starting again after the key store could not hand the key over.
+  ///
+  /// A seam for the reason [clearBrowserCookies] is one: the real thing is
+  /// the platform keystore, and whether it runs on that path and on no other
+  /// is the whole of the behaviour.
+  ///
+  /// Null means production: [DatabaseKeyStore.forget].
+  final Future<void> Function()? forgetDatabaseKey;
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -250,6 +261,19 @@ class _HomePageState extends State<HomePage> {
   /// that failed to open was indistinguishable on the dashboard from one still
   /// opening, and the dashboard said it was loading — permanently.
   String? _databaseError;
+
+  /// Whether the store failed to open because the key store would not hand
+  /// over the key, rather than because the store could not be read under it.
+  ///
+  /// The two failures share a screen and not a remedy. This one may pass on
+  /// its own, so the screen offers Try again; and starting again from it has
+  /// to forget the key as well as the file, or the next open asks the same
+  /// key store for the same key. See `KeystoreUnavailable`.
+  bool _keyUnreadable = false;
+
+  /// Set while [_openDatabase] runs, so a second Try again pressed before the
+  /// first has answered does not open a second connection to the same file.
+  bool _opening = false;
 
   /// Kept beside [_database] because "how big is the store" is a question
   /// about the file, and drift hands out no path once the database is open.
@@ -902,6 +926,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   Future<void> _openDatabase() async {
+    if (_opening) return;
+    _opening = true;
     try {
       // Key, convert, connect, force — in `openEncryptedStore`, which is also
       // what `encryption_test.dart` drives. These four lines used to be here,
@@ -925,6 +951,7 @@ class _HomePageState extends State<HomePage> {
         // been repaired.
         _databaseError = null;
         _storeNote = null;
+        _keyUnreadable = false;
       });
 
       // Read after the store is open and reported upward, so the app can
@@ -941,19 +968,27 @@ class _HomePageState extends State<HomePage> {
       // the one that can act. `_loadSession` calls this too.
       await _catchUp();
     } catch (e) {
+      // What failed, for the screen: the key store's own error when it was
+      // the key store, since `KeystoreUnavailable` is only the wrapper.
+      final keyUnreadable = e is KeystoreUnavailable;
+      final type = '${(e is KeystoreUnavailable ? e.cause : e).runtimeType}';
       if (mounted) {
         setState(() {
+          _keyUnreadable = keyUnreadable;
           // The shell keeps the full text; the dashboard gets the type only,
           // for the reason the refresh error gives — a sqlite exception can
           // quote a statement parameter holding a raw response body.
-          _storeNote = 'Failed to open the snapshot store: ${e.runtimeType}';
+          _storeNote = 'Failed to open the snapshot store: $type';
           // Built from the app's own bundle rather than the widget tree's:
           // this runs from `initState`, before any `BuildContext` here has a
           // `Localizations` ancestor to read.
-          _databaseError =
-              deviceStrings().databaseOpenFailed('${e.runtimeType}');
+          _databaseError = keyUnreadable
+              ? deviceStrings().keystoreUnavailable(type)
+              : deviceStrings().databaseOpenFailed(type);
         });
       }
+    } finally {
+      _opening = false;
     }
   }
 
@@ -996,6 +1031,13 @@ class _HomePageState extends State<HomePage> {
 
     try {
       deleteAppDatabase(file);
+      // After the file, so a key that will not go leaves no store behind to
+      // be read under a new one. Only on this path: a store that could not be
+      // read under its key is the store's fault, and forgetting the key there
+      // would sign the household out to fix nothing.
+      if (_keyUnreadable) {
+        await (widget.forgetDatabaseKey ?? DatabaseKeyStore().forget)();
+      }
     } catch (e) {
       if (mounted) {
         // The same field is set from the bundle when the *open* fails, three
@@ -1160,6 +1202,7 @@ class _HomePageState extends State<HomePage> {
             // problem. Which failure it was is that widget's question; this
             // one only has to be able to answer it.
             onDiscardStore: _discardStore,
+            onRetryOpen: _keyUnreadable ? _openDatabase : null,
             onLanguageChanged: widget.onLanguageLoaded,
             // Any store job, not only a sync: a parse started in the shell
             // holds the same lock, and a button that looked pressable during

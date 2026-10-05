@@ -28,6 +28,7 @@ final class NestwatchSessionStore {
   Future<String?> load() => KeystoreQueue.run(
         () => _storage.read(
           key: _key,
+          aOptions: SecureSessionStore.androidOptions,
           mOptions: SecureSessionStore.macOptions,
         ),
       );
@@ -37,6 +38,7 @@ final class NestwatchSessionStore {
         () => _storage.write(
           key: _key,
           value: cookie,
+          aOptions: SecureSessionStore.androidOptions,
           mOptions: SecureSessionStore.macOptions,
         ),
       );
@@ -48,11 +50,19 @@ final class NestwatchSessionStore {
   /// would error instead of succeeding.
   Future<void> clear() async {
     final existing = await KeystoreQueue.run(
-      () => _storage.read(key: _key, mOptions: SecureSessionStore.macOptions),
+      () => _storage.read(
+        key: _key,
+        aOptions: SecureSessionStore.androidOptions,
+        mOptions: SecureSessionStore.macOptions,
+      ),
     );
     if (existing == null) return;
     await KeystoreQueue.run(
-      () => _storage.delete(key: _key, mOptions: SecureSessionStore.macOptions),
+      () => _storage.delete(
+        key: _key,
+        aOptions: SecureSessionStore.androidOptions,
+        mOptions: SecureSessionStore.macOptions,
+      ),
     );
   }
 }

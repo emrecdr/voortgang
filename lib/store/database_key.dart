@@ -77,6 +77,7 @@ class DatabaseKeyStore {
   Future<String> loadOrCreate() async {
     final existing = await KeystoreQueue.run(() => _storage.read(
           key: _storageKey,
+          aOptions: SecureSessionStore.androidOptions,
           mOptions: SecureSessionStore.macOptions,
         ));
     // Length-checked, not just null-checked. A truncated or empty value would
@@ -89,6 +90,7 @@ class DatabaseKeyStore {
     await KeystoreQueue.run(() => _storage.write(
           key: _storageKey,
           value: generated,
+          aOptions: SecureSessionStore.androidOptions,
           mOptions: SecureSessionStore.macOptions,
         ));
 
@@ -112,6 +114,7 @@ class DatabaseKeyStore {
     // handed a key.
     final persisted = await KeystoreQueue.run(() => _storage.read(
           key: _storageKey,
+          aOptions: SecureSessionStore.androidOptions,
           mOptions: SecureSessionStore.macOptions,
         ));
     if (persisted != generated) {
@@ -131,9 +134,51 @@ class DatabaseKeyStore {
   Future<bool> exists() async {
     final existing = await KeystoreQueue.run(() => _storage.read(
           key: _storageKey,
+          aOptions: SecureSessionStore.androidOptions,
           mOptions: SecureSessionStore.macOptions,
         ));
     return existing != null && existing.length == _bytes * 2;
+  }
+
+  /// Forgets the stored key, so the next [loadOrCreate] makes a new one.
+  ///
+  /// For one moment only: the parent has confirmed "Delete the local copy and
+  /// start again" on the screen that says the key could not be read. Without
+  /// this the key that failed is still there, the next open fails on it
+  /// again, and the button the screen offers goes round in a circle.
+  ///
+  /// Read before deleting, for the reason [SecureSessionStore.clear] gives:
+  /// deleting an absent key raises `-34018` on macOS.
+  ///
+  /// **The fallback wipes everything this app keeps in the key store, and
+  /// asks the plugin to rebuild.** An Android key store whose own encryption
+  /// cannot start answers every call with an error, this delete included; the
+  /// plugin can recover only when a call allows it to reset
+  /// (`handleKeyMismatch` → `deleteAllDataAndKeys` in its Java source). That is
+  /// exactly what [SecureSessionStore.androidOptions] forbids everywhere else,
+  /// and exactly what the parent just asked for here. The StudyGo session and
+  /// the Nestwatch cookie go with it, so the app asks for a sign-in again —
+  /// read from the plugin's source, not exercised on a device.
+  Future<void> forget() async {
+    try {
+      final existing = await KeystoreQueue.run(() => _storage.read(
+            key: _storageKey,
+            aOptions: SecureSessionStore.androidOptions,
+            mOptions: SecureSessionStore.macOptions,
+          ));
+      if (existing == null) return;
+      await KeystoreQueue.run(() => _storage.delete(
+            key: _storageKey,
+            aOptions: SecureSessionStore.androidOptions,
+            mOptions: SecureSessionStore.macOptions,
+          ));
+    } catch (_) {
+      await KeystoreQueue.run(() => _storage.deleteAll(
+            aOptions:
+                SecureSessionStore.androidOptions.copyWith(resetOnError: true),
+            mOptions: SecureSessionStore.macOptions,
+          ));
+    }
   }
 
   String _generate() {

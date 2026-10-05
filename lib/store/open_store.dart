@@ -50,7 +50,12 @@ Future<AppDatabase> openEncryptedStore(
   File file, {
   DatabaseKeyStore? keys,
 }) async {
-  final key = await (keys ?? DatabaseKeyStore()).loadOrCreate();
+  final String key;
+  try {
+    key = await (keys ?? DatabaseKeyStore()).loadOrCreate();
+  } catch (error) {
+    throw KeystoreUnavailable(error);
+  }
   DatabaseEncryption.encryptInPlace(file, key);
 
   final database = openAppDatabaseAt(file, key: key);
@@ -69,4 +74,23 @@ Future<AppDatabase> openEncryptedStore(
   // for.
   DatabaseEncryption.sweepStaleBackups(file);
   return database;
+}
+
+/// The key store could not hand over the key, so nothing was opened.
+///
+/// Its own type because its remedy is its own. A store that cannot be read
+/// under the key it was given never will be, and deleting it is the way out;
+/// a key store that was busy, locked, or had its prompt dismissed answers the
+/// next time it is asked, and the file it guards is untouched — deleting that
+/// would throw the history away for nothing. The screen offers Try again first
+/// for this one, and only for this one.
+///
+/// [cause] is kept for its type, which is all the screen shows.
+final class KeystoreUnavailable implements Exception {
+  const KeystoreUnavailable(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'KeystoreUnavailable(${cause.runtimeType})';
 }

@@ -137,6 +137,45 @@ void main() {
       expect(text, contains('no undo'));
     });
 
+    testWidgets('a key store that could not answer is offered Try again first',
+        (tester) async {
+      // A busy, locked or refused key store answers the next time it is
+      // asked, and the file it guards is untouched. Leading with Delete there
+      // would throw the history away for nothing.
+      var retried = false;
+      await pump(
+        tester,
+        DashboardScreen(
+          database: null,
+          databaseError: 'The key could not be read (PlatformException).',
+          onDiscardStore: () async {},
+          onRetryOpen: () async => retried = true,
+        ),
+      );
+
+      final retry = tester.getTopLeft(find.text('Try again'));
+      final delete =
+          tester.getTopLeft(find.text('Delete the local copy and start again'));
+      expect(retry.dy, lessThan(delete.dy), reason: 'the first thing offered');
+
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(retried, isTrue);
+    });
+
+    testWidgets('a store that cannot be read under its key is not',
+        (tester) async {
+      await pump(
+        tester,
+        DashboardScreen(
+          database: null,
+          databaseError: 'could not be opened (SqliteException).',
+          onDiscardStore: () async {},
+        ),
+      );
+      expect(find.text('Try again'), findsNothing);
+    });
+
     testWidgets('a working store offers no such control', (tester) async {
       // The guard that matters most. A destructive control on a healthy
       // screen is worse than no control at all.

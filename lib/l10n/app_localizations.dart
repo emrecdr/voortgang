@@ -1687,6 +1687,18 @@ abstract class AppLocalizations {
   /// **'The local database could not be opened ({type}).\n\nNothing has been lost from StudyGo — this app keeps its own copy, and the copy is what could not be read. Deleting it and syncing again rebuilds it.'**
   String databaseOpenFailed(String type);
 
+  /// Shown when the device's key store (keychain / Android keystore) refused to hand over the database key. Unlike databaseOpenFailed, the store is intact and a later attempt may succeed, so the screen offers tryAgain first. Deleting after this also resets the key store, which can sign the parent out of StudyGo. The exception TYPE only, never its message.
+  ///
+  /// In en, this message translates to:
+  /// **'The key that unlocks the local copy could not be read ({type}).\n\nThe copy itself has not been touched. This is often temporary: try again, or restart the device first. Deleting the local copy and starting again also works, but it cannot be undone and may ask you to sign in again.'**
+  String keystoreUnavailable(String type);
+
+  /// No description provided for @tryAgain.
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get tryAgain;
+
   /// No description provided for @finishedAtRight.
   ///
   /// In en, this message translates to:

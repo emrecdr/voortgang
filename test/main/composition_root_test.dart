@@ -1,17 +1,21 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/main.dart';
 import 'package:voortgang/nestwatch/practice_push.dart';
+import 'package:voortgang/parser/parser_service.dart';
 import 'package:voortgang/session/session_cookies.dart';
 import 'package:voortgang/session/session_store.dart';
 import 'package:voortgang/store/database.dart';
+import 'package:voortgang/store/open_store.dart';
 
 import 'package:voortgang/session/login_page.dart';
 
@@ -114,6 +118,7 @@ void main() {
     http.Client? httpClient,
     Future<void> Function()? clearCookies,
     Future<PushReport?> Function(AppDatabase, DateTime)? sendEarnedTime,
+    Future<void> Function()? forgetDatabaseKey,
   }) async {
     await tester.pumpWidget(localisedApp(
       home: HomePage(
@@ -127,6 +132,8 @@ void main() {
         // Not linked to a Nestwatch, unless a test says otherwise — which is
         // also what the real path answers for a store with no pairing.
         sendEarnedTime: sendEarnedTime ?? (_, _) async => null,
+        // A recorder by default: the real one is the platform keystore.
+        forgetDatabaseKey: forgetDatabaseKey ?? () async {},
       ),
     ));
     await tester.pumpAndSettle();
@@ -1173,6 +1180,164 @@ void main() {
             'decide what "now" is there too:\n${shell.join('\n')}');
   });
 
+  group('a key store that cannot answer', () {
+    // The key store refusing is not the store being unreadable. The file it
+    // guards is intact, and a store that was busy or locked answers the next
+    // time it is asked — so the screen leads with asking again, and starting
+    // again has to forget the key that failed or it goes round in a circle.
+    final at = DateTime.utc(2026, 9, 1, 12);
+
+    /// Fails once the way the key store does, then opens.
+    Future<(AppDatabase, File)> Function() refusingOnce() {
+      var asked = 0;
+      return () async {
+        if (asked++ == 0) {
+          throw KeystoreUnavailable(PlatformException(code: 'refused'));
+        }
+        return seededStore(at);
+      };
+    }
+
+    /// Answers `path_provider` for the delete, which needs the file when the
+    /// store never opened.
+    void answerSupportDirectory(WidgetTester tester) {
+      final dir = Directory.systemTemp.createTempSync('key_store_refused');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          const MethodChannel('plugins.flutter.io/path_provider'),
+          (_) async => dir.path);
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+              const MethodChannel('plugins.flutter.io/path_provider'), null));
+    }
+
+    Future<void> startAgain(WidgetTester tester) async {
+      await tester.tap(find.text('Delete the local copy and start again'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete and start again'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is said so, and trying again opens the store', (tester) async {
+      await launch(tester,
+          sessionStore: InMemorySessionStore(),
+          at: at,
+          openStore: refusingOnce());
+
+      expect(find.textContaining('could not be read (PlatformException)'),
+          findsOneWidget,
+          reason: 'the type of what refused, never the message');
+
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+
+      expectDrawn(tester, 'STREAK');
+    });
+
+    testWidgets('a second Try again while the first is out opens nothing more',
+        (tester) async {
+      // Two opens at once would be two connections to one file — the lock
+      // contention `_database`'s own note warns about.
+      var asked = 0;
+      final answer = Completer<(AppDatabase, File)>();
+      await launch(tester,
+          sessionStore: InMemorySessionStore(),
+          at: at,
+          openStore: () {
+            if (asked++ == 0) {
+              throw KeystoreUnavailable(PlatformException(code: 'refused'));
+            }
+            return answer.future;
+          });
+
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      await tester.tap(find.text('Try again'));
+      await tester.pump();
+      expect(asked, 2, reason: 'the second press found an open in progress');
+
+      answer.complete(await seededStore(at));
+      await tester.pumpAndSettle();
+      expectDrawn(tester, 'STREAK');
+    });
+
+    testWidgets('starting again forgets the key that could not be read',
+        (tester) async {
+      answerSupportDirectory(tester);
+      var forgot = false;
+      await launch(tester,
+          sessionStore: InMemorySessionStore(),
+          at: at,
+          openStore: refusingOnce(),
+          forgetDatabaseKey: () async => forgot = true);
+
+      await startAgain(tester);
+
+      expect(forgot, isTrue,
+          reason: 'kept, the same key fails the next open the same way');
+      expectDrawn(tester, 'STREAK');
+    });
+
+    testWidgets('once the key has answered, a later failure keeps it',
+        (tester) async {
+      // The key store refused, Try again worked — and then the practice in
+      // the store turned out unreadable. That is the store's fault, and the
+      // remedy must not still be the one for the key store's.
+      answerSupportDirectory(tester);
+      var forgot = false;
+      var asked = 0;
+      await launch(tester,
+          sessionStore: InMemorySessionStore(),
+          at: at,
+          openStore: () async {
+            if (asked++ == 0) {
+              throw KeystoreUnavailable(PlatformException(code: 'refused'));
+            }
+            final database = AppDatabase(NativeDatabase.memory());
+            await database.into(database.parsedEvents).insert(
+                  ParsedEventsCompanion.insert(
+                    snapshotId: await seedSnapshot(database),
+                    parserVersion: ParserVersion.current,
+                    type: 'exerciseAttempt',
+                    occurredAt: Value(DateTime.utc(2026, 9, 1)),
+                    payload: '{"observedAt":1',
+                  ),
+                );
+            return (database, File('composition-root-test.sqlite'));
+          },
+          forgetDatabaseKey: () async => forgot = true);
+
+      await tester.tap(find.text('Try again'));
+      await tester.pumpAndSettle();
+      expect(find.text('Try again'), findsNothing,
+          reason: 'the key answered; asking again is no longer the remedy');
+
+      await startAgain(tester);
+      expect(forgot, isFalse);
+    });
+
+    testWidgets('a store unreadable under its key keeps the key',
+        (tester) async {
+      // The other failure, and the one the key is fine for: deleting it there
+      // would sign the household out to fix nothing.
+      answerSupportDirectory(tester);
+      var forgot = false;
+      var asked = 0;
+      await launch(tester,
+          sessionStore: InMemorySessionStore(),
+          at: at,
+          openStore: () async {
+            if (asked++ == 0) throw StateError('not a database');
+            return seededStore(at);
+          },
+          forgetDatabaseKey: () async => forgot = true);
+
+      expect(find.text('Try again'), findsNothing);
+      await startAgain(tester);
+
+      expect(forgot, isFalse);
+    });
+  });
 }
 
 /// A keychain read that has not come back — the moment at launch before the

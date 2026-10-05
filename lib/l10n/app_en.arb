@@ -1089,6 +1089,16 @@
       }
     }
   },
+  "keystoreUnavailable": "The key that unlocks the local copy could not be read ({type}).\n\nThe copy itself has not been touched. This is often temporary: try again, or restart the device first. Deleting the local copy and starting again also works, but it cannot be undone and may ask you to sign in again.",
+  "@keystoreUnavailable": {
+    "description": "Shown when the device's key store (keychain / Android keystore) refused to hand over the database key. Unlike databaseOpenFailed, the store is intact and a later attempt may succeed, so the screen offers tryAgain first. Deleting after this also resets the key store, which can sign the parent out of StudyGo. The exception TYPE only, never its message.",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      }
+    }
+  },
+  "tryAgain": "Try again",
   "finishedAtRight": "Finished {time} · {correct} of {total} right",
   "@finishedAtRight": {
     "placeholders": {

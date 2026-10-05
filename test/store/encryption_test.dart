@@ -396,6 +396,30 @@ void main() {
       expect('${journal.data.values.first}', 'wal');
       await after.close();
     });
+
+    test('a key store that cannot answer is named as such, and nothing is '
+        'touched', () async {
+      // Its own type because its remedy is its own: a key store that was busy
+      // for a moment answers the next time it is asked, where a store that
+      // cannot be read under a key it was given never will.
+      final file = databaseFileIn(dir);
+      final before = openAppDatabaseAt(file);
+      await SnapshotStore(before).record(RawResponse(
+        endpoint: '/topics/1',
+        statusCode: 200,
+        body: '{"answer":"$answer"}',
+        fetchedAt: DateTime(2026, 8, 25, 9),
+      ));
+      await before.close();
+
+      await expectLater(
+        openEncryptedStore(file, keys: DatabaseKeyStore(storage: _Refusing())),
+        throwsA(isA<KeystoreUnavailable>()),
+      );
+
+      expect(DatabaseEncryption.needsEncrypting(file), isTrue,
+          reason: 'never handed a key, so never converted');
+    });
   });
 
   group('a backup an earlier run left behind', () {
@@ -533,4 +557,13 @@ class _DroppingSecureStorage implements FlutterSecureStorage {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError('${invocation.memberName} is not faked');
+}
+
+/// A keystore that refuses every call, as an Android key store does when
+/// its own encryption cannot start, or a macOS keychain whose prompt was
+/// dismissed.
+class _Refusing implements FlutterSecureStorage {
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      Future<Never>.error(Exception('refused'));
 }

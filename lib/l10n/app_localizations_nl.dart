@@ -1129,6 +1129,14 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String keystoreUnavailable(String type) {
+    return 'De sleutel die de lokale kopie ontgrendelt kon niet gelezen worden ($type).\n\nDe kopie zelf is niet aangeraakt. Vaak is dit tijdelijk: probeer het opnieuw, of start het apparaat eerst opnieuw op. De lokale kopie verwijderen en opnieuw beginnen kan ook, maar dat kan niet ongedaan gemaakt worden en vraagt mogelijk opnieuw in te loggen.';
+  }
+
+  @override
+  String get tryAgain => 'Opnieuw proberen';
+
+  @override
   String finishedAtRight(String time, String correct, String total) {
     return 'Klaar om $time · $correct van $total goed';
   }

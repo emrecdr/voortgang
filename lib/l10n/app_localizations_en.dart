@@ -1124,6 +1124,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String keystoreUnavailable(String type) {
+    return 'The key that unlocks the local copy could not be read ($type).\n\nThe copy itself has not been touched. This is often temporary: try again, or restart the device first. Deleting the local copy and starting again also works, but it cannot be undone and may ask you to sign in again.';
+  }
+
+  @override
+  String get tryAgain => 'Try again';
+
+  @override
   String finishedAtRight(String time, String correct, String total) {
     return 'Finished $time · $correct of $total right';
   }

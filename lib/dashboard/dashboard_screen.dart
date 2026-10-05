@@ -38,6 +38,7 @@ class DashboardScreen extends StatefulWidget {
     required this.database,
     this.databaseError,
     this.onDiscardStore,
+    this.onRetryOpen,
     this.onLanguageChanged,
     this.onLogin,
     this.sessionError,
@@ -150,6 +151,16 @@ class DashboardScreen extends StatefulWidget {
   /// Null when there is no error, so the control cannot appear on a working
   /// store. It is confirmed before it runs; see [_CannotOpen].
   final Future<void> Function()? onDiscardStore;
+
+  /// Asks the key store again, or null when asking again cannot help.
+  ///
+  /// Set only when it was the key store that failed, never when the store
+  /// could not be read under the key it was given: that one is the
+  /// permanent failure [onDiscardStore] describes, and this is the passing
+  /// one — busy, locked, a dismissed prompt — where the file is untouched and
+  /// deleting it would lose the history for nothing. Offered first for that
+  /// reason. See `KeystoreUnavailable`.
+  final Future<void> Function()? onRetryOpen;
 
   /// Reports a language the user picked, so the app above can rebuild in it.
   final void Function(Locale?)? onLanguageChanged;
@@ -672,6 +683,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (widget.databaseError case final failure?) {
       return _CannotOpen(
         reason: failure,
+        onRetry: widget.onRetryOpen,
         onDiscard: widget.onDiscardStore,
         onOpenDebugShell: widget.onOpenDebugShell,
       );
@@ -1254,11 +1266,13 @@ class _FollowDevice {
 class _CannotOpen extends StatelessWidget {
   const _CannotOpen({
     required this.reason,
+    this.onRetry,
     this.onDiscard,
     this.onOpenDebugShell,
   });
 
   final String reason;
+  final Future<void> Function()? onRetry;
   final Future<void> Function()? onDiscard;
   final VoidCallback? onOpenDebugShell;
 
@@ -1308,8 +1322,19 @@ class _CannotOpen extends StatelessWidget {
           style: theme.textTheme.bodyMedium
               ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),
-        if (onDiscard != null) ...[
+        if (onRetry case final retry?) ...[
           const SizedBox(height: Gap.panel),
+          // Filled, and above the way out: when the key store is what
+          // failed, asking again is the remedy and deleting is the last
+          // resort.
+          FilledButton.icon(
+            onPressed: retry,
+            icon: const Icon(Icons.refresh),
+            label: Text(l.tryAgain),
+          ),
+        ],
+        if (onDiscard != null) ...[
+          SizedBox(height: onRetry == null ? Gap.panel : Gap.inner),
           // Outlined rather than filled: this is the way out, not the thing
           // the screen is inviting. Somebody arriving here should read first.
           OutlinedButton.icon(
