@@ -96,6 +96,13 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
   /// instantly, and a settings screen that blocked on a LAN round trip would
   /// look broken on exactly the machine that is switched off.
   PairingScope? _scope;
+
+  /// Whether the pairing row is here and this device's key for it is not —
+  /// a backup restored on another device, or a keychain that lost the cookie.
+  /// No request can be made without it, so there is no scope to ask about;
+  /// and it is not the PC refusing, so it is not
+  /// [PairingScopeKind.needsPairing]'s sentence either.
+  bool _keyMissing = false;
   int _questions = EarnedProgress.defaultQuestions;
   bool _busy = false;
   String? _error;
@@ -120,6 +127,7 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
     setState(() {
       _paired = paired;
       _scope = null;
+      _keyMissing = false;
       _questions = questions ?? EarnedProgress.defaultQuestions;
       _loaded = true;
     });
@@ -144,7 +152,10 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
       _sessions,
       build: _newClient,
     );
-    if (client == null) return;
+    if (client == null) {
+      if (mounted) setState(() => _keyMissing = true);
+      return;
+    }
     final scope = await _scopeOf(client);
     await _rememberReward(scope);
     if (!mounted) return;
@@ -338,16 +349,18 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
                         : l.nestwatchLinked(paired.authority),
                     style: Theme.of(context).textTheme.bodyMedium,
                   ),
-                  if (paired != null && _scope != null) ...[
+                  if (paired != null && (_keyMissing || _scope != null)) ...[
                     const SizedBox(height: 4),
                     Text(
-                      _scopeSentence(l, _scope!),
+                      _keyMissing
+                          ? l.nestwatchLinkKeyMissing
+                          : _scopeSentence(l, _scope!),
                       key: NestwatchDialog.scopeSentenceKey,
-                      // Red for the two the parent must act on, ordinary text
-                      // for the rest. An unreachable PC is not a fault and must
-                      // not be dressed as one — see `needsAttention`.
+                      // Red for the ones the parent must act on, ordinary
+                      // text for the rest. An unreachable PC is not a fault
+                      // and must not be dressed as one — see `needsAttention`.
                       style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                            color: _scope!.needsAttention
+                            color: _keyMissing || _scope!.needsAttention
                                 ? Theme.of(context).colorScheme.error
                                 : null,
                           ),

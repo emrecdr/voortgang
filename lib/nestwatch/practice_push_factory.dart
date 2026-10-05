@@ -29,18 +29,24 @@ final class PracticePushFactory {
     required this.engine,
   });
 
-  /// Builds the push, or null if there is no complete pairing to push to.
+  /// Builds the push, or null when this install was never paired.
   ///
-  /// "Complete" means an authority, a fingerprint, *and* a session cookie —
-  /// a pairing row without a stored cookie (cleared, or never finished) can
-  /// authenticate nothing, so there is nothing to build.
+  /// **A pairing row without its cookie is paired, not unpaired.** A backup
+  /// carries the preferences row and not the keychain, so a restore on a new
+  /// device lands here, and so does a keychain that lost the cookie. Built as
+  /// nothing, that pushed nothing and said nothing on every earned day, while
+  /// the header said the practice was enough. It is built against
+  /// [_LinkWithoutKey] instead, which answers as Nestwatch answers an unknown
+  /// session: an earned day then reports `needsPairing`, the sentence with a
+  /// Link button, and any other day stays as quiet as it was.
   Future<PracticePush?> build() async {
-    final client = await clientFor<NestwatchClient>(
-      preferences,
-      sessions,
-      build: NestwatchClient.new,
-    );
-    if (client == null) return null;
+    if (await preferences.nestwatchPairing() == null) return null;
+    final GrantSink client = await clientFor<NestwatchClient>(
+          preferences,
+          sessions,
+          build: NestwatchClient.new,
+        ) ??
+        const _LinkWithoutKey();
     return PracticePush(
       client: client,
       preferences: preferences,
@@ -98,4 +104,26 @@ final class PracticePushFactory {
         .map((b) => b.toRadixString(16).padLeft(2, '0'))
         .join();
   }
+}
+
+/// A pairing this device cannot authenticate, answering as the PC would.
+///
+/// No request is made: there is no cookie to make one with. What it says is
+/// what Nestwatch says to a session it does not know — `401`, which
+/// [GrantOutcome] reads as the pairing rejected — because the remedy is the
+/// same one, linking again.
+final class _LinkWithoutKey implements GrantSink {
+  const _LinkWithoutKey();
+
+  @override
+  Future<GrantOutcome> grant({
+    required int minutes,
+    required String source,
+    required String idempotencyKey,
+    ReportedProgress? progress,
+  }) async =>
+      GrantOutcome.fromResponse(401, '');
+
+  @override
+  Future<UsageToday?> usageToday() async => null;
 }

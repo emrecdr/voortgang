@@ -1360,6 +1360,8 @@
   "@nestwatchScopeUnknown": { "description": "Pairing health line when the scope check could not run — an older Nestwatch, or one that could not be reached." },
   "nestwatchScopeLapsed": "The PC no longer accepts this link. Unlink, then link again to keep earning PC time.",
   "@nestwatchScopeLapsed": { "description": "Pairing health line when the stored session is no longer recognised." },
+  "nestwatchLinkKeyMissing": "This device no longer holds the key for this link, so it cannot add PC time. Unlink, then link again.",
+  "@nestwatchLinkKeyMissing": { "description": "Pairing health line when the pairing row exists but this device's keychain has no session cookie for it — after restoring a backup on another device, or a keychain that lost it. Not nestwatchScopeLapsed: the PC has refused nothing." },
   "nestwatchScopeWrong": "This is the wrong kind of link: it gives this app more access than adding PC time needs. Unlink, then link again with the integration link.",
   "@nestwatchScopeWrong": { "description": "Pairing health line when a stored pairing turns out to carry a scope that is not this app's." },
   "nestwatchQuestionsNeeded": "Questions needed each day",

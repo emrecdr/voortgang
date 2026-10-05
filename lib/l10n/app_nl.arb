@@ -343,6 +343,7 @@
   "nestwatchScopeVerified": "Gecontroleerd: deze link mag alleen pc-tijd toevoegen.",
   "nestwatchScopeUnknown": "Kon nu niet controleren wat deze link mag doen.",
   "nestwatchScopeLapsed": "De pc accepteert deze link niet meer. Ontkoppel en koppel opnieuw om pc-tijd te blijven verdienen.",
+  "nestwatchLinkKeyMissing": "Dit apparaat heeft de sleutel van deze link niet meer, dus het kan geen pc-tijd toevoegen. Ontkoppel en koppel opnieuw.",
   "nestwatchScopeWrong": "Dit is het verkeerde soort link: hij geeft deze app meer toegang dan nodig is om pc-tijd toe te voegen. Ontkoppel en koppel opnieuw met de integratielink.",
   "nestwatchQuestionsNeeded": "Vragen die per dag nodig zijn",
   "nestwatchFewerQuestions": "{count} vragen minder",

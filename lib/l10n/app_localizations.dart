@@ -2161,6 +2161,12 @@ abstract class AppLocalizations {
   /// **'The PC no longer accepts this link. Unlink, then link again to keep earning PC time.'**
   String get nestwatchScopeLapsed;
 
+  /// Pairing health line when the pairing row exists but this device's keychain has no session cookie for it — after restoring a backup on another device, or a keychain that lost it. Not nestwatchScopeLapsed: the PC has refused nothing.
+  ///
+  /// In en, this message translates to:
+  /// **'This device no longer holds the key for this link, so it cannot add PC time. Unlink, then link again.'**
+  String get nestwatchLinkKeyMissing;
+
   /// Pairing health line when a stored pairing turns out to carry a scope that is not this app's.
   ///
   /// In en, this message translates to:

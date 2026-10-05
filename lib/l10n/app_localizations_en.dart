@@ -1419,6 +1419,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The PC no longer accepts this link. Unlink, then link again to keep earning PC time.';
 
   @override
+  String get nestwatchLinkKeyMissing =>
+      'This device no longer holds the key for this link, so it cannot add PC time. Unlink, then link again.';
+
+  @override
   String get nestwatchScopeWrong =>
       'This is the wrong kind of link: it gives this app more access than adding PC time needs. Unlink, then link again with the integration link.';
 

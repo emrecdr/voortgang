@@ -461,6 +461,38 @@ void main() {
       expect(find.widgetWithText(TextButton, 'Unlink'), findsOneWidget);
     });
 
+    testWidgets('a pairing whose key this device no longer holds says so',
+        (tester) async {
+      // A backup restored on a new device brings the address and not the
+      // keychain. "Linked to …" with nothing under it read as working — and
+      // the PC had refused nothing, so the lapsed sentence would be a claim
+      // about the wrong machine. The remedy is the same; the cause is not.
+      await open(tester);
+
+      final sentence = scopeSentence(tester);
+      expect(sentence, contains('This device no longer holds the key'));
+      expect(sentence, contains('Unlink, then link again'));
+      expect(find.widgetWithText(TextButton, 'Unlink'), findsOneWidget);
+    });
+
+    testWidgets('and doing what it says makes it go', (tester) async {
+      await open(
+        tester,
+        server: _FakeNestwatch(
+          cookie: 'hh_session=scoped',
+          scope: const PairingScope(PairingScopeKind.ours, source: 'studygo'),
+        ),
+      );
+      expect(scopeSentence(tester), contains('no longer holds the key'));
+
+      await tester.tap(find.widgetWithText(TextButton, 'Unlink'));
+      await settle(tester);
+      await pasteAndLink(tester);
+
+      expect(scopeSentence(tester), contains('may only add PC time'),
+          reason: 'linked again, the key is here; the old sentence was stale');
+    });
+
     testWidgets('a stored link that turns out to be the wrong kind says which',
         (tester) async {
       // **The branch nothing reached.** `_scopeSentence` has answered
