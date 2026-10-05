@@ -769,13 +769,13 @@ abstract class AppLocalizations {
   /// **'A short session {when}'**
   String headlineShortSession(String when);
 
-  /// No description provided for @headlineNoPractice.
+  /// Not 'No practice': word lists, quizzes and live battles never reach the endpoints this app reads, so the evidence is only that no exercise was finished — StudyGo's own streak routinely counts days this app sees nothing on. The week strip and the aim already say 'finished exercise'.
   ///
   /// In en, this message translates to:
-  /// **'No practice {when}'**
+  /// **'No finished exercise {when}'**
   String headlineNoPractice(String when);
 
-  /// A day the app was not yet watching. Never 'No practice today', which would assert something the store cannot support.
+  /// A day the app was not yet watching. Never headlineNoPractice, which would assert something the store cannot support.
   ///
   /// In en, this message translates to:
   /// **'Nothing on record yet'**
@@ -2038,7 +2038,7 @@ abstract class AppLocalizations {
   /// No description provided for @noPracticeOnThisDay.
   ///
   /// In en, this message translates to:
-  /// **'No practice on this day.'**
+  /// **'No finished exercise on this day.'**
   String get noPracticeOnThisDay;
 
   /// No description provided for @practisedInThisWeek.
@@ -2050,7 +2050,7 @@ abstract class AppLocalizations {
   /// No description provided for @noPracticeInThisWeek.
   ///
   /// In en, this message translates to:
-  /// **'No practice in this week.'**
+  /// **'No finished exercise in this week.'**
   String get noPracticeInThisWeek;
 
   /// No description provided for @practisedInThisMonth.
@@ -2062,7 +2062,7 @@ abstract class AppLocalizations {
   /// No description provided for @noPracticeInThisMonth.
   ///
   /// In en, this message translates to:
-  /// **'No practice in this month.'**
+  /// **'No finished exercise in this month.'**
   String get noPracticeInThisMonth;
 
   /// No description provided for @reportTitleDaily.

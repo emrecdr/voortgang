@@ -281,7 +281,7 @@ void main() {
       await pump(tester, reportOf());
 
       final text = screenText(tester);
-      expectDrawn(tester, 'No practice today');
+      expectDrawn(tester, 'No finished exercise today');
       expect(text, isNot(contains('right')));
       expect(text, isNot(contains('0%')));
     });
@@ -320,7 +320,7 @@ void main() {
       );
       // The whole point: the app's silence must not be reported as the
       // child's inactivity.
-      expect(find.text('No practice today'), findsNothing);
+      expect(find.text('No finished exercise today'), findsNothing);
     });
 
     testWidgets('an empty record after a sync says the sync found nothing', (
@@ -400,7 +400,7 @@ void main() {
         reportOf(streak: streakStatus(lastPractised: today.addDays(-1))),
       );
 
-      expect(find.text('No practice today'), findsOneWidget);
+      expect(find.text('No finished exercise today'), findsOneWidget);
       expect(find.text('Last practised yesterday.'), findsOneWidget);
     });
 
@@ -441,20 +441,20 @@ void main() {
     ) async {
       await pump(tester, reportOf());
 
-      expect(find.text('No practice today'), findsOneWidget);
+      expect(find.text('No finished exercise today'), findsOneWidget);
       expect(find.textContaining('Last practised'), findsNothing);
     });
 
     testWidgets('a report about an earlier day says which day', (tester) async {
       await pump(
         tester,
-        // A Sunday report opened on the Tuesday. "No practice today" here
+        // A Sunday report opened on the Tuesday. "No finished exercise today" here
         // would be a claim about the wrong day.
         reportOf(bucket: CalendarDay(2026, 8, 22)),
       );
 
-      expect(find.text('No practice on Saturday'), findsOneWidget);
-      expect(find.text('No practice today'), findsNothing);
+      expect(find.text('No finished exercise on Saturday'), findsOneWidget);
+      expect(find.text('No finished exercise today'), findsNothing);
     });
   });
 
@@ -764,7 +764,7 @@ void main() {
       for (final line in paintedStrings(tester)) {
         expect(line, isNot(contains('!')));
       }
-      expect(find.text('No practice today'), findsOneWidget);
+      expect(find.text('No finished exercise today'), findsOneWidget);
     });
   });
 
@@ -1159,7 +1159,7 @@ void main() {
     // has refreshed in twelve hours means the figures may be wrong, and a
     // caveat read after the number it invalidates has already failed. The
     // realistic session is a parent opening this after five days: they get
-    // "No practice today" in the largest type on the screen, and the line
+    // "No finished exercise today" in the largest type on the screen, and the line
     // saying it is five days old sits below the card.
     //
     // Asserting geometry rather than presence. The warning was always there;

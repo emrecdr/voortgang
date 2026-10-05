@@ -567,7 +567,7 @@ void main() {
       await signIn(
           tester, realShapedToken(expiry.add(const Duration(days: 30))));
 
-      expectDrawn(tester, 'No practice today');
+      expectDrawn(tester, 'No finished exercise today');
       expect(screenText(tester),
           isNot(contains('The StudyGo session has expired')));
     });
@@ -1040,7 +1040,7 @@ void main() {
       await signIn(
           tester, realShapedToken(expiry.add(const Duration(days: 30))));
 
-      // `STREAK`, not "No practice today": the fixture's attempt is on
+      // `STREAK`, not "No finished exercise today": the fixture's attempt is on
       // 1 September and the clock is 22:08Z that day, which is the 2nd in
       // Amsterdam and still the 1st on CI's UTC runner. The anchor has to be
       // true in both.
@@ -1060,7 +1060,7 @@ void main() {
         at: expiry.subtract(const Duration(days: 2)),
       );
 
-      // `STREAK`, not "No practice today": the fixture's attempt is on
+      // `STREAK`, not "No finished exercise today": the fixture's attempt is on
       // 1 September and the clock is 22:08Z that day, which is the 2nd in
       // Amsterdam and still the 1st on CI's UTC runner. The anchor has to be
       // true in both.

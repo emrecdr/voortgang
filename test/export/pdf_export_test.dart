@@ -279,7 +279,7 @@ void main() {
       final text = drawnText(bytes);
 
       expect(latin1.decode(bytes.sublist(0, 5)), '%PDF-');
-      expect(text, contains('No practice on this day.'));
+      expect(text, contains('No finished exercise on this day.'));
       // The distinction the whole metrics layer was built to protect: no
       // questions were answered, so accuracy is unknown rather than 0%.
       expect(text, contains('not measured, no questions answered'));

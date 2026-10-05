@@ -536,7 +536,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String headlineNoPractice(String when) {
-    return 'No practice $when';
+    return 'No finished exercise $when';
   }
 
   @override
@@ -1352,19 +1352,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get practisedOnThisDay => 'Practised on this day.';
 
   @override
-  String get noPracticeOnThisDay => 'No practice on this day.';
+  String get noPracticeOnThisDay => 'No finished exercise on this day.';
 
   @override
   String get practisedInThisWeek => 'Practised in this week.';
 
   @override
-  String get noPracticeInThisWeek => 'No practice in this week.';
+  String get noPracticeInThisWeek => 'No finished exercise in this week.';
 
   @override
   String get practisedInThisMonth => 'Practised in this month.';
 
   @override
-  String get noPracticeInThisMonth => 'No practice in this month.';
+  String get noPracticeInThisMonth => 'No finished exercise in this month.';
 
   @override
   String get reportTitleDaily => 'Daily report';

@@ -561,8 +561,9 @@
       }
     }
   },
-  "headlineNoPractice": "No practice {when}",
+  "headlineNoPractice": "No finished exercise {when}",
   "@headlineNoPractice": {
+    "description": "Not 'No practice': word lists, quizzes and live battles never reach the endpoints this app reads, so the evidence is only that no exercise was finished — StudyGo's own streak routinely counts days this app sees nothing on. The week strip and the aim already say 'finished exercise'.",
     "placeholders": {
       "when": {
         "type": "String"
@@ -571,7 +572,7 @@
   },
   "headlineNothingOnRecord": "Nothing on record yet",
   "@headlineNothingOnRecord": {
-    "description": "A day the app was not yet watching. Never 'No practice today', which would assert something the store cannot support."
+    "description": "A day the app was not yet watching. Never headlineNoPractice, which would assert something the store cannot support."
   },
   "nothingSyncedYet": "Nothing has been synced from StudyGo yet.",
   "noCompletedExercises": "No completed exercises in what has been synced so far.",
@@ -1331,11 +1332,11 @@
   "upcomingLessonsSubtitle": "What StudyGo had on the calendar when this report was taken.",
   "noLessonsScheduled": "No lessons scheduled. The last sync found nothing booked or recommended after that point.",
   "practisedOnThisDay": "Practised on this day.",
-  "noPracticeOnThisDay": "No practice on this day.",
+  "noPracticeOnThisDay": "No finished exercise on this day.",
   "practisedInThisWeek": "Practised in this week.",
-  "noPracticeInThisWeek": "No practice in this week.",
+  "noPracticeInThisWeek": "No finished exercise in this week.",
   "practisedInThisMonth": "Practised in this month.",
-  "noPracticeInThisMonth": "No practice in this month.",
+  "noPracticeInThisMonth": "No finished exercise in this month.",
   "reportTitleDaily": "Daily report",
   "reportTitleWeekly": "Weekly report",
   "reportTitleMonthly": "Monthly report",
