@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -337,6 +338,73 @@ void main() {
       expect(File('${store.path}-wal').existsSync(), isFalse);
       expect(File('${store.path}-shm').existsSync(), isFalse);
       expect(readBack(store, "pragma hexkey = '$otherDeviceKey';"), answer);
+    });
+  });
+
+  group('in the background', () {
+    // The point of the two variants is the isolate they leave. A synchronous
+    // write blocks the caller's event loop for its whole length — the
+    // stretched passphrase alone is a quarter of a second — so a timer on the
+    // calling isolate cannot fire until it is over. Off the isolate, it keeps
+    // turning. Counted rather than timed, so a slow machine cannot fail it.
+    Future<int> ticksDuring(Future<void> Function() work) async {
+      var ticks = 0;
+      final timer =
+          Timer.periodic(const Duration(milliseconds: 5), (_) => ticks++);
+      try {
+        await work();
+      } finally {
+        timer.cancel();
+      }
+      return ticks;
+    }
+
+    test('a backup leaves the calling isolate free, and opens as one', () async {
+      final store = storeWith(answer);
+      final backup = File('${dir.path}/made.${StoreBackup.extension}');
+
+      final ticks = await ticksDuring(() => StoreBackup.writeInBackground(
+            store: store,
+            deviceKey: deviceKey,
+            passphrase: 'pass',
+            destination: backup,
+          ));
+
+      expect(ticks, greaterThan(5));
+      expect(readBack(backup, backupKey('pass')), answer);
+    });
+
+    test('a restore leaves it free too, and a refusal keeps its type',
+        () async {
+      final backup = File('${dir.path}/made.${StoreBackup.extension}');
+      StoreBackup.write(
+        store: storeWith(answer),
+        deviceKey: deviceKey,
+        passphrase: 'pass',
+        destination: backup,
+      );
+      final target = storeWith('before', key: otherDeviceKey, name: 'target');
+
+      final ticks = await ticksDuring(() => StoreBackup.restoreIntoInBackground(
+            backup: backup,
+            store: target,
+            passphrase: 'pass',
+            deviceKey: otherDeviceKey,
+          ));
+      expect(ticks, greaterThan(5));
+      expect(readBack(target, "pragma hexkey = '$otherDeviceKey';"), answer);
+
+      // Copied back across the isolate, not wrapped in a RemoteError: the
+      // restore screen tells this one apart from every other failure.
+      await expectLater(
+        StoreBackup.restoreIntoInBackground(
+          backup: backup,
+          store: target,
+          passphrase: 'wrong',
+          deviceKey: otherDeviceKey,
+        ),
+        throwsA(isA<BackupPassphraseRejected>()),
+      );
     });
   });
 }

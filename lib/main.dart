@@ -478,27 +478,16 @@ class _HomePageState extends State<HomePage> {
       // omission cost `_restore`.
       _busy.value = StoreJob.backup;
       try {
-        // **Not off the UI thread**, whatever this line looks like. `Future(…)`
-        // defers the work to a later turn of the event loop on *this* isolate;
-        // it does not leave it. The body is synchronous sqlite, so the UI is
-        // frozen for its duration either way, and the comment that used to sit
-        // here claimed otherwise.
-        //
-        // Left as it is rather than moved to `Isolate.run`, because the claim
-        // to fix was the comment. **It is not milliseconds:** the passphrase
-        // is stretched at 600,000 rounds, twice here
-        // (re-key, then verify) — about a quarter of a second on a Mac, which
-        // `StoreBackup.kdfIterations` accepts for something done twice a year,
-        // and more on a slow phone. This is the line to change if that stops
-        // being acceptable, `_restore`'s too — and then the lock above is what
-        // makes doing so safe. `restore_test` drives both under fake time, so
-        // it would need `runAsync` for an isolate to finish.
-        await Future(() => StoreBackup.write(
-              store: file,
-              deviceKey: deviceKey,
-              passphrase: passphrase,
-              destination: destination,
-            ));
+        // On another isolate, which is what makes the lock above matter: the
+        // copy runs while the UI goes on, so nothing else may touch the file
+        // until it is done. See `StoreBackup.writeInBackground` for what it
+        // costs where it would otherwise run.
+        await StoreBackup.writeInBackground(
+          store: file,
+          deviceKey: deviceKey,
+          passphrase: passphrase,
+          destination: destination,
+        );
       } finally {
         // Released before the sheet. The file is written and independent of
         // the store by now, and the sheet stays up for as long as the parent
@@ -594,12 +583,12 @@ class _HomePageState extends State<HomePage> {
       // lock held, and every store job refused, until the app restarted.
       await _database?.close();
       if (mounted) setState(() => _database = null);
-      await Future(() => StoreBackup.restoreInto(
-            backup: File(picked.path),
-            store: store,
-            passphrase: passphrase,
-            deviceKey: deviceKey,
-          ));
+      await StoreBackup.restoreIntoInBackground(
+        backup: File(picked.path),
+        store: store,
+        passphrase: passphrase,
+        deviceKey: deviceKey,
+      );
     } on BackupPassphraseRejected {
       failure = l.restoreWrongPassphrase;
     } catch (e) {

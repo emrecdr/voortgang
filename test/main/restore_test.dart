@@ -121,6 +121,13 @@ void main() {
 
     await tester.enterText(find.byType(TextField), answer);
     await tester.tap(find.widgetWithText(FilledButton, 'Restore a backup'));
+    // Real time, not only frames: the restore runs on another isolate, which
+    // fake time cannot wait for. Every outcome ends in a snackbar.
+    for (var i = 0; i < 500 && find.byType(SnackBar).evaluate().isEmpty; i++) {
+      await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)));
+      await tester.pump();
+    }
     await tester.pumpAndSettle();
   }
 

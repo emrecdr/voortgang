@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:sqlite3/sqlite3.dart';
 
@@ -240,6 +241,48 @@ class StoreBackup {
       rethrow;
     }
   }
+
+  /// [write], on another isolate.
+  ///
+  /// The body is synchronous sqlite, and the passphrase is stretched at
+  /// [kdfIterations] rounds twice (re-key, then verify): measured at 0.43 s
+  /// for a 4 MB store and 1.1–1.35 s at 39 MB on a Mac, every millisecond of
+  /// it a frozen window on the UI isolate, and nearer Android's five-second
+  /// input timeout on a slow phone. `Future(...)` defers work without
+  /// leaving the isolate; this leaves it.
+  ///
+  /// Static and taking only paths and strings, so the closure it sends can
+  /// capture nothing else: one made inside a `State` method can carry the
+  /// `State` with it, and a `State` cannot be sent. An error comes back as
+  /// itself — [BackupPassphraseRejected] included — because it is copied
+  /// across, not wrapped.
+  static Future<void> writeInBackground({
+    required File store,
+    required String deviceKey,
+    required String passphrase,
+    required File destination,
+  }) =>
+      Isolate.run(() => write(
+            store: store,
+            deviceKey: deviceKey,
+            passphrase: passphrase,
+            destination: destination,
+          ));
+
+  /// [restoreInto], on another isolate, for the reasons [writeInBackground]
+  /// gives. Measured at 0.28 s at 4 MB and 1.05 s at 39 MB.
+  static Future<void> restoreIntoInBackground({
+    required File backup,
+    required File store,
+    required String passphrase,
+    required String deviceKey,
+  }) =>
+      Isolate.run(() => restoreInto(
+            backup: backup,
+            store: store,
+            passphrase: passphrase,
+            deviceKey: deviceKey,
+          ));
 
   /// The rounds a fresh connection derives with — what the device store is
   /// opened at everywhere else in the app.
