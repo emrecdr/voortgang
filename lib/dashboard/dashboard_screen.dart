@@ -827,7 +827,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // expensive half — five passes over the stream — and `_assemble` would
     // otherwise run it per report, twice a frame, for two values equal by
     // construction. Its own doc asks for exactly this.
-    final standing = engine.standingAt(events, now);
+    final standing = engine.standingAt(events, now, current: _data?.current);
 
     final report = switch (cursor.period) {
       ReportPeriod.day => engine.dailyReport(events, now,

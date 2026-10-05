@@ -476,6 +476,43 @@ class ParsedEventStore {
     return [for (final row in rows) EventCodec.decode(row)];
   }
 
+  /// Every event, as [allEvents] returns them, and which of the ones that
+  /// describe how things stand now are still current.
+  ///
+  /// [standsNow] says which events those are — a streak count, a booking, an
+  /// offer, a suggestion — and is passed in because the metrics layer owns
+  /// the answer and this layer may not import it. Such an event is current
+  /// when its snapshot is what its endpoint served at its latest successful
+  /// answer; `current` maps each to the time of that answer (identity, not
+  /// equality: two equal events from two answers are two facts). Everything
+  /// else — attempts, outcomes, topics — is a record of what happened and
+  /// never stops being true, so it is not in the map and not filtered.
+  Future<({List<StudyGoEvent> events, Map<StudyGoEvent, DateTime> current})>
+      allEventsWithCurrent(bool Function(StudyGoEvent) standsNow) async {
+    final rows = await (_db.select(_db.parsedEvents)
+          ..orderBy([(e) => OrderingTerm.asc(e.id)]))
+        .get();
+    final events = <StudyGoEvent>[];
+    final standingBySnapshot = <int, List<StudyGoEvent>>{};
+    for (final row in rows) {
+      final event = EventCodec.decode(row);
+      events.add(event);
+      if (standsNow(event)) {
+        (standingBySnapshot[row.snapshotId] ??= []).add(event);
+      }
+    }
+
+    final current = Map<StudyGoEvent, DateTime>.identity();
+    final confirmed =
+        await SnapshotStore(_db).latestSuccessfulAmong(standingBySnapshot.keys);
+    for (final MapEntry(key: snapshotId, value: at) in confirmed.entries) {
+      for (final event in standingBySnapshot[snapshotId]!) {
+        current[event] = at;
+      }
+    }
+    return (events: events, current: current);
+  }
+
   /// Events whose own time falls in `[from, to]` — plus, possibly, a few just
   /// outside it.
   ///

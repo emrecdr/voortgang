@@ -1,4 +1,5 @@
 import '../metrics/goal.dart';
+import '../metrics/metrics.dart';
 import '../parser/events.dart';
 import '../parser/parser_service.dart';
 import '../store/database.dart';
@@ -34,7 +35,10 @@ class DashboardLoader {
   /// the leak described on [DashboardData.errorType] came from.
   Future<DashboardData> load() async {
     try {
-      final events = await ParsedEventStore(database).allEvents();
+      // With which standing facts are still current, so a booking StudyGo
+      // has dropped is not still listed. See `MetricsEngine.standsNow`.
+      final (:events, :current) = await ParsedEventStore(database)
+          .allEventsWithCurrent(MetricsEngine.standsNow);
       // Read beside the events for the reason the goal is: one load answers
       // all of them, so the header cannot render a bar against a stale event
       // list and report a number nobody could reproduce.
@@ -49,6 +53,7 @@ class DashboardLoader {
       final lastAnswered = await SnapshotStore(database).lastSuccessfulFetchAt();
       return DashboardData(
         events: events,
+        current: current,
         lastAnswered: lastAnswered,
         goal: settings.goal,
         earnBar: settings.earnQuestions,
@@ -73,6 +78,7 @@ class DashboardLoader {
 class DashboardData {
   const DashboardData({
     required this.events,
+    this.current,
     this.lastAnswered,
     this.goal,
     this.earnBar,
@@ -82,6 +88,7 @@ class DashboardData {
 
   const DashboardData.failed(String this.errorType)
       : events = const [],
+        current = null,
         lastAnswered = null,
         goal = null,
         earnBar = null,
@@ -89,6 +96,11 @@ class DashboardData {
         nestwatchLinked = false;
 
   final List<StudyGoEvent> events;
+
+  /// The standing facts StudyGo's latest answers still carry, each with the
+  /// time of that answer, or null to treat every event as current. See
+  /// `MetricsEngine.standingAt`.
+  final Map<StudyGoEvent, DateTime>? current;
 
   /// When StudyGo last answered with a success, or null if it never has.
   final DateTime? lastAnswered;

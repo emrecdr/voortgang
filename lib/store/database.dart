@@ -703,6 +703,60 @@ class SnapshotStore {
         .getSingleOrNull();
   }
 
+  /// Which of [snapshotIds] are what their endpoint served at its latest
+  /// successful answer, each with the time of that answer.
+  ///
+  /// The question "does this still stand" asks, and one the snapshot table
+  /// cannot answer alone: snapshots are content-addressed, so a body StudyGo
+  /// serves again writes an observation and no snapshot, and the newest
+  /// snapshot is not what the endpoint serves now. Ordered by observation, as
+  /// [latestFor] is, with failures left out.
+  ///
+  /// Endpoints first, then only their successful observations, with the
+  /// columns this needs and not the bodies — a join that read `raw` would
+  /// carry a whole profile body per observation.
+  Future<Map<int, DateTime>> latestSuccessfulAmong(
+      Iterable<int> snapshotIds) async {
+    final ids = snapshotIds.toSet();
+    if (ids.isEmpty) return const {};
+    final endpoints = await (_db.selectOnly(_db.snapshots, distinct: true)
+          ..addColumns([_db.snapshots.endpoint])
+          ..where(_db.snapshots.id.isIn(ids)))
+        .map((row) => row.read(_db.snapshots.endpoint)!)
+        .get();
+
+    final query = _db.selectOnly(_db.observations).join([
+      innerJoin(
+        _db.snapshots,
+        _db.snapshots.id.equalsExp(_db.observations.snapshotId),
+        useColumns: false,
+      ),
+    ])
+      ..addColumns([
+        _db.snapshots.endpoint,
+        _db.observations.snapshotId,
+        _db.observations.fetchedAt,
+      ])
+      ..where(_db.snapshots.endpoint.isIn(endpoints) &
+          _db.observations.statusCode.isBetweenValues(200, 299))
+      ..orderBy([
+        OrderingTerm.asc(_db.observations.fetchedAt),
+        // Ties within a second broken by insertion order, as [latestFor] does.
+        OrderingTerm.asc(_db.observations.id),
+      ]);
+    final latest = <String, (int, DateTime)>{};
+    for (final row in await query.get()) {
+      latest[row.read(_db.snapshots.endpoint)!] = (
+        row.read(_db.observations.snapshotId)!,
+        row.read(_db.observations.fetchedAt)!,
+      );
+    }
+    return {
+      for (final (snapshotId, at) in latest.values)
+        if (ids.contains(snapshotId)) snapshotId: at,
+    };
+  }
+
   /// Whether [endpoint] has ever returned a 2xx that was stored.
   ///
   /// Distinct from `latestFor(endpoint) != null`, and the distinction is the

@@ -1158,8 +1158,15 @@ final class MetricsEngine {
   /// week tab would be a bug in the reader's understanding, not in the data.
   StandingMetrics standingAt(
     Iterable<StudyGoEvent> events,
-    DateTime reference,
-  ) {
+    DateTime reference, {
+
+    /// The events that [standsNow] and that StudyGo's latest answer still
+    /// carries, each with the time of that answer — see
+    /// `ParsedEventStore.allEventsWithCurrent`. Null treats every event as
+    /// current, which is what a caller with no store behind it has.
+    Map<StudyGoEvent, DateTime>? current,
+  }) {
+    final now = _standingNow(events, current);
     // Bound once and passed on, because `fadingTopics` excludes what this
     // list already covers and computing it twice would be both wasteful and
     // a way for the two lists to disagree about what is in them.
@@ -1167,19 +1174,63 @@ final class MetricsEngine {
     return StandingMetrics(
       reference: reference,
       referenceDay: buckets.dayOf(reference),
-      streak: streakAt(events, reference),
+      streak: streakAt(now, reference),
       accuracyTrends: accuracyTrendBySubject(events, reference),
       weakSpots: spots,
       fading: fadingTopics(events, reference, excluding: spots),
-      notStarted: notStartedTopics(events, reference),
-      upcoming: upcomingLessons(events, reference),
-      offered: offeredLessons(events, reference),
+      notStarted: notStartedTopics(now, reference),
+      upcoming: upcomingLessons(now, reference),
+      offered: offeredLessons(now, reference),
       // Any lesson, of any kind, at any time — including ones long past and
       // ones merely on offer. See `StandingMetrics.tutoringSeen` for why this
       // is not `upcoming.isNotEmpty || offered.isNotEmpty`.
       tutoringSeen: events
           .any((e) => e is PlannedLesson || e is AvailableLesson),
     );
+  }
+
+  /// Whether [event] describes how things stand now — StudyGo's streak count,
+  /// a booking, a lesson on offer, a suggestion — rather than something that
+  /// happened.
+  ///
+  /// Only the latest answer's copy of such a fact is true: a cancelled
+  /// booking, a withdrawn suggestion or a lapsed streak is said by StudyGo
+  /// *leaving it out* or *answering as before*, and neither adds an event.
+  /// Attempts, outcomes and topic bodies are records and stay true.
+  static bool standsNow(StudyGoEvent event) =>
+      event is ProfileSnapshot ||
+      event is PlannedLesson ||
+      event is AvailableLesson ||
+      event is PracticeSuggestion;
+
+  /// [events] with the facts that no longer stand left out, and StudyGo's
+  /// streak count dated by the answer that last said it.
+  ///
+  /// The date matters on its own: a body StudyGo served again carries the
+  /// time it was *first* seen, so a count confirmed a minute ago read "as of
+  /// three days ago".
+  static List<StudyGoEvent> _standingNow(
+    Iterable<StudyGoEvent> events,
+    Map<StudyGoEvent, DateTime>? current,
+  ) {
+    if (current == null) return events.toList();
+    return [
+      for (final event in events)
+        if (!standsNow(event))
+          event
+        else if (current[event] case final at?)
+          event is ProfileSnapshot
+              ? ProfileSnapshot(
+                  userId: event.userId,
+                  streakCount: event.streakCount,
+                  streakActive: event.streakActive,
+                  formattedGrade: event.formattedGrade,
+                  // UTC, as the parser stamps it: drift hands the observation
+                  // back local, and the PDF prints the stamp as ISO 8601.
+                  observedAt: at.toUtc(),
+                )
+              : event,
+    ];
   }
 
   /// One period's report, whichever kind of bucket it is.
