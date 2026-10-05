@@ -918,28 +918,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // renders the sentence without a reward rather than one with a guess.
       rewardMinutes: _nestwatchLinked ? _earnReward : null,
     );
-    final trends = TrendsSection(
-      report: report,
-      onPeriodChanged: (period) =>
-          setState(() => _cursor = cursor.withPeriod(period)),
-      onSeeDetail: () => _openDetail(events, engine, report),
-      onStep: (delta) => setState(() => _cursor = cursor.step(delta)),
-      canGoForward: !cursor.isAtOrAfter(engine.buckets, now),
-      onToday: cursor.isAtOrAfter(engine.buckets, now)
-          ? null
-          : () => setState(() =>
-              _cursor = PeriodCursor.now(engine.buckets, now)
-                  .withPeriod(cursor.period)),
-    );
-    // How much practice there was, week by week — the question the
-    // accuracy panel cannot answer, since it says how well practice went
-    // and is silent about whether there was any. Built from the same
-    // events the rest of this frame is.
-    final volume = VolumeSection(
-      weeks: engine.weeklySummaries(events),
-      current: engine.buckets.weekOf(now),
-    );
-
     // **The week the cursor is on, which is often not this one.** The
     // header's strip is always the current week; a card on a screen showing
     // August that talked about September would be worse than none.
@@ -958,6 +936,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ? null
                 : daily.standing.weakSpots.first.topicTitle,
           );
+
+    final trends = TrendsSection(
+      report: report,
+      onPeriodChanged: (period) =>
+          setState(() => _cursor = cursor.withPeriod(period)),
+      onSeeDetail: () => _openDetail(events, engine, report),
+      onStep: (delta) => setState(() => _cursor = cursor.step(delta)),
+      canGoForward: !cursor.isAtOrAfter(engine.buckets, now),
+      onToday: cursor.isAtOrAfter(engine.buckets, now)
+          ? null
+          : () => setState(() =>
+              _cursor = PeriodCursor.now(engine.buckets, now)
+                  .withPeriod(cursor.period)),
+      lead: weekCard,
+    );
+    // How much practice there was, week by week — the question the
+    // accuracy panel cannot answer, since it says how well practice went
+    // and is silent about whether there was any. Built from the same
+    // events the rest of this frame is.
+    final volume = VolumeSection(
+      weeks: engine.weeklySummaries(events),
+      current: engine.buckets.weekOf(now),
+    );
+
 
     return LayoutBuilder(builder: (context, constraints) {
       // Two columns above roughly a tablet's width. The user asked for phone
@@ -979,10 +981,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ? [
                 header,
                 const SizedBox(height: Gap.inner),
-                if (weekCard != null) ...[
-                  weekCard,
-                  const SizedBox(height: Gap.inner),
-                ],
                 IntrinsicHeight(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1009,10 +1007,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
             : [
                 header,
                 const SizedBox(height: Gap.inner),
-                if (weekCard != null) ...[
-                  weekCard,
-                  const SizedBox(height: Gap.inner),
-                ],
                 trends,
                 const SizedBox(height: Gap.inner),
                 // The topics before the volume charts on a phone: weak spots

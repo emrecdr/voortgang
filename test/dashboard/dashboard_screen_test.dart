@@ -608,6 +608,29 @@ void main() {
     // "this week has ended".
     final sunday = DateTime(2026, 8, 30, 12);
 
+    testWidgets('pressing Week leaves the switcher where it was', (
+      tester,
+    ) async {
+      // The card was inserted above the controls that show it, so the button
+      // just pressed jumped about 166dp down the screen. Tall, so the list
+      // builds everything and the positions can be read directly.
+      tester.view.physicalSize = const Size(390, 6000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      final database = await databaseWithOneAttempt(sunday);
+      addTearDown(database.close);
+      await pump(tester, DashboardScreen(database: database, clock: () => sunday));
+      await tester.pumpAndSettle();
+
+      final before = tester.getTopLeft(find.text('Week')).dy;
+      await tester.tap(find.text('Week'));
+      await tester.pumpAndSettle();
+
+      expect(tester.getTopLeft(find.text('Week')).dy, before);
+      expect(tester.getTopLeft(find.text('This week so far')).dy,
+          greaterThan(before), reason: 'the card is under the controls');
+    });
+
     testWidgets('on Sunday, this week is still "so far"', (tester) async {
       final database = await databaseWithOneAttempt(sunday);
       addTearDown(database.close);

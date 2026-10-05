@@ -59,12 +59,15 @@ void main() {
         'canGoForward': 'Defaults to false, which is also the current-period '
             'state, so the shots show the disabled arrow. The enabled one is '
             'covered behaviourally in trends_test.dart.',
+        'lead': 'The week card, which exists only in the week period; every '
+            'shot is in the day period, where the app passes null too.',
       },
     },
     'test/dashboard/accessibility_test.dart': {
       'TrendsSection': {
         'onToday': 'As above: the fixtures sit on the current period.',
         'canGoForward': 'As above.',
+        'lead': 'As above: the fixtures are in the day period.',
       },
       'DashboardHeader': {
         'goal': 'Deliberate, and stated at the call site: this harness measures '

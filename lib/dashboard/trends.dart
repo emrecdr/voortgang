@@ -80,6 +80,7 @@ class TrendsSection extends StatelessWidget {
     this.onStep,
     this.canGoForward = false,
     this.onToday,
+    this.lead,
   });
 
   /// The report to render. Typed at `Object` so that a day, a week and a month
@@ -113,6 +114,15 @@ class TrendsSection extends StatelessWidget {
   /// hides it — an always-present "Today" that does nothing on most visits is
   /// clutter, but one that appears the moment you leave today is a way back.
   final VoidCallback? onToday;
+
+  /// Drawn first under the controls, as the start of the period's content —
+  /// the week card, when the period is a week.
+  ///
+  /// Here rather than above this section, where it was: inserted above the
+  /// switcher, pressing Week moved the button just pressed about 166dp down
+  /// the screen, and every step to another week kept the card above the
+  /// arrows driving it.
+  final Widget? lead;
 
   @override
   Widget build(BuildContext context) {
@@ -204,6 +214,10 @@ class TrendsSection extends StatelessWidget {
         ),
       ],
       const SizedBox(height: Gap.section),
+      if (lead case final card?) ...[
+        card,
+        const SizedBox(height: Gap.inner),
+      ],
       PeriodTotals(report: report, onSeeDetail: onSeeDetail),
       // One step, matching the gap between every other pair of panels. The
       // 24 here and the 16 above were the only two spacings on the screen
