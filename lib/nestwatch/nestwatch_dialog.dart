@@ -47,7 +47,7 @@ class NestwatchDialog extends StatefulWidget {
   /// apart, and one silently did not.** `nestwatchExplain` sits nine lines
   /// above this sentence and ends with `nestwatch pair --integration studygo`.
   /// The test named "a PC with no integration at all says which remedy"
-  /// asserted that phrase against [screenText], so it was satisfied by the
+  /// asserted that phrase against `screenText`, so it was satisfied by the
   /// explainer no matter what the remedy line said — verified by deleting the
   /// remedy clause outright and watching the test still pass. It had been
   /// green since the day it was written, guarding nothing.
@@ -293,24 +293,23 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
     await _load();
   }
 
-  /// One sentence per scope, chosen where the analyzer can see every case.
-  ///
-  /// A `switch` expression rather than a chain of `if`s for the reason
-  /// [GrantOutcome.kind] gives: a fifth scope should stop this compiling, not
-  /// fall through to whichever branch happens to be last.
   /// The one line under "Linked to …" that says whether this will work.
   ///
-  /// **Takes the whole scope, not just its kind, and that is the change.** A
-  /// link can be exactly the right kind and grant nothing, because the
-  /// integration behind it is switched off or was never installed on that PC.
-  /// This screen used to say "checked: this link may only add PC time" over
-  /// such a session, and the only way to find out otherwise was for a child to
-  /// clear the bar and receive nothing.
+  /// **Takes the whole scope, not just its kind.** A link can be exactly the
+  /// right kind and grant nothing, because the integration behind it is
+  /// switched off or was never installed on that PC. Told only the kind, this
+  /// line says "checked: this link may only add PC time" over such a session,
+  /// and the only way to find out otherwise is for a child to clear the bar
+  /// and receive nothing.
   ///
   /// The provider only qualifies `ours`. Every other kind has a problem with
   /// the *link*, which is the more urgent framing and the one whose remedy
   /// comes first — telling a parent to switch something on for a link that was
   /// never this app's would send them to the wrong machine.
+  ///
+  /// A `switch` expression rather than a chain of `if`s for the reason
+  /// [GrantOutcome.kind] gives: a fifth scope should stop this compiling, not
+  /// fall through to whichever branch happens to be last.
   static String _scopeSentence(AppLocalizations l, PairingScope scope) =>
       switch (scope.kind) {
         PairingScopeKind.ours => switch (scope.provider) {

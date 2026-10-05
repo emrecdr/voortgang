@@ -46,7 +46,7 @@
 /// that the test can hand them the answers and prove none comes out.
 ///
 /// **Rounding is allowed; arithmetic is not.** They look similar and are not.
-/// [_accuracy] renders a fraction to four decimal places, which is a decision
+/// `_accuracy` renders a fraction to four decimal places, which is a decision
 /// about how many digits fit in a cell — the same class of decision as picking
 /// a delimiter, and squarely this layer's job per `metric_types.dart`. What is
 /// barred is producing a *number that did not exist*: a per-attempt accuracy,

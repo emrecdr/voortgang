@@ -26,7 +26,7 @@ import 'store_job.dart';
 /// this panel deliberately does not, so the two are not accidentally
 /// interchangeable.
 ///
-/// Split out as its own widget rather than folded into [_HomePageState]
+/// Split out as its own widget rather than folded into `_HomePageState`
 /// because it is the only part of this screen that can be tested: it needs
 /// no keystore, no web view and no platform channel, so a widget test can
 /// hand it a fake `http.Client` and an in-memory database and drive a whole
@@ -47,7 +47,7 @@ class SyncPanel extends StatefulWidget {
   /// dashboard can say what the last sync could not do — and which sign-in a
   /// 401 was about, which is not always the one held by the time it lands.
   ///
-  /// A callback rather than lifting the sync into [_HomePageState]: this panel
+  /// A callback rather than lifting the sync into `_HomePageState`: this panel
   /// owns the whole run — the lock, the ticker, the guard against a second
   /// press — and moving that to the root to expose two booleans would trade a
   /// tested unit for an untestable one. Null in the widget tests, which care

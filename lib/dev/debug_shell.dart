@@ -84,7 +84,7 @@ class DebugShell extends StatefulWidget {
 
   final VoidCallback onBack;
 
-  /// Opens the login flow the root owns. [note] receives the one diagnostic
+  /// Opens the login flow the root owns. `note` receives the one diagnostic
   /// line this screen prints about the capture — the root cannot write it
   /// here any more, and the dashboard, which calls the same method, does not
   /// want it.

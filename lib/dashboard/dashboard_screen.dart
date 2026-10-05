@@ -517,16 +517,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
-  /// Asks how many days a week, and stores the answer.
-  ///
-  /// A plain list of eight choices rather than a slider or a stepper: there
-  /// are seven possible values and "no aim", so a control that makes the user
-  /// aim at a number is doing work a list of eight rows does not need to do.
-  ///
-  /// "No aim" first, and phrased as a choice rather than as an absence. It is
-  /// the state the app ships in, it is a legitimate answer, and burying it at
-  /// the bottom under seven numbers would read as a setting somebody is
-  /// expected to turn on.
   /// Which language the interface is in.
   ///
   /// Three rows, and "follow the device" first — named as a choice rather
@@ -580,6 +570,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  /// Asks how many days a week, and stores the answer.
+  ///
+  /// A plain list of eight choices rather than a slider or a stepper: there
+  /// are seven possible values and "no aim", so a control that makes the user
+  /// aim at a number is doing work a list of eight rows does not need to do.
+  ///
+  /// "No aim" first, and phrased as a choice rather than as an absence. It is
+  /// the state the app ships in, it is a legitimate answer, and burying it at
+  /// the bottom under seven numbers would read as a setting somebody is
+  /// expected to turn on.
   Future<void> _editGoal() async {
     final database = widget.database;
     if (database == null) return;

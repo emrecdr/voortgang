@@ -53,10 +53,10 @@ class ExportService {
 
   /// Where [filename] would be written, with its directory already made.
   ///
-  /// **The operation a caller needs, rather than the ingredient it needed
-  /// twice.** `_backUp` cannot use [write]: `vacuum into` writes the file
-  /// itself and takes a path, not bytes. So it took [directory] and rebuilt
-  /// the join — a third spelling of it, after this file's own and the one
+  /// **The operation a caller needs, rather than the ingredient.** `_backUp`
+  /// cannot use [write]: `vacuum into` writes the file itself and takes a
+  /// path, not bytes. Handed only the directory, it would rebuild the join —
+  /// a third spelling of it, after this file's own and the one
   /// `database_file.dart` argues at length belongs in `Uri.resolve` rather
   /// than in string concatenation.
   ///

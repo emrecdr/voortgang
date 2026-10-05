@@ -40,7 +40,8 @@
 ///
 /// **`QuestionOutcome` is read for one bit and never carried.** It holds
 /// `givenAnswer` and `expectedAnswer` — a child's own words — and this layer
-/// is one step from a chart and two from an export. Only [weakSpots] touches
+/// is one step from a chart and two from an export. Only
+/// [MetricsEngine.weakSpots] touches
 /// it, only to ask `wasCorrect` and `wasSkipped`, and nothing it produces has
 /// a field those strings could travel in: a weak spot names a topic and
 /// counts questions. The rule the earlier tasks kept by not importing the
@@ -64,9 +65,10 @@ import 'trend_types.dart';
 /// than pre-filtered attempts: the caller has a list out of the store and
 /// should not have to know which of the six types matter to which metric.
 ///
-/// [report] and its three typed siblings assemble everything below into a
-/// `DailyReport`, `WeeklyReport` or `MonthlyReport` — one call, so Phase 5
-/// never has to know which metric answers which part of the question.
+/// [dailyReport], [weeklyReport] and [monthlyReport] assemble everything
+/// below into a `DailyReport`, `WeeklyReport` or `MonthlyReport` — one call
+/// per period, so the dashboard never has to know which metric answers which
+/// part of the question.
 ///
 /// The Task 4 metrics — [accuracyTrendBySubject], [weakSpots],
 /// [notStartedTopics] and [upcomingLessons] — all take the reference instant
@@ -882,27 +884,6 @@ final class MetricsEngine {
   /// before it ended costs the answer to "where is he right now".
   static const Duration inProgressGrace = Duration(minutes: 45);
 
-  /// Lessons that have not happened yet, soonest first.
-  ///
-  /// The other half of "upcoming work and gaps". This is the one metric in
-  /// the file that compares *instants* rather than local days, and the
-  /// asymmetry is deliberate: a lesson at four o'clock is upcoming at two and
-  /// over by six, so a day-granular comparison would show this afternoon's
-  /// lesson as upcoming all evening. Past practice is bucketed by day because
-  /// a day is the unit a parent asks about; a future appointment is compared
-  /// by the clock because that is the unit it happens in.
-  ///
-  /// Entries with no start time are dropped. A recommendation nobody has
-  /// booked has no place in a list ordered by when things happen, and
-  /// [UpcomingLesson.startsAt] is non-nullable so that no caller has to
-  /// wonder. A series with both a booking and a standing recommendation is
-  /// listed once, as the booking: StudyGo shares `lessonId` between the two,
-  /// and a recommendation the child has already acted on is not a second
-  /// piece of upcoming work.
-  ///
-  /// [UpcomingLesson.upcomingCount] above one means StudyGo knows about
-  /// further occurrences whose times are simply not in the payload — a gap
-  /// the app can name rather than one it does not know it has.
   /// The catalogue, minus everything this household has already acted on.
   ///
   /// The third of three lesson lists, and **disjoint from the other two by
@@ -980,6 +961,27 @@ final class MetricsEngine {
     return rows;
   }
 
+  /// Lessons that have not happened yet, soonest first.
+  ///
+  /// The other half of "upcoming work and gaps". This is the one metric in
+  /// the file that compares *instants* rather than local days, and the
+  /// asymmetry is deliberate: a lesson at four o'clock is upcoming at two and
+  /// over by six, so a day-granular comparison would show this afternoon's
+  /// lesson as upcoming all evening. Past practice is bucketed by day because
+  /// a day is the unit a parent asks about; a future appointment is compared
+  /// by the clock because that is the unit it happens in.
+  ///
+  /// Entries with no start time are dropped. A recommendation nobody has
+  /// booked has no place in a list ordered by when things happen, and
+  /// [UpcomingLesson.startsAt] is non-nullable so that no caller has to
+  /// wonder. A series with both a booking and a standing recommendation is
+  /// listed once, as the booking: StudyGo shares `lessonId` between the two,
+  /// and a recommendation the child has already acted on is not a second
+  /// piece of upcoming work.
+  ///
+  /// [UpcomingLesson.upcomingCount] above one means StudyGo knows about
+  /// further occurrences whose times are simply not in the payload — a gap
+  /// the app can name rather than one it does not know it has.
   List<UpcomingLesson> upcomingLessons(
     Iterable<StudyGoEvent> events,
     DateTime reference,

@@ -108,7 +108,7 @@ class HomePage extends StatefulWidget {
   /// events.
   final void Function(Locale?)? onLanguageLoaded;
 
-  /// The four things this widget would otherwise build for itself.
+  /// What this widget would otherwise build for itself.
   ///
   /// **These exist so the composition root can be reached by a test at all.**
   /// Every one of its decisions — whether the sync affordance is live, whether
@@ -122,7 +122,7 @@ class HomePage extends StatefulWidget {
   /// so the shipped path is unchanged and a test that injects nothing behaves
   /// exactly as the app does.
   ///
-  /// [httpClient] is *owned* once passed — [dispose] closes it, as it closes
+  /// [httpClient] is *owned* once passed — [_HomePageState.dispose] closes it, as it closes
   /// the one it makes. A caller that wants to reuse a client across pumps
   /// should hand over a fresh one each time.
   final SessionStore? sessionStore;
@@ -130,7 +130,8 @@ class HomePage extends StatefulWidget {
 
   /// Opens the snapshot store, returning it with the file it lives in.
   ///
-  /// A single seam rather than two, because [_openDatabase] needs the file as
+  /// A single seam rather than two, because [_HomePageState._openDatabase]
+  /// needs the file as
   /// well as the database and splitting them would let a test supply a
   /// database that does not match the file beside it.
   final Future<(AppDatabase, File)> Function()? openStore;
@@ -248,18 +249,17 @@ class _HomePageState extends State<HomePage> {
 
   /// Why the saved sign-in could not be read, or null.
   ///
-  /// Held beside [_databaseError] and for the same reason: `_loadSession`'s
-  /// catch said in its own comment that a keystore fault "must not look
-  /// identical to 'no session saved yet'", and then wrote only to `_dump`,
-  /// which the debug shell alone renders. It looked identical.
+  /// Held beside [_databaseError] and for the same reason: a keystore fault
+  /// must not look identical to "no session saved yet", and the startup notes
+  /// are shown by the debug shell alone, which is not where a parent looks.
   String? _sessionError;
 
   /// Why the store could not be opened, or null.
   ///
-  /// Held beside [_database] rather than only in [_dump], because `_dump` is
-  /// rendered by the debug shell and nothing else. Until this existed, a store
-  /// that failed to open was indistinguishable on the dashboard from one still
-  /// opening, and the dashboard said it was loading — permanently.
+  /// Held beside [_database] rather than only as a startup note, because the
+  /// notes are rendered by the debug shell and nothing else. Without it, a
+  /// store that failed to open was indistinguishable on the dashboard from one
+  /// still opening, and the dashboard said it was loading — permanently.
   String? _databaseError;
 
   /// Whether the store failed to open because the key store would not hand
@@ -430,9 +430,9 @@ class _HomePageState extends State<HomePage> {
           // Through the bundle, and it was not: this reaches the dashboard
           // banner, which a Dutch household reads in Dutch, and it was the
           // one sentence there written in English. `deviceStrings()` rather
-          // than a `BuildContext` for the reason line 365 uses it — this runs
-          // from a `catch`, where there may be no `Localizations` ancestor to
-          // read.
+          // than a `BuildContext`, as `_openDatabase`'s catch uses it — this
+          // runs from a `catch`, where there may be no `Localizations`
+          // ancestor to read.
           _refreshError =
               deviceStrings().syncDidNotFinish('${e.runtimeType}');
         });
@@ -485,8 +485,8 @@ class _HomePageState extends State<HomePage> {
         // here claimed otherwise.
         //
         // Left as it is rather than moved to `Isolate.run`, because the claim
-        // to fix was the comment. **It is no longer milliseconds:** since
-        // `fefc2b8` the passphrase is stretched at 600,000 rounds, twice here
+        // to fix was the comment. **It is not milliseconds:** the passphrase
+        // is stretched at 600,000 rounds, twice here
         // (re-key, then verify) — about a quarter of a second on a Mac, which
         // `StoreBackup.kdfIterations` accepts for something done twice a year,
         // and more on a slow phone. This is the line to change if that stops
@@ -530,16 +530,6 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Replaces the store with a backup the parent picks.
-  ///
-  /// Offered only from the first-run screen, so this always runs against an
-  /// empty store. Restoring over a history that already exists is a different
-  /// and far more dangerous action, and nothing in this app needs it.
-  ///
-  /// The database is closed first, because this replaces the file underneath
-  /// it, and reopened afterwards whatever happened — a failed restore leaves
-  /// the old file exactly where it was, so reopening is the right move on
-  /// both paths.
   /// The real file dialog, filtered to this app's backups.
   ///
   /// The filter is here rather than at the seam so a test never has to
@@ -553,6 +543,16 @@ class _HomePageState extends State<HomePage> {
     return openFile(acceptedTypeGroups: const [group]);
   }
 
+  /// Replaces the store with a backup the parent picks.
+  ///
+  /// Offered only from the first-run screen, so this always runs against an
+  /// empty store. Restoring over a history that already exists is a different
+  /// and far more dangerous action, and nothing in this app needs it.
+  ///
+  /// The database is closed first, because this replaces the file underneath
+  /// it, and reopened afterwards whatever happened — a failed restore leaves
+  /// the old file exactly where it was, so reopening is the right move on
+  /// both paths.
   Future<void> _restore() async {
     // Re-checked rather than trusted to the hidden button, for the reason
     // `_refresh` re-checks: an affordance is not an invariant. This one
@@ -936,19 +936,20 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  /// Opens the snapshot store, forcing the connection and any pending
-  /// migration to run now rather than on the first sync.
-  ///
-  /// A `select 1` looks pointless and is not: drift opens lazily, so without
-  /// it a database that cannot be created — a read-only support directory, a
-  /// file left behind by a newer schema — would first report itself in the
-  /// middle of a backfill, as a failed sync rather than as what it is.
   /// The production [HomePage.openStore]: the real file, really encrypted.
   static Future<(AppDatabase, File)> _openStoreOnDisk() async {
     final file = await appDatabaseFile();
     return (await openEncryptedStore(file), file);
   }
 
+  /// Opens the snapshot store, forcing the connection and any pending
+  /// migration to run now rather than on the first sync.
+  ///
+  /// The forcing is `openEncryptedStore`'s `select 1`: drift opens lazily, so
+  /// without it a database that cannot be created — a read-only support
+  /// directory, a file left behind by a newer schema — would first report
+  /// itself in the middle of a backfill, as a failed sync rather than as what
+  /// it is.
   Future<void> _openDatabase() async {
     if (_opening) return;
     _opening = true;
@@ -1151,11 +1152,11 @@ class _HomePageState extends State<HomePage> {
             // through `_sessionTokenExpired`.
             _session = cookies;
             // Through the bundle and onto the dashboard, for the reason
-            // `_loadSession` does it: `_dump` is rendered by the debug shell
-            // and by nothing else, so until 2026-09-09 a keychain that
-            // refused the write was invisible to the parent who had just
-            // signed in. Everything worked — and then every later launch
-            // asked them to sign in again, with nothing anywhere saying why.
+            // `_loadSession` does it: the debug shell is the only other place
+            // it could go, and there a keychain that refused the write was
+            // invisible to the parent who had just signed in. Everything
+            // worked — and then every later launch asked them to sign in
+            // again, with nothing anywhere saying why.
             //
             // Cleared on success, so a keychain that starts working again
             // stops being complained about.
@@ -1163,10 +1164,9 @@ class _HomePageState extends State<HomePage> {
                 ? null
                 : deviceStrings().sessionCouldNotBeSaved(saveError);
           });
-          // The one line about the capture that only the shell shows. It
-          // used to be written straight into `_dump`; the shell owns that
-          // now, and the dashboard — which calls this same method — has no
-          // use for it, so it goes to whoever asked.
+          // The one line about the capture that only the shell shows, so it
+          // goes to whoever asked: the dashboard, which calls this same
+          // method, has no use for it.
           note?.call(saveError == null
               ? 'Captured session cookies: ${cookies.names.join(', ')}\n\n'
                   'Now browse to the progress pages inside the login view. '

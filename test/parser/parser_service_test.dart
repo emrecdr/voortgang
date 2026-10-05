@@ -386,8 +386,11 @@ void main() {
       // missing, which `user_recommended_lessons_test.dart` pins from the
       // outside so the refactor cannot have quietly relaxed it. No existing
       // payload is derived differently, so no row on disk means anything new.
+      // 2026-10-06: `QuestionOutcome`'s doc moved from `QuestionOption` back
+      // onto its own class. Doc lines only, 13 out and the same 13 in: no
+      // bump.
       const expected =
-          'd18bbf81a6a1fdfd5ef9508615fa64c3bce162e8f94f4e99e2c833c820fd3d12';
+          '6f402dc8a7643fa05cb84d67f0c308f0dd966e7af8aa4912ed62d4ade8e6d6b9';
 
       const sources = ['lib/parser/parsers.dart', 'lib/parser/events.dart'];
       final bytes = <int>[

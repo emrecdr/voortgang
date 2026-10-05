@@ -793,13 +793,6 @@ final class NotStartedTopic {
       '${flaggedDifficult ? ', flagged difficult' : ''})';
 }
 
-/// A lesson that has not happened yet, at the moment the report was asked for.
-///
-/// The other half of "upcoming work and gaps". [startsAt] is non-nullable
-/// here where `PlannedLesson.startTime` is not, and that is the point of the
-/// type: a list sorted by time cannot hold an entry with no time, so the
-/// unscheduled ones are filtered out on the way in and the ones that survive
-/// carry a promise.
 /// A tutoring lesson on offer that nobody in this household has acted on.
 ///
 /// The third of three lists a parent reads, and the three are disjoint by
@@ -899,6 +892,13 @@ final class OfferedLesson {
       'upcoming: $upcomingCount)';
 }
 
+/// A lesson that has not happened yet, at the moment the report was asked for.
+///
+/// The other half of "upcoming work and gaps". [startsAt] is non-nullable
+/// here where `PlannedLesson.startTime` is not, and that is the point of the
+/// type: a list sorted by time cannot hold an entry with no time, so the
+/// unscheduled ones are filtered out on the way in and the ones that survive
+/// carry a promise.
 final class UpcomingLesson {
   /// The lesson *series* id, shared by every occurrence.
   final int lessonId;

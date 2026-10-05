@@ -466,7 +466,7 @@ class AppDatabase extends _$AppDatabase {
   /// "it cannot be violated", and only one of those is worth having written
   /// down in the schema.
   ///
-  /// [beforeOpen] rather than [onUpgrade] because it is per connection, not
+  /// [beforeOpen] rather than [MigrationStrategy.onUpgrade] because it is per connection, not
   /// per version: a database that needs no migration still opens with the
   /// pragma off. It runs after any migration, which is the order drift's own
   /// documentation asks for — the migrator needs foreign keys down while it
@@ -1000,12 +1000,12 @@ class PreferencesStore {
 
   /// Everything one screen reads from this row, in one query.
   ///
-  /// **The row is a singleton and was being fetched four times to build one
-  /// frame.** `practiceGoal`, `earnQuestions`, `earnMinutes` and
-  /// `nestwatchPairing` each ran the same `where id = singleton` select, so
-  /// `DashboardScreen._load` made four sequential round-trips for four fields
-  /// of the same record — on every load, every pull-to-refresh, and after
-  /// every completed sync.
+  /// **The row is a singleton, and reading it field by field fetches it four
+  /// times to build one frame.** `practiceGoal`, `earnQuestions`,
+  /// `earnMinutes` and `nestwatchPairing` each run the same
+  /// `where id = singleton` select, so `DashboardLoader.load` would make four
+  /// sequential round-trips for four fields of the same record — on every
+  /// load, every pull-to-refresh, and after every completed sync.
   ///
   /// Sequential, not merely plural: drift runs these on a background isolate,
   /// so each is a real message round-trip and `Future.wait` would only

@@ -71,19 +71,17 @@ bool isKnownDeadToken(
 
 /// How long before a sign-in runs out the app starts saying so.
 ///
-/// Three days, as `edcb8f0` designed it: long enough to find a quiet evening
-/// to sign in again, short enough that a session lasting about ten days is
-/// not announced for a third of its life.
+/// Three days: long enough to find a quiet evening to sign in again, short
+/// enough that a session lasting about ten days is not announced for a third
+/// of its life.
 const Duration signInWarningWindow = Duration(days: 3);
 
 /// Calendar days until the sign-in in [token] runs out — 0 for today, 1 for
 /// tomorrow — when that is within [signInWarningWindow], or null.
 ///
-/// **Designed on 2026-08-25 and never shown.** `edcb8f0` gave the app a way
-/// to "warn days ahead rather than meeting expiry as a failed sync", and no
-/// screen used it; it went as dead code in the 2026-09-10 simplify pass. Since
-/// Nestwatch deferred its own check (#669), meeting expiry as a failed sync is
-/// an evening the child is held at the allowance.
+/// **So expiry is warned of days ahead rather than met as a failed sync.**
+/// Since Nestwatch deferred its own check (#669), meeting it as a failed sync
+/// is an evening the child is held at the allowance.
 ///
 /// Null for a sign-in already run out — the expired strip says that, in its
 /// own words — and for a token with no readable expiry, since unknown is not

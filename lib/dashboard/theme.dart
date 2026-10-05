@@ -250,7 +250,7 @@ class DrillDownRow extends StatelessWidget {
 /// [DrillDownRow] above makes the same argument for the same reason, and a
 /// third alert should not be a third copy.
 ///
-/// **[banner] and [panel] rather than a flag**, because the difference is not
+/// **[Interrupt.banner] and [Interrupt.panel] rather than a flag**, because the difference is not
 /// a style knob: it is whether the strip belongs to the window or to a card,
 /// and that decides the radius, the width and where the caller may put it.
 ///
@@ -284,7 +284,7 @@ class Interrupt extends StatelessWidget {
   final bool advisory;
 
   /// The remedy, where the sentence names one and the screen can perform it.
-  /// A [panel]'s only: no banner names one yet.
+  /// An [Interrupt.panel]'s only: no banner names one yet.
   ///
   /// **Added because a strip said "Sign in again to sync" with nothing to
   /// press.** Reported from use on 2026-09-26: the only Sign in button was on

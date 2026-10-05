@@ -229,10 +229,10 @@ enum CaptureVerdict {
 
 /// Whether [jar] counts as a sign-in — one rule for both ways the page asks.
 ///
-/// **Added 2026-09-28, closing a hole `7d14735` left.** The automatic check
-/// declined a token the app knew was dead; "I've signed in" took the jar
-/// regardless — the dead token, or an empty jar that signs nobody in — and
-/// reported success either way. A parent following the expired strip's own
+/// **One rule, because with two a dead sign-in got through.** The automatic
+/// check declined a token the app knew was dead, while "I've signed in" took
+/// the jar regardless — the dead token, or an empty jar that signs nobody in —
+/// and reported success either way. A parent following the expired strip's own
 /// instruction was put straight back on it.
 ///
 /// [manual] is the button. It refuses out loud where the automatic check

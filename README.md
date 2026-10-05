@@ -168,6 +168,13 @@ way it is, and name the failure it prevents. Where the old behaviour *is* the
 reason — a defect that would otherwise be reintroduced — keep it, and give it
 the failure rather than only the date.
 
+Two habits keep a comment attached to the right thing. Name a declaration,
+never a line number or a count of lines: "the reason line 365 gives" is wrong
+after the next edit above it. And put a new member *above* its neighbour's doc
+block, never between a doc block and what it documents — a doc belongs to
+whatever follows it, so an insertion there hands one declaration's explanation
+to another without a warning, and every hover after that says the wrong thing.
+
 Turn on the pre-commit hook once, per clone:
 
 ```bash

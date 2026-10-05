@@ -58,7 +58,7 @@
 /// had a dash in it would be the worst possible failure here, since it would
 /// only show up on real data.
 ///
-/// **The clock is never read.** [generatedOn] is supplied by the caller for the
+/// **The clock is never read.** `generatedOn` is supplied by the caller for the
 /// same reason `MetricsEngine` takes a reference instant: a document that
 /// stamped itself from the wall clock could not be tested, and the caller is
 /// the layer that already holds a [TimeBuckets] and can say which local day it

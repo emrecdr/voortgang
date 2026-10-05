@@ -33,7 +33,7 @@ import 'store_job.dart';
 /// which is a stronger statement than taking one and ignoring it.
 ///
 /// Split out from [SyncPanel] rather than added to it for the same reason
-/// [SyncPanel] was split out of [_HomePageState]: it is independently testable
+/// [SyncPanel] was split out of `_HomePageState`: it is independently testable
 /// — it needs no keystore, no web view and no network, only an in-memory
 /// database — and the two panels answer different questions about the same
 /// store. They coordinate through [StoreJob] and nothing else.

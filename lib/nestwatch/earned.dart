@@ -71,8 +71,8 @@ final class EarnedProgress {
   /// The default bar when the household has set none.
   static const int defaultQuestions = 20;
 
-  /// Counts [events] finishing on [day] (in local terms already applied by
-  /// the caller) and returns the progress against [required].
+  /// Counts [attemptsToday] — the day's attempts, picked out in local terms
+  /// by the caller — and returns the progress against [required].
   ///
   /// [required] is the household's setting or null for [defaultQuestions].
   static EarnedProgress of(

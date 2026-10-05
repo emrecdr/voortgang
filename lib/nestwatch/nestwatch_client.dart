@@ -590,6 +590,7 @@ final class PairingScope {
   ///
   /// A `switch` rather than a comparison so a fifth scope has to decide which
   /// side it is on, instead of defaulting to "not urgent" by omission.
+  ///
   /// **`ours` is no longer automatically fine.** A link can be exactly the
   /// right kind and still grant nothing, because the integration behind it is
   /// switched off or was never installed on that PC. Until this asked, the
@@ -607,7 +608,6 @@ final class PairingScope {
       };
 }
 
-/// The four things a pairing can turn out to be, exactly one of which is true.
 /// What the paired PC says about the integration behind a session.
 ///
 /// Sealed rather than a nullable pair, because the three states are not
@@ -662,6 +662,7 @@ final class ProviderInstalled extends ProviderState {
   const ProviderInstalled({required this.enabled, this.minutes});
 }
 
+/// The four things a pairing can turn out to be, exactly one of which is true.
 enum PairingScopeKind {
   /// An integration scope naming this app's own source. The only one worth
   /// storing.

@@ -42,7 +42,7 @@ class PanelBanner extends StatelessWidget {
 /// than as SQL text so that a table renamed in `database.dart` breaks this
 /// screen at compile time instead of at the moment someone presses the button.
 ///
-/// Top-level rather than a method on [_SyncPanelState] because [ParsePanel]
+/// Top-level rather than a method on `_SyncPanelState` because [ParsePanel]
 /// asks the same question — "how many snapshots am I about to reparse" — and
 /// the answer should not depend on which panel is asking.
 Future<int> countRowsIn(

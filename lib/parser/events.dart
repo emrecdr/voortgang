@@ -245,19 +245,6 @@ final class ExerciseAttempt extends StudyGoEvent {
       'finished $finishedAt, observed $observedAt)';
 }
 
-/// What the child answered on one question, from
-/// `GET /api/v3/public/exercises/{id}/questions`.
-///
-/// The deepest level of the traversal and the only one that distinguishes a
-/// units slip from a misunderstanding: in the sampled attempt the wrong
-/// answer was "4mm" where "40" was expected — the child measured correctly
-/// and wrote the wrong unit. A weak-spot metric built only on counts would
-/// file that beside a genuine gap in understanding, which is exactly the
-/// mistake a parent acting on this report would then repeat.
-///
-/// Like [ExerciseAttempt], [exerciseId] comes from the request path: the
-/// questions payload is a bare `{"questions": [...]}` with no exercise
-/// identity anywhere inside it.
 /// One of the answers StudyGo offered for a question, and whether it was the
 /// right one.
 ///
@@ -288,6 +275,19 @@ final class QuestionOption {
   String toString() => 'QuestionOption(${isCorrect ? 'correct' : 'wrong'})';
 }
 
+/// What the child answered on one question, from
+/// `GET /api/v3/public/exercises/{id}/questions`.
+///
+/// The deepest level of the traversal and the only one that distinguishes a
+/// units slip from a misunderstanding: in the sampled attempt the wrong
+/// answer was "4mm" where "40" was expected — the child measured correctly
+/// and wrote the wrong unit. A weak-spot metric built only on counts would
+/// file that beside a genuine gap in understanding, which is exactly the
+/// mistake a parent acting on this report would then repeat.
+///
+/// Like [ExerciseAttempt], [exerciseId] comes from the request path: the
+/// questions payload is a bare `{"questions": [...]}` with no exercise
+/// identity anywhere inside it.
 final class QuestionOutcome extends StudyGoEvent {
   /// From the request path, not the body. See the class doc.
   final int exerciseId;

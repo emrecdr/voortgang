@@ -11,7 +11,7 @@
 ///    answer lines. `12&sup2;` read "12²" as an option and "12&sup2;" on the
 ///    "Correct answer" line directly beneath it.
 /// 2. **Figures.** One emitted a marker, the other dropped them, so a drawing
-///    answer rendered "[drawing]" as an option and an empty string as the
+///    answer rendered `[drawing]` as an option and an empty string as the
 ///    answer.
 /// 3. **Whitespace.** One collapsed it, the other did not, so pretty-printed
 ///    markup would have rendered with its source indentation.

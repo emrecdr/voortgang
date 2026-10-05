@@ -966,13 +966,6 @@ class NotStartedTile extends StatelessWidget {
   }
 }
 
-/// A titled card that renders its rows, or says why it has none.
-///
-/// One widget rather than three near-copies, because the empty state is the
-/// part most likely to be got wrong and it should be got wrong in one place
-/// at most. [emptyHeadline] non-null is what puts the card in its empty
-/// state; the caller decides, since only it knows which list it was looking
-/// at.
 /// Whether a section is open, and how to ask for the other thing.
 ///
 /// One object rather than three parameters threaded through five section
@@ -986,6 +979,13 @@ class SectionCollapse {
   final VoidCallback onToggle;
 }
 
+/// A titled card that renders its rows, or says why it has none.
+///
+/// One widget rather than three near-copies, because the empty state is the
+/// part most likely to be got wrong and it should be got wrong in one place
+/// at most. [emptyHeadline] non-null is what puts the card in its empty
+/// state; the caller decides, since only it knows which list it was looking
+/// at.
 class _SectionCard extends StatelessWidget {
   const _SectionCard({
     required this.icon,
