@@ -281,6 +281,14 @@ class SyncService {
         // backwards upstream is not evidence of practice.
         draft.topicsSkipped++;
         draft.skipped++;
+        // Its parents, from the body already stored. The bookmark is written
+        // before the parents are followed, so a run cut short in between —
+        // the budget, Stop, a 401, the network — left every later run
+        // skipping this topic and never naming them again. A store read, not
+        // a request.
+        final stored = await _snapshots.latestSuccessfulFor(
+            _client.urlFor(Endpoints.topic(item.topicId)).toString());
+        if (stored != null) discovered.addAll(_readParentTopicIds(stored.raw));
         continue;
       }
 
@@ -348,16 +356,24 @@ class SyncService {
     for (final topicId in discovered) {
       if (walked.contains(topicId)) continue;
 
+      // A body already stored is read rather than fetched — and read, not
+      // skipped: this pass used to `continue` here, so an exercise left
+      // behind by a run that got the body and not the exercise was stranded
+      // for good, and every later run reported clean. The exercise check
+      // below costs no request for what is already stored.
       final url = _client.urlFor(Endpoints.topic(topicId)).toString();
-      if (await _snapshots.hasSuccessfulObservationOf(url)) {
+      final stored = await _snapshots.latestSuccessfulFor(url);
+      final String body;
+      if (stored != null) {
         draft.skipped++;
-        continue;
+        body = stored.raw;
+      } else {
+        final topic = await _fetchAndRecord(Endpoints.topic(topicId), draft);
+        if (topic == null) continue;
+        draft.topicsFetched++;
+        draft.topicsDiscovered++;
+        body = topic.body;
       }
-
-      final topic = await _fetchAndRecord(Endpoints.topic(topicId), draft);
-      if (topic == null) continue;
-      draft.topicsFetched++;
-      draft.topicsDiscovered++;
 
       // The same completeness roll-up the main loop does. Dropping it here
       // was worse than untidy: this pass gates on
@@ -368,7 +384,7 @@ class SyncService {
       // against, so `incomplete` is the only signal available — and saying
       // so is what makes the next run's retry visible rather than silent.
       var complete = true;
-      for (final exerciseId in _readExerciseIds(topic.body, draft)) {
+      for (final exerciseId in _readExerciseIds(body, draft)) {
         if (!await _syncExercise(exerciseId, draft)) complete = false;
       }
       if (!complete) draft.incomplete = true;

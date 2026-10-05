@@ -1102,6 +1102,65 @@ void main() {
           reason: 'a stranded exercise must not read as a clean run');
     });
 
+    test('and the next run finishes that exercise, from the stored body',
+        () async {
+      // Saying "incomplete" was not enough: the body had landed, so every
+      // later run skipped the topic, never saw the exercise again, and
+      // reported clean. The stored body still names it.
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [], parentTopicIds: [1618]));
+      api.serve(Endpoints.topic(1618), topicBody(1618, [777]));
+      api.serve(Endpoints.exerciseResults(777), '{"exercise":{}}');
+      api.serveStatus(Endpoints.exerciseQuestions(777), 500);
+      await buildService().sync();
+
+      api.serve(Endpoints.exerciseQuestions(777), '{"questions":[]}');
+      api.requests.clear();
+      final second = await buildService().sync();
+
+      expect(api.requests, contains(Endpoints.exerciseQuestions(777)));
+      expect(api.requests, isNot(contains(Endpoints.topic(1618))),
+          reason: 'read from the store, not fetched again');
+      expect(second.incomplete, isFalse);
+    });
+
+    test('a parent named by a topic bookmarked in a run cut short is followed',
+        () async {
+      // The child is bookmarked before its parents are followed, so a run
+      // that stopped in between — the budget, Stop, a 401, the network —
+      // left later runs skipping the child and never naming the parent.
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serve(
+          Endpoints.topic(1620), topicBody(1620, [777], parentTopicIds: [1618]));
+      api.serve(Endpoints.exerciseResults(777), '{"exercise":{}}');
+      api.serve(Endpoints.exerciseQuestions(777), '{"questions":[]}');
+      api.serve(Endpoints.topic(1618), topicBody(1618, []));
+
+      // Three profile calls, the list, the child and its exercise: seven.
+      // The eighth would have been the parent.
+      final first = await SyncService(
+        client: StudyGoClient(
+          httpClient: api.client,
+          session: SessionCookies({StudyGoClient.authCookieName: 'tok-fake'}),
+          baseUrl: baseUrl,
+        ),
+        snapshots: snapshots,
+        topicStates: topicStates,
+        delay: (_) async {},
+        maxRequests: 7,
+      ).sync();
+      expect(first.budgetExhausted, isTrue);
+      expect(api.requests, isNot(contains(Endpoints.topic(1618))));
+
+      api.requests.clear();
+      await buildService().sync();
+
+      expect(api.requests, isNot(contains(Endpoints.topic(1620))),
+          reason: 'the child is bookmarked and stays skipped');
+      expect(api.requests, contains(Endpoints.topic(1618)),
+          reason: 'its parent, named by the stored body');
+    });
+
     test('a topic body with odd parents does not abort the sync', () async {
       api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
       api.serve(Endpoints.topic(1620), jsonEncode({

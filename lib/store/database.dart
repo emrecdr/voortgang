@@ -684,6 +684,25 @@ class SnapshotStore {
         .getSingleOrNull();
   }
 
+  /// The body [endpoint] last returned with a success, or null if it never
+  /// did.
+  ///
+  /// [latestFor] with the failures left out: a topic whose last fetch was a
+  /// 500 still has the body it served before, and that is the one worth
+  /// reading. Sync reads stored topic bodies through this, so that what a run
+  /// cut short had already learned is not lost to the next one.
+  Future<Snapshot?> latestSuccessfulFor(String endpoint) {
+    return (_selectObservationsOf(endpoint)
+          ..where(_db.observations.statusCode.isBetweenValues(200, 299))
+          ..orderBy([
+            OrderingTerm.desc(_db.observations.fetchedAt),
+            OrderingTerm.desc(_db.observations.id),
+          ])
+          ..limit(1))
+        .map((row) => row.readTable(_db.snapshots))
+        .getSingleOrNull();
+  }
+
   /// Whether [endpoint] has ever returned a 2xx that was stored.
   ///
   /// Distinct from `latestFor(endpoint) != null`, and the distinction is the
