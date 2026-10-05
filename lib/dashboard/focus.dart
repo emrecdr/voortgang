@@ -122,9 +122,14 @@ class _FocusPanelState extends State<FocusPanel> {
   ///
   /// Held here so it survives the dashboard rebuilding around it — a parent
   /// who opens *Weak spots*, pulls to refresh and finds it closed again would
-  /// reasonably stop opening it. Not persisted: it is a reading position, and
-  /// after a restart the honest default is the first section again.
-  int _open = 0;
+  /// reasonably stop opening it. Not persisted: it is a reading position.
+  ///
+  /// Null until somebody opens one, and until then the default is the first
+  /// section with rows in it rather than the first section. Lessons come
+  /// first because they are perishable, but a household that has had tutoring
+  /// and has nothing booked this week opened on "Nothing booked." with its
+  /// weak spots folded underneath.
+  int? _open;
 
   /// The sections this household actually has, in order.
   ///
@@ -132,7 +137,8 @@ class _FocusPanelState extends State<FocusPanel> {
   /// count them, and the count changes: a household that has never had a
   /// tutoring lesson gets three sections, not five, and "open the first one"
   /// has to mean the first one *it* has.
-  List<Widget Function(SectionCollapse?)> _sections(AppLocalizations l) {
+  List<({Widget Function(SectionCollapse?) build, bool hasRows})> _sections(
+      AppLocalizations l) {
     final standing = widget.standing;
     return [
       // **Lessons first, analysis after.** They used to sit third, below the
@@ -153,40 +159,55 @@ class _FocusPanelState extends State<FocusPanel> {
       // otherwise carry two permanent cards saying nothing at the top of its
       // screen — the same failure as hiding them, inverted.
       if (standing.tutoringSeen) ...[
-        (collapse) => UpcomingLessonsSection(
+        (
+          hasRows: standing.upcoming.isNotEmpty,
+          build: (collapse) => UpcomingLessonsSection(
               lessons: standing.upcoming,
               referenceDay: standing.referenceDay,
               strings: l,
               limit: widget.lessonLimit,
               collapse: collapse,
             ),
-        (collapse) => OfferedLessonsSection(
+        ),
+        (
+          hasRows: standing.offered.isNotEmpty,
+          build: (collapse) => OfferedLessonsSection(
               lessons: standing.offered,
               referenceDay: standing.referenceDay,
               strings: l,
               limit: widget.lessonLimit,
               collapse: collapse,
             ),
+        ),
       ],
-      (collapse) => WeakSpotsSection(
+      (
+        hasRows: standing.weakSpots.isNotEmpty,
+        build: (collapse) => WeakSpotsSection(
             weakSpots: standing.weakSpots,
             referenceDay: standing.referenceDay,
             strings: l,
             limit: widget.weakSpotLimit,
             collapse: collapse,
           ),
-      (collapse) => FadedTopicsSection(
+      ),
+      (
+        hasRows: standing.fading.isNotEmpty,
+        build: (collapse) => FadedTopicsSection(
             topics: standing.fading,
             referenceDay: standing.referenceDay,
             strings: l,
             limit: widget.fadedLimit,
             collapse: collapse,
           ),
-      (collapse) => SuggestedPracticeSection(
+      ),
+      (
+        hasRows: standing.notStarted.isNotEmpty,
+        build: (collapse) => SuggestedPracticeSection(
             topics: standing.notStarted,
             limit: widget.suggestionLimit,
             collapse: collapse,
           ),
+      ),
     ];
   }
 
@@ -202,7 +223,11 @@ class _FocusPanelState extends State<FocusPanel> {
     // survives. An `_open` of 4 would then match no section at all and leave
     // a screen of headers with nothing under it, which is the exact state the
     // toggle below refuses to let anybody reach by tapping.
-    final open = _open < sections.length ? _open : 0;
+    final chosen = _open;
+    final firstWithRows = sections.indexWhere((section) => section.hasRows);
+    final open = chosen != null && chosen < sections.length
+        ? chosen
+        : (firstWithRows < 0 ? 0 : firstWithRows);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -218,7 +243,7 @@ class _FocusPanelState extends State<FocusPanel> {
                   ? Gap.inner
                   : Gap.section,
             ),
-          sections[i](
+          sections[i].build(
             widget.collapsible
                 ? SectionCollapse(
                     expanded: i == open,

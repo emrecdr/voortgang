@@ -1012,9 +1012,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ],
                 trends,
                 const SizedBox(height: Gap.inner),
-                volume,
-                const SizedBox(height: Gap.inner),
+                // The topics before the volume charts on a phone: weak spots
+                // sat about three screens down, under two charts that answer
+                // "how much" and decide nothing.
                 focus,
+                const SizedBox(height: Gap.inner),
+                volume,
               ],
       );
     });

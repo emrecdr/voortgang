@@ -576,6 +576,31 @@ void main() {
     expect(minutes, endsWith('0 so far'));
   });
 
+  testWidgets('on a phone, the topics come before the volume charts',
+      (tester) async {
+    // Weak spots sat about 2,200dp down a 390-wide page, under the accuracy
+    // chart and both volume charts; a phone shows about 740dp at a time.
+    // Volume is the least decision-relevant panel, so it goes last, and the
+    // period switcher keeps its place above the fold. Phone width, and tall
+    // enough that the list builds everything, so the order can be read off
+    // directly instead of inferred from scrolling.
+    tester.view.physicalSize = const Size(390, 6000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final now = DateTime(2026, 9, 1, 19);
+    final database = await databaseWithOneAttempt(now);
+    addTearDown(database.close);
+    await pump(tester, DashboardScreen(database: database, clock: () => now));
+    await tester.pumpAndSettle();
+
+    final weakSpots = tester.getTopLeft(find.text('Weak spots')).dy;
+    final volume = tester.getTopLeft(find.text('Practice over time')).dy;
+    final switcher = tester.getTopLeft(find.text('Week')).dy;
+    expect(weakSpots, lessThan(volume));
+    expect(switcher, lessThan(weakSpots),
+        reason: 'the period controls stay where they were');
+  });
+
   group('the week card', () {
     // Which week it is about, and whether it is over, now come from the
     // cursor's week asked about as of now — rather than from an instant

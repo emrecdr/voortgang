@@ -1604,6 +1604,29 @@ void main() {
       expect(find.text('Nothing due a revisit.'), findsNothing);
     });
 
+    testWidgets('opens the first section that has rows, not an empty one',
+        (tester) async {
+      // Lessons come first because they are perishable — but a household
+      // that has had tutoring and has nothing booked this week opened on
+      // "Nothing booked." with its weak spots folded underneath.
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            weakSpots: [weakSpot(topicId: 1620, title: 'Aanzichten', seen: 7)],
+            upcoming: const [],
+            tutoringSeen: true,
+          ),
+          collapsible: true,
+        ),
+      );
+
+      expect(find.text('Aanzichten'), findsOneWidget);
+      expect(find.text('Nothing booked.'), findsNothing);
+      expect(find.text('Booked lessons'), findsOneWidget,
+          reason: 'still there to open, folded');
+    });
+
     testWidgets('opening one closes the other', (tester) async {
       await pump(
         tester,
