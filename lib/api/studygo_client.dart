@@ -188,7 +188,21 @@ class StudyGoClient {
     // schedule. That is the correct trade for a sync: the run continues and
     // reports the path as failed, rather than the app stopping to wait for a
     // server that has already stopped answering.
-    final response = await _http.get(uri, headers: headers).timeout(_timeout);
+    //
+    // **A redirect is not followed.** `get` follows them, and dart:io strips
+    // only the headers it knows are credentials — `Authorization` and
+    // `Cookie` — when one crosses origins; [authHeaderName] is not one, so a
+    // `302` to another host took the live token with it. [urlFor] keeps a
+    // path from leaving the base URL, and this is the same rule where a path
+    // cannot see it: a `3xx` is recorded as the non-2xx answer it is, which
+    // also keeps a foreign page from being stored as an endpoint's success.
+    final request = http.Request('GET', uri)
+      ..headers.addAll(headers)
+      ..followRedirects = false;
+    final response = await _http
+        .send(request)
+        .then(http.Response.fromStream)
+        .timeout(_timeout);
 
     return RawResponse(
       // Store the full URL, not just the path, so a persisted record says

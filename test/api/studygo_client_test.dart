@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -9,6 +10,7 @@ import 'package:voortgang/session/session_cookies.dart';
 
 void main() {
   _offOriginTests();
+  _redirectTests();
 
   group('StudyGoClient', () {
     test('sends the session as a Cookie header', () async {
@@ -326,6 +328,70 @@ void _offOriginTests() {
 
       expect(() => client.urlFor('@evil.example/x'), throwsA(isA<OffOrigin>()));
       expect(client.urlFor('/x').toString(), 'https://api.example.com/x');
+    });
+  });
+}
+
+/// A redirect is an answer, not an instruction to follow.
+///
+/// `package:http` follows redirects by default, and dart:io strips only the
+/// headers it knows are credentials — `Authorization` and `Cookie` — when one
+/// crosses origins. `x-auth-token` is not one of them, so a `302` to another
+/// host carried the live account token there, in the clear if the target was
+/// `http://`. [StudyGoClient.urlFor] keeps a *path* from leaving the base URL;
+/// this is the same rule one layer down, where a path cannot see it.
+///
+/// Real sockets on loopback rather than `MockClient`, because following is
+/// done by dart:io's `HttpClient` and a mock never reaches it.
+void _redirectTests() {
+  group('a redirect', () {
+    late HttpServer studygo;
+    late HttpServer elsewhere;
+    late List<HttpHeaders> reachedElsewhere;
+
+    setUp(() async {
+      reachedElsewhere = [];
+      elsewhere = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      elsewhere.listen((request) {
+        reachedElsewhere.add(request.headers);
+        request.response
+          ..statusCode = 200
+          ..write('<html>not StudyGo</html>')
+          ..close();
+      });
+      studygo = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      studygo.listen((request) {
+        request.response
+          ..statusCode = HttpStatus.found
+          ..headers.set(HttpHeaders.locationHeader,
+              'http://127.0.0.1:${elsewhere.port}/api/v3/get_user_data')
+          ..close();
+      });
+    });
+    tearDown(() async {
+      await studygo.close(force: true);
+      await elsewhere.close(force: true);
+    });
+
+    test('is not followed, so the token goes nowhere it was not sent',
+        () async {
+      // `package:http`'s default client, over dart:io: the production one.
+      final httpClient = http.Client();
+      addTearDown(httpClient.close);
+      final client = StudyGoClient(
+        httpClient: httpClient,
+        session: SessionCookies({StudyGoClient.authCookieName: 'live-token'}),
+        baseUrl: 'http://127.0.0.1:${studygo.port}',
+      );
+
+      final response = await client.fetch('/api/v3/get_user_data');
+
+      expect(reachedElsewhere, isEmpty,
+          reason: 'the token went to a host this app never called');
+      expect(response.statusCode, HttpStatus.found);
+      expect(response.isSuccess, isFalse,
+          reason: "a foreign page is not the endpoint's answer, and stored "
+              'as one it would retire that exercise with HTML for a body');
     });
   });
 }
