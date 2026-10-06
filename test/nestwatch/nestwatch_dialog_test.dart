@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/nestwatch/earned.dart';
 import 'package:voortgang/nestwatch/nestwatch_client.dart';
@@ -143,6 +144,37 @@ void main() {
       expect(screenText(tester), isNot(contains('Questions needed')));
     });
 
+    testWidgets('it says where it stands first, then what linking does',
+        (tester) async {
+      await open(tester);
+      double top(Finder f) => tester.getTopLeft(f).dy;
+      final status = top(find.text('Not linked to a Nestwatch yet'));
+      final explainer = top(find.textContaining('Nestwatch decides how many'));
+      expect(status, lessThan(explainer));
+      expect(explainer, lessThan(top(find.byType(TextField))),
+          reason: 'the explainer is about the field it sits above');
+    });
+
+    testWidgets('the link can be pasted with one press', (tester) async {
+      // On a phone, long-pressing a field to paste a hundred-character link
+      // is the fiddliest step of pairing.
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async =>
+            call.method == 'Clipboard.getData' ? {'text': ' $validLink\n'} : null,
+      );
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      await open(tester);
+
+      await tester.tap(find.byTooltip('Paste'));
+      await tester.pump();
+
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          validLink,
+          reason: 'trimmed: a copied link often carries a newline');
+    });
+
     testWidgets('junk in the field is refused with an explanation naming the #',
         (tester) async {
       await open(tester);
@@ -183,6 +215,18 @@ void main() {
       expect(screenText(tester), contains('192.168.31.105:8443'));
       expect(find.text('Unlink'), findsOneWidget);
       expect(find.text('Link'), findsNothing);
+    });
+
+    testWidgets('where it stands comes before how it works', (tester) async {
+      // Four sentences on how to pair stood above "Linked to …" on every
+      // visit after pairing, which is every visit but the first.
+      await open(tester);
+      double top(Finder f) => tester.getTopLeft(f).dy;
+      final status = top(find.textContaining('Linked to'));
+      final bar = top(find.text('${EarnedProgress.defaultQuestions}'));
+      final explainer = top(find.textContaining('Nestwatch decides how many'));
+      expect(status, lessThan(bar));
+      expect(bar, lessThan(explainer));
     });
 
     testWidgets('the bar shows the default and steps by five', (tester) async {

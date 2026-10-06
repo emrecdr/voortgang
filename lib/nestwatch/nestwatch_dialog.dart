@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../l10n/app_localizations.dart';
 import '../store/database.dart';
@@ -202,6 +203,17 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
   /// The cookie is proof the token was accepted: `GET /p/{token}` redirects
   /// either way — Nestwatch does that so a guesser cannot tell a live pairing
   /// from a dead one — so a returned cookie is the only signal that it worked.
+  /// Puts the clipboard's text in the link field, trimmed — a copied link
+  /// often carries a newline — and leaves linking to the button.
+  Future<void> _paste() async {
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text?.trim();
+    if (text == null || text.isEmpty || !mounted) return;
+    setState(() {
+      _link.text = text;
+      _error = null;
+    });
+  }
+
   Future<void> _linkNestwatch() async {
     final l = AppLocalizations.of(context)!;
     final invite = PairInvite.parse(_link.text);
@@ -340,8 +352,9 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(l.nestwatchExplain),
-                  const SizedBox(height: 16),
+                  // Where it stands first. Four sentences on how to pair
+                  // stood above "Linked to …" on every visit after pairing,
+                  // which is every visit but the first.
                   Text(
                     paired == null
                         ? l.nestwatchNotLinked
@@ -367,6 +380,9 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
                   ],
                   const SizedBox(height: 16),
                   if (paired == null) ...[
+                    // Above the field it explains: how to get the link.
+                    Text(l.nestwatchExplain),
+                    const SizedBox(height: 16),
                     TextField(
                       controller: _link,
                       enabled: !_busy,
@@ -377,6 +393,15 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
                         labelText: l.nestwatchPasteLink,
                         errorText: _error,
                         border: const OutlineInputBorder(),
+                        // One press, because on a phone long-pressing a
+                        // field to paste a hundred-character link is the
+                        // fiddliest step of pairing.
+                        suffixIcon: IconButton(
+                          tooltip:
+                              MaterialLocalizations.of(context).pasteButtonLabel,
+                          icon: const Icon(Icons.content_paste),
+                          onPressed: _busy ? null : _paste,
+                        ),
                       ),
                     ),
                   ] else ...[
@@ -388,6 +413,15 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
                         setState(() => _questions = value);
                         await _preferences.setEarnQuestions(value);
                       },
+                    ),
+                    const SizedBox(height: 16),
+                    // Last, and quieter: once linked, its first two
+                    // sentences are what the bar above means, and the rest
+                    // is how pairing was done.
+                    Text(
+                      l.nestwatchExplain,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: Theme.of(context).colorScheme.onSurfaceVariant),
                     ),
                   ],
                 ],
