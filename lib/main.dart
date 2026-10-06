@@ -350,9 +350,6 @@ class _HomePageState extends State<HomePage> {
   /// between a screen that is working and one that looks hung.
   DateTime? _refreshStartedAt;
 
-  /// Rebuilds once a second, purely to advance that counter.
-  Timer? _refreshTicker;
-
   /// Set by Stop, read by the traversal before each request.
   ///
   /// A plain flag rather than a token or a `CancelableOperation`, because
@@ -400,9 +397,6 @@ class _HomePageState extends State<HomePage> {
     if (session == null || database == null || _busy.value != null) return;
 
     _busy.value = StoreJob.sync;
-    _refreshTicker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
-    });
     setState(() {
       _refreshError = null;
       _stopRequested = false;
@@ -449,8 +443,6 @@ class _HomePageState extends State<HomePage> {
         });
       }
     } finally {
-      _refreshTicker?.cancel();
-      _refreshTicker = null;
       _refreshStartedAt = null;
       _stopRequested = false;
       // Last, and the rebuild it triggers is what clears the strip above.
@@ -1090,7 +1082,6 @@ class _HomePageState extends State<HomePage> {
   void dispose() {
     _lifecycle?.dispose();
     _httpClient.close();
-    _refreshTicker?.cancel();
     _busy.dispose();
     // Not awaited — dispose cannot be async — but still issued, because
     // closing is what shuts down drift's background isolate and flushes the
@@ -1261,16 +1252,12 @@ class _HomePageState extends State<HomePage> {
             syncIncomplete: _lastReport?.incomplete ?? false,
             signIn: _signIn,
             syncError: _refreshError,
-            // `_now()`, not `DateTime.now()`. `_refreshStartedAt` is set
-            // from the injected clock, so reading the real one here
-            // subtracted two different clocks: with a fixed test clock the
-            // elapsed counter was the distance between the fake instant and
-            // today, which is years rather than seconds. The seam is one
-            // reading of the wall clock in this file, and this was the line
-            // that went around it.
-            syncElapsed: startedAt == null
-                ? null
-                : _now().difference(startedAt),
+            // Set from `_now()`, the clock this state also hands the screen
+            // below, and the strip subtracts one from the other. Two clocks
+            // there — the injected one and the real one — made the elapsed
+            // count the distance between a fake instant and today: years,
+            // rendered as a sync in progress.
+            syncStartedAt: startedAt,
             // Null when nothing is running, which is what hides the control.
             // Non-null but already-pressed keeps it visible and says
             // "stopping" instead, because a button that vanished on the press

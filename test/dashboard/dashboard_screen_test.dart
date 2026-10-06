@@ -267,16 +267,19 @@ void main() {
   });
 
   group('a refresh that is taking a while', () {
+    // The screen counts from when the sync began, against its own clock.
+    final now = DateTime(2026, 9, 10, 18);
     testWidgets('says nothing while it is still quick', (tester) async {
       // A steady-state refresh is over inside the threshold. A strip that
       // appeared and vanished again would be noise, and the spinner in the
       // bar already says the app is busy.
       await pump(
         tester,
-        const DashboardScreen(
+        DashboardScreen(
           database: null,
           syncing: true,
-          syncElapsed: Duration(milliseconds: 900),
+          syncStartedAt: now.subtract(const Duration(milliseconds: 900)),
+          clock: () => now,
         ),
       );
       expectDrawn(tester, 'Opening the local database');
@@ -287,10 +290,11 @@ void main() {
     testWidgets('explains itself once it is not', (tester) async {
       await pump(
         tester,
-        const DashboardScreen(
+        DashboardScreen(
           database: null,
           syncing: true,
-          syncElapsed: Duration(seconds: 12),
+          syncStartedAt: now.subtract(const Duration(seconds: 12)),
+          clock: () => now,
         ),
       );
       expect(find.textContaining('Fetching practice'), findsOneWidget);
@@ -305,10 +309,11 @@ void main() {
       // the only evidence the app is working rather than hung.
       await pump(
         tester,
-        const DashboardScreen(
+        DashboardScreen(
           database: null,
           syncing: true,
-          syncElapsed: Duration(minutes: 3, seconds: 7),
+          syncStartedAt: now.subtract(const Duration(minutes: 3, seconds: 7)),
+          clock: () => now,
         ),
       );
       expect(find.textContaining('3m 7s'), findsOneWidget);
@@ -325,7 +330,8 @@ void main() {
         DashboardScreen(
           database: null,
           syncing: true,
-          syncElapsed: const Duration(seconds: 12),
+          syncStartedAt: now.subtract(const Duration(seconds: 12)),
+          clock: () => now,
           onStopSync: () => stopped = true,
         ),
       );
@@ -346,7 +352,8 @@ void main() {
         DashboardScreen(
           database: null,
           syncing: true,
-          syncElapsed: const Duration(seconds: 12),
+          syncStartedAt: now.subtract(const Duration(seconds: 12)),
+          clock: () => now,
           // Both, because in the app they are never apart: `onStopSync` is
           // non-null for exactly the span a run is in progress, and
           // `syncStopping` can only be true inside that span.
@@ -370,10 +377,11 @@ void main() {
       // when it is up.
       await pump(
         tester,
-        const DashboardScreen(
+        DashboardScreen(
           database: null,
           syncing: true,
-          syncElapsed: Duration(seconds: 12),
+          syncStartedAt: now.subtract(const Duration(seconds: 12)),
+          clock: () => now,
         ),
       );
       expectDrawn(tester, 'Opening the local database');
@@ -483,34 +491,42 @@ void main() {
         .widget<RefreshIndicator>(find.byType(RefreshIndicator))
         .child;
 
-    Future<void> pumpWith(
-      WidgetTester tester,
-      AppDatabase database,
-      Duration elapsed,
-    ) async {
+    Future<void> pumpWith(WidgetTester tester, AppDatabase database) async {
       await tester.pumpWidget(localisedApp(
-        home: DashboardScreen(database: database, syncElapsed: elapsed),
+        home: DashboardScreen(database: database),
       ));
       await tester.pump();
     }
 
-    testWidgets('the sync ticker does not re-derive every metric',
+    testWidgets('a sync counting up repaints its strip and nothing else',
         (tester) async {
-      // The real case, not a contrived one. `_HomePageState._refresh` runs a
-      // one-second `Timer.periodic` for the whole length of a sync purely to
-      // advance the elapsed counter, and every one of those ticks rebuilds
-      // this screen. Before the memo each tick re-ran `standingAt` — five
-      // passes over the entire event stream — plus two report assemblies, for
-      // a list that had not changed.
+      // The real case, not a contrived one. A backfill runs for minutes and
+      // its count moves once a second for all of them. The count used to be
+      // passed down from the root, which rebuilt the whole app on every tick
+      // to advance it; the strip now keeps its own time.
       final database = await databaseWithOneAttempt(DateTime.now());
       addTearDown(database.close);
-
-      await pumpWith(tester, database, const Duration(seconds: 3));
+      var now = DateTime.now();
+      final startedAt = now.subtract(const Duration(seconds: 12));
+      await tester.pumpWidget(localisedApp(
+        home: DashboardScreen(
+          database: database,
+          syncing: true,
+          syncStartedAt: startedAt,
+          clock: () => now,
+        ),
+      ));
+      await tester.pump();
       final first = bodyOf(tester);
+      expect(find.textContaining('12s'), findsOneWidget);
 
-      await pumpWith(tester, database, const Duration(seconds: 4));
+      now = now.add(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.textContaining('13s'), findsOneWidget,
+          reason: 'the strip counts for itself');
       expect(bodyOf(tester), same(first),
-          reason: 'a tick of the elapsed counter rebuilt the whole report');
+          reason: 'and the screen around it was not rebuilt');
     });
 
     testWidgets('moving the cursor does re-derive it', (tester) async {
@@ -520,7 +536,7 @@ void main() {
       final database = await databaseWithOneAttempt(DateTime.now());
       addTearDown(database.close);
 
-      await pumpWith(tester, database, const Duration(seconds: 3));
+      await pumpWith(tester, database);
       final onDay = bodyOf(tester);
 
       await tester.tap(find.text('Week'));

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -53,7 +55,7 @@ class DashboardScreen extends StatefulWidget {
     this.onBackUp,
     this.onRestore,
     this.syncStopping = false,
-    this.syncElapsed,
+    this.syncStartedAt,
     this.clock,
   });
 
@@ -237,13 +239,16 @@ class DashboardScreen extends StatefulWidget {
   /// not change during it would read as a press that missed.
   final bool syncStopping;
 
-  /// How long the running refresh has been going, or null when none is.
+  /// When the running refresh began, or null when none is running.
   ///
-  /// Passed in rather than timed here for the reason every instant on this
-  /// screen is passed in: the composition root is the only place that reads a
-  /// clock. It is also the only place that knows a refresh began — a sync
-  /// started from the debug shell holds the same lock and takes just as long.
-  final Duration? syncElapsed;
+  /// The start rather than the time elapsed, and that is the point: an
+  /// elapsed count passed down had to be passed again every second, so the
+  /// root rebuilt the whole app once a second for the length of every sync,
+  /// and this screen kept a hand-maintained cache key to survive it — a key
+  /// that went on missing inputs. Given the start, the progress strip counts
+  /// for itself and repaints one line. Read against [clock], as every instant
+  /// on this screen is.
+  final DateTime? syncStartedAt;
 
   @override
   State<DashboardScreen> createState() => _DashboardScreenState();
@@ -326,7 +331,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // that "a small betrayal", which it was — of the user and of the reader,
     // since the comment claimed the opposite.
     final view = _buildView();
-    final elapsed = widget.syncElapsed;
 
     // **⌘R, because this is a Mac.** Every action on this screen needed the
     // mouse: there was no `Shortcuts`, no `Actions` and no `FocusNode`
@@ -348,7 +352,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       },
       child: Focus(
         autofocus: true,
-        child: _scaffold(context, l, view, elapsed),
+        child: _scaffold(context, l, view),
       ),
     );
   }
@@ -357,7 +361,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
     BuildContext context,
     AppLocalizations l,
     _DashboardView? view,
-    Duration? elapsed,
   ) {
     return Scaffold(
       appBar: AppBar(
@@ -494,10 +497,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Interrupt.banner(icon: Icons.error_outline, text: reason),
             if (widget.syncError case final message?)
               Interrupt.banner(icon: Icons.sync_problem, text: message),
-            if (elapsed != null &&
-                elapsed >= DashboardScreen.explainRefreshAfter)
+            if (widget.syncStartedAt case final startedAt?)
               _SyncProgress(
-                elapsed,
+                startedAt: startedAt,
+                clock: widget.clock ?? DateTime.now,
                 onStop: widget.onStopSync,
                 stopping: widget.syncStopping,
               ),
@@ -1207,15 +1210,54 @@ class _DashboardView {
 /// consolation prize: a number that visibly advances is the only honest
 /// evidence the app is working rather than hung, which is the same reason the
 /// debug shell's panel carries one.
-class _SyncProgress extends StatelessWidget {
-  const _SyncProgress(this.elapsed, {this.onStop, this.stopping = false});
+/// The strip that says a sync is taking a while, and for how long.
+///
+/// **The one thing on the screen that ticks, and it ticks alone.** Its own
+/// one-second timer advances the count, so a sync repaints this line and
+/// nothing else — see [DashboardScreen.syncStartedAt] for what it replaced.
+class _SyncProgress extends StatefulWidget {
+  const _SyncProgress({
+    required this.startedAt,
+    required this.clock,
+    this.onStop,
+    this.stopping = false,
+  });
 
-  final Duration elapsed;
+  final DateTime startedAt;
+  final DateTime Function() clock;
   final VoidCallback? onStop;
   final bool stopping;
 
   @override
+  State<_SyncProgress> createState() => _SyncProgressState();
+}
+
+class _SyncProgressState extends State<_SyncProgress> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final elapsed = widget.clock().difference(widget.startedAt);
+    // Nothing while it is still quick. A steady-state refresh is over inside
+    // the threshold, a strip that appeared and vanished again would be
+    // noise, and the spinner in the bar already says the app is busy.
+    if (elapsed < DashboardScreen.explainRefreshAfter) {
+      return const SizedBox.shrink();
+    }
+    final onStop = widget.onStop;
+    final stopping = widget.stopping;
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     return Column(
