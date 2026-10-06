@@ -1067,6 +1067,14 @@
   },
   "passphrase": "Passphrase",
   "passphraseAgain": "Type it again",
+  "showPassphrase": "Show the passphrase",
+  "@showPassphrase": {
+    "description": "Tooltip on the eye button in the backup and restore passphrase fields."
+  },
+  "hidePassphrase": "Hide the passphrase",
+  "@hidePassphrase": {
+    "description": "The same button once the passphrase is showing."
+  },
   "passphraseMismatch": "Those two do not match.",
   "@passphraseMismatch": {"description": "Validation under the second field."},
   "passphraseTooShort": "Use at least eight characters.",

@@ -1068,6 +1068,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get passphraseAgain => 'Type it again';
 
   @override
+  String get showPassphrase => 'Show the passphrase';
+
+  @override
+  String get hidePassphrase => 'Hide the passphrase';
+
+  @override
   String get passphraseMismatch => 'Those two do not match.';
 
   @override

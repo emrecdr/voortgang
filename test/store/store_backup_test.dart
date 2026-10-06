@@ -407,4 +407,57 @@ void main() {
       );
     });
   });
+
+  group('opens', () {
+    // The check the restore dialog runs before anything is touched, so a
+    // wrong passphrase is said in the dialog and does not send the parent
+    // back to pick the file again.
+    File made(String passphrase) {
+      final backup = File('${dir.path}/made.${StoreBackup.extension}');
+      StoreBackup.write(
+        store: storeWith(answer),
+        deviceKey: deviceKey,
+        passphrase: passphrase,
+        destination: backup,
+      );
+      return backup;
+    }
+
+    test('says yes to the passphrase it was written with', () {
+      expect(StoreBackup.opens(made('pass'), 'pass'), isTrue);
+    });
+
+    test('and no to any other, leaving the file as it was', () {
+      final backup = made('pass');
+      final before = backup.readAsBytesSync();
+      expect(StoreBackup.opens(backup, 'wrong'), isFalse);
+      expect(StoreBackup.opens(backup, 'pass'), isTrue);
+      expect(backup.readAsBytesSync(), before,
+          reason: 'a check, not a step of the restore: nothing is rewritten');
+    });
+
+    test('opens a backup from before the stretching was raised', () {
+      final legacy = File('${dir.path}/legacy.${StoreBackup.extension}');
+      final db = sqlite3.open(legacy.path);
+      db.execute('pragma kdf_iter = ${StoreBackup.legacyKdfIterations};');
+      db.execute("pragma key = 'pass';");
+      db.execute('create table events (body text);');
+      db.close();
+
+      expect(StoreBackup.opens(legacy, 'pass'), isTrue);
+      expect(StoreBackup.opens(legacy, 'wrong'), isFalse);
+    });
+
+    test('says no to a file that is not a database at all', () {
+      final junk = File('${dir.path}/notes.${StoreBackup.extension}')
+        ..writeAsStringSync('this is not a database');
+      expect(StoreBackup.opens(junk, 'pass'), isFalse);
+    });
+
+    test('in the background, with the same answer', () async {
+      final backup = made('pass');
+      expect(await StoreBackup.opensInBackground(backup, 'pass'), isTrue);
+      expect(await StoreBackup.opensInBackground(backup, 'wrong'), isFalse);
+    });
+  });
 }

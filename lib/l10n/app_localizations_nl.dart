@@ -1073,6 +1073,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get passphraseAgain => 'Nog een keer';
 
   @override
+  String get showPassphrase => 'Toon de wachtwoordzin';
+
+  @override
+  String get hidePassphrase => 'Verberg de wachtwoordzin';
+
+  @override
   String get passphraseMismatch => 'Deze twee zijn niet gelijk.';
 
   @override

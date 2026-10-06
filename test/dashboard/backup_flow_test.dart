@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/backup_flow.dart';
@@ -107,6 +109,109 @@ void main() {
     await askNew(tester);
     await type(tester, 'grandma horse battery', 'grandma');
     expect(find.textContaining('do not match'), findsNothing);
+  });
+
+  testWidgets('Enter in the first field moves on to the second',
+      (tester) async {
+    await askNew(tester);
+    await tester.tap(find.byType(TextField).at(0));
+    tester.testTextInput.enterText('grandma horse battery');
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pump();
+    tester.testTextInput.enterText('typed second');
+    await tester.pump();
+
+    expect(
+        tester.widget<TextField>(find.byType(TextField).at(1)).controller!.text,
+        'typed second');
+  });
+
+  testWidgets('the length rule sits under the field it is about',
+      (tester) async {
+    // It was the second field's error, so it appeared under "Type it
+    // again" — about a field the parent had filled in correctly.
+    await askNew(tester);
+    final rule = tester.getTopLeft(find.text('Use at least eight characters.'));
+    expect(rule.dy, greaterThan(tester.getTopLeft(find.byType(TextField).at(0)).dy));
+    expect(rule.dy, lessThan(tester.getTopLeft(find.byType(TextField).at(1)).dy));
+  });
+
+  testWidgets('the passphrase can be shown, in both fields', (tester) async {
+    await askNew(tester);
+    bool obscured(int i) => tester
+        .widget<TextField>(find.byType(TextField).at(i))
+        .obscureText;
+    expect([obscured(0), obscured(1)], [true, true]);
+
+    await tester.tap(find.byTooltip('Show the passphrase'));
+    await tester.pump();
+    expect([obscured(0), obscured(1)], [false, false]);
+
+    await tester.tap(find.byTooltip('Hide the passphrase'));
+    await tester.pump();
+    expect([obscured(0), obscured(1)], [true, true]);
+  });
+
+  group('restoring', () {
+    Future<Future<String?>> ask(
+      WidgetTester tester,
+      Future<bool> Function(String) opens,
+    ) async {
+      late Future<String?> pending;
+      await tester.pumpWidget(localisedApp(
+        home: Builder(
+          builder: (context) => Center(
+            child: TextButton(
+              onPressed: () =>
+                  pending = BackupFlow.askForPassphrase(context, opens: opens),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      return pending;
+    }
+
+    testWidgets('a refused passphrase is said in place, and can be retyped',
+        (tester) async {
+      // It was said in a snackbar after the dialog had closed, so a typo
+      // meant picking the file again from the start.
+      final pending = await ask(tester, (p) async => p == 'right');
+
+      await tester.enterText(find.byType(TextField), 'wrong');
+      await tester.tap(find.widgetWithText(FilledButton, 'Restore a backup'));
+      await tester.pumpAndSettle();
+      expect(find.text('That passphrase does not open this backup.'),
+          findsOneWidget);
+      expect(find.byType(AlertDialog), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), 'right');
+      await tester.tap(find.widgetWithText(FilledButton, 'Restore a backup'));
+      await tester.pumpAndSettle();
+      expect(await pending, 'right');
+    });
+
+    testWidgets('says it is working while the check runs', (tester) async {
+      // The check stretches the passphrase, a quarter of a second or more.
+      final answer = Completer<bool>();
+      await ask(tester, (_) => answer.future);
+      await tester.enterText(find.byType(TextField), 'right');
+      await tester.tap(find.widgetWithText(FilledButton, 'Restore a backup'));
+      await tester.pump();
+
+      expect(find.byType(LinearProgressIndicator), findsOneWidget);
+      expect(
+          tester
+              .widget<FilledButton>(
+                  find.widgetWithText(FilledButton, 'Restore a backup'))
+              .onPressed,
+          isNull,
+          reason: 'one check at a time');
+      answer.complete(true);
+      await tester.pumpAndSettle();
+    });
   });
 
   test('the backup filename is dated, so a second does not replace it', () {

@@ -38,20 +38,21 @@ class BackupFlow {
 
   /// Asks for the passphrase an existing backup was locked with.
   ///
-  /// Once, not twice: this one is checked immediately by trying to open the
-  /// file, so a typo answers itself.
-  /// Takes only a [BuildContext], as [askForNewPassphrase] does.
+  /// Once, not twice: this one is checked by trying to open the file, so a
+  /// typo answers itself.
   ///
-  /// It used to take a title, a body and an action label for its one caller,
-  /// which passed `l.restore` for two of the three — parameters that promise
-  /// a reusable dialog and deliver one configuration, with the same string
-  /// written twice for somebody to later "fix" into a divergence. The dialog
-  /// already reads its other two labels out of the bundle; these are read the
-  /// same way.
-  static Future<String?> askForPassphrase(BuildContext context) =>
+  /// [opens] is that check, asked before the dialog closes, so a passphrase
+  /// it refuses is said in place and can be retyped — rather than in a
+  /// snackbar after the dialog has gone, which meant picking the file again
+  /// from the start. Its labels come from the bundle, as the other dialog's
+  /// do, rather than from a caller that has only one configuration of them.
+  static Future<String?> askForPassphrase(
+    BuildContext context, {
+    Future<bool> Function(String passphrase)? opens,
+  }) =>
       showDialog<String>(
         context: context,
-        builder: (_) => const _PassphraseDialog(),
+        builder: (_) => _PassphraseDialog(opens: opens),
       );
 }
 
@@ -66,30 +67,36 @@ class _NewPassphraseDialog extends StatefulWidget {
 class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
   final _first = TextEditingController();
   final _second = TextEditingController();
+  final _secondFocus = FocusNode();
 
-  /// Null until the parent has tried once.
+  /// Each field's own complaint, under the field it is about, and null until
+  /// the parent has tried once.
   ///
   /// Validating on every keystroke would put "those two do not match" under a
   /// field they are still halfway through typing, which is the one message
   /// guaranteed to be true at that moment and useless.
-  String? _error;
+  String? _tooShort;
+  String? _mismatch;
+  bool _shown = false;
 
   @override
   void dispose() {
     _first.dispose();
     _second.dispose();
+    _secondFocus.dispose();
     super.dispose();
   }
 
   void _submit() {
     final l = AppLocalizations.of(context)!;
     final value = _first.text;
-    if (value.length < BackupFlow.minimumPassphrase) {
-      setState(() => _error = l.passphraseTooShort);
-      return;
-    }
-    if (value != _second.text) {
-      setState(() => _error = l.passphraseMismatch);
+    final tooShort = value.length < BackupFlow.minimumPassphrase;
+    final mismatch = !tooShort && value != _second.text;
+    if (tooShort || mismatch) {
+      setState(() {
+        _tooShort = tooShort ? l.passphraseTooShort : null;
+        _mismatch = mismatch ? l.passphraseMismatch : null;
+      });
       return;
     }
     Navigator.of(context).pop(value);
@@ -110,21 +117,32 @@ class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
             TextField(
               controller: _first,
               autofocus: true,
-              obscureText: true,
+              obscureText: !_shown,
+              textInputAction: TextInputAction.next,
+              onSubmitted: (_) => _secondFocus.requestFocus(),
               decoration: InputDecoration(
                 labelText: l.passphrase,
                 border: const OutlineInputBorder(),
+                // The rule as a hint until it is broken, then as the error,
+                // in the same place: under the field it is about.
+                helperText: l.passphraseTooShort,
+                errorText: _tooShort,
+                suffixIcon: _Reveal(
+                  shown: _shown,
+                  onPressed: () => setState(() => _shown = !_shown),
+                ),
               ),
             ),
             const SizedBox(height: Gap.inner),
             TextField(
               controller: _second,
-              obscureText: true,
+              focusNode: _secondFocus,
+              obscureText: !_shown,
               onSubmitted: (_) => _submit(),
               decoration: InputDecoration(
                 labelText: l.passphraseAgain,
                 border: const OutlineInputBorder(),
-                errorText: _error,
+                errorText: _mismatch,
               ),
             ),
             const SizedBox(height: Gap.section),
@@ -150,7 +168,9 @@ class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
 
 /// One field, for a passphrase the file itself will check.
 class _PassphraseDialog extends StatefulWidget {
-  const _PassphraseDialog();
+  const _PassphraseDialog({this.opens});
+
+  final Future<bool> Function(String passphrase)? opens;
 
   @override
   State<_PassphraseDialog> createState() => _PassphraseDialogState();
@@ -158,6 +178,9 @@ class _PassphraseDialog extends StatefulWidget {
 
 class _PassphraseDialogState extends State<_PassphraseDialog> {
   final _controller = TextEditingController();
+  bool _checking = false;
+  bool _shown = false;
+  String? _refused;
 
   @override
   void dispose() {
@@ -165,9 +188,33 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
     super.dispose();
   }
 
-  void _submit() {
-    if (_controller.text.isEmpty) return;
-    Navigator.of(context).pop(_controller.text);
+  Future<void> _submit() async {
+    final value = _controller.text;
+    if (value.isEmpty || _checking) return;
+    final opens = widget.opens;
+    if (opens != null) {
+      setState(() {
+        _checking = true;
+        _refused = null;
+      });
+      bool ok;
+      try {
+        ok = await opens(value);
+      } catch (_) {
+        // Not a refusal. Handed on, so the restore that follows reports what
+        // went wrong the way every other failure is reported, by type.
+        ok = true;
+      }
+      if (!mounted) return;
+      if (!ok) {
+        setState(() {
+          _checking = false;
+          _refused = AppLocalizations.of(context)!.restoreWrongPassphrase;
+        });
+        return;
+      }
+    }
+    Navigator.of(context).pop(value);
   }
 
   @override
@@ -185,13 +232,25 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
             TextField(
               controller: _controller,
               autofocus: true,
-              obscureText: true,
+              obscureText: !_shown,
               onSubmitted: (_) => _submit(),
               decoration: InputDecoration(
                 labelText: l.passphrase,
                 border: const OutlineInputBorder(),
+                errorText: _refused,
+                suffixIcon: _Reveal(
+                  shown: _shown,
+                  onPressed: () => setState(() => _shown = !_shown),
+                ),
               ),
             ),
+            // The check stretches the passphrase — a quarter of a second or
+            // more — and a dialog that sat still for it would read as a
+            // press that missed.
+            if (_checking) ...[
+              const SizedBox(height: Gap.inner),
+              const LinearProgressIndicator(),
+            ],
           ],
         ),
       ),
@@ -200,8 +259,30 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(l.notNow),
         ),
-        FilledButton(onPressed: _submit, child: Text(l.restore)),
+        FilledButton(
+          onPressed: _checking ? null : _submit,
+          child: Text(l.restore),
+        ),
       ],
+    );
+  }
+}
+
+/// Shows or hides what was typed, in a field for a passphrase nobody can
+/// recover — where a typo costs the backup.
+class _Reveal extends StatelessWidget {
+  const _Reveal({required this.shown, required this.onPressed});
+
+  final bool shown;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    return IconButton(
+      tooltip: shown ? l.hidePassphrase : l.showPassphrase,
+      icon: Icon(shown ? Icons.visibility_off : Icons.visibility),
+      onPressed: onPressed,
     );
   }
 }
@@ -212,11 +293,10 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
 /// the first — a parent with two phones, or one who backs up before each
 /// change, ends up with two files rather than one they have to trust.
 ///
-/// Built by [ExportService.filenameFor] rather than beside it. Both land in
-/// the same directory — `_backUp` writes through the same service the exports
-/// do — so two spellings of "dated filename" meant two naming conventions in
-/// one folder, and the ISO-order argument that method makes held for only one
-/// of them.
+/// Built by [ExportService.filenameFor] rather than beside it, so a backup
+/// and an export are named by one convention: two spellings of "dated
+/// filename" meant the ISO-order argument that method makes held for only
+/// one of them.
 String backupFilename(DateTime now) => ExportService.filenameFor(
       generatedAt: now,
       extension: StoreBackup.extension,

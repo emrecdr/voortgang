@@ -121,9 +121,16 @@ void main() {
 
     await tester.enterText(find.byType(TextField), answer);
     await tester.tap(find.widgetWithText(FilledButton, 'Restore a backup'));
-    // Real time, not only frames: the restore runs on another isolate, which
-    // fake time cannot wait for. Every outcome ends in a snackbar.
-    for (var i = 0; i < 500 && find.byType(SnackBar).evaluate().isEmpty; i++) {
+    // Real time, not only frames: the passphrase check and the restore both
+    // run on another isolate, which fake time cannot wait for. Every outcome
+    // ends in a snackbar, or — for a refused passphrase — in the dialog.
+    bool done() =>
+        find.byType(SnackBar).evaluate().isNotEmpty ||
+        find
+            .text('That passphrase does not open this backup.')
+            .evaluate()
+            .isNotEmpty;
+    for (var i = 0; i < 500 && !done(); i++) {
       await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 20)));
       await tester.pump();
@@ -192,6 +199,8 @@ void main() {
     final text = screenText(tester);
     expect(text, contains('That passphrase does not open this backup.'));
     expect(text, isNot(contains('Backup restored.')));
+    expect(find.byType(AlertDialog), findsOneWidget,
+        reason: 'said where it was typed, so it can be typed again');
   });
 
   testWidgets('leaves the store untouched when the file is not a backup',

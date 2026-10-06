@@ -1591,6 +1591,18 @@ abstract class AppLocalizations {
   /// **'Type it again'**
   String get passphraseAgain;
 
+  /// Tooltip on the eye button in the backup and restore passphrase fields.
+  ///
+  /// In en, this message translates to:
+  /// **'Show the passphrase'**
+  String get showPassphrase;
+
+  /// The same button once the passphrase is showing.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide the passphrase'**
+  String get hidePassphrase;
+
   /// Validation under the second field.
   ///
   /// In en, this message translates to:

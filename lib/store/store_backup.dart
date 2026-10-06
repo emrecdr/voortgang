@@ -242,6 +242,45 @@ class StoreBackup {
     }
   }
 
+  /// Whether [passphrase] opens [backup], at the stretching backups are
+  /// written with now or at the one earlier backups were.
+  ///
+  /// The check the restore dialog runs before anything is touched, so a
+  /// wrong passphrase is said where it was typed. Read-only, and only as far
+  /// as the first page: a wrong key cannot decipher that page, and the
+  /// parent's file is left exactly as it was. [restoreInto] still checks the
+  /// whole file before anything is replaced. A file that is not a database
+  /// at all is a no too, and the same answer the restore would give.
+  static bool opens(File backup, String passphrase) =>
+      _opensAt(backup, passphrase, kdfIterations) ||
+      _opensAt(backup, passphrase, legacyKdfIterations);
+
+  static bool _opensAt(File backup, String passphrase, int iterations) {
+    final Database db;
+    try {
+      db = sqlite3.open(backup.path, mode: OpenMode.readOnly);
+    } on SqliteException {
+      return false;
+    }
+    try {
+      db.execute('pragma kdf_iter = $iterations;');
+      db.execute("pragma key = '${_escape(passphrase)}';");
+      db.select('select count(*) from sqlite_master;');
+      return true;
+    } on SqliteException {
+      // Not re-thrown, for the reason [_adoptAt] gives: the statement that
+      // failed has the passphrase in it.
+      return false;
+    } finally {
+      db.close();
+    }
+  }
+
+  /// [opens], on another isolate: it stretches the passphrase once, or twice
+  /// for a no, and the dialog waiting on it should go on drawing.
+  static Future<bool> opensInBackground(File backup, String passphrase) =>
+      Isolate.run(() => opens(backup, passphrase));
+
   /// [write], on another isolate.
   ///
   /// The body is synchronous sqlite, and the passphrase is stretched at

@@ -556,7 +556,11 @@ class _HomePageState extends State<HomePage> {
     final picked = await (widget.pickBackup ?? _pickBackupFromDisk)();
     if (picked == null || !mounted) return;
 
-    final passphrase = await BackupFlow.askForPassphrase(context);
+    final passphrase = await BackupFlow.askForPassphrase(
+      context,
+      opens: (passphrase) =>
+          StoreBackup.opensInBackground(File(picked.path), passphrase),
+    );
     if (passphrase == null || !mounted) return;
 
     final File store;

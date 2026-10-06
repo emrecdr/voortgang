@@ -239,6 +239,8 @@
   "backUpExplain": "Maakt een kopie van alles wat deze app heeft vastgelegd, met een wachtwoordzin van jou op slot. De kopie kan op een ander apparaat geopend worden; dit apparaat kan hem zonder die zin ook niet openen.\n\nHandig voordat je van telefoon wisselt, opnieuw installeert of het toestel wist. Synchroniseren haalt de oefengeschiedenis daarna terug, maar niet wat deze app wist over de momenten waarop er niets veranderd was — dat kun je alleen weten door het toen gevraagd te hebben.",
   "passphrase": "Wachtwoordzin",
   "passphraseAgain": "Nog een keer",
+  "showPassphrase": "Toon de wachtwoordzin",
+  "hidePassphrase": "Verberg de wachtwoordzin",
   "passphraseMismatch": "Deze twee zijn niet gelijk.",
   "passphraseTooShort": "Gebruik minstens acht tekens.",
   "passphraseWarning": "Deze wachtwoordzin kan hier door niets teruggehaald worden. Zonder die zin gaat de back-up voor niemand meer open.",
