@@ -21,6 +21,7 @@ import 'nestwatch/practice_push.dart';
 import 'nestwatch/nestwatch_dialog.dart';
 import 'nestwatch/push_copy.dart';
 import 'nestwatch/practice_push_factory.dart';
+import 'nestwatch/push_queue.dart';
 import 'parser/parser_service.dart';
 import 'metrics/metrics.dart';
 import 'refresh.dart';
@@ -671,18 +672,8 @@ class _HomePageState extends State<HomePage> {
     return push.pushIfEarned(events, now);
   }
 
-  /// Whether the last push could not reach the PC, so coming back to the app
-  /// should try again. The only result worth retrying unprompted: every
-  /// other one either landed or needs a person, and repeating those on each
-  /// Cmd-Tab would be a nag.
-  ///
-  /// Null until this launch has pushed at all, which [_catchUp] reads as
-  /// owed: the launch push is the first retry.
-  bool? _pushOwed;
-
-  /// Pushes in flight or queued, and the tail they queue behind.
-  int _pushesPending = 0;
-  Future<void> _pushTail = Future<void>.value();
+  /// The pushes owed to the paired Nestwatch, one at a time. See [PushQueue].
+  late final _pushes = PushQueue(onReport: _showPushReport);
 
   /// Pushes earned bonus time to the paired Nestwatch, if there is one and
   /// today's practice has cleared the bar.
@@ -693,40 +684,12 @@ class _HomePageState extends State<HomePage> {
   /// parent came to read. The one thing worth saying is the good news — that
   /// minutes were just granted — because it happened without the parent
   /// doing anything and they would otherwise learn it only by looking at the
-  /// PC.
-  ///
-  /// **Queued, never dropped.** A push already in flight when a sync finishes
-  /// was built from the store *before* that sync; skipping the second one
-  /// would lose exactly the practice the sync just fetched. Each waits for
-  /// the one before; a repeat after a grant is one more request, which
-  /// Nestwatch's day latch answers without paying twice.
-  Future<void> _pushEarnedTime(AppDatabase database) {
-    _pushesPending++;
-    final run = _pushTail.then((_) => _pushOnce(database));
-    _pushTail = run.catchError((Object _) {});
-    return run.whenComplete(() => _pushesPending--);
-  }
+  /// PC. Queued behind any push already in flight, never dropped.
+  Future<void> _pushEarnedTime(AppDatabase database) => _pushes.push(
+      () => (widget.sendEarnedTime ?? _sendEarnedTime)(database, _now()));
 
-  Future<void> _pushOnce(AppDatabase database) async {
-    _pushOwed ??= false;
-    PushReport? report;
-    try {
-      report =
-          await (widget.sendEarnedTime ?? _sendEarnedTime)(database, _now());
-    } catch (_) {
-      // Nothing reached the PC — a keychain that would not hand over the
-      // Nestwatch cookie, a store read that failed — so the time is owed
-      // exactly as an unreachable PC's is, and says as little. Thrown, it
-      // landed in whichever caller's catch it met: the launch push in
-      // `_openDatabase`'s, as a store that could not be opened, and the
-      // sync's in `_refresh`'s, as a sync that did not finish.
-      report = const PushReport(PushResult.unreached);
-    }
-    if (report == null) {
-      _pushOwed = false;
-      return;
-    }
-    _pushOwed = report.result == PushResult.unreached;
+  /// Says what a push came to, when there is something to say.
+  void _showPushReport(PushReport report) {
     if (!mounted) return;
 
     // Which sentence, if any, is `push_copy.dart`'s — exhaustively, so a ninth
@@ -892,8 +855,8 @@ class _HomePageState extends State<HomePage> {
       if (mounted) await _refresh();
       return;
     }
-    if (!mounted || _pushesPending > 0) return;
-    if (_pushOwed ?? true) await _pushEarnedTime(database);
+    if (!mounted || _pushes.busy) return;
+    if (_pushes.owed) await _pushEarnedTime(database);
   }
 
   Future<void> _loadSession() async {
