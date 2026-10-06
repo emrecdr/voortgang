@@ -832,6 +832,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       week: today.week,
       onSignIn: widget.onLogin,
       onSync: widget.onSync,
+      onSeeToday: () =>
+          _openDetail(events, engine, daily as PeriodReport<Object>),
       goal: today.goal,
       earned: today.earned,
       // The day's raw total, so the header can explain the gap when the
@@ -859,7 +861,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       report: report,
       onPeriodChanged: (period) =>
           setState(() => _cursor = cursor.withPeriod(period)),
-      onSeeDetail: () => _openDetail(events, engine, report),
+      // Not when the card is on today: the header already offers that way
+      // in, above the fold, and one screen should not offer it twice.
+      onSeeDetail: identical(report, daily)
+          ? null
+          : () => _openDetail(events, engine, report),
       onStep: (delta) => setState(() => _cursor = cursor.step(delta)),
       canGoForward: !cursor.isAtOrAfter(engine.buckets, now),
       onToday: cursor.isAtOrAfter(engine.buckets, now)

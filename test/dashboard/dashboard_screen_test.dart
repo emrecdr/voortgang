@@ -599,6 +599,31 @@ void main() {
     });
   });
 
+  testWidgets("today's drill-down is in the header, once", (tester) async {
+    // On opening — Day, today — the period card showed the same link under
+    // the fold. One screen, one way in.
+    tester.view.physicalSize = const Size(390, 6000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final now = DateTime.now();
+    final database = await databaseWithOneAttempt(now);
+    addTearDown(database.close);
+    await pump(tester, DashboardScreen(database: database, clock: () => now));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('What he practised'), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byType(DashboardHeader),
+            matching: find.textContaining('What he practised')),
+        findsOneWidget);
+
+    await tester.tap(find.text('Week'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('What he practised'), findsNWidgets(2),
+        reason: "browsing another period, the card's own link comes back");
+  });
+
   testWidgets('a sync that found nothing new still counts as a sync',
       (tester) async {
     // Snapshots are content-addressed: when StudyGo sends a body this app

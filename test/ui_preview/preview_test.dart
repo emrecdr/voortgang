@@ -271,6 +271,7 @@ void main() {
         DashboardHeader(
           onSignIn: () async {},
           onSync: () async {},
+          onSeeToday: () {},
           report: daily,
           freshness: SyncFreshness.observed(
               newest: observedAt.subtract(const Duration(hours: 3)),
@@ -320,6 +321,7 @@ void main() {
         DashboardHeader(
           onSignIn: () async {},
           onSync: () async {},
+          onSeeToday: () {},
           report: daily,
           freshness: SyncFreshness.observed(
               newest: observedAt.subtract(const Duration(hours: 3)),
@@ -378,6 +380,7 @@ void main() {
         DashboardHeader(
           onSignIn: () async {},
           onSync: () async {},
+          onSeeToday: () {},
           report: daily,
           freshness: SyncFreshness.observed(
               newest: observedAt.subtract(const Duration(hours: 3)),
@@ -434,6 +437,7 @@ void main() {
         DashboardHeader(
           onSignIn: () async {},
           onSync: () async {},
+          onSeeToday: () {},
           report: daily,
           freshness: SyncFreshness.observed(
               newest: observedAt.subtract(const Duration(hours: 3)),

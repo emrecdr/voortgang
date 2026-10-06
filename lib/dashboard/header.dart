@@ -251,6 +251,7 @@ class DashboardHeader extends StatelessWidget {
     this.rewardMinutes,
     this.onSignIn,
     this.onSync,
+    this.onSeeToday,
   });
 
   /// Opens StudyGo's login page, offered on the strip that says the session
@@ -263,6 +264,14 @@ class DashboardHeader extends StatelessWidget {
   /// sentence after a sign-in has been renewed, which had nothing beside it to
   /// press. Null draws no button.
   final Future<void> Function()? onSync;
+
+  /// Opens what was practised on [report]'s day. Drawn only when there was
+  /// something, for the reason `PeriodTotals` gives: a row promising detail
+  /// that opens onto nothing reads as lost data.
+  ///
+  /// Here because a phone shows the header on opening; on the period card
+  /// alone, the way in sat under the fold of the screen it describes.
+  final VoidCallback? onSeeToday;
 
   /// The day being reported on. Normally today; the header says which day it
   /// is about whenever `report.bucket` is not `report.referenceDay`, so a
@@ -424,7 +433,8 @@ class DashboardHeader extends StatelessWidget {
                     freshness: freshness,
                     earned: earned,
                     questionsToday: questionsToday,
-                    rewardMinutes: rewardMinutes),
+                    rewardMinutes: rewardMinutes,
+                    onSeeToday: onSeeToday),
                 _Streaks(
                     streak: report.standing.streak,
                     reference: report.reference),
@@ -457,6 +467,7 @@ class _TodayStatus extends StatelessWidget {
     required this.earned,
     required this.questionsToday,
     required this.rewardMinutes,
+    required this.onSeeToday,
   });
 
   final DailyReport report;
@@ -464,6 +475,7 @@ class _TodayStatus extends StatelessWidget {
   final EarnedProgress? earned;
   final int questionsToday;
   final int? rewardMinutes;
+  final VoidCallback? onSeeToday;
 
   @override
   Widget build(BuildContext context) {
@@ -548,6 +560,14 @@ class _TodayStatus extends StatelessWidget {
             ),
           ),
         ],
+        if (onSeeToday case final open? when summary.attemptCount > 0)
+          DrillDownRow(
+            onTap: open,
+            label: l.whatHePractised(
+              counted(l, summary.attemptCount, CountedNoun.exercise),
+              counted(l, summary.topicsPractised, CountedNoun.topic),
+            ),
+          ),
       ],
     );
   }

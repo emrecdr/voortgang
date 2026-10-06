@@ -143,6 +143,7 @@ void main() {
     int? rewardMinutes,
     Locale locale = const Locale('en'),
     Future<void> Function()? onSync,
+    VoidCallback? onSeeToday,
   }) => tester.pumpWidget(
     localisedApp(
       locale: locale,
@@ -171,6 +172,7 @@ void main() {
             questionsToday: questionsToday,
             rewardMinutes: rewardMinutes,
             onSync: onSync,
+            onSeeToday: onSeeToday,
           ),
         ),
       ),
@@ -1314,4 +1316,31 @@ void main() {
     });
   });
 
+
+  group("today's drill-down", () {
+    // In the header, where a phone shows it on opening. On the period card
+    // alone it sat under the fold of the screen it describes.
+    testWidgets('is offered when there was practice, and opens it',
+        (tester) async {
+      var opened = 0;
+      await pump(
+        tester,
+        reportOf(
+            summary: summaryFor(today,
+                attempts: 2, time: const Duration(minutes: 9), questions: 10,
+                correct: 8)),
+        onSeeToday: () => opened++,
+      );
+
+      await tester.tap(find.textContaining('What he practised'));
+      expect(opened, 1);
+    });
+
+    testWidgets('is not offered on a day with nothing to open',
+        (tester) async {
+      await pump(tester, reportOf(summary: summaryFor(today)),
+          onSeeToday: () {});
+      expect(find.textContaining('What he practised'), findsNothing);
+    });
+  });
 }
