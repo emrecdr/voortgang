@@ -294,6 +294,10 @@ class _HomePageState extends State<HomePage> {
   /// it.
   SyncReport? _lastReport;
 
+  /// How many times a sync has written the store this session; the
+  /// dashboard reloads when it moves. See [_recordReport].
+  int _storeGeneration = 0;
+
   /// The session the last sync presented and StudyGo refused with a 401, or
   /// null when the last sync was not refused — or none has run.
   ///
@@ -371,6 +375,13 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       _lastReport = report;
       _refusedSession = report.sessionExpired ? session : null;
+      // A report means the store has been written — fetched, and in
+      // `_refresh` parsed too — so the numbers on screen are behind it *now*,
+      // not when the lock clears. `_refresh` goes on to push to Nestwatch
+      // under the same lock, and away from home that push waits out a
+      // five-second connect timeout, all the while calling numbers it had
+      // just fetched hours old.
+      _storeGeneration++;
     });
   }
 
@@ -1246,6 +1257,7 @@ class _HomePageState extends State<HomePage> {
             // holds the same lock, and a button that looked pressable during
             // one would do nothing when pressed.
             syncing: job != null,
+            storeGeneration: _storeGeneration,
             syncIncomplete: _lastReport?.incomplete ?? false,
             signIn: _signIn,
             syncError: _refreshError,

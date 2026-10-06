@@ -284,6 +284,60 @@ void main() {
           reason: 'four hours stale and a live session: it should have gone');
     });
 
+    testWidgets('fresh numbers do not wait for the PC to answer',
+        (tester) async {
+      // The push to Nestwatch runs after the sync and under its lock, and
+      // away from home it waits out a five-second connect timeout. The
+      // dashboard reloaded only when the lock cleared, so for those seconds
+      // it went on calling numbers it had just fetched hours old. Here the PC
+      // never answers at all.
+      //
+      // A sign-in with weeks left: one about to run out takes the header's
+      // slot ahead of the stale strip, and the strip is what this watches.
+      // The clock is a day and a half after the seeded practice, so the
+      // store is stale on its own terms as well as the fetch's.
+      final at = DateTime.utc(2026, 9, 2, 14);
+      final pc = Completer<PushReport?>();
+      await tester.pumpWidget(localisedApp(
+        home: HomePage(
+          sessionStore:
+              storeHolding(realShapedToken(DateTime.utc(2026, 9, 20))),
+          openStore:
+              storeFetchedAt(at.subtract(const Duration(hours: 13))),
+          clock: () => at,
+          // A second per answer, so the dashboard's first load reads the
+          // store as it was — stale — before the sync has written anything.
+          httpClient: MockClient((_) async {
+            await Future<void>.delayed(const Duration(seconds: 1));
+            return http.Response('{}', 200);
+          }),
+          clearBrowserCookies: () async {},
+          sendEarnedTime: (_, _) => pc.future,
+          forgetDatabaseKey: () async {},
+        ),
+      ));
+      await tester.pump();
+      await tester.pump();
+      expect(screenText(tester),
+          contains('Anything practised since then is not on this screen.'),
+          reason: 'the premise: a stale store, read before the sync wrote');
+
+      // Stepped, never settled: the lock and its one-second ticker are held
+      // for as long as the push is.
+      for (var i = 0; i < 30; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      expect(find.byTooltip('Syncing…'), findsWidgets,
+          reason: 'still under the lock, waiting on the PC');
+      expect(screenText(tester),
+          isNot(contains('Anything practised since then is not on this screen.')),
+          reason: 'StudyGo has answered; the screen should say so already');
+
+      pc.complete(null);
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('a store synced minutes ago is left alone', (tester) async {
       // The other half, and the one that keeps this inside "one family
       // reading their own data": switching apps four times in ten minutes

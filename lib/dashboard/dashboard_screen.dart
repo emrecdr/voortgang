@@ -45,6 +45,7 @@ class DashboardScreen extends StatefulWidget {
     this.onOpenDebugShell,
     this.onSync,
     this.syncing = false,
+    this.storeGeneration = 0,
     this.syncIncomplete = false,
     this.signIn = const SignInFine(),
     this.syncError,
@@ -175,6 +176,14 @@ class DashboardScreen extends StatefulWidget {
 
   final bool syncing;
 
+  /// Moves each time a sync has written the store; the screen reloads on it.
+  ///
+  /// Not inferred from [syncing] ending, which it also reloads on: the lock
+  /// outlives the fetch, because the Nestwatch push runs under it, so
+  /// waiting for the lock showed hours-old numbers for as long as the PC
+  /// took to answer — or to time out.
+  final int storeGeneration;
+
   /// The last sync run in this session is known not to have seen everything.
   ///
   /// A plain bool rather than the `SyncReport` it comes from, so that
@@ -284,6 +293,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // A sync that just finished has written snapshots; a parse may have
     // written events. Either way what is on screen is now behind the store.
     if (old.syncing && !widget.syncing) _load();
+    if (old.storeGeneration != widget.storeGeneration) _load();
     if (old.database != widget.database) _load();
   }
 
