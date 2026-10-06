@@ -228,15 +228,6 @@ final class SignInRunsOut extends SignInStanding {
 
   final int days;
 
-  // Value equality, because the dashboard's frame cache compares what it was
-  // given and a new instance each rebuild would miss it every time.
-  @override
-  bool operator ==(Object other) =>
-      other is SignInRunsOut && other.days == days;
-
-  @override
-  int get hashCode => days.hashCode;
-
   @override
   String toString() => 'SignInRunsOut($days)';
 }

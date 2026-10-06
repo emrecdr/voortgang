@@ -529,20 +529,73 @@ void main() {
           reason: 'and the screen around it was not rebuilt');
     });
 
-    testWidgets('moving the cursor does re-derive it', (tester) async {
-      // The other half, and the one that keeps the test honest: a cache that
-      // never invalidates would pass the assertion above by showing stale
-      // numbers forever.
+    /// Today's report as the header was handed it, and the browsed one as
+    /// the trends section was. Identity is the assertion, for the reason
+    /// [bodyOf] gives: a re-derived report is equal-looking and not the
+    /// same object.
+    Object headerReport(WidgetTester tester) =>
+        tester.widget<DashboardHeader>(find.byType(DashboardHeader)).report;
+    Object trendsReport(WidgetTester tester) =>
+        tester.widget<TrendsSection>(find.byType(TrendsSection)).report;
+
+    testWidgets('a tap on the period re-derives the period, not today',
+        (tester) async {
+      // Two slots, so the arrows cost one period's worth of work. And the
+      // half that keeps the test honest: a cache that never invalidated
+      // would pass the first assertion by showing a stale period forever.
       final database = await databaseWithOneAttempt(DateTime.now());
       addTearDown(database.close);
-
       await pumpWith(tester, database);
-      final onDay = bodyOf(tester);
+      final today = headerReport(tester);
+      final onDay = trendsReport(tester);
 
       await tester.tap(find.text('Week'));
       await tester.pump();
-      expect(bodyOf(tester), isNot(same(onDay)),
-          reason: 'switching period showed the previous period\'s report');
+
+      expect(headerReport(tester), same(today),
+          reason: "today's figures do not depend on the cursor");
+      expect(trendsReport(tester), isNot(same(onDay)),
+          reason: "switching period showed the previous period's report");
+    });
+
+    testWidgets('what the parent passes shows at once, re-deriving nothing',
+        (tester) async {
+      // The failure a key of given inputs invites: it missed the sign-in
+      // standing, and the header went on saying a renewed sign-in had
+      // expired until the minute ticked over. Read from the widget on every
+      // build now, there is no such key to miss anything.
+      final database = await databaseWithOneAttempt(DateTime.now());
+      addTearDown(database.close);
+      Future<void> pumpSignedIn(SignInStanding standing) async {
+        await tester.pumpWidget(localisedApp(
+          home: DashboardScreen(database: database, signIn: standing),
+        ));
+        await tester.pump();
+      }
+
+      await pumpSignedIn(const SignInExpired());
+      final today = headerReport(tester);
+      expect(find.textContaining('sign-in has expired'), findsOneWidget);
+
+      await pumpSignedIn(const SignInFine());
+
+      expect(find.textContaining('sign-in has expired'), findsNothing);
+      expect(headerReport(tester), same(today));
+    });
+
+    testWidgets('a new read of the store re-derives today', (tester) async {
+      final database = await databaseWithOneAttempt(DateTime.now());
+      addTearDown(database.close);
+      await pumpWith(tester, database);
+      final before = headerReport(tester);
+
+      // What a sync that wrote the store does.
+      await tester.pumpWidget(localisedApp(
+        home: DashboardScreen(database: database, storeGeneration: 1),
+      ));
+      await tester.pumpAndSettle();
+
+      expect(headerReport(tester), isNot(same(before)));
     });
   });
 

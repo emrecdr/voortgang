@@ -8,8 +8,10 @@ import '../l10n/app_localizations.dart';
 import '../metrics/goal.dart';
 import '../nestwatch/earned.dart';
 import '../nestwatch/nestwatch_dialog.dart';
+import '../metrics/metric_types.dart';
 import '../metrics/metrics.dart';
 import '../metrics/reports.dart';
+import '../metrics/time_buckets.dart';
 import '../parser/events.dart';
 import '../store/database.dart';
 import 'dashboard_loader.dart';
@@ -268,8 +270,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// Null events means "not read yet", which is a different screen from an
   /// empty list and has to stay distinguishable.
   List<StudyGoEvent>? get _events => _data?.events;
-  PracticeGoal? get _goal => _data?.goal;
-  int? get _earnBar => _data?.earnBar;
   int? get _earnReward => _data?.earnReward;
   bool get _nestwatchLinked => _data?.nestwatchLinked ?? false;
   String? get _errorType => _data?.errorType;
@@ -720,90 +720,51 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return _firstRun(context);
   }
 
-  /// The view built for the last frame, and the three things it was built
-  /// from. See [_buildView].
-  _DashboardView? _cached;
+  /// What the screen shows about *now*, derived from the store: everything
+  /// the header, the focus panel and the weekly chart need, none of which
+  /// moves when the cursor does. See [_buildView].
+  _Today? _today;
 
-  /// The store read the cached view was built from, by identity.
-  ///
-  /// **One comparison rather than five, and a stronger one.** This used to
-  /// shadow each input separately — the events list, the goal, the earn bar,
-  /// the reward, the linked flag — from back when the screen held those as
-  /// five mutable fields. They are all getters on [_data] now, [_data] is
-  /// assigned in exactly one place, and `DashboardLoader.load` allocates a
-  /// fresh events list on every call. So identity on the record already
-  /// implied all five, and the four that followed the events check could
-  /// never be false when it was true.
-  ///
-  /// The reason to prefer this to a list of fields is not brevity: a list has
-  /// to be maintained by hand, so the sixth field added to [DashboardData] is
-  /// not in the cache key until somebody remembers to put it there — and the
-  /// failure mode is a screen that keeps rendering the old value until the
-  /// minute ticks over, which fixes itself before it can be reported.
-  DashboardData? _cachedData;
-  PeriodCursor? _cachedCursor;
-  DateTime? _cachedMinute;
+  /// What the period being browsed shows. A slot of its own so that a tap on
+  /// the arrows re-derives one period and not today's figures with it —
+  /// about 15 ms a tap at ten times today's history on a Mac, and more on a
+  /// phone.
+  _Browsed? _browsed;
 
-  /// What the parent passed that the cached view reads, as one value.
+  /// Everything one frame needs, derived once per change rather than once
+  /// per build.
   ///
-  /// **The key above covered what this state loads and none of what it is
-  /// given**, and that was the failure its own doc predicts: signing in again
-  /// changes the sign-in standing and nothing else — no reload, no new data — so
-  /// the header went on saying the session had expired, over a session that
-  /// had just been renewed, until the minute ticked over. With a fixed test
-  /// clock, forever. Found on 2026-09-26 through the strip that now offers
-  /// the sign-in.
+  /// `build` runs far more often than the store changes — every `setState`
+  /// here, every rebuild of the root, every frame of a window resize — and
+  /// the derivations walk the whole event history: `standingAt` alone is
+  /// five passes over it, and `ParsedEventStore.allEvents` documents ~8,000
+  /// events, on the order of two years out, as where a load crosses 50 ms.
   ///
-  /// A record so it stays one comparison with value equality, and so the
-  /// once-a-second rebuilds a sync causes still hit: those rebuild the widget
-  /// without changing any of these. `clock` and `database` are not here
-  /// because they are already covered — the minute is in the key, and a new
-  /// database reloads [_data].
-  ({
-    SignInStanding signIn,
-    bool syncIncomplete,
-    bool canSignIn,
-    bool canSync,
-  })? _cachedGiven;
-
-  /// Everything one frame needs, computed once — and once per *frame* was the
-  /// problem.
+  /// **Values are memoised; widgets are not.** Each slot is keyed on what
+  /// its values are computed from and on nothing else:
   ///
-  /// This runs from `build`, and `build` runs far more often than its inputs
-  /// change. The worst case is not a stray `setState`: it is a sync. The
-  /// composition root starts a one-second `Timer.periodic` to advance the
-  /// elapsed counter (`main.dart`, `_HomePageState._refresh`), so for the
-  /// whole duration of a run — minutes, on a first backfill — this method
-  /// re-derived every metric in the app once a second from an `_events` list
-  /// that had not changed. `standingAt` alone is five passes over the stream.
+  /// - **the store read, by identity.** `_load` assigns a fresh
+  ///   [DashboardData] and nothing mutates one in place, so identity is
+  ///   sufficient — and it covers every field the record will ever grow,
+  ///   where a list of fields would have to be kept in step by hand.
+  /// - **the cursor**, for the browsed period only. It has value equality, so
+  ///   stepping to the same period twice is one computation.
+  /// - **the minute**, not the instant. Everything clock-dependent on screen
+  ///   is phrased in minutes or coarser, so a finer key would invalidate for
+  ///   a difference nothing renders. The cost is bounded and named: a figure
+  ///   can describe the world as it was up to 59 seconds ago.
   ///
-  /// That is also the one moment where it is least affordable. A parent
-  /// watching a counter to decide whether the app has hung is exactly who
-  /// notices dropped frames, and `ParsedEventStore.allEvents` documents ~8,000
-  /// events — on the order of two years out — as where the load crosses 50 ms.
-  /// Fifty milliseconds of wasted work per second on the UI isolate is a
-  /// visible stutter, arriving quietly, years after the code that caused it.
-  ///
-  /// So the result is memoised on everything it actually depends on:
-  ///
-  /// - **the event list, by identity.** `_load` assigns a fresh list; nothing
-  ///   mutates one in place. Identity is therefore both sufficient and the
-  ///   only cheap test — comparing a few thousand events for equality would
-  ///   cost more than the recompute it saved.
-  /// - **the cursor**, which has value equality, so stepping to the same
-  ///   period twice is one computation.
-  /// - **the minute**, not the instant. Every clock-dependent thing on screen
-  ///   is phrased in minutes or coarser — "Synced 3 hours ago", "practised
-  ///   today", a weak-spot decay with a half-life in days — so a finer key
-  ///   would invalidate the cache for a difference nothing renders.
-  ///
-  /// Quantising the clock is the one part with a real cost, and it is bounded
-  /// and named: a report can describe the world as it was up to 59 seconds
-  /// ago. The alternative on offer was describing it 60 times a minute.
+  /// What the parent passes — the sign-in standing, whether it can sync — is
+  /// read from the widget on every build instead. It is cheap, and a key of
+  /// given inputs has to be kept in step by hand as well: one was, and it
+  /// missed the sign-in standing, so the header went on saying a renewed
+  /// sign-in had expired until the minute ticked over.
   _DashboardView? _buildView() {
+    final data = _data;
     final events = _events;
     if (widget.database == null ||
         _errorType != null ||
+        data == null ||
         events == null ||
         events.isEmpty) {
       return null;
@@ -820,61 +781,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final minute =
         DateTime(now.year, now.month, now.day, now.hour, now.minute);
 
-    final given = (
-      signIn: widget.signIn,
-      syncIncomplete: widget.syncIncomplete,
-      canSignIn: widget.onLogin != null,
-      canSync: widget.onSync != null,
-    );
-
-    final cached = _cached;
-    if (cached != null &&
-        identical(_data, _cachedData) &&
-        cursor == _cachedCursor &&
-        minute == _cachedMinute &&
-        given == _cachedGiven) {
-      return cached;
-    }
-
-    // Computed once and shared by both reports below. `standingAt` is the
-    // expensive half — five passes over the stream — and `_assemble` would
-    // otherwise run it per report, twice a frame, for two values equal by
-    // construction. Its own doc asks for exactly this.
-    final standing = engine.standingAt(events, now, current: _data?.current);
-
-    final report = switch (cursor.period) {
-      ReportPeriod.day => engine.dailyReport(events, now,
-          day: cursor.anchor, standing: standing) as PeriodReport<Object>,
-      ReportPeriod.week => engine.weeklyReport(events, now,
-          week: cursor.week, standing: standing) as PeriodReport<Object>,
-      ReportPeriod.month => engine.monthlyReport(events, now,
-          month: cursor.month, standing: standing) as PeriodReport<Object>,
+    final today = _today = switch (_today) {
+      final kept? when kept.fits(data, minute) => kept,
+      _ => _Today.derive(engine, data, now, minute),
+    };
+    final browsed = _browsed = switch (_browsed) {
+      final kept? when kept.fits(data, cursor, minute) => kept,
+      _ => _Browsed.derive(engine, data, now, minute, cursor, today),
     };
 
-    // Today's report regardless of where the cursor is: the header answers
-    // "did he practise today", which is a different question from "what does
-    // the period I am browsing contain" and must not change as you navigate.
-    //
-    // Reuses `report` when the cursor is already on today, which is the state
-    // the screen opens in and returns to — the two calls are identical.
-    final today = engine.buckets.dayOf(now);
-    final daily = cursor.period == ReportPeriod.day && cursor.anchor == today
-        ? report as DailyReport
-        : engine.dailyReport(events, now, standing: standing);
-
-    _cachedData = _data;
-    _cachedCursor = cursor;
-    _cachedMinute = minute;
-    _cachedGiven = given;
-    return _cached = _DashboardView(
-      report: report,
+    return _DashboardView(
+      report: browsed.report,
       exportButton: ExportButton(
-        report: report,
+        report: browsed.report,
         events: events,
         now: now,
         buckets: engine.buckets,
       ),
-      body: _content(events, now, engine, cursor, report, daily),
+      body: _content(events, now, engine, cursor, today, browsed),
     );
   }
 
@@ -883,46 +807,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
     DateTime now,
     MetricsEngine engine,
     PeriodCursor cursor,
-    PeriodReport<Object> report,
-    DailyReport daily,
+    _Today today,
+    _Browsed browsed,
   ) {
-    final freshness = _freshness(events, now);
-
-    // Everything the layout does not change is derived here, above the
-    // builder. `LayoutBuilder` runs its closure on every constraint change —
-    // each frame of a window resize, every rotation and inset change — and
-    // these walk the whole event history: `practiceWeek` twice,
-    // `weeklySummaries`, `goalProgress` and `EarnedProgress.on`. None of them
-    // reads `constraints`, so re-running them bought nothing.
-
-    final goal = _goal;
-    // Derived once and handed to both. The strip renders whether or not an
-    // aim exists, and when one does its count is taken from this same week
-    // rather than from a second walk of the stream — so the number under
-    // the marks cannot disagree with the marks.
-    final week = engine.practiceWeek(events, now);
+    final report = browsed.report;
+    final daily = today.daily;
     final header = DashboardHeader(
       report: daily,
-      freshness: freshness,
-      week: week,
+      freshness: SyncFreshness.observed(
+        newest: today.newest,
+        reference: now,
+        incomplete: widget.syncIncomplete,
+        signIn: widget.signIn,
+      ),
+      week: today.week,
       onSignIn: widget.onLogin,
       onSync: widget.onSync,
-      goal: goal == null
-          ? null
-          : engine.goalProgress(events, now, goal: goal, week: week),
-      // Null unless a Nestwatch is linked. A household with no PC to earn
-      // time on should not be shown a bar it cannot clear, and the line is
-      // the only place this feature appears on the dashboard at all.
-      //
-      // Computed through `EarnedProgress.on`, which is also what
-      // `PracticePush` sends the PC with. The screen and the grant have to
-      // be counting the same questions — a parent told "14 of 20" against a
-      // push that counted differently would be reading a number nobody can
-      // reproduce.
-      earned: _nestwatchLinked
-          ? EarnedProgress.on(engine, events, daily.bucket,
-              required: _earnBar)
-          : null,
+      goal: today.goal,
+      earned: today.earned,
       // The day's raw total, so the header can explain the gap when the
       // pace floor rejected some of it. Passed rather than re-derived: it
       // is already on the report.
@@ -931,24 +833,18 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // renders the sentence without a reward rather than one with a guess.
       rewardMinutes: _nestwatchLinked ? _earnReward : null,
     );
-    // **The week the cursor is on, which is often not this one.** The
-    // header's strip is always the current week; a card on a screen showing
-    // August that talked about September would be worse than none.
-    //
-    // The cursor's week, as of now: the current week then reports through
-    // today, and a past one counts all seven days and knows it is over —
-    // which a reference inside the week, its own Sunday, could not say.
-    final weekCard = cursor.period != ReportPeriod.week
-        ? null
-        : WeekSummaryCard(
-            week: engine.practiceWeek(events, now, week: cursor.week),
-            timeSpent: report.summary.timeSpent,
-            // The focus panel's own top row, so the card points at the
-            // topic the app was already pointing at.
-            weakestTopic: daily.standing.weakSpots.isEmpty
-                ? null
-                : daily.standing.weakSpots.first.topicTitle,
-          );
+    final weekCard = switch (browsed.week) {
+      null => null,
+      final week => WeekSummaryCard(
+          week: week,
+          timeSpent: report.summary.timeSpent,
+          // The focus panel's own top row, so the card points at the
+          // topic the app was already pointing at.
+          weakestTopic: daily.standing.weakSpots.isEmpty
+              ? null
+              : daily.standing.weakSpots.first.topicTitle,
+        ),
+    };
 
     final trends = TrendsSection(
       report: report,
@@ -969,10 +865,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // and is silent about whether there was any. Built from the same
     // events the rest of this frame is.
     final volume = VolumeSection(
-      weeks: engine.weeklySummaries(events),
+      weeks: today.weeks,
       current: engine.buckets.weekOf(now),
     );
-
 
     return LayoutBuilder(builder: (context, constraints) {
       // Two columns above roughly a tablet's width. The user asked for phone
@@ -1031,32 +926,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
               ],
       );
     });
-  }
-
-  /// How stale the screen is, from the newest thing actually observed, and
-  /// what the app knows is wrong with syncing.
-  ///
-  /// [events] is never empty here: [_buildView] returns null before this is
-  /// reached and the screen renders [_firstRun] instead. This used to branch
-  /// on a null newest and build a [SyncFreshness.never], which could not
-  /// happen — the empty store has its own screen, and it explains the three
-  /// steps rather than showing an aged header with nothing under it.
-  SyncFreshness _freshness(List<StudyGoEvent> events, DateTime now) {
-    var newest = events.first.observedAt;
-    for (final event in events) {
-      if (event.observedAt.isAfter(newest)) newest = event.observedAt;
-    }
-    // And the last time StudyGo answered at all. An event is stamped with
-    // when its body was *first* seen, so a sync that got nothing new moves no
-    // event; it still established that nothing was new.
-    final answered = _data?.lastAnswered;
-    if (answered != null && answered.isAfter(newest)) newest = answered;
-    return SyncFreshness.observed(
-      newest: newest,
-      reference: now,
-      incomplete: widget.syncIncomplete,
-      signIn: widget.signIn,
-    );
   }
 
   /// Signed out, or synced but never parsed: explain the path rather than
@@ -1201,6 +1070,154 @@ class _DashboardView {
   final PeriodReport<Object> report;
   final Widget exportButton;
   final Widget body;
+}
+
+/// What the screen shows about now, and the store read and minute it was
+/// derived from. See `_DashboardScreenState._buildView`.
+final class _Today {
+  _Today._(
+    this._data,
+    this._minute, {
+    required this.standing,
+    required this.daily,
+    required this.week,
+    required this.goal,
+    required this.earned,
+    required this.weeks,
+    required this.newest,
+  });
+
+  factory _Today.derive(
+    MetricsEngine engine,
+    DashboardData data,
+    DateTime now,
+    DateTime minute,
+  ) {
+    final events = data.events;
+    // Computed once and shared by every report this frame, the browsed one
+    // included. `standingAt` is the expensive half — five passes over the
+    // stream — and its own doc asks for exactly this.
+    final standing = engine.standingAt(events, now, current: data.current);
+    final daily = engine.dailyReport(events, now, standing: standing);
+    // Derived once and handed to both. The strip renders whether or not an
+    // aim exists, and when one does its count is taken from this same week
+    // rather than from a second walk of the stream — so the number under
+    // the marks cannot disagree with the marks.
+    final week = engine.practiceWeek(events, now);
+    // The newest thing observed, or the last time StudyGo answered at all if
+    // that is later. An event is stamped with when its body was *first*
+    // seen, so a sync that got nothing new moves no event; it still
+    // established that nothing was new. [events] is never empty here: the
+    // empty store has its own screen.
+    var newest = events.first.observedAt;
+    for (final event in events) {
+      if (event.observedAt.isAfter(newest)) newest = event.observedAt;
+    }
+    if (data.lastAnswered case final answered? when answered.isAfter(newest)) {
+      newest = answered;
+    }
+    final goal = data.goal;
+    return _Today._(
+      data,
+      minute,
+      standing: standing,
+      daily: daily,
+      week: week,
+      goal: goal == null
+          ? null
+          : engine.goalProgress(events, now, goal: goal, week: week),
+      // Null unless a Nestwatch is linked. A household with no PC to earn
+      // time on should not be shown a bar it cannot clear, and the line is
+      // the only place this feature appears on the dashboard at all.
+      //
+      // Computed through `EarnedProgress.on`, which is also what
+      // `PracticePush` sends the PC with. The screen and the grant have to
+      // be counting the same questions — a parent told "14 of 20" against a
+      // push that counted differently would be reading a number nobody can
+      // reproduce.
+      earned: data.nestwatchLinked
+          ? EarnedProgress.on(engine, events, daily.bucket,
+              required: data.earnBar)
+          : null,
+      weeks: engine.weeklySummaries(events),
+      newest: newest,
+    );
+  }
+
+  final DashboardData _data;
+  final DateTime _minute;
+
+  final StandingMetrics standing;
+
+  /// Today, whichever period is being browsed: the header answers "did he
+  /// practise today", which must not change as you navigate.
+  final DailyReport daily;
+  final PracticeWeek week;
+  final GoalProgress? goal;
+  final EarnedProgress? earned;
+  final Map<IsoWeek, WeeklySummary> weeks;
+  final DateTime newest;
+
+  bool fits(DashboardData data, DateTime minute) =>
+      identical(data, _data) && minute == _minute;
+}
+
+/// What the period being browsed shows, and what it was derived from. See
+/// `_DashboardScreenState._buildView`.
+final class _Browsed {
+  _Browsed._(this._data, this._cursor, this._minute,
+      {required this.report, required this.week});
+
+  factory _Browsed.derive(
+    MetricsEngine engine,
+    DashboardData data,
+    DateTime now,
+    DateTime minute,
+    PeriodCursor cursor,
+    _Today today,
+  ) {
+    final events = data.events;
+    final standing = today.standing;
+    final report = switch (cursor.period) {
+      // Today's own report when the cursor is on today, which is the state
+      // the screen opens in and returns to — the two would be identical.
+      ReportPeriod.day when cursor.anchor == engine.buckets.dayOf(now) =>
+        today.daily as PeriodReport<Object>,
+      ReportPeriod.day => engine.dailyReport(events, now,
+          day: cursor.anchor, standing: standing) as PeriodReport<Object>,
+      ReportPeriod.week => engine.weeklyReport(events, now,
+          week: cursor.week, standing: standing) as PeriodReport<Object>,
+      ReportPeriod.month => engine.monthlyReport(events, now,
+          month: cursor.month, standing: standing) as PeriodReport<Object>,
+    };
+    return _Browsed._(
+      data,
+      cursor,
+      minute,
+      report: report,
+      // **The week the cursor is on, which is often not this one.** The
+      // header's strip is always the current week; a card on a screen
+      // showing August that talked about September would be worse than
+      // none. As of now: the current week then reports through today, and a
+      // past one counts all seven days and knows it is over — which a
+      // reference inside the week, its own Sunday, could not say.
+      week: cursor.period == ReportPeriod.week
+          ? engine.practiceWeek(events, now, week: cursor.week)
+          : null,
+    );
+  }
+
+  final DashboardData _data;
+  final PeriodCursor _cursor;
+  final DateTime _minute;
+
+  final PeriodReport<Object> report;
+
+  /// The browsed week's practice, when the period is a week.
+  final PracticeWeek? week;
+
+  bool fits(DashboardData data, PeriodCursor cursor, DateTime minute) =>
+      identical(data, _data) && cursor == _cursor && minute == _minute;
 }
 
 /// A refresh that is taking long enough to need saying so.
