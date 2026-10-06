@@ -543,6 +543,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final database = widget.database;
     if (database == null) return;
 
+    // The stored tag, not the locale in force: on an English device,
+    // following it and choosing English look the same from here, and only
+    // one of them is what the parent set.
+    final current = await PreferencesStore(database).languageTag();
+    if (!mounted) return;
     final l = AppLocalizations.of(context)!;
     final chosen = await showDialog<Object?>(
       context: context,
@@ -554,9 +559,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
             (l.languageEnglish, 'en'),
             (l.languageDutch, 'nl'),
           ])
-            SimpleDialogOption(
+            _Choice(
+              label: label,
+              selected: tag == current,
               onPressed: () => Navigator.pop(context, tag ?? _followDevice),
-              child: Text(label),
             ),
         ],
       ),
@@ -601,22 +607,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // builder's context belongs to the dialog route, and reading it there
     // would tie the dialog's language to the route rather than the app.
     final l = AppLocalizations.of(context)!;
+    final current = _data?.goal;
 
     final chosen = await showDialog<Object?>(
       context: context,
       builder: (context) => SimpleDialog(
         title: Text(l.daysAWeekToAimFor),
         children: [
-          SimpleDialogOption(
+          _Choice(
+            label: l.noAim,
+            selected: current == null,
             onPressed: () => Navigator.pop(context, _clearGoal),
-            child: Text(l.noAim),
           ),
           for (var days = PracticeGoal.minDays;
               days <= PracticeGoal.maxDays;
               days++)
-            SimpleDialogOption(
+            _Choice(
+              label: counted(l, days, CountedNoun.day),
+              selected: current?.daysPerWeek == days,
               onPressed: () => Navigator.pop(context, PracticeGoal(days)),
-              child: Text(counted(l, days, CountedNoun.day)),
             ),
         ],
       ),
@@ -1310,6 +1319,48 @@ class _SyncProgressState extends State<_SyncProgress> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// One row of a settings picker, ticked when it is the choice in force.
+///
+/// **What is set, shown, and not only what could be.** Both pickers listed
+/// every choice and marked none, so a parent opening Weekly aim to check
+/// what it was had to choose something to find out. The tick's space is
+/// kept on every row, so the labels line up whichever is ticked.
+class _Choice extends StatelessWidget {
+  const _Choice({
+    required this.label,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: SimpleDialogOption(
+        onPressed: onPressed,
+        child: Row(
+          children: [
+            SizedBox(
+              width: 24,
+              child: selected
+                  ? Icon(Icons.check,
+                      size: 20, color: Theme.of(context).colorScheme.primary)
+                  : null,
+            ),
+            const SizedBox(width: Gap.inner),
+            Expanded(child: Text(label)),
+          ],
+        ),
+      ),
     );
   }
 }
