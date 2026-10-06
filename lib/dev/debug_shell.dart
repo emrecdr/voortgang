@@ -16,7 +16,7 @@ import 'endpoint_sweep.dart';
 import 'metrics_panel.dart';
 import 'parse_panel.dart';
 import 'response_digest.dart';
-import 'store_job.dart';
+import '../store/store_job.dart';
 import 'sync_panel.dart';
 
 /// The screen where the next unknown gets diagnosed.

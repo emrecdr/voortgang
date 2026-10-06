@@ -5,7 +5,8 @@ import 'package:flutter/material.dart';
 import '../parser/parser_service.dart';
 import '../store/database.dart';
 import 'panel_chrome.dart';
-import 'store_job.dart';
+import '../store/store_job.dart';
+import '../store_lock.dart';
 
 /// Turns stored snapshots into stored events, and shows what that produced —
 /// including, loudly, what it could not.
@@ -92,10 +93,14 @@ class _ParsePanelState extends State<ParsePanel> {
   /// Notably does *not* include "sign in first". See the class doc.
   String? get _unavailableReason {
     if (widget.database == null) return 'The snapshot store is not open.';
-    if (widget.busy?.value == StoreJob.sync) {
-      return 'A sync is running — wait for it, then parse what it fetched.';
-    }
-    return null;
+    // Any job, not only the shell's own sync: one the dashboard started, or
+    // a backup, holds the store just as firmly.
+    return switch (widget.busy?.value) {
+      null => null,
+      StoreJob.sync =>
+        'A sync is running — wait for it, then parse what it fetched.',
+      final job => 'A ${job.name} is running — it holds the store. Wait for it.',
+    };
   }
 
   @override
@@ -137,17 +142,20 @@ class _ParsePanelState extends State<ParsePanel> {
     if (_running) return;
 
     final database = widget.database;
-    if (database == null || widget.busy?.value != null) {
+    if (database == null) {
       setState(() => _message = _unavailableReason);
       return;
     }
 
-    // Captured, not read off `widget` later — see the note in
-    // [_SyncPanelState._sync]. A replay outliving this widget must still
+    // The lock is read once, by `hold` — see the note in
+    // `_SyncPanelState._sync`. A replay outliving this widget must still
     // release the lock.
-    final busy = widget.busy;
-    busy?.value = StoreJob.parse;
+    final ran = await widget.busy
+        .hold(StoreJob.parse, () => _runLocked(database, replay: replay));
+    if (!ran && mounted) setState(() => _message = _unavailableReason);
+  }
 
+  Future<void> _runLocked(AppDatabase database, {required bool replay}) async {
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
     });
@@ -187,7 +195,6 @@ class _ParsePanelState extends State<ParsePanel> {
     } finally {
       _ticker?.cancel();
       _ticker = null;
-      busy?.value = null;
       if (mounted) setState(() => _running = false);
     }
   }

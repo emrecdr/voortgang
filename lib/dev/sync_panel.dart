@@ -12,7 +12,8 @@ import '../store/database.dart';
 import '../store/database_file.dart';
 import '../sync/sync_service.dart';
 import 'panel_chrome.dart';
-import 'store_job.dart';
+import '../store/store_job.dart';
+import '../store_lock.dart';
 
 /// Runs a sync and shows what it did, plus what is in the store.
 ///
@@ -123,10 +124,12 @@ class _SyncPanelState extends State<SyncPanel> {
     if (widget.database == null) {
       return 'The snapshot store is not open.';
     }
-    if (widget.busy?.value == StoreJob.parse) {
-      return 'A parse is running — it holds the store. Wait for it.';
-    }
-    return null;
+    // Any job, not only a parse: a sync the dashboard started before the
+    // shell opened, or a backup, holds the store just as firmly.
+    return switch (widget.busy?.value) {
+      null => null,
+      final job => 'A ${job.name} is running — it holds the store. Wait for it.',
+    };
   }
 
   /// Whether a parse currently owns the store.
@@ -174,18 +177,21 @@ class _SyncPanelState extends State<SyncPanel> {
 
     final session = widget.session;
     final database = widget.database;
-    if (session == null || database == null || _parseHoldsStore) {
+    if (session == null || database == null) {
       setState(() => _message = _unavailableReason);
       return;
     }
 
-    // Captured rather than read off `widget` in the `finally`: the panel can
-    // be disposed while a backfill is in flight, and a lock this run took and
-    // did not release would leave the parse button dead for the rest of the
-    // session with nothing on screen to explain it.
-    final busy = widget.busy;
-    busy?.value = StoreJob.sync;
+    // The lock is read once, by `hold`: the panel can be disposed while a
+    // backfill is in flight, and a lock this run took and did not release
+    // would leave the parse button dead for the rest of the session with
+    // nothing on screen to explain it.
+    final ran = await widget.busy.hold(
+        StoreJob.sync, () => _syncLocked(session, database));
+    if (!ran && mounted) setState(() => _message = _unavailableReason);
+  }
 
+  Future<void> _syncLocked(SessionCookies session, AppDatabase database) async {
     // Rebuilds once a second purely to advance the elapsed counter.
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) setState(() {});
@@ -229,7 +235,6 @@ class _SyncPanelState extends State<SyncPanel> {
     } finally {
       _ticker?.cancel();
       _ticker = null;
-      busy?.value = null;
       if (mounted) setState(() => _syncing = false);
     }
   }

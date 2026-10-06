@@ -7,7 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:voortgang/api/endpoints.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/dev/parse_panel.dart';
-import 'package:voortgang/dev/store_job.dart';
+import 'package:voortgang/store/store_job.dart';
 import 'package:voortgang/dev/sync_panel.dart';
 import 'package:voortgang/parser/parser_service.dart';
 import 'package:voortgang/session/session_cookies.dart';

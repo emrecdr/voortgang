@@ -13,7 +13,8 @@ import 'dashboard/header.dart';
 import 'dashboard/theme.dart';
 import 'l10n/app_localizations.dart';
 import 'l10n/strings.dart';
-import 'dev/store_job.dart';
+import 'store/store_job.dart';
+import 'store_lock.dart';
 import 'dev/sync_panel.dart';
 import 'nestwatch/nestwatch_session_store.dart';
 import 'nestwatch/practice_push.dart';
@@ -392,11 +393,15 @@ class _HomePageState extends State<HomePage> {
     final session = _session;
     final database = _database;
     // Re-checked rather than trusted to the disabled button, for the reason
-    // both panels re-check: an affordance is not an invariant, and the null
-    // checks are what promote the two locals.
-    if (session == null || database == null || _busy.value != null) return;
+    // both panels re-check: an affordance is not an invariant. The null
+    // checks promote the two locals; `hold` re-checks the lock.
+    if (session == null || database == null) return;
 
-    _busy.value = StoreJob.sync;
+    await _busy.hold(StoreJob.sync, () => _refreshLocked(session, database));
+  }
+
+  Future<void> _refreshLocked(
+      SessionCookies session, AppDatabase database) async {
     setState(() {
       _refreshError = null;
       _stopRequested = false;
@@ -443,10 +448,9 @@ class _HomePageState extends State<HomePage> {
         });
       }
     } finally {
+      // Before the release, whose rebuild is what clears the strip above.
       _refreshStartedAt = null;
       _stopRequested = false;
-      // Last, and the rebuild it triggers is what clears the strip above.
-      _busy.value = null;
     }
   }
 
@@ -473,31 +477,29 @@ class _HomePageState extends State<HomePage> {
       // the existing entry; it only creates one when there is none, which
       // cannot be the case here because the store opened.
       final deviceKey = await DatabaseKeyStore().loadOrCreate();
-      if (_busy.value != null) return;
       // **A reader, but a participant.** This one only copies the store, so
       // it was left out of the lock at first — but `_restore` renames that
       // file and `_discardStore` deletes it, and neither waits for a reader
       // that never announced itself. `store_job.dart` records what the same
       // omission cost `_restore`.
-      _busy.value = StoreJob.backup;
-      try {
-        // On another isolate, which is what makes the lock above matter: the
-        // copy runs while the UI goes on, so nothing else may touch the file
-        // until it is done. See `StoreBackup.writeInBackground` for what it
-        // costs where it would otherwise run.
-        await StoreBackup.writeInBackground(
+      //
+      // On another isolate, which is what makes the lock matter: the copy
+      // runs while the UI goes on, so nothing else may touch the file until
+      // it is done. See `StoreBackup.writeInBackground` for what it costs
+      // where it would otherwise run. Released before the sheet: the file is
+      // written and independent of the store by then, and the sheet stays up
+      // for as long as the parent looks at it, which is no reason to hold
+      // the store.
+      final wrote = await _busy.hold(
+        StoreJob.backup,
+        () => StoreBackup.writeInBackground(
           store: file,
           deviceKey: deviceKey,
           passphrase: passphrase,
           destination: destination,
-        );
-      } finally {
-        // Released before the sheet. The file is written and independent of
-        // the store by now, and the sheet stays up for as long as the parent
-        // looks at it — which is not a reason to hold the store.
-        _busy.value = null;
-      }
-      if (!mounted) return;
+        ),
+      );
+      if (!wrote || !mounted) return;
       // The same sheet the export uses, and for a reason that bites harder
       // here: a backup nobody gets off the device is a file the parent
       // believes protects their history, sitting in the one place a dead
@@ -578,35 +580,31 @@ class _HomePageState extends State<HomePage> {
     }
     // Taken only now, after the two dialogs: holding it across a file picker
     // would block syncing for as long as somebody browsed, and they may yet
-    // back out.
-    if (_busy.value != null) return;
-    _busy.value = StoreJob.restore;
-
+    // back out. Released before reopening, and whatever happened:
+    // `_openDatabase` is the ordinary path and has no opinion about the lock.
     String? failure;
-    try {
-      // Closed before the file is touched. drift's isolate holds it open, and
-      // a rename underneath a live connection is how a store becomes
-      // unreadable. Inside the `try`: a close that threw outside it left the
-      // lock held, and every store job refused, until the app restarted.
-      await _database?.close();
-      if (mounted) setState(() => _database = null);
-      await StoreBackup.restoreIntoInBackground(
-        backup: File(picked.path),
-        store: store,
-        passphrase: passphrase,
-        deviceKey: deviceKey,
-      );
-    } on BackupPassphraseRejected {
-      failure = l.restoreWrongPassphrase;
-    } catch (e) {
-      // The type only, for the reason every other handler here gives.
-      failure = l.restoreFailed('${e.runtimeType}');
-    } finally {
-      // Released before reopening, and whatever happened: `_openDatabase` is
-      // the ordinary path and has no opinion about the lock, and a failure
-      // must not leave the store owned by a job that has finished.
-      _busy.value = null;
-    }
+    final ran = await _busy.hold(StoreJob.restore, () async {
+      try {
+        // Closed before the file is touched. drift's isolate holds it open,
+        // and a rename underneath a live connection is how a store becomes
+        // unreadable. Inside the `try`, so a close that throws is reported
+        // like any other failure.
+        await _database?.close();
+        if (mounted) setState(() => _database = null);
+        await StoreBackup.restoreIntoInBackground(
+          backup: File(picked.path),
+          store: store,
+          passphrase: passphrase,
+          deviceKey: deviceKey,
+        );
+      } on BackupPassphraseRejected {
+        failure = l.restoreWrongPassphrase;
+      } catch (e) {
+        // The type only, for the reason every other handler here gives.
+        failure = l.restoreFailed('${e.runtimeType}');
+      }
+    });
+    if (!ran) return;
 
     // Only on success, and only the report. `restoreInto` copies to a scratch
     // file and verifies it before renaming, so a failure leaves the original
@@ -1034,13 +1032,7 @@ class _HomePageState extends State<HomePage> {
     // read-failure route breaks that: there the database *is* open and a
     // sync may be in flight, so the thing to check is the thing that is
     // actually dangerous — deleting a file another job is using.
-    if (_busy.value != null) return;
-    _busy.value = StoreJob.discard;
-    try {
-      await _discardStoreLocked();
-    } finally {
-      _busy.value = null;
-    }
+    await _busy.hold(StoreJob.discard, _discardStoreLocked);
   }
 
   Future<void> _discardStoreLocked() async {

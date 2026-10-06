@@ -8,6 +8,7 @@ import 'package:http/testing.dart';
 import 'package:voortgang/api/endpoints.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/dev/sync_panel.dart';
+import 'package:voortgang/store/store_job.dart';
 import 'package:voortgang/session/session_cookies.dart';
 import 'package:voortgang/store/database.dart';
 import 'package:voortgang/sync/sync_report.dart';
@@ -108,6 +109,7 @@ void main() {
     AppDatabase? withDatabase,
     bool useDatabase = true,
     void Function(SyncReport report, SessionCookies session)? onReport,
+    ValueNotifier<StoreJob?>? busy,
   }) {
     return tester.pumpWidget(MaterialApp(
       home: Scaffold(
@@ -119,6 +121,7 @@ void main() {
             database: useDatabase ? (withDatabase ?? database) : null,
             httpClient: client,
             onReport: onReport,
+            busy: busy,
             // Zero, not the real 250 ms. The pacing is asserted on directly
             // in test/sync/pacing_test.dart; here it would only make every
             // test in this file sleep.
@@ -156,6 +159,21 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(screenText(tester), contains('0 snapshots'));
+    });
+
+    testWidgets('a store another job holds is not taken', (tester) async {
+      // The panel checked only for a parse. A backup running, or a sync the
+      // dashboard started before the shell opened, left the button live, and
+      // a press took the lock out from under the job holding it.
+      for (final job in [StoreJob.backup, StoreJob.sync, StoreJob.restore]) {
+        final busy = ValueNotifier<StoreJob?>(job);
+        addTearDown(busy.dispose);
+        await pumpPanel(tester, client: serving({}), busy: busy);
+
+        expect(syncButton(tester).onPressed, isNull, reason: '$job');
+        expect(screenText(tester), contains('A ${job.name} is running'));
+        expect(busy.value, job, reason: 'still held by the job that took it');
+      }
     });
 
     testWidgets('an unopened store disables the button and says why',
