@@ -65,6 +65,7 @@ class PracticeDetailScreen extends StatelessWidget {
                   horizontal: Gap.section,
                   vertical: Gap.inner,
                 ),
+                maxWidth: readingMaxWidth,
               ),
               itemCount: sessions.length + 1,
               separatorBuilder: (_, _) => const SizedBox(height: Gap.inner),

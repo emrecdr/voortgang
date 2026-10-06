@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 /// The app's visual system.
@@ -397,12 +399,35 @@ class Interrupt extends StatelessWidget {
 /// scrolling content should pass *under* the navigation bar rather than stop
 /// short of it — the background bleeds, the content clears. `SafeArea` would
 /// inset the viewport itself and cut the bleed off at a hard edge.
-EdgeInsets scrollPadding(BuildContext context, EdgeInsets content) {
+///
+/// [maxWidth], when given, is the widest the content runs before it is
+/// centred: the rest of a wide window becomes side padding. Padding rather
+/// than a narrower scroll view, so the scrollbar stays at the window's edge
+/// and the whole window still scrolls. See [screenMaxWidth].
+EdgeInsets scrollPadding(
+  BuildContext context,
+  EdgeInsets content, {
+  double? maxWidth,
+}) {
   final system = MediaQuery.paddingOf(context);
+  final side = maxWidth == null
+      ? 0.0
+      : math.max(0.0, (MediaQuery.sizeOf(context).width - maxWidth) / 2);
   return EdgeInsets.fromLTRB(
-    content.left + system.left,
+    content.left + system.left + side,
     content.top + system.top,
-    content.right + system.right,
+    content.right + system.right + side,
     content.bottom + system.bottom,
   );
 }
+
+/// The widest the dashboard runs, padding included.
+///
+/// Uncapped, a 2240-wide window ran lines of about 950 px and put the
+/// period arrows about 900 px from the switcher they belong to. 1280 keeps
+/// the two-column layout with columns a reader can follow across.
+const double screenMaxWidth = 1280;
+
+/// The widest a screen of prose or one list runs: the drill-downs, the
+/// first-run and cannot-open screens. About the measure of a page.
+const double readingMaxWidth = 760;

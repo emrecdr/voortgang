@@ -898,8 +898,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       );
 
       return ListView(
-        padding: scrollPadding(
-            context, const EdgeInsets.all(Gap.section)),
+        padding: scrollPadding(context, const EdgeInsets.all(Gap.section),
+            maxWidth: screenMaxWidth),
         children: wide
             ? [
                 header,
@@ -949,7 +949,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final l = AppLocalizations.of(context)!;
     final signedIn = widget.onSync != null;
     return ListView(
-        padding: scrollPadding(context, const EdgeInsets.all(24)),
+        padding: scrollPadding(context, const EdgeInsets.all(24),
+            maxWidth: readingMaxWidth),
         children: [
           Text(l.nothingToShowYet,
               style: Theme.of(context).textTheme.headlineSmall),
@@ -1025,7 +1026,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _message(String text) => Builder(
         builder: (context) => ListView(
-          padding: scrollPadding(context, const EdgeInsets.all(24)),
+          padding: scrollPadding(context, const EdgeInsets.all(24),
+              maxWidth: readingMaxWidth),
           children: [Text(text)],
         ),
       );
@@ -1439,7 +1441,8 @@ class _CannotOpen extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     return ListView(
-      padding: scrollPadding(context, const EdgeInsets.all(24)),
+      padding: scrollPadding(context, const EdgeInsets.all(24),
+          maxWidth: readingMaxWidth),
       children: [
         Text(l.cannotBeReadTitle, style: theme.textTheme.headlineSmall),
         const SizedBox(height: Gap.inner),
