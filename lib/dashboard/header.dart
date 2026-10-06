@@ -54,6 +54,7 @@ import 'package:flutter/material.dart';
 import '../format/copy.dart';
 import '../l10n/app_localizations.dart';
 import 'theme.dart';
+import 'trends.dart';
 
 import 'practice_day.dart';
 import '../metrics/goal.dart';
@@ -266,8 +267,7 @@ class DashboardHeader extends StatelessWidget {
   final Future<void> Function()? onSync;
 
   /// Opens what was practised on [report]'s day. Drawn only when there was
-  /// something, for the reason `PeriodTotals` gives: a row promising detail
-  /// that opens onto nothing reads as lost data.
+  /// something; `practisedDrillDown` says why.
   ///
   /// Here because a phone shows the header on opening; on the period card
   /// alone, the way in sat under the fold of the screen it describes.
@@ -560,14 +560,7 @@ class _TodayStatus extends StatelessWidget {
             ),
           ),
         ],
-        if (onSeeToday case final open? when summary.attemptCount > 0)
-          DrillDownRow(
-            onTap: open,
-            label: l.whatHePractised(
-              counted(l, summary.attemptCount, CountedNoun.exercise),
-              counted(l, summary.topicsPractised, CountedNoun.topic),
-            ),
-          ),
+        ?practisedDrillDown(l, summary, onSeeToday),
       ],
     );
   }

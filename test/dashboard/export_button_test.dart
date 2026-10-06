@@ -9,6 +9,7 @@ import 'package:voortgang/metrics/reports.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
 
 import '../support/localised.dart';
+import '../support/real_time.dart';
 
 /// What the export menu hands the parent once a file is written.
 void main() {
@@ -19,15 +20,9 @@ void main() {
   setUp(() => temp = Directory.systemTemp.createTempSync('export-button'));
   tearDown(() => temp.deleteSync(recursive: true));
 
-  /// Steps frames until [until] appears. The export writes a real file, and
-  /// FakeAsync cannot wait for real IO: each await on the disk needs a real
-  /// moment to land and a frame to resume in.
+  /// Steps until [until] appears: the export writes a real file.
   Future<void> settleIo(WidgetTester tester, Finder until) async {
-    for (var i = 0; i < 200 && until.evaluate().isEmpty; i++) {
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 10)));
-      await tester.pump();
-    }
+    await pumpUntilReal(tester, () => until.evaluate().isNotEmpty);
     // A fixed step, not `pumpAndSettle`: the button's spinner turns until
     // the sheet is closed, so the tree never settles while it is up.
     await tester.pump(const Duration(seconds: 1));

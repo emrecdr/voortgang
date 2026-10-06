@@ -48,7 +48,7 @@ class BackupFlow {
   /// do, rather than from a caller that has only one configuration of them.
   static Future<String?> askForPassphrase(
     BuildContext context, {
-    Future<bool> Function(String passphrase)? opens,
+    required Future<bool> Function(String passphrase) opens,
   }) =>
       showDialog<String>(
         context: context,
@@ -168,9 +168,9 @@ class _NewPassphraseDialogState extends State<_NewPassphraseDialog> {
 
 /// One field, for a passphrase the file itself will check.
 class _PassphraseDialog extends StatefulWidget {
-  const _PassphraseDialog({this.opens});
+  const _PassphraseDialog({required this.opens});
 
-  final Future<bool> Function(String passphrase)? opens;
+  final Future<bool> Function(String passphrase) opens;
 
   @override
   State<_PassphraseDialog> createState() => _PassphraseDialogState();
@@ -191,28 +191,25 @@ class _PassphraseDialogState extends State<_PassphraseDialog> {
   Future<void> _submit() async {
     final value = _controller.text;
     if (value.isEmpty || _checking) return;
-    final opens = widget.opens;
-    if (opens != null) {
+    setState(() {
+      _checking = true;
+      _refused = null;
+    });
+    bool ok;
+    try {
+      ok = await widget.opens(value);
+    } catch (_) {
+      // Not a refusal. Handed on, so the restore that follows reports what
+      // went wrong the way every other failure is reported, by type.
+      ok = true;
+    }
+    if (!mounted) return;
+    if (!ok) {
       setState(() {
-        _checking = true;
-        _refused = null;
+        _checking = false;
+        _refused = AppLocalizations.of(context)!.restoreWrongPassphrase;
       });
-      bool ok;
-      try {
-        ok = await opens(value);
-      } catch (_) {
-        // Not a refusal. Handed on, so the restore that follows reports what
-        // went wrong the way every other failure is reported, by type.
-        ok = true;
-      }
-      if (!mounted) return;
-      if (!ok) {
-        setState(() {
-          _checking = false;
-          _refused = AppLocalizations.of(context)!.restoreWrongPassphrase;
-        });
-        return;
-      }
+      return;
     }
     Navigator.of(context).pop(value);
   }

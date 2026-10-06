@@ -13,6 +13,7 @@ import 'package:voortgang/store/database.dart';
 import 'package:voortgang/store/store_backup.dart';
 
 import '../support/localised.dart';
+import '../support/real_time.dart';
 import '../support/screen_text.dart';
 
 /// Restoring a backup, driven through the screen a parent actually presses.
@@ -130,11 +131,7 @@ void main() {
             .text('That passphrase does not open this backup.')
             .evaluate()
             .isNotEmpty;
-    for (var i = 0; i < 500 && !done(); i++) {
-      await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 20)));
-      await tester.pump();
-    }
+    await pumpUntilReal(tester, done);
     await tester.pumpAndSettle();
   }
 

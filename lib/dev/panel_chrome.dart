@@ -15,6 +15,7 @@ import 'package:drift/drift.dart' as drift;
 import 'package:flutter/material.dart';
 
 import '../store/database.dart';
+import '../store/store_job.dart';
 
 /// A one-line coloured notice. Used for the two outcomes that are not counts
 /// but instructions: sign in again, or press sync again.
@@ -37,6 +38,11 @@ class PanelBanner extends StatelessWidget {
         child: Text(text, style: TextStyle(color: textColor)),
       );
 }
+
+/// Why a panel cannot start while [job] holds the store. Here for the reason
+/// [countRowsIn] is: both panels say it, and should say it the same way.
+String storeHeldBy(StoreJob job) =>
+    'A ${job.name} is running — it holds the store. Wait for it.';
 
 /// `select count(*) from <table>`, expressed through drift's builder rather
 /// than as SQL text so that a table renamed in `database.dart` breaks this

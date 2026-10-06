@@ -99,7 +99,7 @@ class _ParsePanelState extends State<ParsePanel> {
       null => null,
       StoreJob.sync =>
         'A sync is running — wait for it, then parse what it fetched.',
-      final job => 'A ${job.name} is running — it holds the store. Wait for it.',
+      final job => storeHeldBy(job),
     };
   }
 

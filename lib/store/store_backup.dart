@@ -72,6 +72,11 @@ class StoreBackup {
   /// changes its default, those files do not change with it.
   static const int legacyKdfIterations = 64007;
 
+  /// The stretchings a backup can have been written with, today's first.
+  /// Every check of a passphrase goes through this one list, so the dialog's
+  /// check and the restore cannot disagree about whether a file opens.
+  static const _stretchings = [kdfIterations, legacyKdfIterations];
+
   /// Writes a passphrase-encrypted snapshot of [store] to [destination].
   ///
   /// [deviceKey] is hex, as `DatabaseKeyStore` produces it. [passphrase] is
@@ -123,10 +128,7 @@ class StoreBackup {
         copy.close();
       }
 
-      verifyDatabase(
-          destination,
-          'pragma kdf_iter = $kdfIterations; '
-          "pragma key = '${_escape(passphrase)}';",
+      verifyDatabase(destination, _keyedBy(passphrase, kdfIterations),
           subject: 'backup');
     } catch (_) {
       // A half-written backup is worse than none: it is a file a parent would
@@ -148,22 +150,25 @@ class StoreBackup {
   /// wrong passphrase and a corrupt file are told apart here rather than at
   /// the screen, because only this layer can see the difference.
   static void _adopt(File backup, String passphrase, String deviceKey) {
-    try {
-      _adoptAt(backup, passphrase, deviceKey, kdfIterations);
-    } on BackupPassphraseRejected {
-      // A wrong passphrase and an older backup look identical from here —
-      // both fail to decipher — so the second attempt is what tells them
-      // apart. It costs one more derivation, on a rejection only.
-      _adoptAt(backup, passphrase, deviceKey, legacyKdfIterations);
+    // A wrong passphrase and an older backup look identical from here — both
+    // fail to decipher — so the next stretching is what tells them apart. It
+    // costs one more derivation, on a rejection only.
+    for (final iterations in _stretchings) {
+      try {
+        _adoptAt(backup, passphrase, deviceKey, iterations);
+        return;
+      } on BackupPassphraseRejected {
+        continue;
+      }
     }
+    throw const BackupPassphraseRejected();
   }
 
   static void _adoptAt(
       File backup, String passphrase, String deviceKey, int iterations) {
     final db = sqlite3.open(backup.path);
     try {
-      db.execute('pragma kdf_iter = $iterations;');
-      db.execute("pragma key = '${_escape(passphrase)}';");
+      db.execute(_keyedBy(passphrase, iterations));
       // `integrity_check` before anything is rewritten. sqlite opens a
       // wrongly-keyed file without complaint and fails later, on the first
       // page it has to decipher — which without this would be somewhere in
@@ -251,9 +256,8 @@ class StoreBackup {
   /// parent's file is left exactly as it was. [restoreInto] still checks the
   /// whole file before anything is replaced. A file that is not a database
   /// at all is a no too, and the same answer the restore would give.
-  static bool opens(File backup, String passphrase) =>
-      _opensAt(backup, passphrase, kdfIterations) ||
-      _opensAt(backup, passphrase, legacyKdfIterations);
+  static bool opens(File backup, String passphrase) => _stretchings
+      .any((iterations) => _opensAt(backup, passphrase, iterations));
 
   static bool _opensAt(File backup, String passphrase, int iterations) {
     final Database db;
@@ -263,8 +267,7 @@ class StoreBackup {
       return false;
     }
     try {
-      db.execute('pragma kdf_iter = $iterations;');
-      db.execute("pragma key = '${_escape(passphrase)}';");
+      db.execute(_keyedBy(passphrase, iterations));
       db.select('select count(*) from sqlite_master;');
       return true;
     } on SqliteException {
@@ -363,6 +366,12 @@ class StoreBackup {
   /// a parent whose passphrase has an apostrophe in it, and there is a test
   /// with one.
   static String _escape(String value) => value.replaceAll("'", "''");
+
+  /// The statements that key a connection with [passphrase], stretched
+  /// [iterations] times. The stretching first: it applies to the next
+  /// derivation, which is the key's.
+  static String _keyedBy(String passphrase, int iterations) =>
+      "pragma kdf_iter = $iterations; pragma key = '${_escape(passphrase)}';";
 }
 
 /// The passphrase did not open the backup.

@@ -400,19 +400,20 @@ class Interrupt extends StatelessWidget {
 /// short of it — the background bleeds, the content clears. `SafeArea` would
 /// inset the viewport itself and cut the bleed off at a hard edge.
 ///
-/// [maxWidth], when given, is the widest the content runs before it is
-/// centred: the rest of a wide window becomes side padding. Padding rather
-/// than a narrower scroll view, so the scrollbar stays at the window's edge
-/// and the whole window still scrolls. See [screenMaxWidth].
+/// [maxWidth] is the widest the content runs before it is centred: the rest
+/// of a wide window becomes side padding. Padding rather than a narrower
+/// scroll view, so the scrollbar stays at the window's edge and the whole
+/// window still scrolls. A reading width unless the screen says otherwise,
+/// so a new screen is capped without having to remember to ask; see
+/// [screenMaxWidth] for the one that asks for more.
 EdgeInsets scrollPadding(
   BuildContext context,
   EdgeInsets content, {
-  double? maxWidth,
+  double maxWidth = readingMaxWidth,
 }) {
   final system = MediaQuery.paddingOf(context);
-  final side = maxWidth == null
-      ? 0.0
-      : math.max(0.0, (MediaQuery.sizeOf(context).width - maxWidth) / 2);
+  final side =
+      math.max(0.0, (MediaQuery.sizeOf(context).width - maxWidth) / 2);
   return EdgeInsets.fromLTRB(
     content.left + system.left + side,
     content.top + system.top,

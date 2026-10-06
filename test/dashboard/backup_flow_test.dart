@@ -13,18 +13,18 @@ import '../support/localised.dart';
 /// this device can no longer open. This proves the parent cannot make one by
 /// accident, or make one they will not be able to open either.
 void main() {
-  /// Opens the new-passphrase dialog and reports what it returned.
-  Future<String?> askNew(WidgetTester tester) async {
-    String? result;
-    var opened = false;
+  /// Presses a button that runs [show], and hands back the answer the
+  /// dialog will give when it closes.
+  Future<Future<String?>> open(
+    WidgetTester tester,
+    Future<String?> Function(BuildContext context) show,
+  ) async {
+    late Future<String?> pending;
     await tester.pumpWidget(localisedApp(
       home: Builder(
         builder: (context) => Center(
           child: TextButton(
-            onPressed: () async {
-              opened = true;
-              result = await BackupFlow.askForNewPassphrase(context);
-            },
+            onPressed: () => pending = show(context),
             child: const Text('open'),
           ),
         ),
@@ -32,9 +32,12 @@ void main() {
     ));
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
-    expect(opened, isTrue);
-    return result;
+    return pending;
   }
+
+  /// Opens the new-passphrase dialog.
+  Future<void> askNew(WidgetTester tester) =>
+      open(tester, BackupFlow.askForNewPassphrase);
 
   Future<void> type(WidgetTester tester, String first, String second) async {
     final fields = find.byType(TextField);
@@ -156,23 +159,9 @@ void main() {
     Future<Future<String?>> ask(
       WidgetTester tester,
       Future<bool> Function(String) opens,
-    ) async {
-      late Future<String?> pending;
-      await tester.pumpWidget(localisedApp(
-        home: Builder(
-          builder: (context) => Center(
-            child: TextButton(
-              onPressed: () =>
-                  pending = BackupFlow.askForPassphrase(context, opens: opens),
-              child: const Text('open'),
-            ),
-          ),
-        ),
-      ));
-      await tester.tap(find.text('open'));
-      await tester.pumpAndSettle();
-      return pending;
-    }
+    ) =>
+        open(tester,
+            (context) => BackupFlow.askForPassphrase(context, opens: opens));
 
     testWidgets('a refused passphrase is said in place, and can be retyped',
         (tester) async {

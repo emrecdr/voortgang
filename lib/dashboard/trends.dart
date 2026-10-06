@@ -60,6 +60,7 @@ import '../format/copy.dart';
 import '../l10n/app_localizations.dart';
 import 'theme.dart';
 
+import '../metrics/metric_types.dart';
 import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
 import '../metrics/trend_types.dart';
@@ -418,24 +419,38 @@ class PeriodTotals extends StatelessWidget {
                 ),
               ),
             ),
-          // Hidden when there is nothing to open. A row promising detail that
-          // turns out to be an empty screen is worse than no row: it reads as
-          // the app having lost the data rather than as there being none.
-          if (onSeeDetail != null && summary.attemptCount > 0) ...[
+          if (practisedDrillDown(l, summary, onSeeDetail) case final row?) ...[
             const SizedBox(height: Gap.inner),
-            DrillDownRow(
-              onTap: onSeeDetail!,
-              label: l.whatHePractised(
-                counted(l, summary.attemptCount, CountedNoun.exercise),
-                counted(l, summary.topicsPractised, CountedNoun.topic),
-              ),
-            ),
+            row,
           ],
         ],
       ),
     );
   }
 }
+
+/// The way into what [summary] counted, or null when it counted nothing or
+/// there is nowhere to go.
+///
+/// Hidden when there is nothing to open. A row promising detail that turns
+/// out to be an empty screen is worse than no row: it reads as the app having
+/// lost the data rather than as there being none. One function for the
+/// period card and the header's today, which said the same sentence under the
+/// same rule as two copies.
+Widget? practisedDrillDown(
+  AppLocalizations l,
+  PeriodSummary<Object> summary,
+  VoidCallback? onTap,
+) =>
+    onTap == null || summary.attemptCount == 0
+        ? null
+        : DrillDownRow(
+            onTap: onTap,
+            label: l.whatHePractised(
+              counted(l, summary.attemptCount, CountedNoun.exercise),
+              counted(l, summary.topicsPractised, CountedNoun.topic),
+            ),
+          );
 
 /// One subject per row, and a slope chart of the ones that have two numbers.
 ///

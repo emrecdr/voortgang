@@ -78,7 +78,7 @@ class DashboardLoader {
 class DashboardData {
   const DashboardData({
     required this.events,
-    this.current,
+    required this.current,
     this.lastAnswered,
     this.goal,
     this.earnBar,
@@ -88,7 +88,7 @@ class DashboardData {
 
   const DashboardData.failed(String this.errorType)
       : events = const [],
-        current = null,
+        current = const {},
         lastAnswered = null,
         goal = null,
         earnBar = null,
@@ -98,9 +98,8 @@ class DashboardData {
   final List<StudyGoEvent> events;
 
   /// The standing facts StudyGo's latest answers still carry, each with the
-  /// time of that answer, or null to treat every event as current. See
-  /// `MetricsEngine.standingAt`.
-  final Map<StudyGoEvent, DateTime>? current;
+  /// time of that answer. See `MetricsEngine.standingAt`.
+  final Map<StudyGoEvent, DateTime> current;
 
   /// When StudyGo last answered with a success, or null if it never has.
   final DateTime? lastAnswered;

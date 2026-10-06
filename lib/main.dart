@@ -632,9 +632,9 @@ class _HomePageState extends State<HomePage> {
   /// Sets a flag rather than tearing anything down. The traversal reads it
   /// before each request and unwinds, which is what leaves the topic it was
   /// part-way through unbookmarked so the next run finishes it. Nothing here
-  /// touches `_busy` or the ticker: the run ends on its own and its `finally`
-  /// clears both, so a Stop that arrives just as the last request completes
-  /// is a no-op rather than a race.
+  /// touches `_busy`: the run ends on its own and `hold` gives the store
+  /// back, so a Stop that arrives just as the last request completes is a
+  /// no-op rather than a race.
   void _stopSync() {
     if (_busy.value == null) return;
     setState(() => _stopRequested = true);

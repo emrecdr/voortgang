@@ -128,7 +128,7 @@ class _SyncPanelState extends State<SyncPanel> {
     // shell opened, or a backup, holds the store just as firmly.
     return switch (widget.busy?.value) {
       null => null,
-      final job => 'A ${job.name} is running — it holds the store. Wait for it.',
+      final job => storeHeldBy(job),
     };
   }
 

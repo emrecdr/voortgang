@@ -63,7 +63,6 @@ class QuestionsScreen extends StatelessWidget {
                   horizontal: Gap.section,
                   vertical: Gap.inner,
                 ),
-                maxWidth: readingMaxWidth,
               ),
               children: [
                 Text(

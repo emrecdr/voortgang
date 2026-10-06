@@ -772,7 +772,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
   ///   sufficient — and it covers every field the record will ever grow,
   ///   where a list of fields would have to be kept in step by hand.
   /// - **the cursor**, for the browsed period only. It has value equality, so
-  ///   stepping to the same period twice is one computation.
+  ///   stepping to the same period twice is one computation. That slot is
+  ///   keyed on the [_Today] it was built from rather than on the store read
+  ///   and the minute a second time, so the two keys cannot fall out of step:
+  ///   the browsed report shares today's standing and has to move with it.
   /// - **the minute**, not the instant. Everything clock-dependent on screen
   ///   is phrased in minutes or coarser, so a finer key would invalidate for
   ///   a difference nothing renders. The cost is bounded and named: a figure
@@ -785,14 +788,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   /// sign-in had expired until the minute ticked over.
   _DashboardView? _buildView() {
     final data = _data;
-    final events = _events;
     if (widget.database == null ||
         _errorType != null ||
         data == null ||
-        events == null ||
-        events.isEmpty) {
+        data.events.isEmpty) {
       return null;
     }
+    final events = data.events;
 
     // One reference instant for the whole screen. Two calls to DateTime.now()
     // in one build can straddle midnight and render a day against the wrong
@@ -810,12 +812,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _ => _Today.derive(engine, data, now, minute),
     };
     final browsed = _browsed = switch (_browsed) {
-      final kept? when kept.fits(data, cursor, minute) => kept,
-      _ => _Browsed.derive(engine, data, now, minute, cursor, today),
+      final kept? when kept.fits(today, cursor) => kept,
+      _ => _Browsed.derive(engine, today, now, cursor),
     };
 
     return _DashboardView(
-      report: browsed.report,
       exportButton: ExportButton(
         report: browsed.report,
         events: events,
@@ -847,8 +848,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       week: today.week,
       onSignIn: widget.onLogin,
       onSync: widget.onSync,
-      onSeeToday: () =>
-          _openDetail(events, engine, daily as PeriodReport<Object>),
+      onSeeToday: () => _openDetail(events, engine, daily),
       goal: today.goal,
       earned: today.earned,
       // The day's raw total, so the header can explain the gap when the
@@ -878,7 +878,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           setState(() => _cursor = cursor.withPeriod(period)),
       // Not when the card is on today: the header already offers that way
       // in, above the fold, and one screen should not offer it twice.
-      onSeeDetail: identical(report, daily)
+      onSeeDetail: browsed.onToday
           ? null
           : () => _openDetail(events, engine, report),
       onStep: (delta) => setState(() => _cursor = cursor.step(delta)),
@@ -964,8 +964,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     final l = AppLocalizations.of(context)!;
     final signedIn = widget.onSync != null;
     return ListView(
-        padding: scrollPadding(context, const EdgeInsets.all(24),
-            maxWidth: readingMaxWidth),
+        padding: scrollPadding(context, const EdgeInsets.all(24)),
         children: [
           Text(l.nothingToShowYet,
               style: Theme.of(context).textTheme.headlineSmall),
@@ -1041,8 +1040,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
   Widget _message(String text) => Builder(
         builder: (context) => ListView(
-          padding: scrollPadding(context, const EdgeInsets.all(24),
-              maxWidth: readingMaxWidth),
+          padding: scrollPadding(context, const EdgeInsets.all(24)),
           children: [Text(text)],
         ),
       );
@@ -1089,17 +1087,15 @@ class _Step extends StatelessWidget {
 
 /// One frame's worth of computed dashboard.
 ///
-/// A small carrier so `build` can compute the report once and give the app
-/// bar and the body the *same* one. The field it replaced was written during
-/// the body's build and read by the app bar before that happened.
+/// A small carrier so `build` can make the export button from the report the
+/// body shows and hand it to the app bar. The field it replaced was written
+/// during the body's build and read by the app bar before that happened.
 class _DashboardView {
   const _DashboardView({
-    required this.report,
     required this.exportButton,
     required this.body,
   });
 
-  final PeriodReport<Object> report;
   final Widget exportButton;
   final Widget body;
 }
@@ -1110,7 +1106,6 @@ final class _Today {
   _Today._(
     this._data,
     this._minute, {
-    required this.standing,
     required this.daily,
     required this.week,
     required this.goal,
@@ -1152,7 +1147,6 @@ final class _Today {
     return _Today._(
       data,
       minute,
-      standing: standing,
       daily: daily,
       week: week,
       goal: goal == null
@@ -1179,8 +1173,6 @@ final class _Today {
   final DashboardData _data;
   final DateTime _minute;
 
-  final StandingMetrics standing;
-
   /// Today, whichever period is being browsed: the header answers "did he
   /// practise today", which must not change as you navigate.
   final DailyReport daily;
@@ -1197,35 +1189,34 @@ final class _Today {
 /// What the period being browsed shows, and what it was derived from. See
 /// `_DashboardScreenState._buildView`.
 final class _Browsed {
-  _Browsed._(this._data, this._cursor, this._minute,
-      {required this.report, required this.week});
+  _Browsed._(this._today, this._cursor,
+      {required this.onToday, required this.report, required this.week});
 
   factory _Browsed.derive(
     MetricsEngine engine,
-    DashboardData data,
-    DateTime now,
-    DateTime minute,
-    PeriodCursor cursor,
     _Today today,
+    DateTime now,
+    PeriodCursor cursor,
   ) {
-    final events = data.events;
-    final standing = today.standing;
-    final report = switch (cursor.period) {
+    final events = today._data.events;
+    final standing = today.daily.standing;
+    final onToday = cursor.period == ReportPeriod.day &&
+        cursor.anchor == engine.buckets.dayOf(now);
+    final PeriodReport<Object> report = switch (cursor.period) {
       // Today's own report when the cursor is on today, which is the state
       // the screen opens in and returns to — the two would be identical.
-      ReportPeriod.day when cursor.anchor == engine.buckets.dayOf(now) =>
-        today.daily as PeriodReport<Object>,
+      _ when onToday => today.daily,
       ReportPeriod.day => engine.dailyReport(events, now,
-          day: cursor.anchor, standing: standing) as PeriodReport<Object>,
+          day: cursor.anchor, standing: standing),
       ReportPeriod.week => engine.weeklyReport(events, now,
-          week: cursor.week, standing: standing) as PeriodReport<Object>,
+          week: cursor.week, standing: standing),
       ReportPeriod.month => engine.monthlyReport(events, now,
-          month: cursor.month, standing: standing) as PeriodReport<Object>,
+          month: cursor.month, standing: standing),
     };
     return _Browsed._(
-      data,
+      today,
       cursor,
-      minute,
+      onToday: onToday,
       report: report,
       // **The week the cursor is on, which is often not this one.** The
       // header's strip is always the current week; a card on a screen
@@ -1239,27 +1230,29 @@ final class _Browsed {
     );
   }
 
-  final DashboardData _data;
+  final _Today _today;
   final PeriodCursor _cursor;
-  final DateTime _minute;
+
+  /// Whether the cursor is on today, where the browsed report *is* the
+  /// header's.
+  final bool onToday;
 
   final PeriodReport<Object> report;
 
   /// The browsed week's practice, when the period is a week.
   final PracticeWeek? week;
 
-  bool fits(DashboardData data, PeriodCursor cursor, DateTime minute) =>
-      identical(data, _data) && cursor == _cursor && minute == _minute;
+  bool fits(_Today today, PeriodCursor cursor) =>
+      identical(today, _today) && cursor == _cursor;
 }
 
-/// A refresh that is taking long enough to need saying so.
+/// The strip that says a sync is taking a while, and for how long.
 ///
 /// `SyncService` returns one report at the end and reports nothing on the way,
 /// so there is no progress to show — only elapsed time. That is not a
 /// consolation prize: a number that visibly advances is the only honest
 /// evidence the app is working rather than hung, which is the same reason the
 /// debug shell's panel carries one.
-/// The strip that says a sync is taking a while, and for how long.
 ///
 /// **The one thing on the screen that ticks, and it ticks alone.** Its own
 /// one-second timer advances the count, so a sync repaints this line and
@@ -1282,7 +1275,7 @@ class _SyncProgress extends StatefulWidget {
 }
 
 class _SyncProgressState extends State<_SyncProgress> {
-  Timer? _tick;
+  late final Timer _tick;
 
   @override
   void initState() {
@@ -1292,7 +1285,7 @@ class _SyncProgressState extends State<_SyncProgress> {
 
   @override
   void dispose() {
-    _tick?.cancel();
+    _tick.cancel();
     super.dispose();
   }
 
@@ -1456,8 +1449,7 @@ class _CannotOpen extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     return ListView(
-      padding: scrollPadding(context, const EdgeInsets.all(24),
-          maxWidth: readingMaxWidth),
+      padding: scrollPadding(context, const EdgeInsets.all(24)),
       children: [
         Text(l.cannotBeReadTitle, style: theme.textTheme.headlineSmall),
         const SizedBox(height: Gap.inner),

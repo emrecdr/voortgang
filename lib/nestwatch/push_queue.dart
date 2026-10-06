@@ -14,9 +14,9 @@ final class PushQueue {
   /// Nestwatch has nothing to say.
   final void Function(PushReport report) onReport;
 
-  /// Null until this launch has pushed at all, which [owed] reads as owed:
-  /// the launch push is the first retry.
-  bool? _owed;
+  /// Owed until this launch has pushed at all: the launch push is the first
+  /// retry.
+  bool _owed = true;
 
   int _pending = 0;
   Future<void> _tail = Future<void>.value();
@@ -26,7 +26,7 @@ final class PushQueue {
   /// The only result worth retrying unprompted is one that could not reach
   /// the PC: every other one either landed or needs a person, and repeating
   /// those on each Cmd-Tab would be a nag.
-  bool get owed => _owed ?? true;
+  bool get owed => _owed;
 
   /// Whether a push is in flight or queued — enough on its own for a resume,
   /// which need not add another behind it.
@@ -51,7 +51,6 @@ final class PushQueue {
   }
 
   Future<void> _once(Future<PushReport?> Function() send) async {
-    _owed ??= false;
     PushReport? report;
     try {
       report = await send();

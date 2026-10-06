@@ -72,8 +72,7 @@ class ExportService {
   /// `StoreBackup.write` happening to do the same, which is true and was
   /// nobody's stated contract.
   Future<File> fileFor(String filename) async {
-    final dir = await _directory();
-    final file = File('${dir.path}${Platform.pathSeparator}$filename');
+    final file = File(_join(await _directory(), filename));
     await file.parent.create(recursive: true);
     return file;
   }
@@ -98,7 +97,7 @@ class ExportService {
     final dir = await _scratch();
     await dir.create(recursive: true);
     await _clearStale(dir);
-    final file = File('${dir.path}${Platform.pathSeparator}$filename');
+    final file = File(_join(dir, filename));
     await file.writeAsBytes(
       bytes is Uint8List ? bytes : Uint8List.fromList(bytes),
       flush: true,
@@ -110,9 +109,12 @@ class ExportService {
   /// holds exports and nothing else, so clearing it can touch nothing else.
   static Future<Directory> _exportsDirectory() async {
     const folder = 'exports';
-    final temporary = await getTemporaryDirectory();
-    return Directory('${temporary.path}${Platform.pathSeparator}$folder');
+    return Directory(_join(await getTemporaryDirectory(), folder));
   }
+
+  /// [name] inside [dir] — this file's one spelling of the join.
+  static String _join(Directory dir, String name) =>
+      '${dir.path}${Platform.pathSeparator}$name';
 
   /// Deletes the files in [dir] last written more than [keepExportsFor] ago.
   ///

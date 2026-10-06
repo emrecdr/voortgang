@@ -418,6 +418,13 @@ class ParserService {
   static final ParseResult _nothing = ParseResult(events: const []);
 }
 
+/// Every event, and when each standing one was last confirmed — see
+/// [ParsedEventStore.allEventsWithCurrent].
+typedef EventsWithCurrent = ({
+  List<StudyGoEvent> events,
+  Map<StudyGoEvent, DateTime> current,
+});
+
 /// Reads [ParsedEvents] back out as typed events.
 ///
 /// Deliberately not a method on `SnapshotStore`: that class documents itself
@@ -469,12 +476,13 @@ class ParsedEventStore {
   ///
   /// At 7.2 ms none of that is worth doing. Around 8,000 events — where the
   /// load crosses ~50 ms, on the order of two years out — it starts to be.
-  Future<List<StudyGoEvent>> allEvents() async {
-    final rows = await (_db.select(_db.parsedEvents)
-          ..orderBy([(e) => OrderingTerm.asc(e.id)]))
-        .get();
-    return [for (final row in rows) EventCodec.decode(row)];
-  }
+  Future<List<StudyGoEvent>> allEvents() async =>
+      [for (final row in await _rowsInOrder(_db)) EventCodec.decode(row)];
+
+  /// Every stored event's row, in the order they were written.
+  static Future<List<ParsedEventRow>> _rowsInOrder(AppDatabase db) =>
+      (db.select(db.parsedEvents)..orderBy([(e) => OrderingTerm.asc(e.id)]))
+          .get();
 
   /// Every event, as [allEvents] returns them, and which of the ones that
   /// describe how things stand now are still current.
@@ -495,8 +503,8 @@ class ParsedEventStore {
   /// `computeWithDatabase` reuses the store's one connection rather than
   /// opening a second, so the one-connection rule holds. See
   /// [AppDatabase.hasOwnIsolate] for why an in-memory store stays inline.
-  Future<({List<StudyGoEvent> events, Map<StudyGoEvent, DateTime> current})>
-      allEventsWithCurrent(bool Function(StudyGoEvent) standsNow) async =>
+  Future<EventsWithCurrent> allEventsWithCurrent(
+          bool Function(StudyGoEvent) standsNow) async =>
           await _db.hasOwnIsolate
               ? _readElsewhere(_db, standsNow)
               : _readWithCurrent(_db, standsNow);
@@ -504,24 +512,18 @@ class ParsedEventStore {
   /// [_readWithCurrent] on a short-lived isolate. Static, so the closure it
   /// sends carries [standsNow] and nothing else: one made in an instance
   /// method could carry this store, and a database cannot be sent.
-  static Future<
-          ({List<StudyGoEvent> events, Map<StudyGoEvent, DateTime> current})>
-      _readElsewhere(AppDatabase db, bool Function(StudyGoEvent) standsNow) =>
+  static Future<EventsWithCurrent> _readElsewhere(
+          AppDatabase db, bool Function(StudyGoEvent) standsNow) =>
           db.computeWithDatabase(
             connect: AppDatabase.new,
             computation: (db) => _readWithCurrent(db, standsNow),
           );
 
-  static Future<
-          ({List<StudyGoEvent> events, Map<StudyGoEvent, DateTime> current})>
-      _readWithCurrent(
-          AppDatabase db, bool Function(StudyGoEvent) standsNow) async {
-    final rows = await (db.select(db.parsedEvents)
-          ..orderBy([(e) => OrderingTerm.asc(e.id)]))
-        .get();
+  static Future<EventsWithCurrent> _readWithCurrent(
+      AppDatabase db, bool Function(StudyGoEvent) standsNow) async {
     final events = <StudyGoEvent>[];
     final standingBySnapshot = <int, List<StudyGoEvent>>{};
-    for (final row in rows) {
+    for (final row in await _rowsInOrder(db)) {
       final event = EventCodec.decode(row);
       events.add(event);
       if (standsNow(event)) {
@@ -533,8 +535,11 @@ class ParsedEventStore {
     final confirmed =
         await SnapshotStore(db).latestSuccessfulAmong(standingBySnapshot.keys);
     for (final MapEntry(key: snapshotId, value: at) in confirmed.entries) {
+      // UTC, as the parser stamps every event: drift hands a stored time
+      // back local, and a streak dated by this one is printed as ISO 8601.
+      final utc = at.toUtc();
       for (final event in standingBySnapshot[snapshotId]!) {
-        current[event] = at;
+        current[event] = utc;
       }
     }
     return (events: events, current: current);

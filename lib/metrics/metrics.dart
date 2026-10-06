@@ -1141,7 +1141,7 @@ final class MetricsEngine {
     DateTime reference, {
 
     /// The events that [standsNow] and that StudyGo's latest answer still
-    /// carries, each with the time of that answer — see
+    /// carries, each with the time of that answer in UTC — see
     /// `ParsedEventStore.allEventsWithCurrent`. Null treats every event as
     /// current, which is what a caller with no store behind it has.
     Map<StudyGoEvent, DateTime>? current,
@@ -1205,9 +1205,7 @@ final class MetricsEngine {
                   streakCount: event.streakCount,
                   streakActive: event.streakActive,
                   formattedGrade: event.formattedGrade,
-                  // UTC, as the parser stamps it: drift hands the observation
-                  // back local, and the PDF prints the stamp as ISO 8601.
-                  observedAt: at.toUtc(),
+                  observedAt: at,
                 )
               : event,
     ];
