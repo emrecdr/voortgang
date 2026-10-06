@@ -286,18 +286,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
   DashboardData? _data;
   bool _loading = false;
 
+  /// [DashboardScreen.storeGeneration] as the job now holding the store
+  /// found it. See [didUpdateWidget].
+  late int _generationAtJobStart;
+
   @override
   void initState() {
     super.initState();
+    _generationAtJobStart = widget.storeGeneration;
     _load();
   }
 
   @override
   void didUpdateWidget(DashboardScreen old) {
     super.didUpdateWidget(old);
-    // A sync that just finished has written snapshots; a parse may have
-    // written events. Either way what is on screen is now behind the store.
-    if (old.syncing && !widget.syncing) _load();
+    if (!old.syncing && widget.syncing) {
+      _generationAtJobStart = widget.storeGeneration;
+    }
+    // A job that just ended may have written the store — a parse started in
+    // the shell moves no generation — unless the generation moved during it,
+    // which has already reloaded. A sync moves it and then holds the store on
+    // through the Nestwatch push; reloading again when that let go read the
+    // whole history a second time for numbers that had not changed.
+    if (old.syncing &&
+        !widget.syncing &&
+        widget.storeGeneration == _generationAtJobStart) {
+      _load();
+    }
     if (old.storeGeneration != widget.storeGeneration) _load();
     if (old.database != widget.database) _load();
   }

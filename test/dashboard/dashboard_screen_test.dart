@@ -597,6 +597,58 @@ void main() {
 
       expect(headerReport(tester), isNot(same(before)));
     });
+
+    group('a store job ending', () {
+      final now = DateTime.now();
+      Future<Object> pumpJob(WidgetTester tester, AppDatabase database,
+          {required bool syncing, required int generation}) async {
+        await tester.pumpWidget(localisedApp(
+          home: DashboardScreen(
+            database: database,
+            clock: () => now,
+            syncing: syncing,
+            storeGeneration: generation,
+          ),
+        ));
+        // Stepped, not settled — a running job shows a spinner — and stepped
+        // twice, so a reload that was started has landed before anything is
+        // read: one still in flight would look like no reload at all.
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        return headerReport(tester);
+      }
+
+      testWidgets('reloads when nothing reloaded during it', (tester) async {
+        // A parse started in the shell writes events and moves no
+        // generation, so its end is the only sign the store changed.
+        final database = await databaseWithOneAttempt(now);
+        addTearDown(database.close);
+        final during =
+            await pumpJob(tester, database, syncing: true, generation: 0);
+        final after =
+            await pumpJob(tester, database, syncing: false, generation: 0);
+        expect(after, isNot(same(during)));
+      });
+
+      testWidgets('and not again after a sync that already did',
+          (tester) async {
+        // A sync moves the generation once it has written, then holds the
+        // store on through the Nestwatch push. When that let go, the screen
+        // read the whole history a second time for the same numbers.
+        final database = await databaseWithOneAttempt(now);
+        addTearDown(database.close);
+        final started =
+            await pumpJob(tester, database, syncing: true, generation: 0);
+        final written =
+            await pumpJob(tester, database, syncing: true, generation: 1);
+        expect(written, isNot(same(started)),
+            reason: 'the premise: the generation reloads on its own');
+
+        final after =
+            await pumpJob(tester, database, syncing: false, generation: 1);
+        expect(after, same(written));
+      });
+    });
   });
 
   testWidgets("today's drill-down is in the header, once", (tester) async {
