@@ -703,9 +703,12 @@ class SnapshotStore {
   /// 500 still has the body it served before, and that is the one worth
   /// reading. Sync reads stored topic bodies through this, so that what a run
   /// cut short had already learned is not lost to the next one.
-  Future<Snapshot?> latestSuccessfulFor(String endpoint) {
+  ///
+  /// [after] is an observation id, and leaves out what was served before it.
+  Future<Snapshot?> latestSuccessfulFor(String endpoint, {int after = 0}) {
     return (_selectObservationsOf(endpoint)
-          ..where(_db.observations.statusCode.isBetweenValues(200, 299))
+          ..where(_db.observations.statusCode.isBetweenValues(200, 299) &
+              _db.observations.id.isBiggerThanValue(after))
           ..orderBy([
             OrderingTerm.desc(_db.observations.fetchedAt),
             OrderingTerm.desc(_db.observations.id),
@@ -769,15 +772,64 @@ class SnapshotStore {
     };
   }
 
-  /// How many times [endpoint] has answered 404, at or after [since] when it
-  /// is given.
+  /// The bodies [endpoint] served with a success, oldest first, each with the
+  /// id of the observation that brought it.
+  ///
+  /// One entry per change: a body served again straight after itself adds
+  /// nothing. The ids are in the order of asking, so they say what came before
+  /// what where two times in the same second cannot.
+  Future<List<({int observation, String raw})>> successfulAnswersOf(
+      String endpoint) async {
+    final query = _db.selectOnly(_db.observations).join([
+      innerJoin(
+        _db.snapshots,
+        _db.snapshots.id.equalsExp(_db.observations.snapshotId),
+        useColumns: false,
+      ),
+    ])
+      ..addColumns([_db.observations.id, _db.observations.snapshotId])
+      ..where(_db.snapshots.endpoint.equals(endpoint) &
+          _db.observations.statusCode.isBetweenValues(200, 299))
+      ..orderBy([OrderingTerm.asc(_db.observations.id)]);
+    final changes = <(int, int)>[];
+    for (final row in await query.get()) {
+      final snapshotId = row.read(_db.observations.snapshotId)!;
+      if (changes.isEmpty || changes.last.$2 != snapshotId) {
+        changes.add((row.read(_db.observations.id)!, snapshotId));
+      }
+    }
+
+    // The bodies apart from the observations, so that one served many times is
+    // read once.
+    final bodies = {
+      for (final snapshot in await (_db.select(_db.snapshots)
+            ..where((row) => row.endpoint.equals(endpoint)))
+          .get())
+        snapshot.id: snapshot.raw,
+    };
+    return [
+      for (final (observation, snapshotId) in changes)
+        (observation: observation, raw: bodies[snapshotId]!),
+    ];
+  }
+
+  /// How many times [endpoint] has answered 404 since it last answered with a
+  /// success, at or after [since] when it is given.
   ///
   /// StudyGo's items expire that way (see `Endpoints`), and sync reads this
   /// to stop asking for one that has gone — rather than keeping its topic
-  /// open, and the run "incomplete", for good.
+  /// open, and the run "incomplete", for good. A success in between is proof
+  /// that the item had not gone, so the 404s before it count for nothing.
   Future<int> notFoundCount(String endpoint, {DateTime? since}) async {
+    final served = await (_selectObservationsOf(endpoint)
+          ..where(_db.observations.statusCode.isBetweenValues(200, 299))
+          ..orderBy([OrderingTerm.desc(_db.observations.id)])
+          ..limit(1))
+        .map((row) => row.readTable(_db.observations).id)
+        .getSingleOrNull();
     final query = _selectObservationsOf(endpoint)
-      ..where(_db.observations.statusCode.equals(404));
+      ..where(_db.observations.statusCode.equals(404) &
+          _db.observations.id.isBiggerThanValue(served ?? 0));
     if (since != null) {
       query.where(_db.observations.fetchedAt.isBiggerOrEqualValue(since));
     }

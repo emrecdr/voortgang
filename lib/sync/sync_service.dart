@@ -28,11 +28,12 @@ export 'sync_report.dart';
 /// 1. userData, itemsOverview, scheduledLessons   3 calls, always
 ///    publicLessons, recommended lessons          1 each, when the profile
 ///                                                names a year and an id
-///    chapter(id)       for each chapter StudyGo suggests, plus its last
-///                      finished test when that is not already stored
 /// 2. recentItems, a page at a time               total ÷ 20 calls (6 at 105)
 /// 3. topic(id)      for each recent item whose last_touched advanced
 /// 4. results(id), questions(id)  for each exercise id not already stored
+/// 5. chapter(id)    for each chapter StudyGo suggests, and once more for one
+///                   that has left the suggestions; then step 4 for its last
+///                   finished test
 /// ```
 ///
 /// Steps 3 and 4 are the only unbounded parts and both are gated on change.
@@ -222,10 +223,7 @@ class SyncService {
     // Step 1. Cheap, fixed, and none of them gates anything below, so a
     // failure here costs its own data and nothing else.
     final profile = await _fetchAndRecord(Endpoints.userData, draft);
-    // Read before the request replaces it: see step 1d.
-    final overviewBefore = await _snapshots.latestSuccessfulFor(
-        _client.urlFor(Endpoints.itemsOverview).toString());
-    final overview = await _fetchAndRecord(Endpoints.itemsOverview, draft);
+    await _fetchAndRecord(Endpoints.itemsOverview, draft);
     await _fetchAndRecord(Endpoints.scheduledLessons, draft);
 
     // Step 1b. The tutoring catalogue — what the child *could* book, as
@@ -259,17 +257,16 @@ class SyncService {
       await _fetchAndRecord(Endpoints.recommendedLessonsFor(userId), draft);
     }
 
-    // Step 1d. Chapter tests, which no topic lists.
-    //
-    // The chapters of the list before this one as well: finishing the test can
-    // be what takes a chapter off the list, and the test would then be named
-    // by a chapter nobody asks for.
-    await _syncChapterTests({
-      if (overview != null) ..._readSuggestedChapterIds(overview.body),
-      if (overviewBefore != null)
-        ..._readSuggestedChapterIds(overviewBefore.raw),
-    }, draft);
+    await _syncTopics(draft);
 
+    // Step 5. Chapter tests, which no topic lists. After the topics, because a
+    // refusal ends the run: one for a chapter this account may not open would
+    // otherwise end every run before any practice was read.
+    await _syncChapterTests(draft);
+  }
+
+  /// The topics practised since the last run, and their exercises.
+  Future<void> _syncTopics(_ReportDraft draft) async {
     // Step 2. The pages the rest of the traversal depends on.
     final items = await _readAllRecentItems(draft);
     if (items == null) {
@@ -419,40 +416,100 @@ class SyncService {
     }
   }
 
-  /// Fetches the last finished test of each of [chapterIds].
+  /// Fetches the last finished test of each chapter StudyGo has suggested.
   ///
-  /// The chapter itself is asked for on every run, because nothing else says
+  /// A suggested chapter is asked for on every run, because nothing else says
   /// that a test was finished: `recent_items` never carries a chapter. StudyGo
   /// names the last test only, so an earlier one is on record here when a sync
   /// ran between the two.
-  Future<void> _syncChapterTests(
-    Set<int> chapterIds,
-    _ReportDraft draft,
-  ) async {
-    for (final chapterId in chapterIds) {
+  ///
+  /// One that has left the suggestions is asked for until it has answered
+  /// once: finishing the test can be what takes it off the list. After that
+  /// its stored body still names a test a cut-short run did not get.
+  Future<void> _syncChapterTests(_ReportDraft draft) async {
+    const testKey = 'finished_diagnostic_exercise_id';
+    // Null until a chapter has answered in this run.
+    bool? testKeySeen;
+
+    for (final (:chapterId, :leftAt) in await _suggestedChapters()) {
       final path = Endpoints.chapter(chapterId);
-      if (await _isGone(path)) {
+      final settled = leftAt == null
+          ? null
+          : await _snapshots.latestSuccessfulFor(
+              _client.urlFor(path).toString(),
+              after: leftAt);
+
+      final Object? chapter;
+      if (settled != null) {
+        draft.skipped++;
+        chapter = _at(_decoded(settled.raw), 'chapter');
+      } else if (await _isGone(path)) {
         draft.skipped++;
         continue;
+      } else {
+        final response = await _fetchAndRecord(path, draft);
+        if (response == null) {
+          draft.incomplete = true;
+          continue;
+        }
+        chapter = _at(_decoded(response.body), 'chapter');
+        if (chapter is! Map) {
+          draft.incomplete = true;
+          continue;
+        }
+        testKeySeen = (testKeySeen ?? false) || chapter.containsKey(testKey);
       }
-      final chapter = await _fetchAndRecord(path, draft);
-      if (chapter == null) {
-        draft.incomplete = true;
-        continue;
-      }
-      final testId = _at(_at(_decoded(chapter.body), 'chapter'),
-          'finished_diagnostic_exercise_id');
-      if (testId is int && !await _syncExercise(testId, draft)) {
-        draft.incomplete = true;
+
+      switch (_at(chapter, testKey)) {
+        case null:
+          break;
+        case final int testId:
+          if (!await _syncExercise(testId, draft)) draft.incomplete = true;
+        default:
+          draft.incomplete = true;
       }
     }
+
+    // StudyGo leaves some empty fields out, so one chapter without this one
+    // says nothing. None of them having it means it is called something else
+    // now, and tests are being missed where no other check would notice.
+    if (testKeySeen == false) draft.incomplete = true;
   }
 
-  /// The chapters in an `items_overview` body. Its topics are left alone: they
-  /// are reached through `recent_items` once there is practice on them.
-  Set<int> _readSuggestedChapterIds(String body) {
+  /// Every chapter StudyGo has suggested, the ones it suggests now first.
+  ///
+  /// `leftAt` is the observation that first listed the suggestions without the
+  /// chapter, or null while it is still among them. Read from every stored
+  /// list rather than the last two: a run that stored the new list and did not
+  /// get to the chapter would otherwise be the last to know of it.
+  Future<List<({int chapterId, int? leftAt})>> _suggestedChapters() async {
+    final leftAt = <int, int?>{};
+    for (final answer in await _snapshots.successfulAnswersOf(
+        _client.urlFor(Endpoints.itemsOverview).toString())) {
+      final suggested = _readSuggestedChapterIds(answer.raw);
+      if (suggested == null) continue;
+      leftAt.updateAll((chapterId, left) =>
+          suggested.contains(chapterId) ? null : left ?? answer.observation);
+      for (final chapterId in suggested) {
+        leftAt.putIfAbsent(chapterId, () => null);
+      }
+    }
+    final chapters = [
+      for (final MapEntry(:key, :value) in leftAt.entries)
+        (chapterId: key, leftAt: value),
+    ];
+    return [
+      ...chapters.where((chapter) => chapter.leftAt == null),
+      ...chapters.where((chapter) => chapter.leftAt != null),
+    ];
+  }
+
+  /// The chapters in an `items_overview` body, or null when it holds no list
+  /// of suggestions. Its topics are left alone: they are reached through
+  /// `recent_items` once there is practice on them.
+  Set<int>? _readSuggestedChapterIds(String body) {
     final suggested = _at(_decoded(body), 'to_practice');
-    if (suggested is! List) return const {};
+    if (suggested is! List) return null;
     return {
       for (final entry in suggested)
         if (_at(entry, 'type') == 'chapter')
@@ -534,7 +591,8 @@ class SyncService {
     return complete;
   }
 
-  /// Whether [path] has gone, by StudyGo's own answer on two separate runs.
+  /// Whether [path] has gone, by StudyGo's own answer on two separate runs
+  /// with no success after them.
   ///
   /// One 404 could be a blip and is asked again; a second means the item has
   /// expired. Without this a topic that had gone was asked for on every sync,

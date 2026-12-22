@@ -1116,6 +1116,100 @@ void main() {
       expect(api.requests, fixedCalls);
     });
 
+    test('a chapter that left and answered is left alone until it is back',
+        () async {
+      suggest([501]);
+      serveChapter(501);
+      serveChapter(502);
+      await buildService().sync();
+      suggest([]);
+      await buildService().sync();
+      suggest([502]);
+      api.requests.clear();
+
+      await buildService().sync();
+
+      expect(api.requests, isNot(contains(chapterPath(501))),
+          reason: 'the list changed again, and the chapter did not');
+
+      suggest([501]);
+      await buildService().sync();
+      expect(api.requests, contains(chapterPath(501)));
+    });
+
+    test('a chapter that left while it could not be read is asked for again',
+        () async {
+      suggest([501]);
+      serveChapter(501);
+      await buildService().sync();
+      suggest([]);
+      api.serveStatus(chapterPath(501), 500);
+      expect((await buildService().sync()).incomplete, isTrue);
+      serveChapter(501, finishedTest: 9001);
+      serveExercise(9001);
+      api.requests.clear();
+
+      final report = await buildService().sync();
+
+      expect(api.requests, contains(Endpoints.exerciseResults(9001)));
+      expect(report.isClean, isTrue);
+      api.requests.clear();
+
+      await buildService().sync();
+
+      expect(api.requests, fixedCalls);
+    });
+
+    test('a test that failed is retried after its chapter left', () async {
+      suggest([501]);
+      serveChapter(501);
+      await buildService().sync();
+      suggest([]);
+      serveChapter(501, finishedTest: 9001);
+      serveExercise(9001);
+      api.serveStatus(Endpoints.exerciseResults(9001), 500);
+      expect((await buildService().sync()).incomplete, isTrue);
+      serveExercise(9001);
+      api.requests.clear();
+
+      final report = await buildService().sync();
+
+      expect(api.requests.where((path) => !fixedCalls.contains(path)),
+          [Endpoints.exerciseResults(9001)],
+          reason: 'the stored chapter still names the test');
+      expect(report.isClean, isTrue);
+    });
+
+    test('the chapters suggested now come before the ones that left',
+        () async {
+      suggest([501]);
+      serveChapter(501);
+      await buildService().sync();
+      suggest([502]);
+      serveChapter(502);
+      api.requests.clear();
+
+      await buildService().sync();
+
+      expect(api.requests.where((path) => !fixedCalls.contains(path)),
+          [chapterPath(502), chapterPath(501)]);
+    });
+
+    test('a refused chapter costs the practice nothing', () async {
+      // A 403 stops the run. One for a chapter the account may not open would
+      // stop every run, so the topics go first.
+      suggest([501]);
+      api.serveStatus(chapterPath(501), 403);
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [77]));
+      serveExercise(77);
+
+      final report = await buildService().sync();
+
+      expect(report.exercisesFetched, 1);
+      expect(report.incomplete, isTrue);
+    });
+
     test('a chapter that could not be read leaves the run incomplete',
         () async {
       suggest([501]);
@@ -1154,15 +1248,53 @@ void main() {
       expect(report.isClean, isTrue);
     });
 
-    test('a body with an odd shape does not abort the sync', () async {
+    test('two 404s with an answer between them do not retire a chapter',
+        () async {
+      suggest([501]);
+      for (var i = 0; i < 2; i++) {
+        api.serveStatus(chapterPath(501), 404);
+        await buildService().sync();
+        serveChapter(501);
+        await buildService().sync();
+      }
+      api.requests.clear();
+
+      await buildService().sync();
+
+      expect(api.requests, contains(chapterPath(501)));
+    });
+
+    for (final (what, body) in [
+      ('no object', '{"chapter":"not an object"}'),
+      ('no JSON', 'not json'),
+      (
+        'a test id of another type',
+        '{"chapter":{"finished_diagnostic_exercise_id":"9001"}}'
+      ),
+      ('no word about a test', '{"chapter":{"id":501}}'),
+    ]) {
+      test('a chapter with $what is reported, and aborts nothing', () async {
+        suggest([501]);
+        api.serve(chapterPath(501), body);
+
+        final report = await buildService().sync();
+
+        expect(api.requests, contains(Endpoints.recentItems));
+        expect(report.failed, 0);
+        expect(report.incomplete, isTrue,
+            reason: 'a test may be named where nobody reads it');
+      });
+    }
+
+    test('one chapter without the field says nothing while another has it',
+        () async {
+      // StudyGo leaves some empty fields out, and a warning on every sync
+      // would be a warning nobody reads.
       suggest([501, 502]);
-      api.serve(chapterPath(501), '{"chapter":"not an object"}');
-      api.serve(chapterPath(502), 'not json');
+      serveChapter(501);
+      api.serve(chapterPath(502), '{"chapter":{"id":502}}');
 
-      final report = await buildService().sync();
-
-      expect(api.requests, contains(Endpoints.recentItems));
-      expect(report.failed, 0);
+      expect((await buildService().sync()).isClean, isTrue);
     });
   });
 
