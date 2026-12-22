@@ -394,8 +394,11 @@ void main() {
       // payload is derived differently, so no row on disk means anything new.
       // 2026-10-06: comments stripped before hashing, so the hash moved with
       // no source line changed. No bump.
+      // 2026-12-22: `ChapterSuggestion` added, read from entries of
+      // `items_overview` that were skipped before. **Bumped, to version 5:**
+      // answers already on disk now produce events they did not.
       const expected =
-          '6e4c348a2af6ffed6099675576e368b40acd96d2bbbb3eea2f50c026710e525e';
+          '74d6a3ac981355e81d215225176bbadc18f8b3352cc06c63593258d62577be68';
 
       const sources = ['lib/parser/parsers.dart', 'lib/parser/events.dart'];
       final code = [
@@ -437,7 +440,9 @@ void main() {
       // 2026-09-08: `_EventType.availableLesson` and its encoder/decoder
       // pair. Additive — see the note on the sibling test above for why this
       // did not need a version bump.
-      const expected = '4fba821e9e79eee0e64a06597f0fadcfd1f2091afc894db8e12d0ab887b9604e';
+      // 2026-12-22: `_EventType.chapterSuggestion` and its pair, also
+      // additive. The bump to version 5 is for the parser's sake.
+      const expected = 'bf771e8373656883ff7a7be683d3a5450bf01229a5d90f3b75db41c1f4c9ef03';
 
       // Only the codec, not the whole file. `parser_service.dart` also holds
       // `ParsedEventStore` and a good deal of prose; firing on a doc edit
@@ -572,6 +577,15 @@ void main() {
             remainingMinutes: null,
             observedAt: at,
           ),
+          ChapterSuggestion(
+            chapterId: 20812,
+            title: 'Meten',
+            subjectId: 3,
+            subjectName: 'Wiskunde',
+            finishedTopics: null,
+            totalTopics: null,
+            observedAt: at,
+          ),
         ];
 
     /// One of each type again, with every optional field carrying a value.
@@ -663,6 +677,15 @@ void main() {
             remainingMinutes: 7,
             observedAt: at,
           ),
+          ChapterSuggestion(
+            chapterId: 20814,
+            title: 'Meten',
+            subjectId: 3,
+            subjectName: 'Wiskunde',
+            finishedTopics: 2,
+            totalTopics: 4,
+            observedAt: at,
+          ),
         ];
 
     /// Both shapes together: what a round trip has to reproduce exactly.
@@ -672,10 +695,10 @@ void main() {
     test('every event type survives a round trip through the database',
         () async {
       final sample = DateTime.utc(2026, 8, 25, 12);
-      expect(oneOfEach(sample), hasLength(6),
-          reason: 'one per subtype of the sealed StudyGoEvent hierarchy');
-      expect(oneOfEachPopulated(sample), hasLength(6),
-          reason: 'and the populated shape covers the same six');
+      expect(
+          {for (final event in oneOfEachPopulated(sample)) event.runtimeType},
+          {for (final event in oneOfEach(sample)) event.runtimeType},
+          reason: 'both shapes cover the same types');
 
       // And the sparse list is worth nothing if it stops being sparse. These
       // are the ten fields that used to carry a value in both shapes, so

@@ -815,9 +815,21 @@
     }
   },
   "suggestedPractice": "Suggested practice",
-  "suggestedPracticeSubtitle": "Topics StudyGo suggests with no attempt on record. The ones it marks difficult come first.",
+  "suggestedPracticeSubtitle": "Topics StudyGo suggests with no attempt on record, the ones it marks difficult first. Then the chapters it suggests.",
   "nothingWaiting": "Nothing waiting.",
-  "nothingWaitingDetail": "Every topic StudyGo suggests has an attempt on record, or it has suggested none.",
+  "nothingWaitingDetail": "StudyGo suggests no chapter, and no topic without an attempt on record.",
+  "topicsDone": "Topics done: {done} of {total}",
+  "@topicsDone": {
+    "description": "How many of a suggested chapter's topics StudyGo counts as finished. Worded so that no plural depends on the numbers.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "showingOf": "Showing {limit} of {total}.",
   "@showingOf": {
     "placeholders": {

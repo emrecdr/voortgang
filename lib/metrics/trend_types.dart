@@ -791,6 +791,45 @@ final class NotStartedTopic {
       '${flaggedDifficult ? ', flagged difficult' : ''})';
 }
 
+/// A chapter StudyGo suggests, and how far it says the child is in it.
+///
+/// Unlike [NotStartedTopic] this is not filtered by what is on record: the
+/// entry names no topics, so there is nothing to compare attempts with. The
+/// counts are StudyGo's own.
+final class SuggestedChapter {
+  final int chapterId;
+  final String title;
+  final String subjectName;
+  final int? finishedTopics;
+  final int? totalTopics;
+
+  const SuggestedChapter({
+    required this.chapterId,
+    required this.title,
+    required this.subjectName,
+    required this.finishedTopics,
+    required this.totalTopics,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SuggestedChapter &&
+          other.chapterId == chapterId &&
+          other.title == title &&
+          other.subjectName == subjectName &&
+          other.finishedTopics == finishedTopics &&
+          other.totalTopics == totalTopics;
+
+  @override
+  int get hashCode => Object.hash(
+      chapterId, title, subjectName, finishedTopics, totalTopics);
+
+  @override
+  String toString() => 'SuggestedChapter($chapterId "$title", $subjectName, '
+      '${finishedTopics ?? '?'} of ${totalTopics ?? '?'} topics)';
+}
+
 /// A tutoring lesson on offer that nobody in this household has acted on.
 ///
 /// The third of three lists a parent reads, and the three are disjoint by

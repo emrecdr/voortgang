@@ -794,14 +794,19 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get suggestedPracticeSubtitle =>
-      'Onderwerpen die StudyGo voorstelt en waarvan geen poging is vastgelegd. Die het als moeilijk markeert staan vooraan.';
+      'Onderwerpen die StudyGo voorstelt en waarvan geen poging is vastgelegd, de moeilijk gemarkeerde vooraan. Daarna de hoofdstukken die het voorstelt.';
 
   @override
   String get nothingWaiting => 'Niets in de wacht.';
 
   @override
   String get nothingWaitingDetail =>
-      'Van elk onderwerp dat StudyGo voorstelt is een poging vastgelegd, of het heeft er geen voorgesteld.';
+      'StudyGo stelt geen hoofdstuk voor, en geen onderwerp waarvan geen poging is vastgelegd.';
+
+  @override
+  String topicsDone(int done, int total) {
+    return 'Onderwerpen klaar: $done van $total';
+  }
 
   @override
   String showingOf(int limit, int total) {

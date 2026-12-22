@@ -201,9 +201,11 @@ class _FocusPanelState extends State<FocusPanel> {
           ),
       ),
       (
-        hasRows: standing.notStarted.isNotEmpty,
+        hasRows: standing.notStarted.isNotEmpty ||
+            standing.suggestedChapters.isNotEmpty,
         build: (collapse) => SuggestedPracticeSection(
             topics: standing.notStarted,
+            chapters: standing.suggestedChapters,
             limit: widget.suggestionLimit,
             collapse: collapse,
           ),
@@ -877,6 +879,7 @@ class SuggestedPracticeSection extends StatelessWidget {
   const SuggestedPracticeSection({
     super.key,
     required this.topics,
+    required this.chapters,
     this.limit = FocusPanel._defaultLimit,
     this.collapse,
   });
@@ -888,11 +891,27 @@ class SuggestedPracticeSection extends StatelessWidget {
   /// `MetricsEngine.notStartedTopics`. Not re-sorted here.
   final List<NotStartedTopic> topics;
 
+  /// In StudyGo's own order. Shown after [topics], which are the smaller ask
+  /// and can say how long they take.
+  final List<SuggestedChapter> chapters;
+
   final int limit;
 
   @override
   Widget build(BuildContext context) {
     final strings = AppLocalizations.of(context)!;
+    final rows = <Widget>[
+      for (final topic in topics)
+        NotStartedTile(
+          key: ValueKey('not-started-${topic.topicId}'),
+          topic: topic,
+        ),
+      for (final chapter in chapters)
+        SuggestedChapterTile(
+          key: ValueKey('suggested-chapter-${chapter.chapterId}'),
+          chapter: chapter,
+        ),
+    ];
     return _SectionCard(
       collapse: collapse,
       // Material to work through. Not a lightbulb, which would make StudyGo's
@@ -900,20 +919,41 @@ class SuggestedPracticeSection extends StatelessWidget {
       icon: Icons.menu_book_outlined,
       title: strings.suggestedPractice,
       subtitle: strings.suggestedPracticeSubtitle,
-      emptyHeadline: topics.isEmpty ? strings.nothingWaiting : null,
+      emptyHeadline: rows.isEmpty ? strings.nothingWaiting : null,
       // "on record" twice on purpose. Sync only sees exercises a topic
       // snapshot lists, so an untouched suggestion is the strongest claim the
       // data supports — see NotStartedTopic's own doc on the same blind spot.
       emptyDetail: strings.nothingWaitingDetail,
-      shownOf: topics.length > limit
-          ? strings.showingOf(limit, topics.length)
+      shownOf: rows.length > limit
+          ? strings.showingOf(limit, rows.length)
           : null,
+      children: rows.take(limit).toList(),
+    );
+  }
+}
+
+/// One suggested chapter and how far StudyGo says the child is in it.
+class SuggestedChapterTile extends StatelessWidget {
+  const SuggestedChapterTile({super.key, required this.chapter});
+
+  final SuggestedChapter chapter;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final strings = AppLocalizations.of(context)!;
+    final done = chapter.finishedTopics;
+    final total = chapter.totalTopics;
+    return _Row(
       children: [
-        for (final topic in topics.take(limit))
-          NotStartedTile(
-            key: ValueKey('not-started-${topic.topicId}'),
-            topic: topic,
-          ),
+        Text(chapter.title, style: text.titleSmall),
+        const SizedBox(height: 2),
+        Text(
+          done == null || total == null
+              ? chapter.subjectName
+              : '${chapter.subjectName} · ${strings.topicsDone(done, total)}',
+          style: text.bodyMedium,
+        ),
       ],
     );
   }

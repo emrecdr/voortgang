@@ -1048,6 +1048,7 @@ PeriodReport<CalendarDay> _report({
       weakSpots: const [],
       fading: const [],
       notStarted: const [],
+      suggestedChapters: const [],
       upcoming: const [],
       offered: const [],
       tutoringSeen: true,

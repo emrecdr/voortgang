@@ -846,6 +846,31 @@ final class MetricsEngine {
     return rows;
   }
 
+  /// The chapters StudyGo suggests, in the order it lists them.
+  ///
+  /// The newest entry for a chapter wins, for the reason [notStartedTopics]
+  /// gives. Its order is kept because it is the only ranking there is: an
+  /// entry carries no estimate and no difficulty flag to sort on.
+  List<SuggestedChapter> suggestedChapters(Iterable<StudyGoEvent> events) {
+    final newest = <int, ChapterSuggestion>{};
+    for (final chapter in events.whereType<ChapterSuggestion>()) {
+      final seen = newest[chapter.chapterId];
+      if (seen == null || chapter.observedAt.isAfter(seen.observedAt)) {
+        newest[chapter.chapterId] = chapter;
+      }
+    }
+    return [
+      for (final chapter in newest.values)
+        SuggestedChapter(
+          chapterId: chapter.chapterId,
+          title: chapter.title,
+          subjectName: chapter.subjectName,
+          finishedTopics: chapter.finishedTopics,
+          totalTopics: chapter.totalTopics,
+        ),
+    ];
+  }
+
   /// Topics StudyGo suggests that this app has never seen an attempt for.
   ///
   /// Half of "upcoming work and gaps". A suggestion describes no moment of
@@ -1208,6 +1233,7 @@ final class MetricsEngine {
       weakSpots: spots,
       fading: fadingTopics(events, reference, excluding: spots),
       notStarted: notStartedTopics(now, reference),
+      suggestedChapters: suggestedChapters(now),
       upcoming: upcomingLessons(now, reference),
       offered: offeredLessons(now, reference),
       // Any lesson, of any kind, at any time — including ones long past and
@@ -1230,7 +1256,8 @@ final class MetricsEngine {
       event is ProfileSnapshot ||
       event is PlannedLesson ||
       event is AvailableLesson ||
-      event is PracticeSuggestion;
+      event is PracticeSuggestion ||
+      event is ChapterSuggestion;
 
   /// [events] with the facts that no longer stand left out, and StudyGo's
   /// streak count dated by the answer that last said it.

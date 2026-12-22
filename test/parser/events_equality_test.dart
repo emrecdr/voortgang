@@ -42,6 +42,7 @@ void main() {
     'ProfileSnapshot',
     'PlannedLesson',
     'PracticeSuggestion',
+    'ChapterSuggestion',
     'AvailableLesson',
   };
 

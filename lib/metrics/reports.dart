@@ -295,6 +295,9 @@ final class StandingMetrics {
   /// Suggested topics with no attempt on record. Untruncated.
   final List<NotStartedTopic> notStarted;
 
+  /// Chapters StudyGo suggests, in its own order. Untruncated.
+  final List<SuggestedChapter> suggestedChapters;
+
   /// Lessons after [reference], soonest first.
   final List<UpcomingLesson> upcoming;
 
@@ -332,6 +335,7 @@ final class StandingMetrics {
     required this.weakSpots,
     required this.fading,
     required this.notStarted,
+    required this.suggestedChapters,
     required this.upcoming,
     required this.offered,
     required this.tutoringSeen,
@@ -349,6 +353,7 @@ final class StandingMetrics {
           _sameList(other.weakSpots, weakSpots) &&
           _sameList(other.fading, fading) &&
           _sameList(other.notStarted, notStarted) &&
+          _sameList(other.suggestedChapters, suggestedChapters) &&
           _sameList(other.upcoming, upcoming) &&
           _sameList(other.offered, offered) &&
           other.tutoringSeen == tutoringSeen;
@@ -363,6 +368,7 @@ final class StandingMetrics {
     Object.hashAll(weakSpots),
     Object.hashAll(fading),
     Object.hashAll(notStarted),
+    Object.hashAll(suggestedChapters),
     Object.hashAll(upcoming),
     Object.hashAll(offered),
     tutoringSeen,
@@ -373,7 +379,8 @@ final class StandingMetrics {
       'StandingMetrics(at $referenceDay: $streak, '
       '${accuracyTrends.length} trends, ${weakSpots.length} weak spots, '
       '${fading.length} fading, '
-      '${notStarted.length} not started, ${upcoming.length} upcoming, '
+      '${notStarted.length} not started, '
+      '${suggestedChapters.length} chapters, ${upcoming.length} upcoming, '
       '${offered.length} offered)';
 }
 

@@ -438,11 +438,71 @@ void main() {
       expect(suggestion.observedAt, observedAt);
     });
 
+    /// A chapter entry with the fields StudyGo sends for one, in place of the
+    /// captured topic.
+    String chapterOverview([void Function(Map entry)? change]) =>
+        edited(fixture('items_overview.json'), (body) {
+          final topic = obj(arr(body['to_practice']).single);
+          final chapter = <String, dynamic>{
+            'type': 'chapter',
+            'id': 20812,
+            'title': 'Meten',
+            'title_number': null,
+            'book': topic['book'],
+            'subject': topic['subject'],
+            'total_topics_count': 4,
+            'finished_topics_count': 2,
+          };
+          change?.call(chapter);
+          body['to_practice'] = [chapter];
+        });
+
+    test('reads a suggested chapter with how far StudyGo says it is', () {
+      final result = Parsers.itemsOverview(chapterOverview(), observedAt,
+          endpoint: Endpoints.itemsOverview);
+
+      expect(result.failures, isEmpty);
+      expect(
+        result.events.single,
+        ChapterSuggestion(
+          chapterId: 20812,
+          title: 'Meten',
+          subjectId: 28,
+          subjectName: 'Wiskunde',
+          finishedTopics: 2,
+          totalTopics: 4,
+          observedAt: observedAt,
+        ),
+      );
+    });
+
+    test('a chapter without its counts is still suggested', () {
+      final raw = chapterOverview((entry) => entry
+        ..remove('total_topics_count')
+        ..remove('finished_topics_count'));
+
+      final result = Parsers.itemsOverview(raw, observedAt,
+          endpoint: Endpoints.itemsOverview);
+
+      expect(result.failures, isEmpty);
+      final chapter = result.events.single as ChapterSuggestion;
+      expect(chapter.finishedTopics, isNull);
+      expect(chapter.totalTopics, isNull);
+    });
+
+    test('a chapter with no id is unreadable, and is reported', () {
+      final result = Parsers.itemsOverview(
+          chapterOverview((entry) => entry.remove('id')), observedAt,
+          endpoint: Endpoints.itemsOverview);
+
+      expect(result.events, isEmpty);
+      expect(result.failures.single.path, 'to_practice[0].id');
+    });
+
     test('an entry of a kind this app does not model is skipped without a '
         'failure', () {
-      // Only `learning_path` entries carry a `topic_id`, and an un-navigable
-      // suggestion is not a PracticeSuggestion. Recording a failure for a
-      // perfectly normal payload would train a reader to ignore failures.
+      // Recording a failure for a perfectly normal payload would train a
+      // reader to ignore failures.
       final raw = edited(fixture('items_overview.json'), (body) {
         obj(arr(body['to_practice']).single)['type'] = 'flashcards';
       });

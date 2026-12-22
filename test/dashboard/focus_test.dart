@@ -38,6 +38,7 @@ void main() {
     List<TopicWeakSpot> weakSpots = const [],
     List<FadingTopic> fading = const [],
     List<NotStartedTopic> notStarted = const [],
+    List<SuggestedChapter> chapters = const [],
     List<UpcomingLesson> upcoming = const [],
     List<OfferedLesson> offered = const [],
     /// Defaults true: most tests here are about what the lesson sections say,
@@ -58,6 +59,7 @@ void main() {
     weakSpots: weakSpots,
     fading: fading,
     notStarted: notStarted,
+    suggestedChapters: chapters,
     upcoming: upcoming,
     offered: offered,
     tutoringSeen: tutoringSeen,
@@ -945,8 +947,8 @@ void main() {
         expect(find.text('Nothing waiting.'), findsOneWidget);
         expect(
           find.text(
-            'Every topic StudyGo suggests has an attempt on record, or '
-            'it has suggested none.',
+            'StudyGo suggests no chapter, and no topic without an attempt '
+            'on record.',
           ),
           findsOneWidget,
         );
@@ -1092,6 +1094,68 @@ void main() {
 
       expect(find.byType(NotStartedTile), findsNWidgets(4));
       expect(find.text('Showing 4 of 40.'), findsOneWidget);
+    });
+  });
+
+  group('suggested chapters', () {
+    SuggestedChapter chapter(int id, String title, {int? done = 2, int? of = 4}) =>
+        SuggestedChapter(
+          chapterId: id,
+          title: title,
+          subjectName: 'Wiskunde',
+          finishedTopics: done,
+          totalTopics: of,
+        );
+
+    testWidgets('are waiting, even when no topic is', (tester) async {
+      await pump(tester,
+          FocusPanel(standing: standing(chapters: [chapter(20812, 'Meten')])));
+
+      expect(find.text('Meten'), findsOneWidget);
+      expect(find.text('Wiskunde · Topics done: 2 of 4'), findsOneWidget);
+      expect(find.text('Nothing waiting.'), findsNothing);
+    });
+
+    testWidgets('say nothing of progress StudyGo did not give', (tester) async {
+      await pump(
+          tester,
+          FocusPanel(
+              standing: standing(chapters: [
+            chapter(20812, 'Meten', done: null),
+            chapter(20814, 'Getallen', of: null),
+          ])));
+
+      expect(find.text('Wiskunde'), findsNWidgets(2));
+      expect(find.textContaining('Topics done'), findsNothing);
+    });
+
+    testWidgets('come after the topics and share their limit', (tester) async {
+      await pump(
+        tester,
+        FocusPanel(
+          suggestionLimit: 2,
+          standing: standing(
+            notStarted: [suggestion(topicId: 1, title: 'Breuken')],
+            chapters: [chapter(20812, 'Meten'), chapter(20814, 'Getallen')],
+          ),
+        ),
+      );
+
+      expect(tester.getTopLeft(find.text('Breuken')).dy,
+          lessThan(tester.getTopLeft(find.text('Meten')).dy));
+      expect(find.text('Getallen'), findsNothing);
+      expect(find.text('Showing 2 of 3.'), findsOneWidget);
+    });
+
+    testWidgets('open the section on a phone when nothing else has rows',
+        (tester) async {
+      await pump(
+          tester,
+          FocusPanel(
+              collapsible: true,
+              standing: standing(chapters: [chapter(20812, 'Meten')])));
+
+      expect(find.text('Meten'), findsOneWidget);
     });
   });
 

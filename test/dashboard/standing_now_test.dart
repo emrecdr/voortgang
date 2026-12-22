@@ -139,6 +139,33 @@ void main() {
     expect(standing.upcoming, isNotEmpty);
   });
 
+  test('the chapters suggested are the ones in the latest answer', () async {
+    Map<String, Object?> chapter(int id, String title) => {
+          'type': 'chapter',
+          'id': id,
+          'title': title,
+          'subject': {'id': 28, 'name': 'Wiskunde'},
+          'total_topics_count': 4,
+          'finished_topics_count': 1,
+        };
+    String overview(List<Object?> entries) =>
+        jsonEncode(fixture('items_overview')..['to_practice'] = entries);
+    // Not in order of id: StudyGo's own order is the one to keep.
+    await answer(
+        '/api/v3/items_overview',
+        overview([chapter(20811, 'Rekenen'), chapter(20814, 'Getallen')]),
+        DateTime.utc(2026, 8, 25, 14));
+    await answer(
+        '/api/v3/items_overview',
+        overview([chapter(20814, 'Getallen'), chapter(20812, 'Meten')]),
+        DateTime.utc(2026, 8, 25, 19));
+
+    final standing = await standingAt(DateTime.utc(2026, 8, 25, 20));
+
+    expect(standing.suggestedChapters.map((c) => c.title),
+        ['Getallen', 'Meten']);
+  });
+
   test('a suggestion StudyGo has withdrawn is no longer suggested', () async {
     final suggested = fixture('items_overview');
     final withdrawn = fixture('items_overview')..['to_practice'] = <Object>[];

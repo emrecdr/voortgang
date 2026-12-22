@@ -790,14 +790,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get suggestedPracticeSubtitle =>
-      'Topics StudyGo suggests with no attempt on record. The ones it marks difficult come first.';
+      'Topics StudyGo suggests with no attempt on record, the ones it marks difficult first. Then the chapters it suggests.';
 
   @override
   String get nothingWaiting => 'Nothing waiting.';
 
   @override
   String get nothingWaitingDetail =>
-      'Every topic StudyGo suggests has an attempt on record, or it has suggested none.';
+      'StudyGo suggests no chapter, and no topic without an attempt on record.';
+
+  @override
+  String topicsDone(int done, int total) {
+    return 'Topics done: $done of $total';
+  }
 
   @override
   String showingOf(int limit, int total) {

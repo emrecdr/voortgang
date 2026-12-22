@@ -1144,7 +1144,7 @@ abstract class AppLocalizations {
   /// No description provided for @suggestedPracticeSubtitle.
   ///
   /// In en, this message translates to:
-  /// **'Topics StudyGo suggests with no attempt on record. The ones it marks difficult come first.'**
+  /// **'Topics StudyGo suggests with no attempt on record, the ones it marks difficult first. Then the chapters it suggests.'**
   String get suggestedPracticeSubtitle;
 
   /// No description provided for @nothingWaiting.
@@ -1156,8 +1156,14 @@ abstract class AppLocalizations {
   /// No description provided for @nothingWaitingDetail.
   ///
   /// In en, this message translates to:
-  /// **'Every topic StudyGo suggests has an attempt on record, or it has suggested none.'**
+  /// **'StudyGo suggests no chapter, and no topic without an attempt on record.'**
   String get nothingWaitingDetail;
+
+  /// How many of a suggested chapter's topics StudyGo counts as finished. Worded so that no plural depends on the numbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Topics done: {done} of {total}'**
+  String topicsDone(int done, int total);
 
   /// No description provided for @showingOf.
   ///

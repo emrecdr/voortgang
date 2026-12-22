@@ -177,6 +177,25 @@ AvailableLesson available({
       observedAt: _observedAt,
     );
 
+ChapterSuggestion chapter({
+  int chapterId = 20812,
+  String title = 'Meten',
+  int subjectId = 28,
+  String subjectName = 'Wiskunde',
+  int? finishedTopics = 2,
+  int? totalTopics = 4,
+  DateTime? observedAt,
+}) =>
+    ChapterSuggestion(
+      chapterId: chapterId,
+      title: title,
+      subjectId: subjectId,
+      subjectName: subjectName,
+      finishedTopics: finishedTopics,
+      totalTopics: totalTopics,
+      observedAt: observedAt ?? _observedAt,
+    );
+
 PracticeSuggestion suggestion({
   int topicId = 1737,
   String title = 'Product, quotiënt, som en verschil',
@@ -574,6 +593,26 @@ void main() {
     });
   });
 
+  group('ChapterSuggestion', () {
+    test('has value semantics', () {
+      expectValueSemantics(chapter(), chapter());
+    });
+
+    test('distinguishes a change to each field', () {
+      final base = chapter();
+      <String, ChapterSuggestion>{
+        'chapterId': chapter(chapterId: 20814),
+        'title': chapter(title: 'Getallen'),
+        'subjectId': chapter(subjectId: 29),
+        'subjectName': chapter(subjectName: 'Rekenen'),
+        'finishedTopics': chapter(finishedTopics: 3),
+        'totalTopics': chapter(totalTopics: 5),
+        'observedAt': chapter(observedAt: _otherObservedAt),
+      }.forEach((field, mutated) =>
+          expectFieldDistinguishes(field, base, mutated));
+    });
+  });
+
   group('the sealed event hierarchy', () {
     /// Compiles only because [StudyGoEvent] is sealed and every subtype is
     /// handled: there is no `default`, so adding an eighth event breaks this
@@ -588,6 +627,7 @@ void main() {
           ProfileSnapshot() => 'profile',
           PlannedLesson() => 'lesson',
           PracticeSuggestion() => 'suggestion',
+          ChapterSuggestion() => 'chapter',
           AvailableLesson() => 'available',
         };
 
@@ -599,6 +639,7 @@ void main() {
         profile(),
         lesson(),
         suggestion(),
+        chapter(),
         available(),
       ];
       expect(events.map(kindOf).toList(), [
@@ -608,6 +649,7 @@ void main() {
         'profile',
         'lesson',
         'suggestion',
+        'chapter',
         'available',
       ]);
     });
@@ -620,6 +662,7 @@ void main() {
         profile(),
         lesson(),
         suggestion(),
+        chapter(),
         available(),
       ];
       for (final e in events) {

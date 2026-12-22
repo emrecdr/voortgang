@@ -54,10 +54,10 @@ library;
 /// It promises exactly one field, and the restraint is the point. The
 /// tempting second one is "when this happened", and it would be a lie:
 /// [ExerciseAttempt.finishedAt] is in the past, [PlannedLesson.startTime] is
-/// in the future, and [PracticeSuggestion] describes no moment at all. A
-/// supertype that flattened those into one `occurredAt` would let a Phase 4
-/// day-bucket put next Tuesday's tutoring slot into last week's practice
-/// minutes. The differences between these six are exactly what makes them six
+/// in the future, and [PracticeSuggestion] and [ChapterSuggestion] describe no
+/// moment at all. A supertype that flattened those into one `occurredAt` would
+/// let a Phase 4 day-bucket put next Tuesday's tutoring slot into last week's
+/// practice minutes. Those differences are exactly what makes them separate
 /// types; only [observedAt] is genuinely shared.
 sealed class StudyGoEvent {
   /// When the snapshot this event came out of was *fetched* — not when the
@@ -878,10 +878,8 @@ final class AvailableLesson extends StudyGoEvent {
 /// the child acts on it — which is precisely why [StudyGoEvent] refuses to
 /// promise a common "when this happened".
 ///
-/// Only entries StudyGo tags `type: "learning_path"` have been observed, and
-/// only those carry a `topic_id`. Task 2 has to decide what to do with an
-/// entry of some other kind; whatever it decides, an un-navigable suggestion
-/// is not one of these, which is why [topicId] is non-nullable.
+/// Only entries StudyGo tags `type: "learning_path"`, because only those carry
+/// a `topic_id`. Its other kind names a chapter and is a [ChapterSuggestion].
 final class PracticeSuggestion extends StudyGoEvent {
   final int topicId;
   final String title;
@@ -943,6 +941,63 @@ final class PracticeSuggestion extends StudyGoEvent {
   String toString() => 'PracticeSuggestion(topic $topicId "$title", '
       '$subjectName, ${remainingMinutes ?? '?'} of '
       '${estimateMinutes ?? '?'} min remaining, observed $observedAt)';
+}
+
+/// One chapter StudyGo suggests practising, from the same `to_practice` list as
+/// [PracticeSuggestion].
+///
+/// `items_overview` began naming chapters on 2026-09-26 and by mid-December
+/// named nothing else. A chapter entry has no `topic_id` and no time estimate;
+/// what it has instead is how many of the chapter's topics are finished. So it
+/// is a type of its own rather than a [PracticeSuggestion] with holes in it.
+final class ChapterSuggestion extends StudyGoEvent {
+  final int chapterId;
+  final String title;
+  final int subjectId;
+  final String subjectName;
+
+  /// How many of [totalTopics] StudyGo counts as finished. Its own count: a
+  /// topic it calls finished need not have an attempt on record here.
+  final int? finishedTopics;
+  final int? totalTopics;
+
+  const ChapterSuggestion({
+    required this.chapterId,
+    required this.title,
+    required this.subjectId,
+    required this.subjectName,
+    required this.finishedTopics,
+    required this.totalTopics,
+    required super.observedAt,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChapterSuggestion &&
+          chapterId == other.chapterId &&
+          title == other.title &&
+          subjectId == other.subjectId &&
+          subjectName == other.subjectName &&
+          finishedTopics == other.finishedTopics &&
+          totalTopics == other.totalTopics &&
+          observedAt == other.observedAt;
+
+  @override
+  int get hashCode => Object.hash(
+        chapterId,
+        title,
+        subjectId,
+        subjectName,
+        finishedTopics,
+        totalTopics,
+        observedAt,
+      );
+
+  @override
+  String toString() => 'ChapterSuggestion(chapter $chapterId "$title", '
+      '$subjectName, ${finishedTopics ?? '?'} of ${totalTopics ?? '?'} '
+      'topics finished, observed $observedAt)';
 }
 
 /// Element-wise comparison, so a list field takes part in value equality like

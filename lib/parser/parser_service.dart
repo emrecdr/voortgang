@@ -36,6 +36,13 @@ import 'parsers.dart';
 abstract final class ParserVersion {
   /// Version 1: the six parsers introduced in Phase 3, Task 2.
   ///
+  /// Version 5 (2026-12-22): suggested chapters are read.
+  ///
+  /// StudyGo had moved its `to_practice` list from topics to chapters, which
+  /// v1-v4 skipped, so the suggestions card said nothing was waiting. The
+  /// answer that stands now is already stored and marked as read, so without
+  /// a replay the chapters would wait for StudyGo to change its list.
+  ///
   /// Version 4 (2026-08-29): given answers are kept apart.
   ///
   /// v1-v3 joined `given_answers[].answer_text` into one string.
@@ -64,7 +71,7 @@ abstract final class ParserVersion {
   /// only the first and recording a failure. That scored a question right
   /// where he had ticked one correct box and one incorrect one. v2 requires
   /// every entry to be correct, and a replay corrects the history v1 wrote.
-  static const int current = 4;
+  static const int current = 5;
 }
 
 /// What one run of [ParserService.parseNew] or [ParserService.replayAll] did.
@@ -748,6 +755,15 @@ abstract final class EventCodec {
           remainingMinutes: json['remainingMinutes'] as int?,
           observedAt: observedAt,
         ),
+      _EventType.chapterSuggestion => ChapterSuggestion(
+          chapterId: json['chapterId']! as int,
+          title: json['title']! as String,
+          subjectId: json['subjectId']! as int,
+          subjectName: json['subjectName']! as String,
+          finishedTopics: json['finishedTopics'] as int?,
+          totalTopics: json['totalTopics'] as int?,
+          observedAt: observedAt,
+        ),
     };
   }
 
@@ -760,6 +776,7 @@ abstract final class EventCodec {
         ProfileSnapshot() => _EventType.profileSnapshot,
         PlannedLesson() => _EventType.plannedLesson,
         PracticeSuggestion() => _EventType.practiceSuggestion,
+        ChapterSuggestion() => _EventType.chapterSuggestion,
         AvailableLesson() => _EventType.availableLesson,
       };
 
@@ -777,6 +794,7 @@ abstract final class EventCodec {
         QuestionOutcome() => null,
         ProfileSnapshot() => null,
         PracticeSuggestion() => null,
+        ChapterSuggestion() => null,
       };
 
   /// Null for the two types that name no subject. `QuestionOutcome`'s absence
@@ -786,6 +804,7 @@ abstract final class EventCodec {
         TopicSnapshot(:final subjectId) => subjectId,
         PlannedLesson(:final subjectId) => subjectId,
         PracticeSuggestion(:final subjectId) => subjectId,
+        ChapterSuggestion(:final subjectId) => subjectId,
         AvailableLesson(:final subjectId) => subjectId,
         QuestionOutcome() => null,
         ProfileSnapshot() => null,
@@ -878,6 +897,15 @@ abstract final class EventCodec {
             'remainingMinutes': event.remainingMinutes,
             'observedAt': _iso(event.observedAt),
           },
+        ChapterSuggestion() => {
+            'chapterId': event.chapterId,
+            'title': event.title,
+            'subjectId': event.subjectId,
+            'subjectName': event.subjectName,
+            'finishedTopics': event.finishedTopics,
+            'totalTopics': event.totalTopics,
+            'observedAt': _iso(event.observedAt),
+          },
       };
 
   /// ISO-8601 round-trips the instant, the microseconds *and* the UTC flag,
@@ -906,6 +934,7 @@ enum _EventType {
   plannedLesson,
   practiceSuggestion,
   availableLesson,
+  chapterSuggestion,
 }
 
 /// Running counts across chunks. A record would do; a small class keeps the

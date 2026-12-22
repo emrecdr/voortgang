@@ -136,8 +136,8 @@ class Parsers {
 
   // ----------------------------------------------------------- items_overview
 
-  /// `GET /api/v3/items_overview` → one [PracticeSuggestion] per entry in
-  /// `to_practice`.
+  /// `GET /api/v3/items_overview` → one [PracticeSuggestion] per topic and one
+  /// [ChapterSuggestion] per chapter in `to_practice`.
   ///
   /// The rest of the response — `highlight_features`, `onboarding_tasks`,
   /// `empty_state` — is UI furniture, and one of those feature URLs embeds the
@@ -167,18 +167,15 @@ class Parsers {
         // between nonTopicItems and unreadableItems.
         continue;
       }
-      if (kind != _learningPath) {
-        // StudyGo offering a kind of work this app does not model. Only
-        // `learning_path` entries carry a `topic_id`, and an un-navigable
-        // suggestion is not a PracticeSuggestion — [PracticeSuggestion.topicId]
-        // is non-nullable for exactly that reason. Recording a failure for a
-        // perfectly ordinary payload would teach a reader to ignore failures,
-        // which costs more than this entry is worth.
+      if (kind != _learningPath && kind != _chapter) {
+        // StudyGo offering a kind of work this app does not model. Recording a
+        // failure for a perfectly ordinary payload would teach a reader to
+        // ignore failures, which costs more than this entry is worth.
         continue;
       }
 
-      final topicId =
-          _read<int>(entry, 'topic_id', '$path.topic_id', draft, required: true);
+      final idKey = kind == _chapter ? 'id' : 'topic_id';
+      final id = _read<int>(entry, idKey, '$path.$idKey', draft, required: true);
       final title =
           _read<String>(entry, 'title', '$path.title', draft, required: true);
       final subject =
@@ -190,17 +187,7 @@ class Parsers {
           ? null
           : _read<String>(subject, 'name', '$path.subject.name', draft,
               required: true);
-      final estimateMinutes = _read<int>(entry, 'time_estimate_in_minutes',
-          '$path.time_estimate_in_minutes', draft,
-          required: false);
-      final remainingMinutes = _read<int>(
-          entry,
-          'remaining_time_estimate_in_minutes',
-          '$path.remaining_time_estimate_in_minutes',
-          draft,
-          required: false);
-
-      if (topicId == null ||
+      if (id == null ||
           title == null ||
           subjectId == null ||
           subjectName == null) {
@@ -210,8 +197,34 @@ class Parsers {
         continue;
       }
 
+      if (kind == _chapter) {
+        draft.add(ChapterSuggestion(
+          chapterId: id,
+          title: title,
+          subjectId: subjectId,
+          subjectName: subjectName,
+          finishedTopics: _read<int>(entry, 'finished_topics_count',
+              '$path.finished_topics_count', draft,
+              required: false),
+          totalTopics: _read<int>(entry, 'total_topics_count',
+              '$path.total_topics_count', draft,
+              required: false),
+          observedAt: observedAt,
+        ));
+        continue;
+      }
+
+      final estimateMinutes = _read<int>(entry, 'time_estimate_in_minutes',
+          '$path.time_estimate_in_minutes', draft,
+          required: false);
+      final remainingMinutes = _read<int>(
+          entry,
+          'remaining_time_estimate_in_minutes',
+          '$path.remaining_time_estimate_in_minutes',
+          draft,
+          required: false);
       draft.add(PracticeSuggestion(
-        topicId: topicId,
+        topicId: id,
         title: title,
         subjectId: subjectId,
         subjectName: subjectName,
@@ -1005,8 +1018,10 @@ class Parsers {
   static bool isDeliberatelyUnparsed(String endpoint) =>
       _recentItemsPath.hasMatch(endpoint);
 
-  /// `items_overview` entries of any other `type` carry no `topic_id`.
+  /// The two kinds of `to_practice` entry this app reads. Only a
+  /// `learning_path` carries a `topic_id`; a `chapter` has its own `id`.
   static const String _learningPath = 'learning_path';
+  static const String _chapter = 'chapter';
 
   /// Matched in order, though the patterns are mutually exclusive. Each is
   /// anchored on a query string or end-of-input so that a longer path which
