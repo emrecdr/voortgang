@@ -319,6 +319,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String countWeeks(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count weeks',
+      one: '1 week',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get noMinutes => 'no minutes';
 
   @override
@@ -455,23 +466,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get divergenceUnknown =>
-      'StudyGo\'s own count has not been synced, so there is nothing to compare this with.';
-
-  @override
-  String get divergenceAgreeNoRun => 'StudyGo agrees there is no run going.';
-
-  @override
-  String get divergenceAgree => 'StudyGo\'s count agrees with this one.';
-
-  @override
-  String divergenceUnseen(String days) {
-    return 'The $days of difference is practice outside exercises — word lists, live battles — which this app cannot see.';
-  }
-
-  @override
-  String get divergenceUnexplained =>
-      'This app counts more days than StudyGo does, which practice it cannot see does not explain. StudyGo\'s count may be out of date, or their day may end at a different hour.';
+  String get streaksExplained =>
+      'StudyGo counts weeks with any practice, including kinds this app cannot see, such as chapter tests and word lists. This app counts days in a row with a finished exercise.';
 
   @override
   String get directionUp => 'up from';
@@ -566,8 +562,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get streakLapsed =>
-      'StudyGo reports this streak as lapsed, so it is a number about the past.';
+  String get streakNotThisWeekYet =>
+      'At that moment StudyGo had counted no practice for the week yet.';
 
   @override
   String get neverSynced => 'Never synced.';
@@ -1285,8 +1281,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportStreakNone => 'StudyGo counts no streak.';
 
   @override
-  String reportStreakDays(String days) {
-    return 'StudyGo counts $days.';
+  String reportStreakWeeks(String weeks) {
+    return 'StudyGo counts $weeks.';
   }
 
   @override

@@ -153,8 +153,8 @@ a topic was practised five times, four of those events are invisible. So:
 
 | Metric | Available from history? |
 |---|---|
-| Did he practise today | **Yes** — `streak.is_active`, plus max `last_touched` |
-| Consecutive-day streak | **Yes** — `streak.count` (13 at time of writing) |
+| Did he practise today | **Partly** — max `last_touched`, for topics only. `streak.is_active` was read as "today" here and means *this week*; see §6 |
+| Streak | **Yes** — `streak.count`, in **weeks** (13 at time of writing; read as days until 2026-12-22) |
 | Which topics, which subjects, when | **Yes** — per-topic, to the second |
 | Upcoming work | **Yes** — `items_overview.to_practice`, plus real scheduled lessons |
 | Scores and accuracy | **Yes** — see the results endpoint below |
@@ -418,10 +418,14 @@ Two of those need a caveat this section did not previously have to make.
 **The streak is a pair, not a number.** `StreakStatus` carries this app's
 count and StudyGo's side by side and has no field that merges them, because
 any merge rule would produce a number a parent could not get an explanation
-for. StudyGo's may legitimately exceed ours — it counts word lists and
-quizzes the exercise endpoints never show — and nothing makes ours
-legitimately exceed theirs, so the two directions are classified rather than
-averaged.
+for. **They are not even in the same unit.** `streak.count` was taken for
+consecutive days from the one capture this section was written against. On
+2026-12-22 the stored profiles showed eighteen consecutive weeks, UTC Monday
+to Sunday, each exactly one higher than the last, and `is_active` false only
+early in a week, before its first practice. So StudyGo's is weeks with any
+practice, including kinds the exercise endpoints never show, and ours is days
+in a row with a finished exercise. Neither bounds the other, and the
+comparison this section used to describe is gone.
 
 **The weekly aim is the first input to layer 5 that is not an observation.**
 Everything else here is derived from what StudyGo said; a target is what

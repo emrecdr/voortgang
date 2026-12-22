@@ -346,8 +346,7 @@ final class MetricsEngine {
   /// today as it will next year.
   ///
   /// The two numbers come back side by side and are never merged; see
-  /// [StreakStatus] for why that is structural rather than a convention, and
-  /// [StreakDivergence] for why the disagreement has a direction.
+  /// [StreakStatus] for why that is structural rather than a convention.
   StreakStatus streakAt(Iterable<StudyGoEvent> events, DateTime reference) {
     final referenceDay = buckets.dayOf(reference);
     final practised = <CalendarDay>{
@@ -407,7 +406,7 @@ final class MetricsEngine {
     }
     if (newest == null) return null;
     return ReportedStreak(
-      days: newest.streakCount,
+      weeks: newest.streakCount,
       isActive: newest.streakActive,
       observedAt: newest.observedAt,
     );
@@ -808,8 +807,8 @@ final class MetricsEngine {
   /// "Never seen an attempt" means never before the reference day, so a
   /// report about the past does not quietly count practice that had not
   /// happened yet. It is also a claim about what sync can see rather than
-  /// about the child — the same blind spot that lets StudyGo's streak
-  /// legitimately exceed ours.
+  /// about the child — work that never reaches the exercise endpoints is
+  /// invisible here.
   ///
   /// Ordered so that the top of the list is the thing to do next: topics
   /// StudyGo already flags as difficult first, then the shortest remaining
@@ -1174,7 +1173,7 @@ final class MetricsEngine {
   /// happened.
   ///
   /// Only the latest answer's copy of such a fact is true: a cancelled
-  /// booking, a withdrawn suggestion or a lapsed streak is said by StudyGo
+  /// booking, a withdrawn suggestion or a streak that ended is said by StudyGo
   /// *leaving it out* or *answering as before*, and neither adds an event.
   /// Attempts, outcomes and topic bodies are records and stay true.
   static bool standsNow(StudyGoEvent event) =>

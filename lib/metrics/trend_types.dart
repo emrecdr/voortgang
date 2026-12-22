@@ -706,9 +706,7 @@ final class TopicWeakSpot {
 /// Half of the user's "upcoming work and gaps": the work that is waiting.
 /// "Never seen an attempt" is the honest phrasing — sync only fetches the
 /// exercises a topic snapshot lists, so a topic practised in a way that never
-/// reaches the exercise endpoints would appear here wrongly. The same blind
-/// spot that makes StudyGo's streak legitimately exceed ours; see
-/// `StreakDivergence.unseenActivity`.
+/// reaches the exercise endpoints would appear here wrongly.
 final class NotStartedTopic {
   final int topicId;
   final String title;

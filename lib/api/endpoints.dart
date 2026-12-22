@@ -131,11 +131,10 @@ class Endpoints {
   // Observed 2026-08-26, not yet used by sync.
   //
   // These came out of a browse session with the endpoint observer running.
-  // They are listed because several of them plausibly hold the practice the
-  // streak gap is made of: StudyGo counts 13 consecutive days where the
-  // exercise endpoints show 3, and the difference has always been "word
-  // lists, quizzes and live battles this app cannot see". If that practice is
-  // reachable, it is reachable through paths like these.
+  // They are listed because several of them plausibly hold the practice that
+  // StudyGo's streak counts and the exercise endpoints never show: word lists,
+  // quizzes, live battles. If that practice is reachable, it is reachable
+  // through paths like these.
   //
   // Their response shapes are unknown, so nothing parses them yet. They are
   // here to be *probed from the debug shell*, which is how every other

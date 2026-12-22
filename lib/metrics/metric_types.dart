@@ -397,16 +397,21 @@ final class ComputedStreak {
 ///
 /// [observedAt] is not decoration. A profile fetched last Tuesday still says
 /// 13, and a dashboard that prints 13 today without saying when it heard so
-/// is showing a stale number as a current one. Phase 5 needs the date to
-/// write "13, as of Tuesday".
+/// is showing a stale number as a current one.
 final class ReportedStreak {
-  /// `streak.count` — 13 in the captured payload.
-  final int days;
+  /// `streak.count`, which counts **weeks** — 13 in the captured payload.
+  ///
+  /// Read as days until 2026-12-22, from that one capture. The stored
+  /// profiles settle it: over eighteen consecutive weeks the count went up by
+  /// exactly one a week, however many days in the week had practice.
+  final int weeks;
 
-  /// `streak.is_active`. False with a non-zero [days] is StudyGo saying the
-  /// streak has lapsed and not yet been reset to zero, which makes [days] a
-  /// number about the past. Showing it as a headline in that state would be
-  /// worse than showing nothing.
+  /// `streak.is_active`: whether StudyGo has counted practice in the week the
+  /// snapshot was taken in.
+  ///
+  /// False with a non-zero [weeks] is how a week starts, not a lapse: in the
+  /// stored profiles every false was early in a week, and turned true with
+  /// [weeks] one higher later in the same week.
   final bool isActive;
 
   /// When the snapshot carrying this was fetched. May be UTC or local — see
@@ -415,7 +420,7 @@ final class ReportedStreak {
   final DateTime observedAt;
 
   const ReportedStreak({
-    required this.days,
+    required this.weeks,
     required this.isActive,
     required this.observedAt,
   });
@@ -424,62 +429,32 @@ final class ReportedStreak {
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is ReportedStreak &&
-          other.days == days &&
+          other.weeks == weeks &&
           other.isActive == isActive &&
           other.observedAt == observedAt;
 
   @override
-  int get hashCode => Object.hash(days, isActive, observedAt);
+  int get hashCode => Object.hash(weeks, isActive, observedAt);
 
   @override
   String toString() =>
-      'ReportedStreak($days days, '
+      'ReportedStreak($weeks weeks, '
       'active: $isActive, observed $observedAt)';
-}
-
-/// Why the two streak numbers differ, when they do.
-///
-/// The classification exists because the difference is *not symmetric*, and
-/// treating it as a plain mismatch throws that away. StudyGo counts activity
-/// this app cannot see — word lists, live battles, item types outside the
-/// exercise endpoints — so their number can legitimately exceed ours by any
-/// amount. Nothing makes ours legitimately exceed theirs. One direction is
-/// therefore expected and the other is a symptom, and a parent asking "why
-/// does it say 13 here and 3 there" deserves an answer that knows which.
-enum StreakDivergence {
-  /// No `ProfileSnapshot` in the stream, so there is nothing to compare
-  /// against. Distinct from agreement at zero.
-  unknown,
-
-  /// The two numbers match.
-  agree,
-
-  /// StudyGo counts more days than we do — the expected direction. Our
-  /// number is a lower bound on theirs, and the gap is the activity that
-  /// never reaches the exercise endpoints.
-  unseenActivity,
-
-  /// We count more days than StudyGo does, which unseen activity cannot
-  /// explain. Something else is true instead: the snapshot is stale, their
-  /// day boundary is not the device's, or their streak lapsed and reset while
-  /// our attempts kept accumulating. Worth surfacing rather than averaging
-  /// away.
-  unexplained,
 }
 
 /// Both streaks, side by side, with no way to read one number.
 ///
-/// This is the shape the reconciliation question resolves to. There is
-/// deliberately no `StreakStatus.days`: a single field would be a merge, and
-/// whichever rule it implemented — prefer theirs, prefer ours, take the max —
-/// would be a number a parent could not get an explanation for. Provenance is
+/// They are not the same quantity. [reported] is weeks with any practice
+/// StudyGo counts, including kinds that never reach the exercise endpoints —
+/// chapter tests, word lists, live battles. [computed] is days in a row with
+/// a finished exercise this app can see. Neither bounds the other, so there is
+/// no difference to take and no field that merges them; provenance is
 /// structural here rather than documented, because a comment saying "do not
 /// merge these" is one refactor away from being ignored.
 ///
-/// The two are not interchangeable. [reported] is what the child sees in
-/// StudyGo, so it is what a dashboard should lead with or an argument
-/// follows. [computed] is the one this app can justify day by day, and it is
-/// the one that can say *which* days.
+/// [reported] is what the child sees in StudyGo, so it is what a dashboard
+/// should lead with. [computed] is the one this app can justify day by day,
+/// and it is the one that can say *which* days.
 final class StreakStatus {
   /// Our number, from the attempts in the stream.
   final ComputedStreak computed;
@@ -489,22 +464,6 @@ final class StreakStatus {
   final ReportedStreak? reported;
 
   const StreakStatus({required this.computed, this.reported});
-
-  /// How the two relate. See [StreakDivergence].
-  StreakDivergence get divergence {
-    final theirs = reported;
-    if (theirs == null) return StreakDivergence.unknown;
-    if (theirs.days == computed.days) return StreakDivergence.agree;
-    return theirs.days > computed.days
-        ? StreakDivergence.unseenActivity
-        : StreakDivergence.unexplained;
-  }
-
-  /// Their number minus ours, or null when there is nothing to compare.
-  ///
-  /// Positive is the ordinary case: days of practice this app never saw.
-  int? get difference =>
-      reported == null ? null : reported!.days - computed.days;
 
   @override
   bool operator ==(Object other) =>
@@ -519,7 +478,7 @@ final class StreakStatus {
   @override
   String toString() =>
       'StreakStatus(computed: $computed, '
-      'reported: ${reported ?? 'none'}, $divergence)';
+      'reported: ${reported ?? 'none'})';
 }
 
 /// Which days of one week had a finished exercise, and which have happened.

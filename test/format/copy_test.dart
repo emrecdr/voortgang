@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/format/copy.dart';
-import 'package:voortgang/metrics/metric_types.dart';
 import 'package:voortgang/metrics/practice_detail.dart';
 import 'package:voortgang/metrics/reports.dart';
 import 'package:voortgang/metrics/trend_types.dart';
@@ -467,34 +466,15 @@ void main() {
   });
 
   group('streak copy', () {
-    final today = CalendarDay(2026, 8, 25);
-    StreakStatus status({required int ours, int? theirs}) => StreakStatus(
-          computed: ComputedStreak(
-            days: ours,
-            referenceDay: today,
-            lastPractisedDay: null,
-          ),
-          reported: theirs == null
-              ? null
-              : ReportedStreak(
-                  days: theirs,
-                  isActive: true,
-                  observedAt: DateTime.utc(2026, 8, 25, 18),
-                ),
-        );
-
     test('one voice, not "we" on screen and "this app" in the export', () {
-      // These two lines render one above the other on the header. They used
-      // to disagree about who was counting.
+      // These lines render together on the header. They used to disagree
+      // about who was counting.
       expect(streakRunLine(l, 3), contains('this app'));
-      expect(divergenceSentence(l, status(ours: 3, theirs: 1)),
-          matches(RegExp('this app', caseSensitive: false)));
+      expect(l.streaksExplained, contains('this app'));
       for (final line in [
         streakRunLine(l, 0),
         streakRunLine(l, 3),
-        for (final s in [status(ours: 3), status(ours: 3, theirs: 1),
-                         status(ours: 3, theirs: 3), status(ours: 0, theirs: 0)])
-          divergenceSentence(l, s),
+        l.streaksExplained,
       ]) {
         expect(line, isNot(matches(RegExp(r'\b[Ww]e\b|\bours\b'))),
             reason: 'first person leaked back into: $line');
@@ -507,20 +487,13 @@ void main() {
       expect(streakRunLine(l, 0), isNot(endsWith('.')));
     });
 
-    test('every divergence gets its own sentence', () {
-      final said = {
-        divergenceSentence(l, status(ours: 3)),
-        divergenceSentence(l, status(ours: 3, theirs: 3)),
-        divergenceSentence(l, status(ours: 1, theirs: 3)),
-        divergenceSentence(l, status(ours: 3, theirs: 1)),
-      };
-      expect(said, hasLength(4));
+    test('no run is said in words, not "0 days"', () {
+      expect(streakRunLine(l, 0), 'No run in the exercises this app can see');
     });
 
-    test('agreement at zero says there is no run, not "0 days"', () {
-      expect(divergenceSentence(l, status(ours: 0, theirs: 0)),
-          'StudyGo agrees there is no run going.');
-      expect(streakRunLine(l, 0), 'No run in the exercises this app can see');
+    test("StudyGo's count is in weeks, one of them in the singular", () {
+      expect(counted(l, 1, CountedNoun.week), '1 week');
+      expect(counted(l, 13, CountedNoun.week), '13 weeks');
     });
   });
 

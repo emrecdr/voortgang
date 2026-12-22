@@ -84,8 +84,7 @@ final class GoalProgress {
   /// "Finished exercise" and not "practice", and the distinction is the
   /// honest one: StudyGo counts word lists, quizzes and live battles that
   /// never reach the endpoints this app reads, so this is a floor on what the
-  /// child did rather than a measurement of it. The same blind spot that lets
-  /// StudyGo's streak legitimately exceed ours — see `StreakDivergence`.
+  /// child did rather than a measurement of it.
   final int daysPractised;
 
   /// How many of the week's seven days have happened, including the reference

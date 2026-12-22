@@ -277,6 +277,7 @@ enum CountedNoun {
   second,
   session,
   topic,
+  week,
 }
 
 /// "1 question" / "12 questions", in [l]'s language.
@@ -291,6 +292,7 @@ String counted(AppLocalizations l, int count, CountedNoun noun) =>
       CountedNoun.second => l.countSeconds(count),
       CountedNoun.session => l.countSessions(count),
       CountedNoun.topic => l.countTopics(count),
+      CountedNoun.week => l.countWeeks(count),
     };
 
 /// A fraction as whole percent.
@@ -675,38 +677,12 @@ String? trendDetail(
 /// between the two copies — the rest was "we can see" on screen against "this
 /// app can see" in the export, for the same number.
 ///
-/// "This app" for the reason [divergenceSentence] gives, and because that
-/// sentence sits directly beneath this line on the header. Two voices in
-/// adjacent lines is worse than either one of them.
+/// "This app" rather than "we": there is no "we" in a single-user app on one
+/// device, and the export's phrasing is the one that survives being read by a
+/// teacher.
 String streakRunLine(AppLocalizations l, int days) => days == 0
     ? l.streakNoRun
     : l.streakRun(counted(l, days, CountedNoun.day));
-
-/// One sentence explaining the gap between the two streak numbers.
-///
-/// Explains rather than restates: both numbers are already beside this line,
-/// so repeating them would say each of them three times.
-///
-/// Four cases, four sentences, because the difference is not symmetric.
-/// StudyGo counting more than this app is the ordinary state of affairs and
-/// needs reassuring; this app counting more cannot happen through practice and
-/// needs saying so differently. See `StreakDivergence`.
-///
-/// "This app" rather than "we", which is the voice the screen used while the
-/// export said "this app" — two answers to "who is counting?" for one number.
-/// There is no "we" in a single-user app on one device, and the export's
-/// phrasing is the one that survives being read by a teacher.
-String divergenceSentence(AppLocalizations l, StreakStatus streak) =>
-    switch (streak.divergence) {
-  StreakDivergence.unknown => l.divergenceUnknown,
-  StreakDivergence.agree => streak.computed.days == 0
-      ? l.divergenceAgreeNoRun
-      : l.divergenceAgree,
-  // difference is non-null and positive in this case by construction.
-  StreakDivergence.unseenActivity =>
-    l.divergenceUnseen(counted(l, streak.difference!, CountedNoun.day)),
-  StreakDivergence.unexplained => l.divergenceUnexplained,
-};
 
 /// The week, as a paragraph somebody can send.
 ///

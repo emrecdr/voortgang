@@ -299,6 +299,14 @@
       }
     }
   },
+  "countWeeks": "{count, plural, =1{1 week} other{{count} weeks}}",
+  "@countWeeks": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "noMinutes": "no minutes",
   "underAMinute": "under a minute",
   "noTime": "no time",
@@ -482,18 +490,10 @@
       }
     }
   },
-  "divergenceUnknown": "StudyGo's own count has not been synced, so there is nothing to compare this with.",
-  "divergenceAgreeNoRun": "StudyGo agrees there is no run going.",
-  "divergenceAgree": "StudyGo's count agrees with this one.",
-  "divergenceUnseen": "The {days} of difference is practice outside exercises — word lists, live battles — which this app cannot see.",
-  "@divergenceUnseen": {
-    "placeholders": {
-      "days": {
-        "type": "String"
-      }
-    }
+  "streaksExplained": "StudyGo counts weeks with any practice, including kinds this app cannot see, such as chapter tests and word lists. This app counts days in a row with a finished exercise.",
+  "@streaksExplained": {
+    "description": "Behind the info button beside the streak, and under it in the PDF. One sentence for every case: the two numbers are in different units, so which is larger says nothing."
   },
-  "divergenceUnexplained": "This app counts more days than StudyGo does, which practice it cannot see does not explain. StudyGo's count may be out of date, or their day may end at a different hour.",
   "directionUp": "up from",
   "@directionUp": {
     "description": "The bare direction word between two samples in a trend headline. Distinct from `upFrom`, which is a complete phrase ending in the previous value — reusing that one with an empty placeholder left a double space."
@@ -563,7 +563,7 @@
   },
   "headlineNoPractice": "No finished exercise {when}",
   "@headlineNoPractice": {
-    "description": "Not 'No practice': word lists, quizzes and live battles never reach the endpoints this app reads, so the evidence is only that no exercise was finished — StudyGo's own streak routinely counts days this app sees nothing on. The week strip and the aim already say 'finished exercise'.",
+    "description": "Not 'No practice': word lists, quizzes and live battles never reach the endpoints this app reads, so the evidence is only that no exercise was finished — StudyGo's own streak counts practice this app sees nothing of. The week strip and the aim already say 'finished exercise'.",
     "placeholders": {
       "when": {
         "type": "String"
@@ -595,7 +595,10 @@
       }
     }
   },
-  "streakLapsed": "StudyGo reports this streak as lapsed, so it is a number about the past.",
+  "streakNotThisWeekYet": "At that moment StudyGo had counted no practice for the week yet.",
+  "@streakNotThisWeekYet": {
+    "description": "Directly under the line that says when StudyGo was asked, on the dashboard and in the PDF, which is what 'that moment' refers to. How every week starts, so never worded as a lapse."
+  },
   "neverSynced": "Never synced.",
   "syncedAgo": "Synced {age}.",
   "@syncedAgo": {
@@ -1301,10 +1304,10 @@
   "reportTrendMeasuredFrom": "Measured from the day this report was taken, not from the period above.",
   "reportStreakNotSynced": "StudyGo's own count has not been synced.",
   "reportStreakNone": "StudyGo counts no streak.",
-  "reportStreakDays": "StudyGo counts {days}.",
-  "@reportStreakDays": {
+  "reportStreakWeeks": "StudyGo counts {weeks}.",
+  "@reportStreakWeeks": {
     "placeholders": {
-      "days": {
+      "weeks": {
         "type": "String"
       }
     }

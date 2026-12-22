@@ -46,7 +46,7 @@ void main() {
 
   test("StudyGo's streak is what it said last, as of when it said it",
       () async {
-    // Lapsed at 0, then a day's streak, then lapsed back to 0 — the same
+    // A count of 0, then a streak, then back to 0 — the same
     // bytes as the first answer, so no new event: "newest" was the 1.
     String profile(int count, bool active) =>
         jsonEncode(fixture('get_user_data')
@@ -61,7 +61,7 @@ void main() {
     final reported =
         (await standingAt(t2.add(const Duration(minutes: 1)))).streak.reported!;
 
-    expect(reported.days, 0);
+    expect(reported.weeks, 0);
     expect(reported.observedAt, t2,
         reason: 'as of the answer that said it, not the first time it was '
             'said, three days earlier');

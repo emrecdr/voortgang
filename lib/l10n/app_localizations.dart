@@ -470,6 +470,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 topic} other{{count} topics}}'**
   String countTopics(int count);
 
+  /// No description provided for @countWeeks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 week} other{{count} weeks}}'**
+  String countWeeks(int count);
+
   /// No description provided for @noMinutes.
   ///
   /// In en, this message translates to:
@@ -661,35 +667,11 @@ abstract class AppLocalizations {
   /// **'{days} in the exercises this app can see'**
   String streakRun(String days);
 
-  /// No description provided for @divergenceUnknown.
+  /// Behind the info button beside the streak, and under it in the PDF. One sentence for every case: the two numbers are in different units, so which is larger says nothing.
   ///
   /// In en, this message translates to:
-  /// **'StudyGo\'s own count has not been synced, so there is nothing to compare this with.'**
-  String get divergenceUnknown;
-
-  /// No description provided for @divergenceAgreeNoRun.
-  ///
-  /// In en, this message translates to:
-  /// **'StudyGo agrees there is no run going.'**
-  String get divergenceAgreeNoRun;
-
-  /// No description provided for @divergenceAgree.
-  ///
-  /// In en, this message translates to:
-  /// **'StudyGo\'s count agrees with this one.'**
-  String get divergenceAgree;
-
-  /// No description provided for @divergenceUnseen.
-  ///
-  /// In en, this message translates to:
-  /// **'The {days} of difference is practice outside exercises — word lists, live battles — which this app cannot see.'**
-  String divergenceUnseen(String days);
-
-  /// No description provided for @divergenceUnexplained.
-  ///
-  /// In en, this message translates to:
-  /// **'This app counts more days than StudyGo does, which practice it cannot see does not explain. StudyGo\'s count may be out of date, or their day may end at a different hour.'**
-  String get divergenceUnexplained;
+  /// **'StudyGo counts weeks with any practice, including kinds this app cannot see, such as chapter tests and word lists. This app counts days in a row with a finished exercise.'**
+  String get streaksExplained;
 
   /// The bare direction word between two samples in a trend headline. Distinct from `upFrom`, which is a complete phrase ending in the previous value — reusing that one with an empty placeholder left a double space.
   ///
@@ -769,7 +751,7 @@ abstract class AppLocalizations {
   /// **'A short session {when}'**
   String headlineShortSession(String when);
 
-  /// Not 'No practice': word lists, quizzes and live battles never reach the endpoints this app reads, so the evidence is only that no exercise was finished — StudyGo's own streak routinely counts days this app sees nothing on. The week strip and the aim already say 'finished exercise'.
+  /// Not 'No practice': word lists, quizzes and live battles never reach the endpoints this app reads, so the evidence is only that no exercise was finished — StudyGo's own streak counts practice this app sees nothing of. The week strip and the aim already say 'finished exercise'.
   ///
   /// In en, this message translates to:
   /// **'No finished exercise {when}'**
@@ -817,11 +799,11 @@ abstract class AppLocalizations {
   /// **'StudyGo\'s count, as of {age}.'**
   String studyGoCountAsOf(String age);
 
-  /// No description provided for @streakLapsed.
+  /// Directly under the line that says when StudyGo was asked, on the dashboard and in the PDF, which is what 'that moment' refers to. How every week starts, so never worded as a lapse.
   ///
   /// In en, this message translates to:
-  /// **'StudyGo reports this streak as lapsed, so it is a number about the past.'**
-  String get streakLapsed;
+  /// **'At that moment StudyGo had counted no practice for the week yet.'**
+  String get streakNotThisWeekYet;
 
   /// No description provided for @neverSynced.
   ///
@@ -1921,11 +1903,11 @@ abstract class AppLocalizations {
   /// **'StudyGo counts no streak.'**
   String get reportStreakNone;
 
-  /// No description provided for @reportStreakDays.
+  /// No description provided for @reportStreakWeeks.
   ///
   /// In en, this message translates to:
-  /// **'StudyGo counts {days}.'**
-  String reportStreakDays(String days);
+  /// **'StudyGo counts {weeks}.'**
+  String reportStreakWeeks(String weeks);
 
   /// Under the streak in the PDF. {when} is a timestamp rather than an age, because a page read months later outlives '3 hours ago'.
   ///

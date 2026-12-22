@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:voortgang/metrics/metric_types.dart';
 import 'package:voortgang/metrics/metrics.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
 import 'package:voortgang/parser/events.dart';
@@ -120,7 +119,6 @@ void main() {
       expect(status.computed.referenceDay, day);
       expect(status.computed.isAtRisk, isFalse);
       expect(status.reported, isNull);
-      expect(status.divergence, StreakDivergence.unknown);
     });
   });
 
@@ -781,52 +779,24 @@ void main() {
     ];
 
     test('both numbers survive, and neither is folded into the other', () {
-      // The fixture's own value: StudyGo said 13 while the events we can see
-      // support 3. Both are true statements about different evidence, and the
-      // whole point of this type is that there is no single field to read
-      // that would let a caller lose that.
+      // The fixture's own value: StudyGo said 13 weeks while the events we
+      // can see support 3 days. Both are true, in different units and about
+      // different evidence, and the whole point of this type is that there
+      // is no single field to read that would let a caller lose that.
       final events = <StudyGoEvent>[
         ...week,
         profile(streakCount: 13, observedAt: DateTime.utc(2026, 8, 25, 19)),
       ];
       final status = utc.streakAt(events, DateTime.utc(2026, 8, 25, 20));
       expect(status.computed.days, 3);
-      expect(status.reported!.days, 13);
+      expect(status.reported!.weeks, 13);
       expect(status.reported!.isActive, isTrue);
       expect(status.reported!.observedAt, DateTime.utc(2026, 8, 25, 19));
-      expect(status.divergence, StreakDivergence.unseenActivity);
-      expect(status.difference, 10);
     });
 
-    test('agreement is a distinct outcome from a difference', () {
-      final events = <StudyGoEvent>[
-        ...week,
-        profile(streakCount: 3, observedAt: DateTime.utc(2026, 8, 25, 19)),
-      ];
-      final status = utc.streakAt(events, DateTime.utc(2026, 8, 25, 20));
-      expect(status.divergence, StreakDivergence.agree);
-      expect(status.difference, 0);
-    });
-
-    test('counting more days than StudyGo is flagged as unexplained', () {
-      // Unseen word lists and live battles can only ever make StudyGo's
-      // number larger than ours. Ours being larger cannot be explained that
-      // way, so it means something else is wrong — a stale profile snapshot,
-      // a different day boundary, or a streak that lapsed and reset — and it
-      // is worth telling apart from the ordinary case.
-      final events = <StudyGoEvent>[
-        ...week,
-        profile(streakCount: 1, observedAt: DateTime.utc(2026, 8, 25, 19)),
-      ];
-      final status = utc.streakAt(events, DateTime.utc(2026, 8, 25, 20));
-      expect(status.divergence, StreakDivergence.unexplained);
-      expect(status.difference, -2);
-    });
-
-    test('a lapsed StudyGo streak is carried, not quietly zeroed', () {
-      // `is_active` false with a non-zero count is StudyGo saying the streak
-      // has lapsed and not yet reset. Showing 13 as a headline in that state
-      // would be worse than showing nothing.
+    test('a week StudyGo has counted nothing in yet keeps the count', () {
+      // `is_active` false with a non-zero count is how every week starts:
+      // the weeks before it stand and this one has no practice yet.
       final events = <StudyGoEvent>[
         profile(
           streakCount: 13,
@@ -835,7 +805,7 @@ void main() {
         ),
       ];
       final status = utc.streakAt(events, DateTime.utc(2026, 8, 25, 20));
-      expect(status.reported!.days, 13);
+      expect(status.reported!.weeks, 13);
       expect(status.reported!.isActive, isFalse);
       expect(status.computed.days, 0);
     });
@@ -850,7 +820,7 @@ void main() {
         profile(streakCount: 11, observedAt: DateTime.utc(2026, 8, 22, 19)),
       ];
       final status = utc.streakAt(events, DateTime.utc(2026, 8, 25, 20));
-      expect(status.reported!.days, 13);
+      expect(status.reported!.weeks, 13);
       expect(status.reported!.observedAt, DateTime.utc(2026, 8, 25, 19));
     });
 
@@ -868,15 +838,13 @@ void main() {
         profile(streakCount: 9, observedAt: DateTime.utc(2026, 8, 20, 19)),
       ];
       final status = utc.streakAt(events, DateTime.utc(2026, 8, 25, 20));
-      expect(status.reported!.days, 13);
+      expect(status.reported!.weeks, 13);
     });
 
-    test('no profile snapshot leaves the comparison unknown, not zero', () {
+    test("no profile snapshot leaves StudyGo's count unknown, not zero", () {
       final status = utc.streakAt(week, DateTime.utc(2026, 8, 25, 20));
       expect(status.computed.days, 3);
       expect(status.reported, isNull);
-      expect(status.divergence, StreakDivergence.unknown);
-      expect(status.difference, isNull);
     });
   });
 

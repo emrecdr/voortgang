@@ -89,12 +89,9 @@ class _MetricsPanelState extends State<MetricsPanel> {
     final reported = streak.reported;
     buffer
       ..writeln('  StudyGo says: '
-          '${reported == null ? 'unknown' : '${reported.days} days'
-              '${reported.isActive ? ', active' : ', lapsed'}'}')
+          '${reported == null ? 'unknown' : '${reported.weeks} weeks'
+              '${reported.isActive ? '' : ', none yet this week'}'}')
       ..writeln('  From attempts: ${streak.computed.days} days')
-      // Never merged into one number: see StreakStatus. The classification is
-      // the useful part — only one direction of disagreement is explainable.
-      ..writeln('  Divergence: ${streak.divergence.name}')
       ..writeln();
 
     final trends = daily.standing.accuracyTrends;

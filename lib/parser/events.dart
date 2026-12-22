@@ -609,16 +609,13 @@ final class TopicSnapshot extends StudyGoEvent {
 final class ProfileSnapshot extends StudyGoEvent {
   final int userId;
 
-  /// Consecutive practice days, from `streak.count` — 13 at capture. Taken
-  /// from StudyGo rather than computed, because their day boundary is
-  /// authoritative for their number. Phase 4 also computes its own streak
-  /// from the events; a disagreement between the two is a finding, not a bug
-  /// to paper over.
+  /// Consecutive **weeks** with practice, from `streak.count` — 13 at capture.
+  /// Taken from StudyGo rather than computed, because it counts practice this
+  /// app cannot see. See `ReportedStreak.weeks` for how the unit was settled.
   final int streakCount;
 
-  /// From `streak.is_active`: whether the streak still stands today. False
-  /// with a non-zero [streakCount] means it lapsed and has not yet reset,
-  /// which is the state a parent most wants to see.
+  /// From `streak.is_active`: whether StudyGo has counted practice in the
+  /// current week. False is how a week starts, not a lapse.
   final bool streakActive;
 
   /// School year and track as StudyGo renders it, e.g. "1 havo". Nullable

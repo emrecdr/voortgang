@@ -6,10 +6,9 @@ import 'response_digest.dart';
 /// One line per endpoint, so the streak gap can be investigated in one tap
 /// instead of five.
 ///
-/// **What this exists for.** StudyGo counts thirteen consecutive days where
-/// the exercise endpoints show three, and the difference has always been
-/// "word lists, quizzes and live battles this app cannot see". Six endpoints
-/// were observed during a browse session and catalogued in [Endpoints]
+/// **What this exists for.** StudyGo's streak counts practice the exercise
+/// endpoints never show — chapter tests, word lists, quizzes, live battles.
+/// Several endpoints were observed during a browse session and catalogued in [Endpoints]
 /// without being understood; several plausibly hold that missing practice,
 /// and until one of them is read, every number the app produces is computed
 /// over a fraction of what actually happened.

@@ -36,9 +36,7 @@
 ///
 /// **The two streak numbers stay two numbers.** [StreakStatus] has no `.days`
 /// by design, and this file does not reintroduce one. Both are printed, and so
-/// is the reason they differ, because the difference is not symmetric —
-/// StudyGo counting more than us is the ordinary state of affairs and us
-/// counting more than StudyGo is a symptom. See [StreakDivergence].
+/// is the reason they differ: StudyGo counts weeks and this app counts days.
 ///
 /// **The date is always written out in full, with its year.** The dashboard
 /// drops the year when it matches the report's, and it is right to: a parent
@@ -427,10 +425,10 @@ final class PdfReportExport {
         )
       else ...[
         _text(
-          reported.days == 0
+          reported.weeks == 0
               ? strings.reportStreakNone
-              : strings.reportStreakDays(
-                  counted(strings, reported.days, CountedNoun.day)),
+              : strings.reportStreakWeeks(
+                  counted(strings, reported.weeks, CountedNoun.week)),
           style: _headlineStyle,
         ),
         pw.SizedBox(height: 3),
@@ -445,7 +443,7 @@ final class PdfReportExport {
         ),
         if (!reported.isActive)
           _paragraph(
-            strings.streakLapsed,
+            strings.streakNotThisWeekYet,
           ),
       ],
       pw.SizedBox(height: 6),
@@ -459,7 +457,7 @@ final class PdfReportExport {
               style: MonthStyle.full, alwaysYear: true)),
           style: _mutedStyle,
         ),
-      _paragraph(divergenceSentence(strings, streak)),
+      _paragraph(strings.streaksExplained),
     ];
   }
 

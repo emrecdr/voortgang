@@ -465,7 +465,7 @@ void main() {
           expectFieldDistinguishes(field, base, mutated));
     });
 
-    test('a lapsed streak is distinguishable from a broken one', () {
+    test('a week with no practice yet is distinguishable from no streak', () {
       // is_active false with a non-zero count is StudyGo saying the streak
       // stands but today has not counted yet. Collapsing that into the count
       // alone would tell a parent the streak was intact when it was one

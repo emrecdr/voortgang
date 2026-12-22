@@ -66,7 +66,7 @@ void main() {
     reported: theirs == null
         ? null
         : ReportedStreak(
-            days: theirs,
+            weeks: theirs,
             isActive: active,
             observedAt: observedAt ?? reference,
           ),
@@ -464,90 +464,52 @@ void main() {
   });
 
   group('streaks', () {
-    /// Opens the explanation behind the info affordance beside the label.
-    ///
-    /// It used to be a paragraph on the header, drawn on every open: four
-    /// sentences of which one applies, saying the same thing every day, and
-    /// on a phone long enough to push "Synced 3 hours ago" below the fold.
-    /// The sentences below are unchanged; what changed is that somebody has
-    /// to ask for them.
-    Future<void> openWhyTheyDiffer(WidgetTester tester) async {
-      await tester.tap(find.byTooltip('Why the two numbers differ'));
-      await tester.pumpAndSettle();
-    }
+    const explanation = 'StudyGo counts weeks with any practice, including '
+        'kinds this app cannot see, such as chapter tests and word lists. '
+        'This app counts days in a row with a finished exercise.';
 
-    testWidgets('agreeing counts are still shown as two numbers', (
+    testWidgets("StudyGo's count is weeks and this app's is days", (
       tester,
     ) async {
-      await pump(tester, reportOf(streak: streakStatus(ours: 3, theirs: 3)));
+      // Read as days until 2026-12-22. Eighteen consecutive weeks in the real
+      // store went up by exactly one each, with practice on several days in
+      // most of them.
+      await pump(tester, reportOf(streak: streakStatus(ours: 3, theirs: 13)));
 
-      expect(find.text('3 days'), findsOneWidget);
+      expect(find.text('13 weeks'), findsOneWidget);
       expect(find.text('3 days in the exercises this app can see'), findsOneWidget);
-
-      await openWhyTheyDiffer(tester);
-      expect(
-        find.text("StudyGo's count agrees with this one."), findsOneWidget);
+      expect(find.text('13 days'), findsNothing);
     });
 
-    testWidgets('agreement at zero says there is no run rather than showing a '
-        'zero', (tester) async {
+    testWidgets('one week is named in the singular', (tester) async {
+      await pump(tester, reportOf(streak: streakStatus(ours: 3, theirs: 1)));
+
+      expect(find.text('1 week'), findsOneWidget);
+    });
+
+    // Neither number bounds the other, so no comparison of the two decides
+    // what the explanation says.
+    for (final (ours, theirs) in [(3, 13), (3, 1), (3, 3), (0, 0), (3, null)]) {
+      testWidgets('the explanation is the units, with $ours against $theirs', (
+        tester,
+      ) async {
+        await pump(
+            tester, reportOf(streak: streakStatus(ours: ours, theirs: theirs)));
+
+        await tester.tap(find.byTooltip('Why the two numbers differ'));
+        await tester.pumpAndSettle();
+
+        expect(find.text(explanation), findsOneWidget);
+      });
+    }
+
+    testWidgets('no run on either side is said in words, not as a zero', (
+      tester,
+    ) async {
       await pump(tester, reportOf(streak: streakStatus(ours: 0, theirs: 0)));
 
       expect(find.text('No streak'), findsOneWidget);
       expect(find.text('No run in the exercises this app can see'), findsOneWidget);
-
-      await openWhyTheyDiffer(tester);
-      expect(
-        find.text('StudyGo agrees there is no run going.'),
-        findsOneWidget,
-      );
-    });
-
-    testWidgets('unseen activity is explained rather than reconciled', (
-      tester,
-    ) async {
-      await pump(tester, reportOf(streak: streakStatus(ours: 3, theirs: 13)));
-
-      expect(find.text('13 days'), findsOneWidget);
-      expect(find.text('3 days in the exercises this app can see'), findsOneWidget);
-
-      await openWhyTheyDiffer(tester);
-      expect(
-        find.text(
-          'The 10 days of difference is practice outside exercises — word '
-          'lists, live battles — which this app cannot see.',
-        ),
-        findsOneWidget,
-      );
-      // Never merged, and never split: no arithmetic result stands in for the
-      // pair. StreakStatus has no .days and this screen must not invent one.
-      expect(find.text('16 days'), findsNothing);
-      expect(find.text('8 days'), findsNothing);
-    });
-
-    testWidgets('a one-day gap is named in the singular', (tester) async {
-      await pump(tester, reportOf(streak: streakStatus(ours: 3, theirs: 4)));
-
-      await openWhyTheyDiffer(tester);
-      expect(find.textContaining('The 1 day of difference'), findsOneWidget);
-    });
-
-    testWidgets('an unexplained divergence says so instead of averaging it '
-        'away', (tester) async {
-      await pump(tester, reportOf(streak: streakStatus(ours: 3, theirs: 1)));
-
-      expect(find.text('1 day'), findsOneWidget);
-      expect(find.text('3 days in the exercises this app can see'), findsOneWidget);
-
-      await openWhyTheyDiffer(tester);
-      expect(
-        find.text(
-          'This app counts more days than StudyGo does, which practice it '
-          "cannot see does not explain. StudyGo's count may be out of date, or "
-          'their day may end at a different hour.',
-        ),
-        findsOneWidget,
-      );
     });
 
     testWidgets('an unsynced StudyGo count leaves the headline empty rather '
@@ -556,15 +518,6 @@ void main() {
 
       expect(find.text('Not synced'), findsOneWidget);
       expect(find.text('3 days in the exercises this app can see'), findsOneWidget);
-
-      await openWhyTheyDiffer(tester);
-      expect(
-        find.text(
-          "StudyGo's own count has not been synced, so there is nothing "
-          'to compare this with.',
-        ),
-        findsOneWidget,
-      );
       // Ours must not slide into the slot the parent reads as StudyGo's.
       expect(find.text('3 days'), findsNothing);
     });
@@ -586,24 +539,25 @@ void main() {
       expect(find.text("StudyGo's count, as of 2 days ago."), findsOneWidget);
     });
 
-    testWidgets(
-      'a lapsed StudyGo streak is marked as a number about the past',
-      (tester) async {
-        await pump(
-          tester,
-          reportOf(streak: streakStatus(ours: 0, theirs: 13, active: false)),
-        );
+    testWidgets('a week with nothing counted yet is not called a lapse', (
+      tester,
+    ) async {
+      // How every week starts: the count of the weeks before it stands, and
+      // `is_active` turns true with the first practice.
+      await pump(
+        tester,
+        reportOf(streak: streakStatus(ours: 0, theirs: 13, active: false)),
+      );
 
-        expect(find.text('13 days'), findsOneWidget);
-        expect(
-          find.text(
-            'StudyGo reports this streak as lapsed, so it is a number about '
-            'the past.',
-          ),
-          findsOneWidget,
-        );
-      },
-    );
+      expect(find.text('13 weeks'), findsOneWidget);
+      expect(
+        find.text(
+          'At that moment StudyGo had counted no practice for the week yet.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('lapsed'), findsNothing);
+    });
   });
 
   group('last synced', () {

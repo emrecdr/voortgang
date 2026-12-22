@@ -1,6 +1,5 @@
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:voortgang/metrics/metric_types.dart';
 import 'package:voortgang/metrics/metrics.dart';
 import 'package:voortgang/metrics/reports.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
@@ -78,13 +77,10 @@ void main() {
     test('StudyGo says 13 and ours is reported separately', () {
       final report = engine.dailyReport(fixtureEvents(observedAt), observedAt);
 
-      expect(report.standing.streak.reported?.days, 13);
+      expect(report.standing.streak.reported?.weeks, 13);
       expect(report.standing.streak.reported?.isActive, isTrue);
-      // Ours is computed from attempts alone and is a lower bound on theirs:
-      // one attempt is in the fixtures, so it cannot reach 13.
+      // Ours is days, from the one attempt in the fixtures.
       expect(report.standing.streak.computed.days, lessThan(13));
-      expect(report.standing.streak.divergence,
-          StreakDivergence.unseenActivity);
     });
   });
 

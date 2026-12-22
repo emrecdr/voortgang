@@ -29,10 +29,8 @@
 /// has no `.days`, and this file must not reintroduce one by picking a winner
 /// or splitting a difference. StudyGo's is the headline because it is what the
 /// child sees and what any argument at the kitchen table will be about; ours
-/// sits beneath it because it is the one that can name its days. Where they
-/// disagree the screen says why in a sentence, and the two directions of
-/// disagreement get different sentences, because only one of them is
-/// explainable — see [StreakDivergence].
+/// sits beneath it because it is the one that can name its days. They are in
+/// different units, weeks and days, and the screen says so behind a tap.
 ///
 /// **Staleness is a headline, not a footnote.** The worst thing this screen
 /// can do is show yesterday's numbers as though they were today's, and it can
@@ -653,16 +651,11 @@ class _Streaks extends StatelessWidget {
         // The label and the way to the explanation, on one line.
         //
         // **The explanation used to be a paragraph under the streak, drawn on
-        // every open.** It is four sentences of which exactly one applies,
-        // it says the same thing every day, and on a phone it was the longest
-        // text on the first screen — enough of the viewport that "Synced 3
-        // hours ago" started below the fold. Nobody needs to be told daily
-        // why two numbers differ; they need to be able to find out once.
-        //
-        // Behind a tap rather than shown on a change of direction, which was
-        // the other option: an explanation that appears and disappears on its
-        // own is one nobody can go back to, and the state it would need is a
-        // stored copy of last time's divergence.
+        // every open.** It says the same thing every day, and on a phone it
+        // was the longest text on the first screen — enough of the viewport
+        // that "Synced 3 hours ago" started below the fold. Nobody needs to
+        // be told daily why two numbers differ; they need to be able to find
+        // out once.
         Row(
           children: [
             Text(
@@ -690,7 +683,7 @@ class _Streaks extends StatelessWidget {
                 context: context,
                 builder: (dialogContext) => AlertDialog(
                   title: Text(l.whyStreaksDiffer),
-                  content: Text(divergenceSentence(l, streak)),
+                  content: Text(l.streaksExplained),
                   actions: [
                     TextButton(
                       onPressed: () => Navigator.of(dialogContext).pop(),
@@ -710,9 +703,9 @@ class _Streaks extends StatelessWidget {
           )
         else ...[
           Text(
-            reported.days == 0
+            reported.weeks == 0
                 ? l.noStreak
-                : counted(l, reported.days, CountedNoun.day),
+                : counted(l, reported.weeks, CountedNoun.week),
             style: theme.textTheme.headlineMedium,
           ),
           const SizedBox(height: 2),
@@ -725,7 +718,7 @@ class _Streaks extends StatelessWidget {
           ),
           if (!reported.isActive)
             Text(
-              l.streakLapsed,
+              l.streakNotThisWeekYet,
               style: theme.textTheme.bodySmall?.copyWith(color: muted),
             ),
         ],
@@ -772,7 +765,7 @@ class _Stacked extends StatelessWidget {
 /// The wide arrangement: three equal columns, rules between.
 ///
 /// Equal thirds rather than sized to content. The blocks change length as the
-/// week goes on — a streak divergence note appears, a goal line grows a
+/// week goes on — a streak note appears, a goal line grows a
 /// clause — and columns that resized with them would move the other two every
 /// time, on a screen somebody reads at a glance every morning.
 ///

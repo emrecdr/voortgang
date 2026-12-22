@@ -5,7 +5,6 @@ import 'dart:typed_data';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/export/pdf_export.dart';
-import 'package:voortgang/metrics/metric_types.dart';
 import 'package:voortgang/metrics/metrics.dart';
 import 'package:voortgang/metrics/reports.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
@@ -213,21 +212,16 @@ void main() {
       expect(text, isNot(contains('Chapters finished')));
     });
 
-    test('both streak numbers appear, with the divergence explained', () async {
+    test('both streak numbers appear, each in its own unit', () async {
       final report = engine.dailyReport(fixtureEvents(reference), reference);
       final text = drawnText(await export.renderOne(report));
 
-      // StudyGo's, this app's, and the reason they differ — never one merged
-      // number. `StreakStatus` has no `.days` precisely so the two cannot be
-      // collapsed, and a document must not reintroduce one.
-      expect(text, contains('StudyGo counts 13 days.'));
+      // StudyGo's, this app's, and why they differ — never one merged number.
+      // `StreakStatus` has no field that merges them precisely so the two
+      // cannot be collapsed, and a document must not reintroduce one.
+      expect(text, contains('StudyGo counts 13 weeks.'));
       expect(text, contains('in the exercises this app can see'));
-      expect(text, contains('of difference is practice outside exercises'));
-      expect(
-        report.standing.streak.divergence,
-        StreakDivergence.unseenActivity,
-        reason: 'the sentence above is only the right one in this case',
-      );
+      expect(text, contains('StudyGo counts weeks with any practice'));
     });
 
     test('the upcoming lessons are named', () async {
