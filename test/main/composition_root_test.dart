@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
@@ -472,6 +473,51 @@ void main() {
       await tester.pumpAndSettle();
       expect(requested, hasLength(2),
           reason: 'bounded rather than banned: after an hour it may try once');
+    });
+  });
+
+  group('quitting', () {
+    // The app crashed while quitting on 2026-12-22: its database isolate was
+    // stopped in the middle of a call and freed one statement twice.
+    // Reproduced by stopping that isolate at work; closing first ends it.
+    Future<AppExitResponse?> quit(WidgetTester tester) async {
+      AppExitResponse? answer;
+      unawaited(tester.binding
+          .handleRequestAppExit()
+          .then((response) => answer = response));
+      await tester.pump(const Duration(seconds: 5));
+      return answer;
+    }
+
+    testWidgets('closes the store first', (tester) async {
+      late AppDatabase database;
+      await launch(
+        tester,
+        sessionStore: InMemorySessionStore(),
+        at: expiry,
+        openStore: () async {
+          final (opened, file) = await seededStore(expiry);
+          database = opened;
+          return (opened, file);
+        },
+      );
+
+      expect(await quit(tester), AppExitResponse.exit);
+      await expectLater(
+          database.customSelect('select 1').get(), throwsStateError);
+    });
+
+    testWidgets('does not wait for a store that will not close',
+        (tester) async {
+      await launch(
+        tester,
+        sessionStore: InMemorySessionStore(),
+        at: expiry,
+        openStore: () async =>
+            (_StuckDatabase(), File('composition-root-test.sqlite')),
+      );
+
+      expect(await quit(tester), AppExitResponse.exit);
     });
   });
 
@@ -1560,6 +1606,14 @@ class _RefusingSessionStore implements SessionStore {
 
   @override
   Future<void> clear() async {}
+}
+
+/// A database whose close never finishes.
+class _StuckDatabase extends AppDatabase {
+  _StuckDatabase() : super.memory();
+
+  @override
+  Future<void> close() => Completer<void>().future;
 }
 
 /// A store that remembers what was asked of it, so a test can tell "refused"

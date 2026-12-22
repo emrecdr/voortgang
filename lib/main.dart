@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:file_selector/file_selector.dart';
 
@@ -791,13 +792,35 @@ class _HomePageState extends State<HomePage> {
     // Foreground only, and that is the whole promise. `AppLifecycleListener`
     // fires when the app is brought back to the front by a person; nothing
     // here runs while it is closed, so "no background sync" is untouched.
-    _lifecycle = AppLifecycleListener(onResume: _catchUp);
+    _lifecycle = AppLifecycleListener(
+      onResume: _catchUp,
+      onExitRequested: _closeBeforeExit,
+    );
     _loadSession();
     _openDatabase();
   }
 
-  /// Fires when the app is brought back to the front. See [_catchUp].
+  /// Fires when the app is brought back to the front, and when it is about to
+  /// quit. See [_catchUp] and [_closeBeforeExit].
   AppLifecycleListener? _lifecycle;
+
+  /// Closes the store, then lets the app quit.
+  ///
+  /// Quitting stops drift's isolate wherever it is. Stopped while it frees a
+  /// statement, it frees that statement a second time on the way out, and
+  /// macOS reports a crash. A sync that is still running loses its connection
+  /// here, which quitting did to it anyway.
+  ///
+  /// Bounded, because an app that will not quit is worse than one that quits
+  /// badly. Measured closing a busy store: a quarter of a second at most.
+  Future<AppExitResponse> _closeBeforeExit() async {
+    try {
+      await _database?.close().timeout(const Duration(seconds: 2));
+    } catch (_) {
+      // Quitting either way.
+    }
+    return AppExitResponse.exit;
+  }
 
   /// The age at which opening the app is worth a steady-state sync.
   ///
