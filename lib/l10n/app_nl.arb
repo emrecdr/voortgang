@@ -138,7 +138,7 @@
   "nothingToReport": "Er is nog niets opgehaald, dus er valt niets te melden.",
   "comparedWith": "Vergeleken met {range}.",
   "periodNotOver": "Tot nu toe — deze {period} is nog niet voorbij.",
-  "whatHePractised": "Wat hij geoefend heeft — {exercises} over {topics}",
+  "whatHePractised": "Wat hij geoefend heeft — {practised}",
   "accuracyBySubject": "Scores per vak",
   "noSubjectPractice": "Van geen enkel vak is nog geoefend werk vastgelegd.",
   "weakSpots": "Zwakke plekken",

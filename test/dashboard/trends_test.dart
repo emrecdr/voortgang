@@ -66,7 +66,11 @@ void main() {
   });
 
   group('the way into the exercise detail', () {
-    PeriodTotals totals({VoidCallback? onSeeDetail, int attempts = 4}) =>
+    PeriodTotals totals({
+      VoidCallback? onSeeDetail,
+      int attempts = 4,
+      int topics = 2,
+    }) =>
         PeriodTotals(
           onSeeDetail: onSeeDetail,
           report: _report(
@@ -82,7 +86,7 @@ void main() {
               questions: attempts == 0 ? 0 : 42,
               correct: attempts == 0 ? 0 : 30,
               incorrect: attempts == 0 ? 0 : 12,
-              topics: attempts == 0 ? 0 : 2,
+              topics: attempts == 0 ? 0 : topics,
             ),
             comparison: NoBaseline(
               previousBucket: _day(2026, 8, 24),
@@ -100,6 +104,13 @@ void main() {
         find.textContaining('What he practised — 4 exercises across 2 topics'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('names no topics when only a chapter test was done',
+        (tester) async {
+      // A test belongs to no topic. "Across 0 topics" reads as a fault.
+      await _pump(tester, totals(onSeeDetail: () {}, attempts: 1, topics: 0));
+      expect(find.text('What he practised — 1 exercise'), findsOneWidget);
     });
 
     testWidgets('opens the detail when tapped', (tester) async {

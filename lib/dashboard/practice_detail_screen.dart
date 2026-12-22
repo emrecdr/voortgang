@@ -109,12 +109,14 @@ class _Overview extends StatelessWidget {
     // here were five walks per rebuild — and `TopicSession`'s own doc defends
     // storing its totals precisely to avoid that.
     var exercises = 0;
+    var topics = 0;
     var attempted = 0;
     var correct = 0;
     var capped = 0;
     var time = Duration.zero;
     for (final session in sessions) {
       exercises += session.exerciseCount;
+      if (!session.isChapterTest) topics++;
       attempted += session.questionsAttempted;
       correct += session.questionsCorrect;
       capped += session.runsWithCappedTime;
@@ -131,10 +133,7 @@ class _Overview extends StatelessWidget {
         ),
         const SizedBox(height: Gap.tight),
         Text(
-          l.exercisesAcrossTopics(
-            counted(l, exercises, CountedNoun.exercise),
-            counted(l, sessions.length, CountedNoun.topic),
-          ),
+          exercisesAcross(l, exercises: exercises, topics: topics),
           style: theme.textTheme.bodyMedium
               ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
         ),

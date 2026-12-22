@@ -739,7 +739,7 @@ abstract class AppLocalizations {
   /// **'{questions} on record, none wrong or skipped'**
   String noneWrongOrSkipped(String questions);
 
-  /// The drill-down's subtitle. Both arrive already counted and localised.
+  /// The drill-down's subtitle, and the figure in whatHePractised. Both arrive already counted and localised.
   ///
   /// In en, this message translates to:
   /// **'{exercises} across {topics}'**
@@ -931,11 +931,11 @@ abstract class AppLocalizations {
   /// **'So far — this {period} is not over.'**
   String periodNotOver(String period);
 
-  /// No description provided for @whatHePractised.
+  /// The row that opens the practice detail. The figure is exercisesAcrossTopics, or the exercises alone when only chapter tests were done.
   ///
   /// In en, this message translates to:
-  /// **'What he practised — {exercises} across {topics}'**
-  String whatHePractised(String exercises, String topics);
+  /// **'What he practised — {practised}'**
+  String whatHePractised(String practised);
 
   /// No description provided for @accuracyBySubject.
   ///

@@ -295,6 +295,24 @@ String counted(AppLocalizations l, int count, CountedNoun noun) =>
       CountedNoun.week => l.countWeeks(count),
     };
 
+/// How much was practised and over how many topics, in one phrase.
+///
+/// A chapter test belongs to no topic, so a period of nothing but tests has
+/// none to name, and "across 0 topics" would read as a fault. Shared by the
+/// row that opens the practice detail and the detail's own first lines, so the
+/// two cannot count the same practice differently.
+String exercisesAcross(
+  AppLocalizations l, {
+  required int exercises,
+  required int topics,
+}) {
+  final practised = counted(l, exercises, CountedNoun.exercise);
+  return topics == 0
+      ? practised
+      : l.exercisesAcrossTopics(
+          practised, counted(l, topics, CountedNoun.topic));
+}
+
 /// A fraction as whole percent.
 ///
 /// Display rounding, which `metric_types.dart` and `trend_types.dart` both

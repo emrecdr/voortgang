@@ -538,7 +538,7 @@
   },
   "exercisesAcrossTopics": "{exercises} across {topics}",
   "@exercisesAcrossTopics": {
-    "description": "The drill-down's subtitle. Both arrive already counted and localised.",
+    "description": "The drill-down's subtitle, and the figure in whatHePractised. Both arrive already counted and localised.",
     "placeholders": { "exercises": { "type": "String" }, "topics": { "type": "String" } }
   },
   "@answersUnanswered": {
@@ -686,13 +686,11 @@
       }
     }
   },
-  "whatHePractised": "What he practised — {exercises} across {topics}",
+  "whatHePractised": "What he practised — {practised}",
   "@whatHePractised": {
+    "description": "The row that opens the practice detail. The figure is exercisesAcrossTopics, or the exercises alone when only chapter tests were done.",
     "placeholders": {
-      "exercises": {
-        "type": "String"
-      },
-      "topics": {
+      "practised": {
         "type": "String"
       }
     }

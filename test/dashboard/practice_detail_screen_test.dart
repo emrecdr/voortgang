@@ -153,6 +153,19 @@ void main() {
     expect(find.textContaining('9 of 12 questions right'), findsNWidgets(2));
   });
 
+  testWidgets('does not count a chapter test as a topic', (tester) async {
+    final test = chapterTest(finishedAt: DateTime.utc(2026, 8, 25, 7));
+    await pump(tester, [test]);
+    expect(find.text('1 exercise'), findsOneWidget);
+    expect(find.textContaining('across'), findsNothing);
+
+    await pump(tester, [
+      test,
+      attempt(finishedAt: DateTime.utc(2026, 8, 25, 8)),
+    ]);
+    expect(find.text('2 exercises across 1 topic'), findsOneWidget);
+  });
+
   testWidgets('a topic with no chapter shows the subject alone',
       (tester) async {
     await pump(tester, [

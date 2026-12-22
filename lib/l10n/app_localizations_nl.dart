@@ -658,8 +658,8 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
-  String whatHePractised(String exercises, String topics) {
-    return 'Wat hij geoefend heeft — $exercises over $topics';
+  String whatHePractised(String practised) {
+    return 'Wat hij geoefend heeft — $practised';
   }
 
   @override

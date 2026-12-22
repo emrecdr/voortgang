@@ -657,8 +657,8 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String whatHePractised(String exercises, String topics) {
-    return 'What he practised — $exercises across $topics';
+  String whatHePractised(String practised) {
+    return 'What he practised — $practised';
   }
 
   @override

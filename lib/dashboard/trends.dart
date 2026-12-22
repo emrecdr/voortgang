@@ -447,8 +447,11 @@ Widget? practisedDrillDown(
         : DrillDownRow(
             onTap: onTap,
             label: l.whatHePractised(
-              counted(l, summary.attemptCount, CountedNoun.exercise),
-              counted(l, summary.topicsPractised, CountedNoun.topic),
+              exercisesAcross(
+                l,
+                exercises: summary.attemptCount,
+                topics: summary.topicsPractised,
+              ),
             ),
           );
 
