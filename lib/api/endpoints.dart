@@ -30,12 +30,22 @@
 /// *callable* only when calling it is a read. This is the one place that
 /// distinction is recorded, so it is not rediscovered by someone noticing an
 /// unused observation and helpfully wiring it up.
+/// `StudyGoClient` refuses it through [isTelemetry], because a comment did not
+/// stop the debug shell: StudyGo's own page requests it, so the observer lists
+/// it as one more address to tap, and a tap sent the request.
 ///
 /// These are paths, not URLs. `StudyGoClient.fetch` joins them to the base
 /// URL and records the full URL on the resulting `RawResponse`.
 class Endpoints {
   /// Private constructor: this is a namespace, not a thing to instantiate.
   Endpoints._();
+
+  /// Whether [uri] is StudyGo's telemetry, which must never be called.
+  ///
+  /// Asked of the parsed address and not of the typed text, so an encoded
+  /// letter or a trailing slash is still the same address.
+  static bool isTelemetry(Uri uri) => uri.pathSegments
+      .any((segment) => segment.toLowerCase() == 'send_event');
 
   /// Identity and the streak counter. HAR-observed; the first endpoint
   /// proven to return 200 under `x-auth-token`.

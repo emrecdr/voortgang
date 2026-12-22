@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../session/session_cookies.dart';
+import 'endpoints.dart';
 
 /// An unparsed API response, exactly as received.
 ///
@@ -151,6 +152,9 @@ class StudyGoClient {
   /// Throws [OffOrigin] if [path] resolves anywhere but [_origin]. Every
   /// caller goes through here, including [fetch], so there is no way to send
   /// the session somewhere else by way of a path.
+  ///
+  /// Throws [TelemetryRefused] for the address [Endpoints.isTelemetry] names,
+  /// here for the same reason: no caller can go around it.
   Uri urlFor(String path) {
     final uri = Uri.parse('$_baseUrl$path');
     if (uri.scheme != _origin.scheme ||
@@ -158,6 +162,7 @@ class StudyGoClient {
         uri.port != _origin.port) {
       throw OffOrigin(path);
     }
+    if (Endpoints.isTelemetry(uri)) throw const TelemetryRefused();
     return uri;
   }
 
@@ -277,4 +282,15 @@ class OffOrigin implements Exception {
 
   @override
   String toString() => 'OffOrigin: "$path" does not stay on the base URL';
+}
+
+/// A path to StudyGo's telemetry, which this app never calls.
+///
+/// Its own type for the reason [OffOrigin] is one: the debug shell says what
+/// it means, and everything else prints the type.
+class TelemetryRefused implements Exception {
+  const TelemetryRefused();
+
+  @override
+  String toString() => 'TelemetryRefused';
 }

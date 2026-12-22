@@ -222,6 +222,10 @@ class _DebugShellState extends State<DebugShell> {
       // that moves the host. `StudyGoClient` is where that is caught, because
       // that is where the token is attached.
       _show(refusal());
+    } on TelemetryRefused {
+      _show('$path -> refused.\n\n'
+          'This address does not answer a question: it reports activity to '
+          'StudyGo. The app never calls it.');
     } catch (e) {
       // SocketException (no network/DNS), HandshakeException (TLS/cert),
       // ClientException, etc. all throw before reaching the line above.

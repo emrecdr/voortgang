@@ -26,7 +26,12 @@ void main() {
 
   setUp(() => copied = []);
 
-  Future<void> pumpShell(WidgetTester tester, {required String body}) async {
+  Future<void> pumpShell(
+    WidgetTester tester, {
+    required String body,
+    String observed = folders,
+    void Function()? onRequest,
+  }) async {
     tester.view.physicalSize = const Size(1200, 2000);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -47,11 +52,14 @@ void main() {
               realShapedToken(DateTime.now().add(const Duration(days: 9))),
         }),
         sessionStore: InMemorySessionStore(),
-        httpClient: MockClient((_) async => http.Response(body, 200)),
+        httpClient: MockClient((_) async {
+          onRequest?.call();
+          return http.Response(body, 200);
+        }),
         database: null,
         databaseFile: null,
         busy: ValueNotifier<StoreJob?>(null),
-        endpoints: {folders},
+        endpoints: {observed},
         clock: DateTime.now,
         onBack: () {},
         onLogin: ({void Function(String)? note}) async {},
@@ -89,5 +97,21 @@ void main() {
     await tester.pump();
 
     expect(copied, [folders]);
+  });
+
+  testWidgets('a tap on the observed telemetry address sends nothing',
+      (tester) async {
+    // StudyGo's own page requests it, so the observer lists it beside the
+    // addresses a parent is asked to tap.
+    const telemetry = 'https://api.studygo.com/api/v3/send_event';
+    var requests = 0;
+    await pumpShell(tester,
+        body: '{}', observed: telemetry, onRequest: () => requests++);
+
+    await tester.tap(find.widgetWithText(ActionChip, telemetry));
+    await tester.pumpAndSettle();
+
+    expect(requests, 0);
+    expect(find.textContaining('The app never calls it'), findsOneWidget);
   });
 }

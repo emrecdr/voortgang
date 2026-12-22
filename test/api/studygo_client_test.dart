@@ -355,6 +355,41 @@ void _offOriginTests() {
       expect(client.urlFor('/x').toString(), 'https://api.example.com/x');
     });
   });
+
+  group('the telemetry address is never called', () {
+    for (final (name, path) in const [
+      ('as observed', '/api/v3/send_event'),
+      ('with parameters', '/api/v3/send_event?name'),
+      ('with a trailing slash', '/api/v3/send_event/'),
+      ('in other capitals', '/api/v3/Send_Event'),
+      ('percent-encoded', '/api/v3/%73end_event'),
+      ('reached through a parent folder', '/api/v3/folders/../send_event'),
+    ]) {
+      test('$name, it is refused before any request is made', () async {
+        var requested = false;
+        final client = clientFor(() {
+          requested = true;
+          return null;
+        });
+
+        await expectLater(client.fetch(path), throwsA(isA<TelemetryRefused>()));
+        expect(requested, isFalse,
+            reason: 'it reports activity on the account, so a request that '
+                'was sent and then regretted has already done the harm');
+      });
+    }
+
+    test('an address that only resembles it is still fetched', () async {
+      var requested = false;
+      final client = clientFor(() {
+        requested = true;
+        return null;
+      });
+
+      await client.fetch('/api/v3/send_events_overview');
+      expect(requested, isTrue);
+    });
+  });
 }
 
 /// A redirect is an answer, not an instruction to follow.
