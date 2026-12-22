@@ -177,7 +177,7 @@ class _DebugShellState extends State<DebugShell> {
     String refusal() => '$path -> refused.\n\n'
         'The probe attaches this session’s StudyGo token to every '
         'request, so it will only address https:// on studygo.com and its '
-        'subdomains. Paste a bare path to use '
+        'subdomains, under /api/. Paste a bare path to use '
         '${StudyGoClient.defaultBaseUrl}.';
 
     var baseUrl = StudyGoClient.defaultBaseUrl;
@@ -186,7 +186,14 @@ class _DebugShellState extends State<DebugShell> {
       // `tryParse` rather than `parse`: this is a free-text field, and a
       // malformed URL should be a message rather than an uncaught exception.
       final uri = Uri.tryParse(path);
-      if (uri == null || uri.scheme != 'https' || !isStudyGoHost(uri.host)) {
+      //
+      // Under `/api/` as well as on StudyGo's host: its page loads a tag
+      // server from a subdomain of its own, the observer lists those
+      // addresses with the rest, and a tap on one sent the token there.
+      if (uri == null ||
+          uri.scheme != 'https' ||
+          !isStudyGoHost(uri.host) ||
+          !uri.path.startsWith('/api/')) {
         _show(refusal());
         return;
       }

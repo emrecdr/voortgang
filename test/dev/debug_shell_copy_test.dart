@@ -114,4 +114,20 @@ void main() {
     expect(requests, 0);
     expect(find.textContaining('The app never calls it'), findsOneWidget);
   });
+
+  testWidgets('a tap on an observed tracking address sends no token',
+      (tester) async {
+    // The page loads its tag server from a StudyGo subdomain, so the host
+    // check alone lets it through — and a probe carries the live token.
+    const tracking = 'https://fwiz.studygo.com/ns.html?id';
+    var requests = 0;
+    await pumpShell(tester,
+        body: '{}', observed: tracking, onRequest: () => requests++);
+
+    await tester.tap(find.widgetWithText(ActionChip, tracking));
+    await tester.pumpAndSettle();
+
+    expect(requests, 0);
+    expect(find.textContaining('refused'), findsOneWidget);
+  });
 }
