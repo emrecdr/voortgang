@@ -1043,6 +1043,7 @@ PeriodReport<CalendarDay> _report({
           lastPractisedDay: null,
         ),
       ),
+      practiceUnseenThisWeek: false,
       accuracyTrends: trends,
       weakSpots: const [],
       fading: const [],

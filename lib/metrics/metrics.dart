@@ -412,6 +412,55 @@ final class MetricsEngine {
     );
   }
 
+  /// Whether StudyGo has counted practice in the week of [reference] that no
+  /// attempt on record accounts for.
+  ///
+  /// The one thing this app can say about work it cannot read. StudyGo's
+  /// streak turns active with the week's first practice of any kind, so an
+  /// active answer with no exercise finished before it is practice that never
+  /// reached the exercise endpoints. On 2026-11-30 it was a chapter test, and
+  /// the headline said only that no exercise was finished.
+  ///
+  /// The earliest active answer decides, so this needs every profile and not
+  /// just the one that stands now: an exercise on Thursday does not explain
+  /// what StudyGo had counted by Monday.
+  ///
+  /// It sees the first practice of a week and nothing after it. False is
+  /// therefore "nothing to say", never "nothing was missed".
+  bool practiceUnseenThisWeek(
+    Iterable<StudyGoEvent> events,
+    DateTime reference,
+  ) {
+    final weekStart = _studyGoWeekStart(reference);
+    bool inWeekBy(DateTime moment, DateTime until) =>
+        !moment.isBefore(weekStart) && !moment.isAfter(until);
+
+    DateTime? counted;
+    for (final profile in events.whereType<ProfileSnapshot>()) {
+      if (!profile.streakActive) continue;
+      if (!inWeekBy(profile.observedAt, reference)) continue;
+      if (counted == null || profile.observedAt.isBefore(counted)) {
+        counted = profile.observedAt;
+      }
+    }
+    if (counted == null) return false;
+
+    final by = counted;
+    return !events
+        .whereType<ExerciseAttempt>()
+        .any((attempt) => inWeekBy(attempt.finishedAt, by));
+  }
+
+  /// Monday 00:00 UTC of the week [instant] is in, which is when StudyGo's
+  /// week turns.
+  ///
+  /// Not [buckets], whose zone is the household's: an answer stored at 01:51
+  /// on a Monday in Amsterdam still carried the ending week's active streak.
+  static DateTime _studyGoWeekStart(DateTime instant) {
+    final utc = instant.toUtc();
+    return DateTime.utc(utc.year, utc.month, utc.day - (utc.weekday - 1));
+  }
+
   /// Accuracy per subject over a rolling window, against the window before it.
   ///
   /// The user asked for "scores and accuracy trends", and a trend is a
@@ -1154,6 +1203,7 @@ final class MetricsEngine {
       reference: reference,
       referenceDay: buckets.dayOf(reference),
       streak: streakAt(now, reference),
+      practiceUnseenThisWeek: practiceUnseenThisWeek(events, reference),
       accuracyTrends: accuracyTrendBySubject(events, reference),
       weakSpots: spots,
       fading: fadingTopics(events, reference, excluding: spots),

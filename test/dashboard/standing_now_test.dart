@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:voortgang/api/endpoints.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/dashboard/dashboard_loader.dart';
 import 'package:voortgang/metrics/metrics.dart';
@@ -65,6 +66,28 @@ void main() {
     expect(reported.observedAt, t2,
         reason: 'as of the answer that said it, not the first time it was '
             'said, three days earlier');
+  });
+
+  test('an earlier answer this week still counts as StudyGo having counted',
+      () async {
+    // Active on Tuesday with nothing on record, then an exercise on Sunday
+    // (the captured one, 2026-08-23T15:59Z). Sunday's answer alone would look
+    // explained by Sunday's exercise.
+    String profile(String grade) => jsonEncode(fixture('get_user_data')
+      ..['streak'] = {'count': 13, 'is_active': true}
+      ..['formatted_grade'] = grade);
+    await answer('/api/v3/get_user_data', profile('1 havo'),
+        DateTime.utc(2026, 8, 18, 18));
+    await answer('/api/v3/get_user_data', profile('2 havo'),
+        DateTime.utc(2026, 8, 23, 18));
+    await answer(Endpoints.exerciseResults(409016402),
+        jsonEncode(fixture('exercise_results')), DateTime.utc(2026, 8, 23, 18));
+
+    final standing = await standingAt(DateTime.utc(2026, 8, 23, 20));
+
+    expect(standing.streak.computed.lastPractisedDay, CalendarDay(2026, 8, 23),
+        reason: 'the exercise is on record');
+    expect(standing.practiceUnseenThisWeek, isTrue);
   });
 
   test('a booking StudyGo no longer lists is not shown as booked', () async {

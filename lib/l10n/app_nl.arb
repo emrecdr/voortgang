@@ -114,6 +114,7 @@
   "noCompletedExercises": "Geen afgeronde oefeningen in wat tot nu toe is opgehaald.",
   "lastPractised": "Laatst geoefend {day}.",
   "notSynced": "Niet opgehaald",
+  "practiceUnseenThisWeek": "StudyGo heeft deze week wel oefenwerk geteld dat deze app niet ziet, zoals een hoofdstuktoets of een woordenlijst.",
   "noStreak": "Geen reeks",
   "studyGoCountAsOf": "De telling van StudyGo, van {age}.",
   "streakNotThisWeekYet": "Op dat moment had StudyGo voor die week nog geen oefening geteld.",

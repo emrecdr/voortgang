@@ -485,6 +485,7 @@ class _TodayStatus extends StatelessWidget {
 
     final String headline;
     final String? detail;
+    String? unseenLine;
 
     if (report.recordStartsOn == null) {
       // The app's own silence, kept out of the child's mouth. See the library
@@ -498,6 +499,11 @@ class _TodayStatus extends StatelessWidget {
         case PracticeDay.none:
           headline = l.headlineNoPractice(when);
           detail = _lastPractisedLine(l, report);
+          // Only about today: "this week" is the week the screen is read in.
+          if (report.bucket == report.referenceDay &&
+              report.standing.practiceUnseenThisWeek) {
+            unseenLine = l.practiceUnseenThisWeek;
+          }
         case PracticeDay.token:
           // classifyDay's own word for this is "token": something happened,
           // little enough to be worth saying so. "Short" states the same fact
@@ -532,6 +538,15 @@ class _TodayStatus extends StatelessWidget {
           Text(
             detail,
             style: theme.textTheme.titleMedium?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+        if (unseenLine != null) ...[
+          const SizedBox(height: 6),
+          Text(
+            unseenLine,
+            style: theme.textTheme.bodyMedium?.copyWith(
               color: theme.colorScheme.onSurfaceVariant,
             ),
           ),

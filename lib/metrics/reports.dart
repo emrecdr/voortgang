@@ -275,6 +275,10 @@ final class StandingMetrics {
   /// Ours and StudyGo's, side by side and never merged. See [StreakStatus].
   final StreakStatus streak;
 
+  /// StudyGo has counted practice this week that no attempt accounts for. See
+  /// `MetricsEngine.practiceUnseenThisWeek`.
+  final bool practiceUnseenThisWeek;
+
   /// One row per subject practised in either half of the rolling window,
   /// busiest first. Sealed over three outcomes — see [SubjectTrend].
   final List<SubjectTrend> accuracyTrends;
@@ -323,6 +327,7 @@ final class StandingMetrics {
     required this.reference,
     required this.referenceDay,
     required this.streak,
+    required this.practiceUnseenThisWeek,
     required this.accuracyTrends,
     required this.weakSpots,
     required this.fading,
@@ -339,6 +344,7 @@ final class StandingMetrics {
           other.reference == reference &&
           other.referenceDay == referenceDay &&
           other.streak == streak &&
+          other.practiceUnseenThisWeek == practiceUnseenThisWeek &&
           _sameList(other.accuracyTrends, accuracyTrends) &&
           _sameList(other.weakSpots, weakSpots) &&
           _sameList(other.fading, fading) &&
@@ -352,6 +358,7 @@ final class StandingMetrics {
     reference,
     referenceDay,
     streak,
+    practiceUnseenThisWeek,
     Object.hashAll(accuracyTrends),
     Object.hashAll(weakSpots),
     Object.hashAll(fading),

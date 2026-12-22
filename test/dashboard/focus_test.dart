@@ -53,6 +53,7 @@ void main() {
         lastPractisedDay: CalendarDay(2026, 8, 24),
       ),
     ),
+    practiceUnseenThisWeek: false,
     accuracyTrends: const [],
     weakSpots: weakSpots,
     fading: fading,

@@ -554,6 +554,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get notSynced => 'Not synced';
 
   @override
+  String get practiceUnseenThisWeek =>
+      'StudyGo did count practice this week that this app cannot see, such as a chapter test or a word list.';
+
+  @override
   String get noStreak => 'No streak';
 
   @override

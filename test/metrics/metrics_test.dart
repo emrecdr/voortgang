@@ -848,6 +848,70 @@ void main() {
     });
   });
 
+  group('practice StudyGo counted and this app cannot see', () {
+    // Monday 30 November 2026, the evening this rule is for: a chapter test
+    // done, StudyGo's streak active, and no exercise anywhere on record.
+    final monday = DateTime.utc(2026, 11, 30, 18, 25);
+
+    bool unseen(List<StudyGoEvent> events, {DateTime? at}) =>
+        utc.practiceUnseenThisWeek(events, at ?? monday);
+
+    test('an active week with no exercise in it is unseen practice', () {
+      expect(unseen([profile(streakCount: 27, observedAt: monday)]), isTrue);
+    });
+
+    test('an exercise finished before StudyGo was asked explains the count',
+        () {
+      final events = <StudyGoEvent>[
+        attempt(finishedAt: DateTime.utc(2026, 11, 30, 15)),
+        profile(streakCount: 27, observedAt: monday),
+      ];
+      expect(unseen(events), isFalse);
+    });
+
+    test('an exercise finished after StudyGo was asked does not', () {
+      final events = <StudyGoEvent>[
+        profile(streakCount: 27, observedAt: monday),
+        attempt(finishedAt: DateTime.utc(2026, 12, 3, 15)),
+      ];
+      expect(unseen(events, at: DateTime.utc(2026, 12, 4, 18)), isTrue);
+    });
+
+    test('nor does one from the week before', () {
+      final events = <StudyGoEvent>[
+        attempt(finishedAt: DateTime.utc(2026, 11, 29, 15)),
+        profile(streakCount: 27, observedAt: monday),
+      ];
+      expect(unseen(events), isTrue);
+    });
+
+    test('a week StudyGo has counted nothing in yet says nothing', () {
+      final events = <StudyGoEvent>[
+        profile(streakCount: 26, streakActive: false, observedAt: monday),
+      ];
+      expect(unseen(events), isFalse);
+      expect(unseen(const []), isFalse);
+    });
+
+    test('an answer from an earlier week says nothing about this one', () {
+      final events = <StudyGoEvent>[
+        profile(streakCount: 26, observedAt: DateTime.utc(2026, 11, 29, 18)),
+      ];
+      expect(unseen(events), isFalse);
+    });
+
+    test("the week turns at midnight UTC, not at the household's midnight", () {
+      // 23:51 UTC on Sunday is 00:51 on Monday in Amsterdam. StudyGo answered
+      // an active streak at such a moment on 14 September, with the count of
+      // the week that was ending.
+      final events = <StudyGoEvent>[
+        profile(
+            streakCount: 26, observedAt: DateTime.utc(2026, 11, 29, 23, 51)),
+      ];
+      expect(amsterdam.practiceUnseenThisWeek(events, monday), isFalse);
+    });
+  });
+
   group('the result types are values', () {
     test('two summaries over the same events are equal', () {
       final events = [attempt(finishedAt: DateTime.utc(2026, 8, 25, 12))];

@@ -77,6 +77,7 @@ void main() {
     CalendarDay? bucket,
     DailySummary? summary,
     StreakStatus? streak,
+    bool unseen = false,
     bool noRecord = false,
   }) {
     final day = bucket ?? today;
@@ -100,6 +101,7 @@ void main() {
         reference: reference,
         referenceDay: today,
         streak: streak ?? streakStatus(),
+        practiceUnseenThisWeek: unseen,
         accuracyTrends: const [],
         weakSpots: const [],
         fading: const [],
@@ -460,6 +462,44 @@ void main() {
 
       expect(find.text('No finished exercise on Saturday'), findsOneWidget);
       expect(find.text('No finished exercise today'), findsNothing);
+    });
+  });
+
+  group('practice StudyGo counted and this app cannot see', () {
+    const line = 'StudyGo did count practice this week that this app cannot '
+        'see, such as a chapter test or a word list.';
+
+    testWidgets('is said under an empty day', (tester) async {
+      await pump(tester, reportOf(unseen: true));
+
+      expect(find.text('No finished exercise today'), findsOneWidget);
+      expect(find.text(line), findsOneWidget);
+    });
+
+    testWidgets('is not said when there is none', (tester) async {
+      await pump(tester, reportOf());
+
+      expect(find.text(line), findsNothing);
+    });
+
+    testWidgets('is not said on a day with practice to show', (tester) async {
+      await pump(
+        tester,
+        reportOf(
+          unseen: true,
+          summary: summaryFor(today,
+              attempts: 1, time: const Duration(minutes: 18), questions: 24),
+        ),
+      );
+
+      expect(find.text(line), findsNothing);
+    });
+
+    testWidgets('is not said about another day than today', (tester) async {
+      // "This week" is the week the screen is read in, not the one on it.
+      await pump(tester, reportOf(bucket: today.addDays(-8), unseen: true));
+
+      expect(find.text(line), findsNothing);
     });
   });
 

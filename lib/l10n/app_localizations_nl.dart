@@ -555,6 +555,10 @@ class AppLocalizationsNl extends AppLocalizations {
   String get notSynced => 'Niet opgehaald';
 
   @override
+  String get practiceUnseenThisWeek =>
+      'StudyGo heeft deze week wel oefenwerk geteld dat deze app niet ziet, zoals een hoofdstuktoets of een woordenlijst.';
+
+  @override
   String get noStreak => 'Geen reeks';
 
   @override

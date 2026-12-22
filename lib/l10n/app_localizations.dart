@@ -787,6 +787,12 @@ abstract class AppLocalizations {
   /// **'Not synced'**
   String get notSynced;
 
+  /// Under 'No finished exercise today', when StudyGo's streak is active this week and no exercise explains it. 'This week' and not 'today': StudyGo says which week, never which day.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo did count practice this week that this app cannot see, such as a chapter test or a word list.'**
+  String get practiceUnseenThisWeek;
+
   /// No description provided for @noStreak.
   ///
   /// In en, this message translates to:
