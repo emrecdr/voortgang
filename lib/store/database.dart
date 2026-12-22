@@ -769,16 +769,19 @@ class SnapshotStore {
     };
   }
 
-  /// How many times [endpoint] has answered 404.
+  /// How many times [endpoint] has answered 404, at or after [since] when it
+  /// is given.
   ///
   /// StudyGo's items expire that way (see `Endpoints`), and sync reads this
-  /// to stop asking for an exercise that has gone — rather than keeping its
-  /// topic open, and the run "incomplete", for good.
-  Future<int> notFoundCount(String endpoint) async {
-    final rows = await (_selectObservationsOf(endpoint)
-          ..where(_db.observations.statusCode.equals(404)))
-        .get();
-    return rows.length;
+  /// to stop asking for one that has gone — rather than keeping its topic
+  /// open, and the run "incomplete", for good.
+  Future<int> notFoundCount(String endpoint, {DateTime? since}) async {
+    final query = _selectObservationsOf(endpoint)
+      ..where(_db.observations.statusCode.equals(404));
+    if (since != null) {
+      query.where(_db.observations.fetchedAt.isBiggerOrEqualValue(since));
+    }
+    return (await query.get()).length;
   }
 
   /// Whether [endpoint] has ever returned a 2xx that was stored.

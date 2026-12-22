@@ -1188,6 +1188,76 @@ void main() {
           reason: 'the topic is bookmarked now');
     });
 
+    test('a listed topic StudyGo no longer serves is asked for twice, then left',
+        () async {
+      // The recent list can keep naming a topic that has gone, and with no
+      // body there is never a bookmark to stop on: every sync asked again.
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serveStatus(Endpoints.topic(1620), 404);
+
+      await buildService().sync();
+      api.requests.clear();
+      await buildService().sync();
+      expect(api.requests, contains(Endpoints.topic(1620)),
+          reason: 'one more try, in case the first was a blip');
+
+      api.requests.clear();
+      final third = await buildService().sync();
+
+      expect(api.requests, isNot(contains(Endpoints.topic(1620))));
+      expect(third.isClean, isTrue);
+    });
+
+    test('a topic that had gone is asked for again once it is touched again',
+        () async {
+      // Practice after the refusals is evidence the topic is back. Leaving it
+      // out would hide work the child did.
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serveStatus(Endpoints.topic(1620), 404);
+      await buildService().sync();
+      await buildService().sync();
+
+      final touchedLater = DateTime.now()
+              .add(const Duration(days: 1))
+              .millisecondsSinceEpoch ~/
+          1000;
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: touchedLater}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, []));
+      api.requests.clear();
+      final report = await buildService().sync();
+
+      expect(api.requests, contains(Endpoints.topic(1620)));
+      expect(report.topicsFetched, 1);
+    });
+
+    test('a parent topic StudyGo no longer serves is asked for twice, then left',
+        () async {
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serve(Endpoints.topic(1620), jsonEncode({
+        'topic': {
+          'id': 1620,
+          'title': 'Topic 1620',
+          'exercises': <Object?>[],
+          'parent_topics': [
+            {'id': 495},
+          ],
+        },
+      }));
+      api.serveStatus(Endpoints.topic(495), 404);
+
+      await buildService().sync();
+      api.requests.clear();
+      await buildService().sync();
+      expect(api.requests, contains(Endpoints.topic(495)),
+          reason: 'one more try, in case the first was a blip');
+
+      api.requests.clear();
+      final third = await buildService().sync();
+
+      expect(api.requests, isNot(contains(Endpoints.topic(495))));
+      expect(third.isClean, isTrue);
+    });
+
     test('a topic body with odd parents does not abort the sync', () async {
       api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
       api.serve(Endpoints.topic(1620), jsonEncode({

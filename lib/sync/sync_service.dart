@@ -292,6 +292,17 @@ class SyncService {
         continue;
       }
 
+      // Gone, unless it has been touched since: practice after the refusals is
+      // evidence that the topic is back.
+      if (await _isGone(
+        Endpoints.topic(item.topicId),
+        since: DateTime.fromMillisecondsSinceEpoch(item.lastTouched * 1000),
+      )) {
+        draft.topicsSkipped++;
+        draft.skipped++;
+        continue;
+      }
+
       final topic = await _fetchAndRecord(Endpoints.topic(item.topicId), draft);
       if (topic == null) {
         // No bookmark is written, so the next run retries this topic. That is
@@ -367,6 +378,9 @@ class SyncService {
       if (stored != null) {
         draft.skipped++;
         body = stored.raw;
+      } else if (await _isGone(Endpoints.topic(topicId))) {
+        draft.skipped++;
+        continue;
       } else {
         final topic = await _fetchAndRecord(Endpoints.topic(topicId), draft);
         if (topic == null) continue;
@@ -444,12 +458,9 @@ class SyncService {
         draft.skipped++;
         continue;
       }
-      // Gone, by StudyGo's own answer on two separate runs: settled, not
-      // missing. One 404 could be a blip and is asked again; a second means
-      // the item has expired, and asking every sync after cost two requests
-      // and kept the topic — and the "did not get everything" warning — open
-      // for good. The 404s stay in the store for Diagnostics.
-      if (await _snapshots.notFoundCount(url) >= 2) {
+      // Settled, not missing: asking every sync after kept the topic — and
+      // the "did not get everything" warning — open for good.
+      if (await _isGone(path)) {
         draft.skipped++;
         continue;
       }
@@ -465,6 +476,19 @@ class SyncService {
     draft.exerciseOutcomes[exerciseId] = complete;
     return complete;
   }
+
+  /// Whether [path] has gone, by StudyGo's own answer on two separate runs.
+  ///
+  /// One 404 could be a blip and is asked again; a second means the item has
+  /// expired. Without this a topic that had gone was asked for on every sync,
+  /// because the only thing that stops the asking is a bookmark or a stored
+  /// body, and a 404 leaves neither. The 404s stay in the store for
+  /// Diagnostics. [since] leaves out the ones before a moment that would make
+  /// them out of date.
+  Future<bool> _isGone(String path, {DateTime? since}) async =>
+      await _snapshots.notFoundCount(_client.urlFor(path).toString(),
+          since: since) >=
+      2;
 
   /// Issues one request, stores whatever came back, and returns it only if it
   /// was a 2xx. Null means "counted as a failure, carry on".
