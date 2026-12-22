@@ -96,8 +96,8 @@ void main() {
       for (final segment in raw.split('.')) {
         expect(described, isNot(contains(segment)));
       }
-      // Nor any claim value. `189369520` is the captured `user`.
-      expect(described, isNot(contains('189369520')));
+      // Nor any claim value. `100000000` is the `user` in it.
+      expect(described, isNot(contains('100000000')));
       expect(described, isNot(contains('opaque')));
     });
 

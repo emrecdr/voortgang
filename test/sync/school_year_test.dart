@@ -101,7 +101,7 @@ void main() {
       // A guessed id in a path either 404s or — the reason this matters —
       // answers about somebody else's child.
       expect(userIdFrom(jsonEncode({'formatted_grade': '1 havo'})), isNull);
-      expect(userIdFrom(jsonEncode({'id': '189369520'})), isNull,
+      expect(userIdFrom(jsonEncode({'id': '100000000'})), isNull,
           reason: 'a String id is a format change, not an id');
       expect(userIdFrom(jsonEncode({'id': null})), isNull);
       expect(userIdFrom(jsonEncode([1])), isNull);

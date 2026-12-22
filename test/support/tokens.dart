@@ -24,7 +24,7 @@ String jwt(Map<String, dynamic> payload) {
 /// the exchange endpoint has still never been observed, which is why it does
 /// not try. See `TokenInfo`'s note on spec §3.2.
 String realShapedToken(DateTime expiry) => jwt({
-      'user': 189369520,
+      'user': 100000000,
       'exp': expiry.millisecondsSinceEpoch ~/ 1000,
       'refresh_token': 'opaque',
       'can_access_admin_frontend': false,

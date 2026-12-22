@@ -19,10 +19,10 @@ void main() {
 
     test('never records a parameter value', () {
       final seen = observableEndpoint(
-          'https://api.studygo.com/api/v3/thing?token=SUPERSECRET&user_id=189369520');
+          'https://api.studygo.com/api/v3/thing?token=SUPERSECRET&user_id=100000000');
 
       expect(seen, isNot(contains('SUPERSECRET')));
-      expect(seen, isNot(contains('189369520')));
+      expect(seen, isNot(contains('100000000')));
       expect(seen, 'https://api.studygo.com/api/v3/thing?token&user_id');
     });
 
