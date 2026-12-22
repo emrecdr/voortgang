@@ -496,6 +496,24 @@ void main() {
       expect(find.text(line), findsNothing);
     });
 
+    testWidgets('is not said while the last sync is known to be unfinished',
+        (tester) async {
+      // The profile is the first thing a sync stores and the exercises are the
+      // last, so the practice StudyGo counted may be one still to be fetched.
+      await pump(
+        tester,
+        reportOf(unseen: true),
+        freshness: SyncFreshness.observed(
+          newest: reference,
+          reference: reference,
+          incomplete: true,
+        ),
+      );
+
+      expect(find.text('No finished exercise today'), findsOneWidget);
+      expect(find.text(line), findsNothing);
+    });
+
     testWidgets('is not said about another day than today', (tester) async {
       // "This week" is the week the screen is read in, not the one on it.
       await pump(tester, reportOf(bucket: today.addDays(-8), unseen: true));

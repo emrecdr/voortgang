@@ -976,6 +976,26 @@ void main() {
       ];
       expect(amsterdam.practiceUnseenThisWeek(events, monday), isFalse);
     });
+
+    test("last week's practice is not called this week's after midnight", () {
+      // 23:30 UTC on Sunday is 00:30 on Monday in Amsterdam: StudyGo's week is
+      // still the old one, and the week on the screen has just begun.
+      final events = <StudyGoEvent>[
+        profile(streakCount: 26, observedAt: DateTime.utc(2026, 11, 28, 18)),
+      ];
+      final night = DateTime.utc(2026, 11, 29, 23, 30);
+      expect(utc.practiceUnseenThisWeek(events, night), isTrue);
+      expect(amsterdam.practiceUnseenThisWeek(events, night), isFalse);
+    });
+
+    test('a device clock that runs slow does not hide the exercise', () {
+      // `finishedAt` is StudyGo's clock and `observedAt` is this device's.
+      final events = <StudyGoEvent>[
+        attempt(finishedAt: monday.add(const Duration(minutes: 3))),
+        profile(streakCount: 27, observedAt: monday),
+      ];
+      expect(unseen(events, at: DateTime.utc(2026, 12, 1, 18)), isFalse);
+    });
   });
 
   group('the result types are values', () {

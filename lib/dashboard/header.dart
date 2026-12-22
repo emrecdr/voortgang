@@ -500,7 +500,10 @@ class _TodayStatus extends StatelessWidget {
           headline = l.headlineNoPractice(when);
           detail = _lastPractisedLine(l, report);
           // Only about today: "this week" is the week the screen is read in.
+          // And not after a run that is known to have missed something, which
+          // may be the very practice StudyGo counted.
           if (report.bucket == report.referenceDay &&
+              !freshness.incomplete &&
               report.standing.practiceUnseenThisWeek) {
             unseenLine = l.practiceUnseenThisWeek;
           }

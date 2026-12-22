@@ -448,12 +448,18 @@ final class MetricsEngine {
   /// what StudyGo had counted by Monday.
   ///
   /// It sees the first practice of a week and nothing after it. False is
-  /// therefore "nothing to say", never "nothing was missed".
+  /// therefore "nothing to say", never "nothing was missed". Nor does it say
+  /// anything in the hours when StudyGo's week and the household's are not the
+  /// same one: "this week" on the screen is the household's.
   bool practiceUnseenThisWeek(
     Iterable<StudyGoEvent> events,
     DateTime reference,
   ) {
     final weekStart = _studyGoWeekStart(reference);
+    final studyGoWeek = IsoWeek.containing(
+        CalendarDay(weekStart.year, weekStart.month, weekStart.day));
+    if (buckets.weekOf(reference) != studyGoWeek) return false;
+
     bool inWeekBy(DateTime moment, DateTime until) =>
         !moment.isBefore(weekStart) && !moment.isAfter(until);
 
@@ -467,11 +473,18 @@ final class MetricsEngine {
     }
     if (counted == null) return false;
 
-    final by = counted;
+    final by = counted.add(_deviceClockMargin);
     return !events
         .whereType<ExerciseAttempt>()
         .any((attempt) => inWeekBy(attempt.finishedAt, by));
   }
+
+  /// How far this device's clock may run behind StudyGo's before an exercise
+  /// seems to have been finished after the answer that counted it.
+  ///
+  /// Too wide costs a sentence that could have been said; too narrow says a
+  /// false one.
+  static const _deviceClockMargin = Duration(minutes: 10);
 
   /// Monday 00:00 UTC of the week [instant] is in, which is when StudyGo's
   /// week turns.
