@@ -641,12 +641,6 @@ class Parsers {
         _read<Map>(body, 'exercise', 'exercise', draft, required: true);
     if (node == null) return draft.build();
 
-    final topicId =
-        _read<int>(node, 'topic_id', 'exercise.topic_id', draft, required: true);
-    final topicTitle = _read<String>(
-        node, 'topic_title', 'exercise.topic_title', draft,
-        required: true);
-
     // Flat here, nested under `chapter` in `topics/{id}`, and edition-
     // dependent in both: this attempt reports chapter 162 where the topic's
     // own snapshot reports 17881. Both are correct and neither identifies the
@@ -657,6 +651,21 @@ class Parsers {
     final chapterTitle = _read<String>(
         node, 'chapter_title', 'exercise.chapter_title', draft,
         required: false);
+
+    // A chapter test: StudyGo says there is no topic and names the chapter.
+    // Only an explicit null means that. A key that is gone is a rename, and
+    // reading it as a test would file every attempt under no topic at all.
+    final isChapterTest = node.containsKey('topic_id') &&
+        node['topic_id'] == null &&
+        chapterId != null;
+    final topicId = isChapterTest
+        ? null
+        : _read<int>(node, 'topic_id', 'exercise.topic_id', draft,
+            required: true);
+    final topicTitle = isChapterTest
+        ? null
+        : _read<String>(node, 'topic_title', 'exercise.topic_title', draft,
+            required: true);
 
     final subject =
         _read<Map>(node, 'subject', 'exercise.subject', draft, required: true);
@@ -706,13 +715,9 @@ class Parsers {
     final localizedGrade = _read<String>(
         node, 'localized_grade', 'exercise.localized_grade', draft,
         required: false);
-    final targetGrade = _read<String>(
-        node, 'localized_target_grade', 'exercise.localized_target_grade',
-        draft,
-        required: false);
+    final targetGrade = _readTargetGrade(node, draft);
 
-    if (topicId == null ||
-        topicTitle == null ||
+    if (!isChapterTest && (topicId == null || topicTitle == null) ||
         subjectId == null ||
         subjectName == null ||
         finishedAt == null ||
@@ -743,6 +748,20 @@ class Parsers {
       observedAt: observedAt,
     ));
     return draft.build();
+  }
+
+  /// `localized_target_grade` as text, whether StudyGo sent text or a number.
+  ///
+  /// A number is written with a comma because the grade beside it is: this app
+  /// asks for nl-NL (`StudyGoClient.clientHeaders`), and "9,2" next to "8.5"
+  /// would be one pair in two notations.
+  static String? _readTargetGrade(Map node, _Draft draft) {
+    const key = 'localized_target_grade';
+    if (node[key] case final num grade) {
+      return (grade == grade.truncate() ? '${grade.truncate()}' : '$grade')
+          .replaceAll('.', ',');
+    }
+    return _read<String>(node, key, 'exercise.$key', draft, required: false);
   }
 
   // ----------------------------------------------- exercises/{id}/questions
@@ -1007,6 +1026,11 @@ class Parsers {
   /// Revisit if a capture ever shows `last_touched` agreeing with
   /// `last_practiced_at`, or if the pagination parameter is observed and the
   /// feed becomes the only way to see topics the traversal never reaches.
+  ///
+  /// A chapter ([Endpoints.chapter]) is left alone too, for a simpler reason:
+  /// sync reads which exercise its last test was, and it says nothing else
+  /// about practice. Its path carries an id, so only [isDeliberatelyUnparsed]
+  /// can name it.
   static const Set<String> deliberatelyUnparsed = {Endpoints.recentItems};
 
   /// Whether [parserFor] returning null is a decision rather than a gap.
@@ -1016,7 +1040,7 @@ class Parsers {
   /// debug screen every single sync and teach its reader that failures are
   /// noise.
   static bool isDeliberatelyUnparsed(String endpoint) =>
-      _recentItemsPath.hasMatch(endpoint);
+      _recentItemsPath.hasMatch(endpoint) || _chapterPath.hasMatch(endpoint);
 
   /// The two kinds of `to_practice` entry this app reads. Only a
   /// `learning_path` carries a `topic_id`; a `chapter` has its own `id`.
@@ -1047,6 +1071,9 @@ class Parsers {
 
   static final RegExp _recentItemsPath =
       RegExp(r'/api/v3/recent_items(?:\?|$)');
+
+  static final RegExp _chapterPath =
+      RegExp(r'/api/v3/public/chapters/\d+(?:\?|$)');
 }
 
 /// The shape every parser in [Parsers] shares.

@@ -150,7 +150,7 @@ void main() {
         .practiceBreakdown(fixtureEvents(observedAt), from: day, to: day)
         .single;
     return QuestionsScreen(
-      title: session.topicTitle,
+      title: session.topicTitle!,
       runs: session.runs,
       buckets: const TimeBuckets(FixedOffsetZone(Duration(hours: 2))),
     );

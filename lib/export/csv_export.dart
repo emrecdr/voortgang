@@ -208,6 +208,9 @@ final class CsvExport {
   /// same score, in the same number of seconds, is a real thing a child does.
   /// A table whose rows cannot be told apart cannot be diffed against last
   /// month's export, and deduplicating it would delete real practice.
+  ///
+  /// `topic` and `book` are empty for a chapter test, which has a chapter and
+  /// no topic. The book is found through the topic, so it goes with it.
   static const List<String> attemptColumns = [
     'date',
     'subject',

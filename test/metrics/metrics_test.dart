@@ -255,6 +255,72 @@ void main() {
     });
   });
 
+  group('a chapter test is practice, and not a topic', () {
+    final day = DateTime.utc(2026, 8, 25, 10);
+    final reference = DateTime.utc(2026, 8, 25, 18);
+    final events = [
+      attempt(finishedAt: day, elapsedSeconds: 120, chapterId: 7),
+      chapterTest(
+          finishedAt: day.add(const Duration(hours: 1)),
+          chapterId: 8,
+          elapsedSeconds: 300,
+          questionsTotal: 12,
+          correctCount: 9),
+    ];
+
+    test('it counts toward the day: time, questions and the chapter', () {
+      final summary =
+          amsterdam.summariseDay(events, amsterdam.buckets.dayOf(day));
+
+      expect(summary.attemptCount, 2);
+      expect(summary.timeSpent, const Duration(minutes: 7));
+      expect(summary.questionsAttempted, 22);
+      expect(summary.questionsCorrect, 14);
+      expect(summary.chaptersTouched, 2);
+      expect(summary.topicsPractised, 1);
+    });
+
+    test('on its own it is a day practised', () {
+      expect(
+          amsterdam.practisedOn(
+              [chapterTest(finishedAt: day)], amsterdam.buckets.dayOf(day)),
+          isTrue);
+    });
+
+    test('it counts toward its subject and toward no topic', () {
+      expect(amsterdam.accuracyBySubject(events).single.questionsAttempted, 22);
+      final topic = amsterdam.accuracyByTopic(events).single;
+      expect(topic.topicId, capturedTopicId);
+      expect(topic.questionsAttempted, 10);
+    });
+
+    test('its mistakes are not laid at the door of a topic', () {
+      final spots = amsterdam.weakSpots(events, reference);
+      expect(spots.map((s) => s.topicId), [capturedTopicId]);
+      expect(spots.single.questionsWrong, 5);
+      expect(
+          amsterdam.weakSpots([chapterTest(finishedAt: day)], reference),
+          isEmpty);
+    });
+
+    test('it does not fade as a topic does', () {
+      final longAgo = DateTime.utc(2026, 3, 2, 10);
+      expect(
+        amsterdam.fadingTopics([
+          chapterTest(finishedAt: longAgo, questionsTotal: 40, correctCount: 40),
+        ], reference, excluding: const []),
+        isEmpty,
+      );
+      // The same work on a topic does fade, so the line above says something.
+      expect(
+        amsterdam.fadingTopics([
+          attempt(finishedAt: longAgo, questionsTotal: 40, correctCount: 40),
+        ], reference, excluding: const []),
+        hasLength(1),
+      );
+    });
+  });
+
   group('chapters are counted only where StudyGo names one', () {
     test('an attempt with no chapter contributes no chapter', () {
       final events = <StudyGoEvent>[

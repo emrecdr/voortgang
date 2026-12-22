@@ -297,7 +297,12 @@ final class ExerciseRun {
       '${timeWasCapped ? ' capped from ${measuredTime.inSeconds}s' : ''})';
 }
 
-/// Everything done on one topic inside the period being looked at.
+/// Everything done on one topic inside the period being looked at, or one
+/// chapter test.
+///
+/// A chapter test is a session of its own, one per test: it belongs to no
+/// topic, and two tests of one chapter are two events a parent asks about
+/// separately.
 ///
 /// The grouping is by topic rather than by chapter or subject because a topic
 /// is what StudyGo calls the thing being practised, and it is the level at
@@ -305,8 +310,9 @@ final class ExerciseRun {
 /// chapter and subject travel along as a breadcrumb rather than as a level of
 /// their own.
 final class TopicSession {
-  final int topicId;
-  final String topicTitle;
+  /// Null for a chapter test, as in [ExerciseAttempt.topicId].
+  final int? topicId;
+  final String? topicTitle;
 
   /// Null when StudyGo filed the attempt under no chapter, which happens.
   final int? chapterId;
@@ -361,8 +367,8 @@ final class TopicSession {
   /// seventh walk. A factory can loop, which makes adding one a line inside an
   /// existing loop rather than another pass.
   factory TopicSession({
-    required int topicId,
-    required String topicTitle,
+    required int? topicId,
+    required String? topicTitle,
     required int? chapterId,
     required String? chapterTitle,
     required int subjectId,
@@ -402,6 +408,9 @@ final class TopicSession {
       questionsUnanswered: unanswered,
     );
   }
+
+  /// Whether this is the test of a whole chapter rather than a topic.
+  bool get isChapterTest => topicId == null;
 
   /// How many exercises were done on this topic.
   int get exerciseCount => runs.length;
@@ -457,6 +466,7 @@ final class TopicSession {
       runs.any((run) => run.questionDetailKnown);
 
   @override
-  String toString() => 'TopicSession($topicTitle, $exerciseCount exercises, '
+  String toString() => 'TopicSession('
+      '${topicTitle ?? 'test of $chapterTitle'}, $exerciseCount exercises, '
       '$questionsCorrect/$questionsAttempted, ${timeSpent.inMinutes}m)';
 }

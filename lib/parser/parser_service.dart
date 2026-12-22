@@ -36,6 +36,13 @@ import 'parsers.dart';
 abstract final class ParserVersion {
   /// Version 1: the six parsers introduced in Phase 3, Task 2.
   ///
+  /// Version 6 (2026-12-22): chapter tests are read, and a target grade that
+  /// arrives as a number.
+  ///
+  /// v1-v5 took a target grade only as text, so an attempt that had one was
+  /// stored without it. No chapter test was ever fetched before this version;
+  /// the replay is for the grades.
+  ///
   /// Version 5 (2026-12-22): suggested chapters are read.
   ///
   /// StudyGo had moved its `to_practice` list from topics to chapters, which
@@ -71,7 +78,7 @@ abstract final class ParserVersion {
   /// only the first and recording a failure. That scored a question right
   /// where he had ticked one correct box and one incorrect one. v2 requires
   /// every entry to be correct, and a replay corrects the history v1 wrote.
-  static const int current = 5;
+  static const int current = 6;
 }
 
 /// What one run of [ParserService.parseNew] or [ParserService.replayAll] did.
@@ -649,8 +656,8 @@ abstract final class EventCodec {
     return switch (type) {
       _EventType.exerciseAttempt => ExerciseAttempt(
           exerciseId: json['exerciseId']! as int,
-          topicId: json['topicId']! as int,
-          topicTitle: json['topicTitle']! as String,
+          topicId: json['topicId'] as int?,
+          topicTitle: json['topicTitle'] as String?,
           chapterId: json['chapterId'] as int?,
           chapterTitle: json['chapterTitle'] as String?,
           subjectId: json['subjectId']! as int,

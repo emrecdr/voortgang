@@ -446,7 +446,7 @@ final class ReportedStreak {
 ///
 /// They are not the same quantity. [reported] is weeks with any practice
 /// StudyGo counts, including kinds that never reach the exercise endpoints —
-/// chapter tests, word lists, live battles. [computed] is days in a row with
+/// word lists, live battles. [computed] is days in a row with
 /// a finished exercise this app can see. Neither bounds the other, so there is
 /// no difference to take and no field that merges them; provenance is
 /// structural here rather than documented, because a comment saying "do not

@@ -468,7 +468,7 @@ void main() {
 
   group('practice StudyGo counted and this app cannot see', () {
     const line = 'StudyGo did count practice this week that this app cannot '
-        'see, such as a chapter test or a word list.';
+        'see, such as a word list.';
 
     testWidgets('is said under an empty day', (tester) async {
       await pump(tester, reportOf(unseen: true));
@@ -506,7 +506,7 @@ void main() {
 
   group('streaks', () {
     const explanation = 'StudyGo counts weeks with any practice, including '
-        'kinds this app cannot see, such as chapter tests and word lists. '
+        'kinds this app cannot see, such as word lists. '
         'This app counts days in a row with a finished exercise.';
 
     testWidgets("StudyGo's count is weeks and this app's is days", (

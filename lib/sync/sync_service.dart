@@ -21,12 +21,15 @@ export 'sync_report.dart';
 /// than a performance tweak: the traversal is *defined* by what it refuses to
 /// fetch. Steady state is the account's own calls and the practice list:
 /// about eleven requests while that list holds 105 items, one more per twenty
-/// items it grows by — see [_readAllRecentItems].
+/// items it grows by — see [_readAllRecentItems] — and one for each chapter
+/// StudyGo suggests.
 ///
 /// ```
 /// 1. userData, itemsOverview, scheduledLessons   3 calls, always
 ///    publicLessons, recommended lessons          1 each, when the profile
 ///                                                names a year and an id
+///    chapter(id)       for each chapter StudyGo suggests, plus its last
+///                      finished test when that is not already stored
 /// 2. recentItems, a page at a time               total ÷ 20 calls (6 at 105)
 /// 3. topic(id)      for each recent item whose last_touched advanced
 /// 4. results(id), questions(id)  for each exercise id not already stored
@@ -37,12 +40,13 @@ export 'sync_report.dart';
 /// allows — see [defaultRequestInterval] and [defaultMaxRequests] — because a
 /// first backfill is the one run where "gated on change" gates nothing.
 ///
-/// Nothing here interprets a response for meaning. It reads exactly four
-/// fields — `recent_items[].link.{type,id}`, `last_touched.timestamp`,
-/// `total_count` and `topic.exercises[].id` — because those are what decide
-/// the next request. Everything else stays raw in [SnapshotStore] for the
-/// parser in Phase 3, which is what keeps an upstream format change from
-/// corrupting stored history.
+/// Nothing here interprets a response for meaning. It reads only the fields
+/// that decide the next request: `recent_items[].link.{type,id}`,
+/// `last_touched.timestamp`, `total_count`, `topic.exercises[].id`,
+/// `to_practice[].{type,id}` and `chapter.finished_diagnostic_exercise_id`.
+/// Everything else stays raw in [SnapshotStore] for the parser in Phase 3,
+/// which is what keeps an upstream format change from corrupting stored
+/// history.
 class SyncService {
   /// Gap left between one request and the next.
   ///
@@ -218,12 +222,11 @@ class SyncService {
     // Step 1. Cheap, fixed, and none of them gates anything below, so a
     // failure here costs its own data and nothing else.
     final profile = await _fetchAndRecord(Endpoints.userData, draft);
-    for (final path in const [
-      Endpoints.itemsOverview,
-      Endpoints.scheduledLessons,
-    ]) {
-      await _fetchAndRecord(path, draft);
-    }
+    // Read before the request replaces it: see step 1d.
+    final overviewBefore = await _snapshots.latestSuccessfulFor(
+        _client.urlFor(Endpoints.itemsOverview).toString());
+    final overview = await _fetchAndRecord(Endpoints.itemsOverview, draft);
+    await _fetchAndRecord(Endpoints.scheduledLessons, draft);
 
     // Step 1b. The tutoring catalogue — what the child *could* book, as
     // opposed to what `scheduled_lessons` says is booked or suggested.
@@ -255,6 +258,17 @@ class SyncService {
     if (userId != null) {
       await _fetchAndRecord(Endpoints.recommendedLessonsFor(userId), draft);
     }
+
+    // Step 1d. Chapter tests, which no topic lists.
+    //
+    // The chapters of the list before this one as well: finishing the test can
+    // be what takes a chapter off the list, and the test would then be named
+    // by a chapter nobody asks for.
+    await _syncChapterTests({
+      if (overview != null) ..._readSuggestedChapterIds(overview.body),
+      if (overviewBefore != null)
+        ..._readSuggestedChapterIds(overviewBefore.raw),
+    }, draft);
 
     // Step 2. The pages the rest of the traversal depends on.
     final items = await _readAllRecentItems(draft);
@@ -405,6 +419,56 @@ class SyncService {
     }
   }
 
+  /// Fetches the last finished test of each of [chapterIds].
+  ///
+  /// The chapter itself is asked for on every run, because nothing else says
+  /// that a test was finished: `recent_items` never carries a chapter. StudyGo
+  /// names the last test only, so an earlier one is on record here when a sync
+  /// ran between the two.
+  Future<void> _syncChapterTests(
+    Set<int> chapterIds,
+    _ReportDraft draft,
+  ) async {
+    for (final chapterId in chapterIds) {
+      final path = Endpoints.chapter(chapterId);
+      if (await _isGone(path)) {
+        draft.skipped++;
+        continue;
+      }
+      final chapter = await _fetchAndRecord(path, draft);
+      if (chapter == null) {
+        draft.incomplete = true;
+        continue;
+      }
+      final testId = _at(_at(_decoded(chapter.body), 'chapter'),
+          'finished_diagnostic_exercise_id');
+      if (testId is int && !await _syncExercise(testId, draft)) {
+        draft.incomplete = true;
+      }
+    }
+  }
+
+  /// The chapters in an `items_overview` body. Its topics are left alone: they
+  /// are reached through `recent_items` once there is practice on them.
+  Set<int> _readSuggestedChapterIds(String body) {
+    final suggested = _at(_decoded(body), 'to_practice');
+    if (suggested is! List) return const {};
+    return {
+      for (final entry in suggested)
+        if (_at(entry, 'type') == 'chapter')
+          if (_at(entry, 'id') case final int id) id,
+    };
+  }
+
+  /// [body] as JSON, or null when it is not JSON.
+  static Object? _decoded(String body) {
+    try {
+      return jsonDecode(body);
+    } on FormatException {
+      return null;
+    }
+  }
+
   /// The `parent_topics[].id` values in a topic-detail body.
   ///
   /// Reads nothing else and fails silently on a shape it does not recognise.
@@ -414,14 +478,7 @@ class SyncService {
   /// bare cast wrapped in `catch (_)`, which absorbed the very failure the
   /// cast admitted was possible — the thing [_at] exists to make impossible.
   Set<int> _readParentTopicIds(String body) {
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(body);
-    } on FormatException {
-      return const {};
-    }
-
-    final parents = _at(_at(decoded, 'topic'), 'parent_topics');
+    final parents = _at(_at(_decoded(body), 'topic'), 'parent_topics');
     if (parents is! List) return const {};
     return {
       for (final parent in parents)
@@ -515,8 +572,8 @@ class SyncService {
     // Paced here, on the single line in this file that touches the network,
     // rather than in the traversal loops. A skipped topic and an exercise
     // already on disk never reach this method at all, so the steady-state
-    // sync — about eleven requests against tens of skips — waits ten
-    // intervals and not one more, however many topics are on disk.
+    // sync — a handful of requests against tens of skips — waits only for
+    // the requests it makes, however many topics are on disk.
     //
     // Before the request, not after: a trailing wait would add a quarter
     // second to the end of every run for nobody's benefit. So the first

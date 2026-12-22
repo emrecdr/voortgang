@@ -104,8 +104,14 @@ final class ExerciseAttempt extends StudyGoEvent {
   /// From the request path, not the body. See the class doc.
   final int exerciseId;
 
-  final int topicId;
-  final String topicTitle;
+  /// Null for a chapter test — see [isChapterTest].
+  ///
+  /// Nullable rather than a stand-in id, so that everything which groups by
+  /// topic has to say what it does with a test.
+  final int? topicId;
+
+  /// Null whenever [topicId] is.
+  final String? topicTitle;
 
   /// The chapter this attempt was practised under — nullable, and **not** a
   /// stable property of the topic.
@@ -170,12 +176,16 @@ final class ExerciseAttempt extends StudyGoEvent {
   /// Not in the plan's field table; added because a target is the difference
   /// between "scored a 6" and "wanted a 7 and scored a 6", and the second is
   /// the one a parent would want to see. Sourced from
-  /// `localized_target_grade` rather than `target_grade`: both are null in
-  /// every capture so neither type is confirmed, and the localized one at
-  /// least has a confirmed sibling ([localizedGrade], a string) to take its
-  /// shape from. If a capture ever shows a bare number here, this is the
-  /// field to revisit.
+  /// `localized_target_grade`, which arrives as a number (8.5, observed on a
+  /// chapter test 2026-12-22) although [localizedGrade] beside it is text. The
+  /// parser writes it the way that sibling reads: "8,5".
   final String? targetGrade;
+
+  /// Whether this was the test of a whole chapter.
+  ///
+  /// StudyGo sends it in the same shape as any attempt, with `topic_id` null
+  /// and the chapter named. Its questions come from several topics.
+  bool get isChapterTest => topicId == null;
 
   const ExerciseAttempt({
     required this.exerciseId,
@@ -239,7 +249,8 @@ final class ExerciseAttempt extends StudyGoEvent {
 
   @override
   String toString() => 'ExerciseAttempt(exercise $exerciseId, '
-      'topic $topicId "$topicTitle", $subjectName, '
+      '${isChapterTest ? 'test of chapter $chapterId "$chapterTitle"' : 'topic $topicId "$topicTitle"'}, '
+      '$subjectName, '
       '$correctCount/$questionsTotal ($percentage%), '
       'grade ${localizedGrade ?? '-'}, ${elapsedSeconds}s, '
       'finished $finishedAt, observed $observedAt)';

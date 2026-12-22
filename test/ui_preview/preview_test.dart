@@ -133,7 +133,7 @@ void main() {
       'questions',
       const Size(780, 1200),
       QuestionsScreen(
-        title: session.topicTitle,
+        title: session.topicTitle!,
         runs: session.runs,
         buckets: const TimeBuckets(FixedOffsetZone(Duration(hours: 2))),
       ),
@@ -154,7 +154,7 @@ void main() {
     await tester.pumpWidget(localisedApp(
       theme: AppTheme.light(),
       home: QuestionsScreen(
-        title: session.topicTitle,
+        title: session.topicTitle!,
         runs: session.runs,
         buckets: const TimeBuckets(FixedOffsetZone(Duration(hours: 2))),
       ),

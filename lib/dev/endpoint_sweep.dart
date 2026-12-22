@@ -7,7 +7,7 @@ import 'response_digest.dart';
 /// instead of five.
 ///
 /// **What this exists for.** StudyGo's streak counts practice the exercise
-/// endpoints never show — chapter tests, word lists, quizzes, live battles.
+/// endpoints never show — word lists, quizzes, live battles.
 /// Several endpoints were observed during a browse session and catalogued in [Endpoints]
 /// without being understood; several plausibly hold that missing practice,
 /// and until one of them is read, every number the app produces is computed

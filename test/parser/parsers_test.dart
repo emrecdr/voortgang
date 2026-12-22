@@ -89,6 +89,80 @@ void main() {
       expect(attempt.observedAt, observedAt);
     });
 
+    /// The captured attempt as a chapter test sends it, observed 2026-12-22:
+    /// `topic_id` null, no `topic_title`, and the target as a number.
+    String chapterTestBody([void Function(Map<String, Object?>)? change]) =>
+        edited(fixture('exercise_results.json'), (body) {
+          final exercise = obj(body['exercise']);
+          exercise['topic_id'] = null;
+          exercise.remove('topic_title');
+          exercise['localized_target_grade'] = 8.5;
+          change?.call(exercise);
+        });
+
+    test('reads a chapter test, which names a chapter and no topic', () {
+      final result = Parsers.exerciseResults(chapterTestBody(), observedAt,
+          endpoint: resultsEndpoint);
+
+      expect(result.failures, isEmpty);
+      final attempt = result.events.single as ExerciseAttempt;
+      expect(attempt.topicId, isNull);
+      expect(attempt.topicTitle, isNull);
+      expect(attempt.chapterId, 162);
+      expect(attempt.chapterTitle, 'Geodriehoek en passer');
+      expect(attempt.questionsTotal, 3);
+      expect(attempt.elapsedSeconds, 248);
+    });
+
+    test('writes a target sent as a number the way the grade beside it reads',
+        () {
+      String? target(Object? sent) => (Parsers.exerciseResults(
+            chapterTestBody((e) => e['localized_target_grade'] = sent),
+            observedAt,
+            endpoint: resultsEndpoint,
+          ).events.single as ExerciseAttempt)
+              .targetGrade;
+
+      expect(target(8.5), '8,5');
+      expect(target(8.0), '8');
+      expect(target(8), '8');
+      expect(target('8,5'), '8,5');
+      expect(target(null), isNull);
+    });
+
+    test('a target of any other type is still reported', () {
+      final result = Parsers.exerciseResults(
+        chapterTestBody((e) => e['localized_target_grade'] = true),
+        observedAt,
+        endpoint: resultsEndpoint,
+      );
+
+      expect(result.failures.single.path, 'exercise.localized_target_grade');
+      expect(result.events, hasLength(1));
+    });
+
+    test('an attempt that names neither a topic nor a chapter is refused', () {
+      final result = Parsers.exerciseResults(
+        chapterTestBody((e) => e['chapter_id'] = null),
+        observedAt,
+        endpoint: resultsEndpoint,
+      );
+
+      expect(result.events, isEmpty);
+      expect(result.failures.map((f) => f.path), contains('exercise.topic_id'));
+    });
+
+    test('a missing topic_id is a rename and not a chapter test', () {
+      final result = Parsers.exerciseResults(
+        chapterTestBody((e) => e.remove('topic_id')),
+        observedAt,
+        endpoint: resultsEndpoint,
+      );
+
+      expect(result.events, isEmpty);
+      expect(result.failures.map((f) => f.path), contains('exercise.topic_id'));
+    });
+
     test('keeps finishedAt in UTC, as StudyGo sent it', () {
       final result = Parsers.exerciseResults(
         fixture('exercise_results.json'),
@@ -1211,6 +1285,15 @@ void main() {
   });
 
   // ------------------------------------------------------- recent_items
+
+  test('a chapter is read by sync and deliberately not parsed', () {
+    // It says which exercise its last test was, and nothing about practice.
+    const chapter = '/api/v3/public/chapters/501';
+    expect(Parsers.parserFor(chapter), isNull);
+    expect(Parsers.isDeliberatelyUnparsed(chapter), isTrue);
+    expect(
+        Parsers.isDeliberatelyUnparsed('$chapter/paragraphs'), isFalse);
+  });
 
   group('recent_items is deliberately unparsed', () {
     test('and says so, rather than looking forgotten', () {

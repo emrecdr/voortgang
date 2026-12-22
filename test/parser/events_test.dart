@@ -27,8 +27,8 @@ DateTime? _optDate(Object? given, DateTime? fallback) =>
 
 ExerciseAttempt attempt({
   int exerciseId = capturedExerciseId,
-  int topicId = capturedTopicId,
-  String topicTitle = capturedTopicTitle,
+  Object? topicId = _unset,
+  Object? topicTitle = _unset,
   Object? chapterId = _unset,
   Object? chapterTitle = _unset,
   int subjectId = capturedSubjectId,
@@ -45,8 +45,8 @@ ExerciseAttempt attempt({
 }) =>
     ExerciseAttempt(
       exerciseId: exerciseId,
-      topicId: topicId,
-      topicTitle: topicTitle,
+      topicId: _optInt(topicId, capturedTopicId),
+      topicTitle: _optString(topicTitle, capturedTopicTitle),
       chapterId: _optInt(chapterId, capturedChapterId),
       chapterTitle: _optString(chapterTitle, capturedChapterTitle),
       subjectId: subjectId,
@@ -254,6 +254,8 @@ void main() {
       <String, ExerciseAttempt>{
         'exerciseId': attempt(exerciseId: 409016547),
         'topicId': attempt(topicId: 1618),
+        'topicId -> null': attempt(topicId: null),
+        'topicTitle -> null': attempt(topicTitle: null),
         'topicTitle': attempt(topicTitle: 'Lijnen loodrecht tekenen'),
         'chapterId': attempt(chapterId: 162000),
         'chapterId -> null': attempt(chapterId: null),
@@ -298,6 +300,13 @@ void main() {
       expect(a.elapsedSeconds, 248);
       expect(a.finishedAt, DateTime.utc(2026, 8, 23, 15, 59, 20));
       expect(a.targetGrade, isNull);
+    });
+
+    test('toString names a chapter test by its chapter', () {
+      final test = attempt(topicId: null, topicTitle: null);
+      expect(test.isChapterTest, isTrue);
+      expect(test.toString(), contains('test of chapter 162'));
+      expect(attempt().isChapterTest, isFalse);
     });
 
     test('toString identifies the attempt', () {

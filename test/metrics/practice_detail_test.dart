@@ -65,6 +65,31 @@ void main() {
       engine.practiceBreakdown(events,
           from: from ?? aug25, to: to ?? aug25);
 
+  group('a chapter test', () {
+    test('is a session of its own, beside the topics of its chapter', () {
+      final sessions = breakdown([
+        attempt(exerciseId: 1, finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        chapterTest(exerciseId: 2, finishedAt: DateTime.utc(2026, 8, 25, 8)),
+      ]);
+
+      expect(sessions, hasLength(2));
+      expect(sessions.first.isChapterTest, isTrue);
+      expect(sessions.first.topicTitle, isNull);
+      expect(sessions.first.chapterTitle, capturedChapterTitle);
+      expect(sessions.first.questionsAttempted, 12);
+      expect(sessions.last.isChapterTest, isFalse);
+    });
+
+    test('is not joined with the test after it', () {
+      final sessions = breakdown([
+        chapterTest(exerciseId: 1, finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        chapterTest(exerciseId: 2, finishedAt: DateTime.utc(2026, 8, 25, 8)),
+      ]);
+
+      expect(sessions.map((s) => s.runs.single.exerciseId), [2, 1]);
+    });
+  });
+
   group('grouping', () {
     test('one topic gathers all its exercises', () {
       final sessions = breakdown([

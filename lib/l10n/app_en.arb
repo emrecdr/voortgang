@@ -490,7 +490,7 @@
       }
     }
   },
-  "streaksExplained": "StudyGo counts weeks with any practice, including kinds this app cannot see, such as chapter tests and word lists. This app counts days in a row with a finished exercise.",
+  "streaksExplained": "StudyGo counts weeks with any practice, including kinds this app cannot see, such as word lists. This app counts days in a row with a finished exercise.",
   "@streaksExplained": {
     "description": "Behind the info button beside the streak, and under it in the PDF. One sentence for every case: the two numbers are in different units, so which is larger says nothing."
   },
@@ -585,7 +585,7 @@
     }
   },
   "notSynced": "Not synced",
-  "practiceUnseenThisWeek": "StudyGo did count practice this week that this app cannot see, such as a chapter test or a word list.",
+  "practiceUnseenThisWeek": "StudyGo did count practice this week that this app cannot see, such as a word list.",
   "@practiceUnseenThisWeek": {
     "description": "Under 'No finished exercise today', when StudyGo's streak is active this week and no exercise explains it. 'This week' and not 'today': StudyGo says which week, never which day."
   },
@@ -1166,6 +1166,15 @@
   "theOptions": "The options:",
   "correctAnswer": "Correct answer",
   "givenAnswer": "Given answer",
+  "chapterTest": "Chapter test: {chapter}",
+  "@chapterTest": {
+    "description": "The title of a finished chapter test in the practice detail, where a topic's title stands otherwise. The chapter is StudyGo's own title.",
+    "placeholders": {
+      "chapter": {
+        "type": "String"
+      }
+    }
+  },
   "allQuestionsOnTopic": "All {questions} on this topic",
   "@allQuestionsOnTopic": {
     "placeholders": {

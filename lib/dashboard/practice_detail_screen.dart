@@ -176,10 +176,15 @@ class _TopicTile extends StatelessWidget {
     final theme = Theme.of(context);
     final accuracy = session.accuracy;
 
+    // A chapter test is named by its chapter, and says that it is a test:
+    // the chapter alone would read as one more topic.
+    final title = session.topicTitle ??
+        l.chapterTest(session.chapterTitle ?? session.subjectName);
+
     // Subject and chapter as a breadcrumb rather than as levels of their own:
     // the grouping is by topic, and a chapter heading with one topic under it
     // would be a level of nesting carrying no information.
-    final breadcrumb = session.chapterTitle == null
+    final breadcrumb = session.isChapterTest || session.chapterTitle == null
         ? session.subjectName
         : '${session.subjectName} › ${session.chapterTitle}';
 
@@ -195,7 +200,7 @@ class _TopicTile extends StatelessWidget {
           bottom: Gap.inner,
         ),
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
-        title: Text(session.topicTitle, style: theme.textTheme.titleSmall),
+        title: Text(title, style: theme.textTheme.titleSmall),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: Gap.tight),
           child: Column(
@@ -234,7 +239,7 @@ class _TopicTile extends StatelessWidget {
             _RunRow(
               run: run,
               buckets: buckets,
-              topicTitle: session.topicTitle,
+              topicTitle: title,
             ),
           // Only when there is more than one exercise, since with one the
           // row above already opens exactly these questions and a second way
@@ -243,7 +248,7 @@ class _TopicTile extends StatelessWidget {
             DrillDownRow(
               onTap: () => _openQuestions(
                 context,
-                session.topicTitle,
+                title,
                 session.runs,
                 buckets,
               ),

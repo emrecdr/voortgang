@@ -1,9 +1,12 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:voortgang/metrics/metrics.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
 import 'package:voortgang/nestwatch/earned.dart';
 import 'package:voortgang/parser/events.dart';
 
+import '../metrics/time_buckets_test.dart' show EuropeAmsterdam;
 import '../support/captured.dart';
 
 /// The pace floor is the whole design, so it is the most tested thing here.
@@ -33,6 +36,25 @@ void main() {
         targetGrade: null,
         observedAt: DateTime.utc(2026, 8, 24, 18),
       );
+
+  test('a chapter test earns like any other practice', () {
+    const engine = MetricsEngine(TimeBuckets(EuropeAmsterdam()));
+    final finishedAt = DateTime.utc(2026, 8, 24, 10);
+
+    final progress = EarnedProgress.on(
+      engine,
+      [
+        chapterTest(
+            finishedAt: finishedAt, questionsTotal: 12, elapsedSeconds: 300),
+      ],
+      engine.buckets.dayOf(finishedAt),
+      required: 10,
+    );
+
+    expect(progress.honestQuestions, 12);
+    expect(progress.honestMinutes, 5);
+    expect(progress.earned, isTrue);
+  });
 
   group('the pace floor separates practice from gaming', () {
     test('an abandoned exercise earns nothing, however long it was open', () {

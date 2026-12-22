@@ -140,6 +140,19 @@ void main() {
     expect(find.textContaining('8 right, 2 wrong'), findsOneWidget);
   });
 
+  testWidgets('names a chapter test as a test, by its chapter',
+      (tester) async {
+    await pump(tester, [
+      chapterTest(
+          finishedAt: DateTime.utc(2026, 8, 25, 7), chapterTitle: 'Getallen'),
+    ]);
+
+    expect(find.text('Chapter test: Getallen'), findsOneWidget);
+    // The subject alone: the title already says the chapter.
+    expect(find.text('Wiskunde'), findsOneWidget);
+    expect(find.textContaining('9 of 12 questions right'), findsNWidgets(2));
+  });
+
   testWidgets('a topic with no chapter shows the subject alone',
       (tester) async {
     await pump(tester, [

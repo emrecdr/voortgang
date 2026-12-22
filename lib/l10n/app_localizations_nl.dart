@@ -468,7 +468,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get streaksExplained =>
-      'StudyGo telt weken waarin is geoefend, ook op manieren die deze app niet ziet, zoals hoofdstuktoetsen en woordenlijsten. Deze app telt dagen op rij met een afgemaakte oefening.';
+      'StudyGo telt weken waarin is geoefend, ook op manieren die deze app niet ziet, zoals woordenlijsten. Deze app telt dagen op rij met een afgemaakte oefening.';
 
   @override
   String get directionUp => 'meer dan';
@@ -556,7 +556,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get practiceUnseenThisWeek =>
-      'StudyGo heeft deze week wel oefenwerk geteld dat deze app niet ziet, zoals een hoofdstuktoets of een woordenlijst.';
+      'StudyGo heeft deze week wel oefenwerk geteld dat deze app niet ziet, zoals een woordenlijst.';
 
   @override
   String get noStreak => 'Geen reeks';
@@ -1178,6 +1178,11 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get givenAnswer => 'Gegeven antwoord';
+
+  @override
+  String chapterTest(String chapter) {
+    return 'Hoofdstuktoets: $chapter';
+  }
 
   @override
   String allQuestionsOnTopic(String questions) {

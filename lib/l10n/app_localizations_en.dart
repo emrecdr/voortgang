@@ -467,7 +467,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get streaksExplained =>
-      'StudyGo counts weeks with any practice, including kinds this app cannot see, such as chapter tests and word lists. This app counts days in a row with a finished exercise.';
+      'StudyGo counts weeks with any practice, including kinds this app cannot see, such as word lists. This app counts days in a row with a finished exercise.';
 
   @override
   String get directionUp => 'up from';
@@ -555,7 +555,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get practiceUnseenThisWeek =>
-      'StudyGo did count practice this week that this app cannot see, such as a chapter test or a word list.';
+      'StudyGo did count practice this week that this app cannot see, such as a word list.';
 
   @override
   String get noStreak => 'No streak';
@@ -1174,6 +1174,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get givenAnswer => 'Given answer';
+
+  @override
+  String chapterTest(String chapter) {
+    return 'Chapter test: $chapter';
+  }
 
   @override
   String allQuestionsOnTopic(String questions) {

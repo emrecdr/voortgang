@@ -137,6 +137,14 @@ class Endpoints {
   static String exerciseQuestions(int id) =>
       '/api/v3/public/exercises/$id/questions';
 
+  /// One chapter of a school book. Observed 2026-12-22, when the account
+  /// holder opened a suggested chapter and then the result of its test.
+  ///
+  /// Read for one field, `finished_diagnostic_exercise_id`: the chapter's last
+  /// finished test. That test is an ordinary exercise which no topic lists, so
+  /// this is the only response that leads to [exerciseResults] for it.
+  static String chapter(int id) => '/api/v3/public/chapters/$id';
+
   // ---------------------------------------------------------------------
   // Observed 2026-08-26, not yet used by sync.
   //

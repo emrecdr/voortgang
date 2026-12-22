@@ -401,8 +401,8 @@ class _SyncPanelState extends State<SyncPanel> {
 
 
 /// " (list 2, chapter 1)": the kinds skipped, most first — or nothing when
-/// none were. Which kinds is the point: a count cannot say whether StudyGo's
-/// chapter tests are among them.
+/// none were. Which kinds is the point: a count cannot say what practice this
+/// app is passing by.
 String _kinds(Map<String, int> kinds) {
   if (kinds.isEmpty) return '';
   final ranked = kinds.entries.toList()

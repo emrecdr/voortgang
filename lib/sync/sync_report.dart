@@ -122,10 +122,10 @@ class SyncReport {
   /// cannot follow.
   ///
   /// **By kind since 2026-10-03.** A count could not say *what* was being
-  /// skipped, and that was the open question: whether StudyGo's chapter tests
-  /// reach this feed at all. A kind is StudyGo's own enum value — never an id
-  /// or a title — and one that does not look like an enum value is counted
-  /// as `other` rather than repeated.
+  /// skipped. The question then was whether chapter tests reach this feed; they
+  /// do not, and sync finds them through their chapter. A kind is StudyGo's own
+  /// enum value — never an id or a title — and one that does not look like an
+  /// enum value is counted as `other` rather than repeated.
   final Map<String, int> nonTopicKinds;
 
   /// How many entries [nonTopicKinds] counts, of every kind.

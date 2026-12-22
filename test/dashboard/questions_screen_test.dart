@@ -87,7 +87,7 @@ void main() {
     final session = sessionsOf(events).single;
     return tester.pumpWidget(localisedApp(
       home: QuestionsScreen(
-        title: session.topicTitle,
+        title: session.topicTitle!,
         runs: session.runs,
         buckets: const TimeBuckets(EuropeAmsterdam()),
       ),

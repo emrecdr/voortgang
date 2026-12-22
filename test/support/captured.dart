@@ -28,6 +28,8 @@
 /// "what StudyGo really sent"; pass your own when you mean "a number I chose".
 library;
 
+import 'package:voortgang/parser/events.dart';
+
 /// The exercise the capture is of. Its id comes from `topic_detail.json`,
 /// which is where the app learns it before fetching the results.
 const int capturedExerciseId = 409016402;
@@ -59,3 +61,34 @@ const String capturedLocalizedGrade = '7';
 /// `DateTime` has no const constructor, so this is a function rather than the
 /// constant it would otherwise be.
 DateTime capturedFinishedAt() => DateTime.utc(2026, 8, 23, 15, 59, 20);
+
+/// A finished chapter test: an attempt that names a chapter and no topic, as
+/// StudyGo sent one on 2026-12-22. The numbers are made up.
+ExerciseAttempt chapterTest({
+  required DateTime finishedAt,
+  int exerciseId = 9001,
+  int chapterId = capturedChapterId,
+  String chapterTitle = capturedChapterTitle,
+  int elapsedSeconds = 300,
+  int questionsTotal = 12,
+  int correctCount = 9,
+  DateTime? observedAt,
+}) =>
+    ExerciseAttempt(
+      exerciseId: exerciseId,
+      topicId: null,
+      topicTitle: null,
+      chapterId: chapterId,
+      chapterTitle: chapterTitle,
+      subjectId: capturedSubjectId,
+      subjectName: capturedSubjectName,
+      finishedAt: finishedAt,
+      elapsedSeconds: elapsedSeconds,
+      questionsTotal: questionsTotal,
+      correctCount: correctCount,
+      incorrectCount: questionsTotal - correctCount,
+      percentage: (correctCount * 100) ~/ questionsTotal,
+      localizedGrade: '7,8',
+      targetGrade: '8,5',
+      observedAt: observedAt ?? DateTime.utc(2026, 8, 26, 6),
+    );

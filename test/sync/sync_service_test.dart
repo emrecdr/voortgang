@@ -1009,6 +1009,163 @@ void main() {
     });
   });
 
+  group('chapter tests', () {
+    // Observed 2026-12-22: a chapter test is an ordinary exercise that no
+    // topic lists, so nothing else here ever reached one. The chapter names
+    // it, and StudyGo's suggestions name the chapters.
+    String chapterPath(int id) => '/api/v3/public/chapters/$id';
+
+    void suggest(List<int> chapterIds) => api.serve(
+          Endpoints.itemsOverview,
+          jsonEncode({
+            'to_practice': [
+              for (final id in chapterIds)
+                {'type': 'chapter', 'id': id, 'title': 'Chapter $id'},
+            ],
+          }),
+        );
+
+    void serveChapter(int id, {int? finishedTest}) => api.serve(
+          chapterPath(id),
+          jsonEncode({
+            'chapter': {
+              'id': id,
+              'title': 'Chapter $id',
+              'finished_diagnostic_exercise_id': finishedTest,
+            },
+          }),
+        );
+
+    void serveExercise(int id) {
+      api.serve(Endpoints.exerciseResults(id), '{"exercise":{}}');
+      api.serve(Endpoints.exerciseQuestions(id), '{"questions":[]}');
+    }
+
+    setUp(() => api.serve(Endpoints.recentItems, recentItemsBody({})));
+
+    test('the finished test of a suggested chapter is fetched', () async {
+      suggest([501, 502]);
+      serveChapter(501, finishedTest: 9001);
+      serveChapter(502);
+      serveExercise(9001);
+
+      final report = await buildService().sync();
+
+      expect(
+        api.requests.where((path) => !fixedCalls.contains(path)),
+        [
+          chapterPath(501),
+          Endpoints.exerciseResults(9001),
+          Endpoints.exerciseQuestions(9001),
+          chapterPath(502),
+        ],
+      );
+      expect(report.exercisesFetched, 1);
+      expect(report.isClean, isTrue);
+    });
+
+    test('a test already stored costs the chapter request and no more',
+        () async {
+      suggest([501]);
+      serveChapter(501, finishedTest: 9001);
+      serveExercise(9001);
+      await buildService().sync();
+      api.requests.clear();
+
+      final report = await buildService().sync();
+
+      expect(api.requests.where((path) => !fixedCalls.contains(path)),
+          [chapterPath(501)]);
+      expect(report.isClean, isTrue);
+    });
+
+    test('a suggested topic is not asked for as a chapter', () async {
+      api.serve(
+        Endpoints.itemsOverview,
+        jsonEncode({
+          'to_practice': [
+            {'type': 'learning_path', 'topic_id': 1620, 'id': 77},
+          ],
+        }),
+      );
+
+      await buildService().sync();
+
+      expect(api.requests, fixedCalls);
+    });
+
+    test('a chapter that left the suggestions is asked for once more',
+        () async {
+      // Finishing the test can be what takes the chapter off the list, and
+      // then the list that names it is the one from the sync before.
+      suggest([501]);
+      serveChapter(501);
+      await buildService().sync();
+      suggest([]);
+      serveChapter(501, finishedTest: 9001);
+      serveExercise(9001);
+      api.requests.clear();
+
+      await buildService().sync();
+
+      expect(api.requests, contains(Endpoints.exerciseResults(9001)));
+      api.requests.clear();
+
+      await buildService().sync();
+
+      expect(api.requests, fixedCalls);
+    });
+
+    test('a chapter that could not be read leaves the run incomplete',
+        () async {
+      suggest([501]);
+      api.serveStatus(chapterPath(501), 500);
+
+      final report = await buildService().sync();
+
+      expect(report.incomplete, isTrue,
+          reason: 'it may hold a finished test nobody has seen');
+      expect(api.requests, contains(Endpoints.recentItems),
+          reason: 'and it costs the topics nothing');
+    });
+
+    test('a test that could not be read leaves the run incomplete', () async {
+      suggest([501]);
+      serveChapter(501, finishedTest: 9001);
+      serveExercise(9001);
+      api.serveStatus(Endpoints.exerciseResults(9001), 500);
+
+      final report = await buildService().sync();
+
+      expect(report.incomplete, isTrue);
+    });
+
+    test('a chapter StudyGo no longer serves is asked for twice, then left',
+        () async {
+      suggest([501]);
+      api.serveStatus(chapterPath(501), 404);
+      await buildService().sync();
+      await buildService().sync();
+      api.requests.clear();
+
+      final report = await buildService().sync();
+
+      expect(api.requests, fixedCalls);
+      expect(report.isClean, isTrue);
+    });
+
+    test('a body with an odd shape does not abort the sync', () async {
+      suggest([501, 502]);
+      api.serve(chapterPath(501), '{"chapter":"not an object"}');
+      api.serve(chapterPath(502), 'not json');
+
+      final report = await buildService().sync();
+
+      expect(api.requests, contains(Endpoints.recentItems));
+      expect(report.failed, 0);
+    });
+  });
+
   group('following topics the responses name', () {
     // recent_items returns 20 of 105 and the parameter for the rest has never
     // been observed. Following the ids other responses hand us is how the

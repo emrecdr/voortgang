@@ -166,13 +166,17 @@ final class MetricsEngine {
     required CalendarDay to,
   }) {
     // `attemptsOf` sorts by finishedAt, so each group comes out chronological
-    // without sorting again.
-    final byTopic = <int, List<ExerciseAttempt>>{};
+    // without sorting again. A chapter test has no topic to join, and stands
+    // alone under its own exercise id — see [TopicSession].
+    final bySession = <({int? topic, int? test}), List<ExerciseAttempt>>{};
     final wanted = <int>{};
     for (final attempt in attemptsOf(events)) {
       final day = buckets.dayOf(attempt.finishedAt);
       if (day.compareTo(from) < 0 || day.compareTo(to) > 0) continue;
-      (byTopic[attempt.topicId] ??= <ExerciseAttempt>[]).add(attempt);
+      final session = attempt.isChapterTest
+          ? (topic: null, test: attempt.exerciseId)
+          : (topic: attempt.topicId, test: null);
+      (bySession[session] ??= <ExerciseAttempt>[]).add(attempt);
       wanted.add(attempt.exerciseId);
     }
 
@@ -193,7 +197,7 @@ final class MetricsEngine {
     }
 
     final sessions = <TopicSession>[];
-    for (final group in byTopic.values) {
+    for (final group in bySession.values) {
       final newest = group.last;
       sessions.add(TopicSession(
         topicId: newest.topicId,
@@ -303,6 +307,23 @@ final class MetricsEngine {
     return rows;
   }
 
+  /// The attempts that practised one topic, oldest first, each with the topic
+  /// it names.
+  ///
+  /// A chapter test is left out, and this is the one place that says so for
+  /// every ranking of topics. Its questions come from several topics and
+  /// StudyGo does not say which by id, so its result describes the subject and
+  /// the day and no single topic.
+  Iterable<({ExerciseAttempt attempt, int topicId, String title})>
+      _topicAttemptsOf(Iterable<StudyGoEvent> events) sync* {
+    for (final attempt in attemptsOf(events)) {
+      if (attempt
+          case ExerciseAttempt(:final topicId?, topicTitle: final title?)) {
+        yield (attempt: attempt, topicId: topicId, title: title);
+      }
+    }
+  }
+
   /// Accuracy per topic over whatever attempts [events] contains.
   ///
   /// Same windowing and ordering rules as [accuracyBySubject]. Each row
@@ -311,12 +332,12 @@ final class MetricsEngine {
   List<TopicAccuracy> accuracyByTopic(Iterable<StudyGoEvent> events) {
     final byId = <int, _Tally>{};
     final subjects = <int, ExerciseAttempt>{};
-    for (final attempt in attemptsOf(events)) {
-      (byId[attempt.topicId] ??= _Tally()).add(attempt, attempt.topicTitle);
+    for (final (:attempt, :topicId, :title) in _topicAttemptsOf(events)) {
+      (byId[topicId] ??= _Tally()).add(attempt, title);
       // Chronological order, so the last write is the newest attempt — the
       // same newest-wins rule the titles use, applied to the subject a topic
       // is filed under, which StudyGo can also change.
-      subjects[attempt.topicId] = attempt;
+      subjects[topicId] = attempt;
     }
     final rows = [
       for (final entry in byId.entries)
@@ -418,8 +439,9 @@ final class MetricsEngine {
   /// The one thing this app can say about work it cannot read. StudyGo's
   /// streak turns active with the week's first practice of any kind, so an
   /// active answer with no exercise finished before it is practice that never
-  /// reached the exercise endpoints. On 2026-11-30 it was a chapter test, and
-  /// the headline said only that no exercise was finished.
+  /// reached the exercise endpoints. On 2026-11-30 it was a chapter test,
+  /// before sync could reach those, and the headline said only that no
+  /// exercise was finished.
   ///
   /// The earliest active answer decides, so this needs every profile and not
   /// just the one that stands now: an exercise on Thursday does not explain
@@ -633,14 +655,15 @@ final class MetricsEngine {
     final snapshots = _newestTopicSnapshots(events);
 
     final byTopic = <int, _WeakSpotTally>{};
-    for (final attempt in attemptsOf(events)) {
+    for (final (:attempt, :topicId, :title) in _topicAttemptsOf(events)) {
       final day = buckets.dayOf(attempt.finishedAt);
       if (day.compareTo(referenceDay) > 0) continue;
       // Age in whole *calendar* days, not elapsed hours, so the two days a
       // year that are 23 and 25 hours long do not shift a topic's weight.
       final decay = math.pow(0.5, day.daysUntil(referenceDay) / halfLifeDays);
-      (byTopic[attempt.topicId] ??= _WeakSpotTally()).add(
+      (byTopic[topicId] ??= _WeakSpotTally()).add(
         attempt,
+        title,
         answers[attempt.exerciseId],
         day,
         decay.toDouble(),
@@ -795,13 +818,13 @@ final class MetricsEngine {
     final skip = {for (final spot in excluding) spot.topicId};
 
     final byTopic = <int, _FadingTally>{};
-    for (final attempt in attemptsOf(events)) {
-      if (skip.contains(attempt.topicId)) continue;
+    for (final (:attempt, :topicId, :title) in _topicAttemptsOf(events)) {
+      if (skip.contains(topicId)) continue;
       final day = buckets.dayOf(attempt.finishedAt);
       // A report about the past must not count practice that had not happened
       // yet, for the reason `notStartedTopics` gives.
       if (day.compareTo(referenceDay) > 0) continue;
-      (byTopic[attempt.topicId] ??= _FadingTally()).add(attempt, day);
+      (byTopic[topicId] ??= _FadingTally()).add(attempt, title, day);
     }
 
     final rows = <FadingTopic>[];
@@ -898,7 +921,7 @@ final class MetricsEngine {
     final practised = <int>{
       for (final attempt in events.whereType<ExerciseAttempt>())
         if (buckets.dayOf(attempt.finishedAt).compareTo(referenceDay) <= 0)
-          attempt.topicId,
+          ?attempt.topicId,
     };
 
     final newest = <int, PracticeSuggestion>{};
@@ -1445,7 +1468,9 @@ final class MetricsEngine {
       questions += attempt.questionsTotal;
       correct += attempt.correctCount;
       incorrect += attempt.incorrectCount;
-      topics.add(attempt.topicId);
+      // Null for a chapter test, which is practice and not a topic.
+      final topic = attempt.topicId;
+      if (topic != null) topics.add(topic);
       // Null is skipped rather than counted: an attempt StudyGo filed under
       // no chapter is not a chapter of its own. See PeriodSummary.chaptersTouched
       // for why the ids that are present still over-count across book editions.
@@ -1552,7 +1577,7 @@ final class _FadingTally {
   String subjectName = '';
   CalendarDay? lastPractisedOn;
 
-  void add(ExerciseAttempt attempt, CalendarDay day) {
+  void add(ExerciseAttempt attempt, String topicTitle, CalendarDay day) {
     days.add(day);
     questions += attempt.questionsTotal;
     correct += attempt.correctCount;
@@ -1561,7 +1586,7 @@ final class _FadingTally {
     final last = lastPractisedOn;
     if (last == null || day.compareTo(last) >= 0) {
       lastPractisedOn = day;
-      title = attempt.topicTitle;
+      title = topicTitle;
       subjectId = attempt.subjectId;
       subjectName = attempt.subjectName;
     }
@@ -1608,6 +1633,7 @@ final class _WeakSpotTally {
   /// the attempt's own counters when they were not.
   void add(
     ExerciseAttempt attempt,
+    String topicTitle,
     List<QuestionOutcome>? answers,
     CalendarDay day,
     double decay,
@@ -1643,7 +1669,7 @@ final class _WeakSpotTally {
     weightedSeen += questions * decay;
     weightedWrong += missed * decay;
 
-    title = attempt.topicTitle;
+    title = topicTitle;
     subjectId = attempt.subjectId;
     subjectName = attempt.subjectName;
     lastPractisedOn = day;

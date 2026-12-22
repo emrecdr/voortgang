@@ -670,7 +670,7 @@ abstract class AppLocalizations {
   /// Behind the info button beside the streak, and under it in the PDF. One sentence for every case: the two numbers are in different units, so which is larger says nothing.
   ///
   /// In en, this message translates to:
-  /// **'StudyGo counts weeks with any practice, including kinds this app cannot see, such as chapter tests and word lists. This app counts days in a row with a finished exercise.'**
+  /// **'StudyGo counts weeks with any practice, including kinds this app cannot see, such as word lists. This app counts days in a row with a finished exercise.'**
   String get streaksExplained;
 
   /// The bare direction word between two samples in a trend headline. Distinct from `upFrom`, which is a complete phrase ending in the previous value — reusing that one with an empty placeholder left a double space.
@@ -790,7 +790,7 @@ abstract class AppLocalizations {
   /// Under 'No finished exercise today', when StudyGo's streak is active this week and no exercise explains it. 'This week' and not 'today': StudyGo says which week, never which day.
   ///
   /// In en, this message translates to:
-  /// **'StudyGo did count practice this week that this app cannot see, such as a chapter test or a word list.'**
+  /// **'StudyGo did count practice this week that this app cannot see, such as a word list.'**
   String get practiceUnseenThisWeek;
 
   /// No description provided for @noStreak.
@@ -1758,6 +1758,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Given answer'**
   String get givenAnswer;
+
+  /// The title of a finished chapter test in the practice detail, where a topic's title stands otherwise. The chapter is StudyGo's own title.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter test: {chapter}'**
+  String chapterTest(String chapter);
 
   /// No description provided for @allQuestionsOnTopic.
   ///

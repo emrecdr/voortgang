@@ -516,6 +516,22 @@ void main() {
       expect(_cell(rows, 'exercise_id'), '409016402');
     });
 
+    test('a chapter test has a chapter, and no topic or book', () {
+      final rows = _parseCsv(
+        rfc.attemptRowsText([
+          chapterTest(finishedAt: DateTime.utc(2026, 8, 23, 10)),
+          _topicSnapshot(),
+        ]),
+        delimiter: ',',
+      );
+
+      expect(_cell(rows, 'chapter'), capturedChapterTitle);
+      expect(_cell(rows, 'topic'), '');
+      expect(_cell(rows, 'book'), '');
+      expect(_cell(rows, 'questions_attempted'), '12');
+      expect(_cell(rows, 'target_grade'), '8,5');
+    });
+
     test('the date column is the local day, not the UTC one', () {
       // 22:30Z on the 23rd is 00:30 on the 24th in Amsterdam. Filing it under
       // the 23rd would put the row in a different day from the daily report
