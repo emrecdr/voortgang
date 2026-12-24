@@ -1280,6 +1280,11 @@
       }
     }
   },
+  "aboutTopic": "What is this topic about?",
+  "@aboutTopic": { "description": "Beside a topic he gets wrong, and under one he practised. Opens StudyGo's own explanation of it." },
+  "topicTextSource": "StudyGo's own explanation.",
+  "topicTextNone": "StudyGo sent no explanation with this topic.",
+  "topicTextDrawing": "StudyGo shows pictures with this, which the app does not fetch.",
   "allQuestionsOnTopic": "All {questions} on this topic",
   "@allQuestionsOnTopic": {
     "placeholders": {

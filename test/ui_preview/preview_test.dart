@@ -106,6 +106,7 @@ void main() {
       title: '23 Aug',
       sessions: engine.practiceBreakdown(all, from: day, to: day),
       buckets: const TimeBuckets(FixedOffsetZone(Duration(hours: 2))),
+      onAboutTopic: (_, _) {},
     );
   }
 
@@ -305,7 +306,10 @@ void main() {
             weeks: engine.weeklySummaries(all),
             current: engine.buckets.weekOf(observedAt)),
         const SizedBox(height: 8),
-        FocusPanel(standing: daily.standing, collapsible: true),
+        FocusPanel(
+            standing: daily.standing,
+            collapsible: true,
+            onAboutTopic: (_, _) {}),
       ],
     ), locale: const Locale('nl'));
   }, tags: 'preview');
@@ -363,7 +367,10 @@ void main() {
             weeks: engine.weeklySummaries(all),
             current: engine.buckets.weekOf(observedAt)),
         const SizedBox(height: 8),
-        FocusPanel(standing: daily.standing, collapsible: true),
+        FocusPanel(
+            standing: daily.standing,
+            collapsible: true,
+            onAboutTopic: (_, _) {}),
       ],
     ));
   });
@@ -423,7 +430,10 @@ void main() {
             weeks: engine.weeklySummaries(all),
             current: engine.buckets.weekOf(observedAt)),
         const SizedBox(height: 8),
-        FocusPanel(standing: daily.standing, collapsible: true),
+        FocusPanel(
+            standing: daily.standing,
+            collapsible: true,
+            onAboutTopic: (_, _) {}),
       ],
     ), theme: AppTheme.dark());
   });
@@ -491,7 +501,12 @@ void main() {
                   ],
                 ),
               ),
-              Expanded(child: FocusPanel(standing: daily.standing, collapsible: false)),
+              Expanded(
+                child: FocusPanel(
+                    standing: daily.standing,
+                    collapsible: false,
+                    onAboutTopic: (_, _) {}),
+              ),
             ],
           ),
         ),

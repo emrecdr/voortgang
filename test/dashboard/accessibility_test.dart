@@ -125,7 +125,10 @@ void main() {
         // below `wideLayoutWidth`, so the app would fold these sections here
         // — and the folded header is the new tap target, which is exactly
         // what the guidelines below are for.
-        FocusPanel(standing: daily.standing, collapsible: true),
+        FocusPanel(
+            standing: daily.standing,
+            collapsible: true,
+            onAboutTopic: (_, _) {}),
       ],
     );
   }
@@ -141,6 +144,7 @@ void main() {
         to: day,
       ),
       buckets: const TimeBuckets(FixedOffsetZone(Duration(hours: 2))),
+      onAboutTopic: (_, _) {},
     );
   }
 

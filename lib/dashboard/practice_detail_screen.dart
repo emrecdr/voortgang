@@ -6,6 +6,7 @@ import '../metrics/practice_detail.dart';
 import '../metrics/time_buckets.dart';
 import 'questions_screen.dart';
 import 'theme.dart';
+import 'topic_text_screen.dart';
 
 /// What was actually done, exercise by exercise.
 ///
@@ -28,7 +29,10 @@ class PracticeDetailScreen extends StatelessWidget {
     required this.title,
     required this.sessions,
     required this.buckets,
+    this.onAboutTopic,
   });
+
+  final AboutTopic? onAboutTopic;
 
   /// What the period is called, in the words the dashboard used for it.
   ///
@@ -73,6 +77,7 @@ class PracticeDetailScreen extends StatelessWidget {
                   : _TopicTile(
                       session: sessions[index - 1],
                       buckets: buckets,
+                      onAboutTopic: onAboutTopic,
                       // The header row is index 0, so the first topic is 1.
                       startsOpen: index == 1 ||
                           sessions.length <= expandAllUpTo,
@@ -163,7 +168,10 @@ class _TopicTile extends StatelessWidget {
     required this.session,
     required this.buckets,
     required this.startsOpen,
+    required this.onAboutTopic,
   });
+
+  final AboutTopic? onAboutTopic;
 
   final TopicSession session;
   final TimeBuckets buckets;
@@ -253,6 +261,11 @@ class _TopicTile extends StatelessWidget {
               ),
               label: l.allQuestionsOnTopic(counted(
                   l, session.allQuestions.length, CountedNoun.question)),
+            ),
+          if ((onAboutTopic, session.topicId) case (final about?, final id?))
+            DrillDownRow(
+              onTap: () => about(id, title),
+              label: l.aboutTopic,
             ),
         ],
       ),

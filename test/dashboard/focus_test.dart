@@ -1516,6 +1516,25 @@ void main() {
       expect(find.byType(OfferedLessonTile), findsNothing);
     });
 
+    testWidgets('a topic he gets wrong can say what it is about',
+        (tester) async {
+      final asked = <(int, String)>[];
+      final panel = standing(
+          weakSpots: [weakSpot(topicId: 1620, title: 'Aanzichten', seen: 7)]);
+      await pump(
+          tester,
+          FocusPanel(
+              standing: panel,
+              onAboutTopic: (id, title) => asked.add((id, title))));
+
+      await tester.ensureVisible(find.byTooltip('What is this topic about?'));
+      await tester.tap(find.byTooltip('What is this topic about?'));
+      expect(asked, [(1620, 'Aanzichten')]);
+
+      await pump(tester, FocusPanel(standing: panel));
+      expect(find.byTooltip('What is this topic about?'), findsNothing);
+    });
+
     testWidgets('on a laptop, the lists nobody signed up for wait folded',
         (tester) async {
       // They stood open between the lesson he has to be at and the topics he

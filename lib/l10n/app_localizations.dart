@@ -1873,6 +1873,30 @@ abstract class AppLocalizations {
   /// **'Chapter test: {chapter}'**
   String chapterTest(String chapter);
 
+  /// Beside a topic he gets wrong, and under one he practised. Opens StudyGo's own explanation of it.
+  ///
+  /// In en, this message translates to:
+  /// **'What is this topic about?'**
+  String get aboutTopic;
+
+  /// No description provided for @topicTextSource.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo\'s own explanation.'**
+  String get topicTextSource;
+
+  /// No description provided for @topicTextNone.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo sent no explanation with this topic.'**
+  String get topicTextNone;
+
+  /// No description provided for @topicTextDrawing.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo shows pictures with this, which the app does not fetch.'**
+  String get topicTextDrawing;
+
   /// No description provided for @allQuestionsOnTopic.
   ///
   /// In en, this message translates to:

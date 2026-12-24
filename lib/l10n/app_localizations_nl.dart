@@ -1263,6 +1263,20 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get aboutTopic => 'Waar gaat dit onderwerp over?';
+
+  @override
+  String get topicTextSource => 'De uitleg van StudyGo zelf.';
+
+  @override
+  String get topicTextNone =>
+      'StudyGo heeft bij dit onderwerp geen uitleg meegestuurd.';
+
+  @override
+  String get topicTextDrawing =>
+      'StudyGo laat hier afbeeldingen bij zien, die de app niet ophaalt.';
+
+  @override
   String allQuestionsOnTopic(String questions) {
     return 'Alle $questions over dit onderwerp';
   }

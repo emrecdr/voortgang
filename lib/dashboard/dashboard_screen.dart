@@ -13,11 +13,13 @@ import '../metrics/metrics.dart';
 import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
 import '../parser/events.dart';
+import '../parser/topic_text.dart';
 import '../store/database.dart';
 import 'dashboard_loader.dart';
 import 'export_button.dart';
 import 'period_cursor.dart';
 import 'practice_detail_screen.dart';
+import 'topic_text_screen.dart';
 import 'focus.dart';
 import 'theme.dart';
 import 'header.dart';
@@ -735,9 +737,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           sessions: sessions,
           buckets: engine.buckets,
+          onAboutTopic: _openTopicText,
         ),
       ),
     );
+  }
+
+  Future<void> _openTopicText(int topicId, String title) async {
+    final database = widget.database;
+    if (database == null) return;
+    final text = await storedTopicText(database, topicId);
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => TopicTextScreen(title: title, html: text),
+    ));
   }
 
   /// The states with nothing to report, which have no export and no body of
@@ -944,6 +957,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final focus = FocusPanel(
         standing: daily.standing,
         collapsible: !wide,
+        onAboutTopic: _openTopicText,
       );
 
       return ListView(

@@ -61,15 +61,50 @@ void main() {
         observedAt: DateTime.utc(2026, 8, 26, 6),
       );
 
-  Future<void> pump(WidgetTester tester, List<StudyGoEvent> events) =>
+  Future<void> pump(WidgetTester tester, List<StudyGoEvent> events,
+          {void Function(int, String)? onAboutTopic}) =>
       tester.pumpWidget(localisedApp(
         home: PracticeDetailScreen(
           title: '25 Aug',
           sessions:
               engine.practiceBreakdown(events, from: aug25, to: aug25),
           buckets: const TimeBuckets(EuropeAmsterdam()),
+          onAboutTopic: onAboutTopic,
         ),
       ));
+
+  testWidgets('a topic can say what it is about, and a chapter test cannot',
+      (tester) async {
+    final asked = <(int, String)>[];
+    await pump(
+      tester,
+      [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        ExerciseAttempt(
+          exerciseId: 2,
+          topicId: null,
+          topicTitle: null,
+          chapterId: capturedChapterId,
+          chapterTitle: capturedChapterTitle,
+          subjectId: capturedSubjectId,
+          subjectName: capturedSubjectName,
+          finishedAt: DateTime.utc(2026, 8, 25, 8),
+          elapsedSeconds: 240,
+          questionsTotal: 10,
+          correctCount: 8,
+          incorrectCount: 2,
+          percentage: 80,
+          localizedGrade: null,
+          targetGrade: null,
+          observedAt: DateTime.utc(2026, 8, 26),
+        ),
+      ],
+      onAboutTopic: (id, title) => asked.add((id, title)),
+    );
+
+    await tester.tap(find.text('What is this topic about?'));
+    expect(asked, [(capturedTopicId, capturedTopicTitle)]);
+  });
 
   testWidgets('names the period it was opened for', (tester) async {
     await pump(tester, [attempt(finishedAt: DateTime.utc(2026, 8, 25, 7))]);

@@ -61,6 +61,7 @@ import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
 import '../metrics/trend_types.dart';
 import 'theme.dart';
+import 'topic_text_screen.dart';
 
 /// Weak spots, upcoming lessons and suggested practice, stacked.
 ///
@@ -80,7 +81,11 @@ class FocusPanel extends StatefulWidget {
     this.lessonLimit = _defaultLimit,
     this.suggestionLimit = _defaultLimit,
     this.collapsible = false,
+    this.onAboutTopic,
   });
+
+  /// Null where there is no store to read an explanation from.
+  final AboutTopic? onAboutTopic;
 
   /// Fold the sections behind their headers, one open at a time.
   ///
@@ -207,6 +212,7 @@ class _FocusPanelState extends State<FocusPanel> {
             strings: l,
             limit: widget.weakSpotLimit,
             collapse: collapse,
+            onAboutTopic: widget.onAboutTopic,
           ),
       ),
       (
@@ -217,6 +223,7 @@ class _FocusPanelState extends State<FocusPanel> {
             strings: l,
             limit: widget.fadedLimit,
             collapse: collapse,
+            onAboutTopic: widget.onAboutTopic,
           ),
       ),
       (
@@ -296,7 +303,10 @@ class WeakSpotsSection extends StatelessWidget {
     required this.strings,
     this.limit = FocusPanel._defaultLimit,
     this.collapse,
+    this.onAboutTopic,
   });
+
+  final AboutTopic? onAboutTopic;
 
   /// Null on a wide layout. See [SectionCollapse].
   final SectionCollapse? collapse;
@@ -338,6 +348,7 @@ class WeakSpotsSection extends StatelessWidget {
             spot: spot,
             referenceDay: referenceDay,
             strings: strings,
+            onAboutTopic: onAboutTopic,
           ),
       ],
     );
@@ -351,7 +362,10 @@ class WeakSpotTile extends StatelessWidget {
     required this.spot,
     required this.referenceDay,
     required this.strings,
+    this.onAboutTopic,
   });
+
+  final AboutTopic? onAboutTopic;
 
   /// The row. Carries counts and dates and — by the design of the type —
   /// nothing the child wrote.
@@ -376,6 +390,8 @@ class WeakSpotTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     return _Row(
+      trailing: _about(
+          strings, onAboutTopic, spot.topicId, spot.topicTitle),
       children: [
         Text(spot.topicTitle, style: text.titleSmall),
         const SizedBox(height: 2),
@@ -418,7 +434,10 @@ class FadedTopicsSection extends StatelessWidget {
     required this.strings,
     this.limit = FocusPanel._defaultLimit,
     this.collapse,
+    this.onAboutTopic,
   });
+
+  final AboutTopic? onAboutTopic;
 
   /// Null on a wide layout. See [SectionCollapse].
   final SectionCollapse? collapse;
@@ -457,6 +476,7 @@ class FadedTopicsSection extends StatelessWidget {
             topic: topic,
             referenceDay: referenceDay,
             strings: strings,
+            onAboutTopic: onAboutTopic,
           ),
       ],
     );
@@ -470,7 +490,10 @@ class FadedTopicTile extends StatelessWidget {
     required this.topic,
     required this.referenceDay,
     required this.strings,
+    this.onAboutTopic,
   });
+
+  final AboutTopic? onAboutTopic;
 
   /// The row. Dates and counts; by the design of the type, nothing the child
   /// wrote and nothing the model computed.
@@ -512,6 +535,8 @@ class FadedTopicTile extends StatelessWidget {
         ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
 
     return _Row(
+      trailing: _about(
+          strings, onAboutTopic, topic.topicId, topic.topicTitle),
       children: [
         Text(topic.topicTitle, style: theme.textTheme.titleSmall),
         const SizedBox(height: Gap.tight),
@@ -1184,20 +1209,46 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
+/// The way from a topic to what it is about, or null when nobody is listening.
+///
+/// Beside the row's lines rather than under them: a line of its own on every
+/// topic would lengthen the panel by a third.
+Widget? _about(
+  AppLocalizations l,
+  AboutTopic? onAboutTopic,
+  int topicId,
+  String title,
+) =>
+    onAboutTopic == null
+        ? null
+        : IconButton(
+            tooltip: l.aboutTopic,
+            icon: const Icon(Icons.info_outline, size: 20),
+            onPressed: () => onAboutTopic(topicId, title),
+          );
+
 /// The padding and alignment every tile shares.
 class _Row extends StatelessWidget {
-  const _Row({required this.children});
+  const _Row({required this.children, this.trailing});
 
   final List<Widget> children;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
+    final lines = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: children,
+    );
     return Padding(
       padding: const EdgeInsets.only(bottom: Gap.inner + Gap.tight),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: children,
-      ),
+      child: switch (trailing) {
+        null => lines,
+        final trailing => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Expanded(child: lines), trailing],
+          ),
+      },
     );
   }
 }

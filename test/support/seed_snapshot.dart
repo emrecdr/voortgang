@@ -24,12 +24,13 @@ import 'package:voortgang/store/database.dart';
 Future<int> seedSnapshot(
   AppDatabase database, {
   String endpoint = '/test/seed',
+  String body = '{}',
   DateTime? fetchedAt,
 }) =>
     SnapshotStore(database).record(RawResponse(
       endpoint: endpoint,
       statusCode: 200,
-      body: '{}',
+      body: body,
       // Fixed rather than `DateTime.now()`: a drift `DateTimeColumn` is unix
       // seconds, and two seeds in the same second would be one row by the
       // `{endpoint, sha256}` unique key. Callers wanting two distinct

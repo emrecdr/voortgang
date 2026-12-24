@@ -1259,6 +1259,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get aboutTopic => 'What is this topic about?';
+
+  @override
+  String get topicTextSource => 'StudyGo\'s own explanation.';
+
+  @override
+  String get topicTextNone => 'StudyGo sent no explanation with this topic.';
+
+  @override
+  String get topicTextDrawing =>
+      'StudyGo shows pictures with this, which the app does not fetch.';
+
+  @override
   String allQuestionsOnTopic(String questions) {
     return 'All $questions on this topic';
   }

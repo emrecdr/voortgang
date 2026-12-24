@@ -1,13 +1,18 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:voortgang/api/endpoints.dart';
+import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/dashboard/dashboard_screen.dart';
 import 'package:voortgang/metrics/goal.dart';
 import 'package:voortgang/dashboard/header.dart';
 import 'package:voortgang/dashboard/practice_detail_screen.dart';
 import 'package:voortgang/dashboard/trends.dart';
 import 'package:voortgang/store/database.dart';
+import '../support/captured.dart';
 import '../support/seeded_database.dart';
 import '../support/screen_text.dart';
 import '../support/seed_snapshot.dart';
@@ -666,6 +671,44 @@ void main() {
 
     expect(find.byType(PracticeDetailScreen), findsOneWidget);
     expect(find.text('7 Sep'), findsOneWidget);
+  });
+
+  testWidgets('a topic explains itself, in the words StudyGo sent',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final now = DateTime(2026, 9, 10, 17);
+    final database = await databaseWithOneAttempt(DateTime(2026, 9, 10, 16));
+    addTearDown(database.close);
+    Future<void> storeTopic(String body, DateTime at) => seedSnapshot(database,
+        endpoint: '${StudyGoClient.defaultBaseUrl}'
+            '${Endpoints.topic(capturedTopicId)}',
+        body: body,
+        fetchedAt: at);
+    await storeTopic(
+        '{"topic":{"id":$capturedTopicId,"summary":null}}', now);
+    await pump(tester, DashboardScreen(database: database, clock: () => now));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Day'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('What he practised'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('What is this topic about?'));
+    await tester.pumpAndSettle();
+    expect(find.text('StudyGo sent no explanation with this topic.'),
+        findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await storeTopic(File('test/fixtures/topic_detail.json').readAsStringSync(),
+        now.add(const Duration(minutes: 1)));
+    await tester.tap(find.text('What is this topic about?'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('de kortste afstand', findRichText: true),
+        findsOneWidget);
+    expect(find.text("StudyGo's own explanation."), findsOneWidget);
   });
 
   testWidgets("today's drill-down is in the header, once", (tester) async {
