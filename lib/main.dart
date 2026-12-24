@@ -274,6 +274,9 @@ class _HomePageState extends State<HomePage> {
   /// key store for the same key. See `KeystoreUnavailable`.
   bool _keyUnreadable = false;
 
+  /// How the last sync ended before this launch. See [LastSync].
+  LastSync? _lastSyncOnDisk;
+
   /// The store is a newer version's. Nothing is wrong with it, so the screen
   /// must not offer to delete it. See [StoreFromNewerVersion].
   bool _storeIsNewer = false;
@@ -409,6 +412,11 @@ class _HomePageState extends State<HomePage> {
   Future<void> _refreshLocked(
       SessionCookies session, AppDatabase database) async {
     setState(() {
+      // Asked for again, whatever comes of it: without this a sync that fails
+      // would be tried on every switch back to the app.
+      if (_lastSyncOnDisk == LastSync.started) {
+        _lastSyncOnDisk = LastSync.incomplete;
+      }
       _refreshError = null;
       _stopRequested = false;
       _refreshStartedAt = _now();
@@ -850,7 +858,10 @@ class _HomePageState extends State<HomePage> {
   Future<bool> _isStale(AppDatabase database) async {
     final last = await SnapshotStore(database).lastFetchedAt();
     // Never synced: the backfill is the parent's to start.
-    return last != null && _now().difference(last) >= autoRefreshAfter;
+    if (last == null) return false;
+    // Cut off halfway: what it did fetch says nothing about the rest.
+    if (_lastSyncOnDisk == LastSync.started) return true;
+    return _now().difference(last) >= autoRefreshAfter;
   }
 
   /// What opening the app — or coming back to it — owes the household: a
@@ -951,9 +962,16 @@ class _HomePageState extends State<HomePage> {
         await database.close();
         return;
       }
+      await _readWhatIsStored(database);
+      final lastSync = await PreferencesStore(database).lastSync();
+      if (!mounted) {
+        await database.close();
+        return;
+      }
       setState(() {
         _database = database;
         _databaseFile = file;
+        _lastSyncOnDisk = lastSync;
         // Cleared here rather than by whoever called: "the store is open"
         // is this method's own outcome, and leaving it to callers is how
         // they came to reset four different subsets of it. `_discardStore`
@@ -961,7 +979,6 @@ class _HomePageState extends State<HomePage> {
         // neither, so a repaired store still reported the failure that had
         // been repaired.
         _databaseError = null;
-        _storeNote = null;
         _keyUnreadable = false;
         _storeIsNewer = false;
       });
@@ -1005,6 +1022,25 @@ class _HomePageState extends State<HomePage> {
       }
     } finally {
       _opening = false;
+    }
+  }
+
+  /// Derives what the store holds and nothing has read yet.
+  ///
+  /// A sync reads what it fetched when it is done, so one the app was quit in
+  /// left today's exercise on disk and off the screen — and unpaid, since the
+  /// PC-time push reads the same events. Nothing to do on any other launch,
+  /// but for the first after an update that reads StudyGo differently.
+  ///
+  /// Before the store reaches the screen, so the first numbers on it are
+  /// right. A failure leaves them as old as they were, and the next sync tries
+  /// again.
+  Future<void> _readWhatIsStored(AppDatabase database) async {
+    _storeNote = null;
+    try {
+      await ParserService(database).parseNew();
+    } catch (e) {
+      _storeNote = 'Could not read what was stored: ${e.runtimeType}';
     }
   }
 
@@ -1244,7 +1280,11 @@ class _HomePageState extends State<HomePage> {
             // one would do nothing when pressed.
             syncing: job != null,
             storeGeneration: _storeGeneration,
-            syncIncomplete: _lastReport?.incomplete ?? false,
+            // From disk until this run of the app has synced: a shortfall
+            // outlives a restart, and the warning did not.
+            syncIncomplete: _lastReport?.incomplete ??
+                (_lastSyncOnDisk == LastSync.started ||
+                    _lastSyncOnDisk == LastSync.incomplete),
             signIn: _signIn,
             syncError: _refreshError,
             // Set from `_now()`, the clock this state also hands the screen

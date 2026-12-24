@@ -69,6 +69,12 @@ class Snapshots extends Table {
 /// session expired and a 500 is evidence about when StudyGo was down; both
 /// are answers to "why is there no data for that week", and discarding them
 /// would turn a knowable gap into an unexplained one.
+///
+/// Indexed by snapshot because sync asks for one endpoint's observations once
+/// per listed topic and twice per exercise of a parent topic, and every one of
+/// those read the whole log. Measured on a made-up school year of hourly syncs:
+/// 1.3 to 2.4 s of a sync with no news, and 0.06 s with the index.
+@TableIndex(name: 'observations_snapshot', columns: {#snapshotId})
 class Observations extends Table {
   IntColumn get id => integer().autoIncrement()();
   IntColumn get snapshotId => integer().references(Snapshots, #id)();
@@ -262,6 +268,22 @@ class SnapshotParses extends Table {
   Set<Column> get primaryKey => {snapshotId, parserVersion};
 }
 
+/// How the last sync ended.
+///
+/// On disk because the app can be quit in the middle of one. What had arrived
+/// by then looks like any other answer, so the next launch took the numbers
+/// for fresh ones and did not ask again for an hour.
+enum LastSync {
+  /// It began and never reported back.
+  started,
+
+  /// It reported back without everything.
+  incomplete,
+
+  /// It got everything, and what it got was read.
+  complete,
+}
+
 /// What the user chose, as opposed to what StudyGo said.
 ///
 /// The only table here that is not a record of an observation, and the only
@@ -342,6 +364,9 @@ class Preferences extends Table {
   /// the app skip a doomed push and tell the parent "already granted today"
   /// without a network round-trip.
   TextColumn get earnGrantedOn => text().nullable()();
+
+  /// How the last sync ended, as a [LastSync] name, or null before the first.
+  TextColumn get lastSync => text().nullable()();
 
   /// The id of the one row.
   static const int singletonId = 0;
@@ -437,7 +462,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase.memory() : super(NativeDatabase.memory());
 
   /// The layout this build reads and writes.
-  static const int currentSchema = 6;
+  static const int currentSchema = 7;
 
   @override
   int get schemaVersion => currentSchema;
@@ -454,7 +479,8 @@ class AppDatabase extends _$AppDatabase {
       (await connection.connectionData) is DriftIsolate;
 
   /// v1 → v2 adds [TopicStates]. v2 → v3 adds the three derived tables.
-  /// v3 → v4 adds [Preferences]. v4 → v5 adds its language column.
+  /// v3 → v4 adds [Preferences]. v4 → v5 adds its language column, v5 → v6
+  /// what Nestwatch needs, v6 → v7 how the last sync ended and an index.
   ///
   /// No v1 database ever reached a disk — every opener up to Task 7 was
   /// `AppDatabase.memory()` — so that step still has nothing to run against.
@@ -590,6 +616,11 @@ class AppDatabase extends _$AppDatabase {
             await m.addColumn(preferences, preferences.earnMinutes);
             await m.addColumn(preferences, preferences.earnGrantedOn);
           }
+          if (from >= 4 && from < 7) {
+            await m.addColumn(preferences, preferences.lastSync);
+          }
+          // On a table every version has had.
+          if (from < 7) await m.createIndex(observationsSnapshot);
         },
       );
 }
@@ -1107,6 +1138,18 @@ class PreferencesStore {
             PreferencesCompanion.insert(
               id: const Value(Preferences.singletonId),
               earnGrantedOn: Value(day),
+            ),
+          );
+
+  /// How the last sync ended, or null when there has not been one.
+  Future<LastSync?> lastSync() async =>
+      LastSync.values.asNameMap()[(await _row())?.lastSync];
+
+  Future<void> setLastSync(LastSync state) =>
+      _db.into(_db.preferences).insertOnConflictUpdate(
+            PreferencesCompanion.insert(
+              id: const Value(Preferences.singletonId),
+              lastSync: Value(state.name),
             ),
           );
 

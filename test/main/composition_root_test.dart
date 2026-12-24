@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:voortgang/api/endpoints.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/main.dart';
 import 'package:voortgang/nestwatch/practice_push.dart';
@@ -17,6 +18,7 @@ import 'package:voortgang/session/session_cookies.dart';
 import 'package:voortgang/session/session_store.dart';
 import 'package:voortgang/store/database.dart';
 import 'package:voortgang/store/open_store.dart';
+import 'package:voortgang/sync/sync_service.dart';
 
 import 'package:voortgang/session/login_page.dart';
 
@@ -473,6 +475,111 @@ void main() {
       await tester.pumpAndSettle();
       expect(requested, hasLength(2),
           reason: 'bounded rather than banned: after an hour it may try once');
+    });
+  });
+
+  group('a sync the app was quit in', () {
+    final practised = DateTime.utc(2026, 9, 10, 15);
+    final at = DateTime.utc(2026, 9, 10, 16);
+
+    /// StudyGo with one exercise, finished [practised].
+    MockClient studyGo([List<String>? requests]) => MockClient((request) async {
+          final path = request.url.path;
+          requests?.add(path);
+          String captured(String name) => File('test/fixtures/$name')
+              .readAsStringSync()
+              .replaceAll(
+                  '2026-08-23T15:59:20.000Z', practised.toIso8601String());
+          final body = switch (path) {
+            Endpoints.userData => '{"id":1,"streak":{"count":4}}',
+            Endpoints.itemsOverview => '{"to_practice":[]}',
+            Endpoints.scheduledLessons => '{"scheduled_lessons":[]}',
+            Endpoints.recentItems => '{"recent_items":[{"link":'
+                '{"type":"topic","id":1620},"last_touched":{"timestamp":'
+                '${practised.millisecondsSinceEpoch ~/ 1000}}}],'
+                '"total_count":1}',
+            _ when path.contains('/topics/') => captured('topic_detail.json'),
+            _ when path.endsWith('/results') =>
+              captured('exercise_results.json'),
+            _ when path.endsWith('/questions') => '{"questions":[]}',
+            _ => null,
+          };
+          return body == null
+              ? http.Response('{}', 404)
+              : http.Response(body, 200,
+                  headers: {'content-type': 'application/json; charset=utf-8'});
+        });
+
+    /// What a quit after [requests] of them leaves on disk: the bodies that
+    /// arrived, and nothing the end of a sync does.
+    Future<AppDatabase> quitAfter(int requests) async {
+      final database = await databaseWithOneAttempt(
+          practised.subtract(const Duration(days: 3)));
+      await PreferencesStore(database).setLastSync(LastSync.started);
+      final asked = <String>[];
+      await SyncService(
+        client: StudyGoClient(
+            httpClient: studyGo(asked),
+            session: SessionCookies({StudyGoClient.authCookieName: 'token'})),
+        snapshots: SnapshotStore(database),
+        topicStates: TopicStateStore(database),
+        delay: (_) async {},
+        shouldCancel: () => asked.length >= requests,
+      ).sync();
+      // The client stamps the wall clock on what it fetches, and this clock is
+      // the test's.
+      await database.update(database.observations).write(ObservationsCompanion(
+          fetchedAt: Value(at.subtract(const Duration(minutes: 20)))));
+      return database;
+    }
+
+    testWidgets('has what it fetched on screen at the next launch',
+        (tester) async {
+      final database = await quitAfter(1000);
+      await launch(tester,
+          sessionStore: InMemorySessionStore(),
+          at: at,
+          openStore: () async => (database, File('store.sqlite')));
+
+      expect(screenText(tester), isNot(contains('No finished exercise today')),
+          reason: 'the exercise was on disk, and nothing had read it');
+      expect(screenText(tester),
+          contains('The last sync did not get everything'));
+    });
+
+    testWidgets('is asked for again at once, not an hour later',
+        (tester) async {
+      final database = await quitAfter(4);
+      final requests = <String>[];
+      await launch(tester,
+          sessionStore: storeHolding(
+              realShapedToken(at.add(const Duration(days: 9)))),
+          at: at,
+          openStore: () async => (database, File('store.sqlite')),
+          httpClient: studyGo(requests));
+      await tester.pumpAndSettle(const Duration(seconds: 1));
+
+      expect(requests, contains(Endpoints.recentItems));
+      expect(screenText(tester), isNot(contains('No finished exercise today')));
+      expect(screenText(tester),
+          isNot(contains('The last sync did not get everything')));
+    });
+
+    testWidgets('one that ended without everything says so, and waits its hour',
+        (tester) async {
+      final database = await quitAfter(1000);
+      await PreferencesStore(database).setLastSync(LastSync.incomplete);
+      final requests = <String>[];
+      await launch(tester,
+          sessionStore: storeHolding(
+              realShapedToken(at.add(const Duration(days: 9)))),
+          at: at,
+          openStore: () async => (database, File('store.sqlite')),
+          httpClient: studyGo(requests));
+
+      expect(requests, isEmpty);
+      expect(screenText(tester),
+          contains('The last sync did not get everything'));
     });
   });
 

@@ -352,6 +352,14 @@ void main() {
     });
   });
 
+  /// The `observations` table as every version before v7 had it, for the
+  /// fixtures below that carry only the table their own step touches: v7 puts
+  /// an index on it, and no real store is without it.
+  const observationsDdl =
+      'CREATE TABLE "observations" ("id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, '
+      '"snapshot_id" INTEGER NOT NULL REFERENCES snapshots (id), '
+      '"status_code" INTEGER NOT NULL, "fetched_at" INTEGER NOT NULL)';
+
   // -------------------------------------------------- schema v4 -> v5
 
   group('schema v4 -> v5', () {
@@ -365,6 +373,7 @@ void main() {
         '"practice_days_per_week" INTEGER NULL, PRIMARY KEY ("id"))';
 
     AppDatabase upgraded() => AppDatabase(NativeDatabase.memory(setup: (raw) {
+          raw.execute(observationsDdl);
           raw.execute(v4Preferences);
           raw.execute('INSERT INTO preferences (id, practice_days_per_week) '
               'VALUES (0, 4)');
@@ -392,6 +401,7 @@ void main() {
       // ground; this names the reason so the guard is not deleted as
       // redundant.
       final fromV3 = AppDatabase(NativeDatabase.memory(setup: (raw) {
+        raw.execute(observationsDdl);
         raw.userVersion = 3;
       }));
       addTearDown(fromV3.close);
@@ -431,6 +441,7 @@ void main() {
         '"language_tag" TEXT NULL, PRIMARY KEY ("id"))';
 
     AppDatabase upgraded() => AppDatabase(NativeDatabase.memory(setup: (raw) {
+          raw.execute(observationsDdl);
           raw.execute(v5Preferences);
           raw.execute('INSERT INTO preferences '
               '(id, practice_days_per_week, language_tag) '
@@ -487,6 +498,7 @@ void main() {
       // today's definition, so a v3 database already has these columns and a
       // blind `addColumn` would be `duplicate column name`.
       final fromV3 = AppDatabase(NativeDatabase.memory(setup: (raw) {
+        raw.execute(observationsDdl);
         raw.userVersion = 3;
       }));
       addTearDown(fromV3.close);
@@ -512,6 +524,72 @@ void main() {
       await fresh.select(fresh.preferences).get();
 
       expect(await preferencesSql(migrated), await preferencesSql(fresh));
+    });
+  });
+
+  // -------------------------------------------------- schema v6 -> v7
+
+  group('schema v6 -> v7', () {
+    /// The v6 tables v7 touches, captured verbatim.
+    const v6Ddl = [
+      'CREATE TABLE "preferences" ("id" INTEGER NOT NULL, '
+          '"practice_days_per_week" INTEGER NULL, '
+          '"language_tag" TEXT NULL, "nestwatch_authority" TEXT NULL, '
+          '"nestwatch_fingerprint" TEXT NULL, "earn_questions" INTEGER NULL, '
+          '"earn_minutes" INTEGER NULL, "earn_granted_on" TEXT NULL, '
+          'PRIMARY KEY ("id"))',
+      observationsDdl,
+    ];
+
+    AppDatabase upgraded() => AppDatabase(NativeDatabase.memory(setup: (raw) {
+          for (final statement in v6Ddl) {
+            raw.execute(statement);
+          }
+          raw.execute('INSERT INTO preferences '
+              '(id, practice_days_per_week, earn_questions) VALUES (0, 4, 15)');
+          raw.userVersion = 6;
+        }));
+
+    test('what was chosen survives, and no sync is on record yet', () async {
+      final migrated = upgraded();
+      addTearDown(migrated.close);
+      final store = PreferencesStore(migrated);
+
+      expect(await store.practiceGoal(), const PracticeGoal(4));
+      expect(await store.earnQuestions(), 15);
+      expect(await store.lastSync(), isNull);
+    });
+
+    test('a fresh v7 database and a migrated one have the same schema',
+        () async {
+      Future<Set<String?>> schemaOf(AppDatabase target) async {
+        await target.select(target.preferences).get();
+        final rows = await target
+            .customSelect("SELECT sql FROM sqlite_master "
+                "WHERE tbl_name IN ('preferences', 'observations')")
+            .get();
+        return {for (final row in rows) row.read<String?>('sql')};
+      }
+
+      final migrated = upgraded();
+      addTearDown(migrated.close);
+      final fresh = AppDatabase(NativeDatabase.memory());
+      addTearDown(fresh.close);
+
+      expect(await schemaOf(migrated), await schemaOf(fresh));
+    });
+
+    test('one endpoint is looked up without reading the whole log', () async {
+      // A sync does this for every listed topic, and it read every observation
+      // there has ever been each time.
+      final plan = await db
+          .customSelect('EXPLAIN QUERY PLAN SELECT o.id FROM observations o '
+              'JOIN snapshots s ON s.id = o.snapshot_id '
+              "WHERE s.endpoint = 'x'")
+          .get();
+
+      expect(plan.map((row) => row.read<String>('detail')).join(' | '),
+          isNot(contains('SCAN')));
     });
   });
 

@@ -129,6 +129,35 @@ void main() {
         reason: 'the parse did not run, so the button would change nothing');
   }, timeout: generous);
 
+  test('how it ended is on record, from its first request to its last read',
+      () async {
+    // The app can be quit in between, and then this record is all the next
+    // launch has to tell half a sync from a whole one.
+    final preferences = PreferencesStore(database);
+    final during = <LastSync?>[];
+    final captured = asCaptured();
+    final watching = MockClient((request) async {
+      during.add(await preferences.lastSync());
+      return captured.get(request.url);
+    });
+    StoreRefresh run(http.Client client) => StoreRefresh(
+        session: session,
+        database: database,
+        httpClient: client,
+        requestInterval: Duration.zero);
+
+    // `recent_items.json` is four items of a stated 105, so not everything.
+    expect((await run(watching).run()).incomplete, isTrue);
+    expect(during.toSet(), {LastSync.started});
+    expect(await preferences.lastSync(), LastSync.incomplete);
+
+    final report = await refreshing({
+      Endpoints.recentItems: ok('{"recent_items":[],"total_count":0}'),
+    }).run();
+    expect(report.incomplete, isFalse, reason: 'the premise');
+    expect(await preferences.lastSync(), LastSync.complete);
+  }, timeout: generous);
+
   test('an incomplete fetch still derives the half that arrived', () async {
     // Punishing the user twice for one failed request is the easy mistake
     // here: refusing to derive because the fetch was imperfect throws away

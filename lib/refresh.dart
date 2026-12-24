@@ -61,11 +61,15 @@ class StoreRefresh {
   /// failed request.
   ///
   /// Returns the sync's own report, which is what the dashboard's banners are
-  /// built from. `SyncService.sync` is documented never to throw for anything
+  /// built from. How it ends is on record in the store from before the first
+  /// request, so that a run the app was quit in is not taken for a whole one:
+  /// see [LastSync]. `SyncService.sync` is documented never to throw for anything
   /// StudyGo can do to it, so anything that escapes here came from sqlite and
   /// is the caller's to render — as a type, never a message, because a sqlite
   /// exception can quote the statement parameter holding a raw response body.
   Future<SyncReport> run() async {
+    final preferences = PreferencesStore(database);
+    await preferences.setLastSync(LastSync.started);
     final report = await SyncService(
       client: StudyGoClient(httpClient: httpClient, session: session),
       snapshots: SnapshotStore(database),
@@ -75,6 +79,8 @@ class StoreRefresh {
     ).sync();
 
     await ParserService(database).parseNew();
+    await preferences.setLastSync(
+        report.incomplete ? LastSync.incomplete : LastSync.complete);
     return report;
   }
 }

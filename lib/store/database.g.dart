@@ -2227,6 +2227,17 @@ class $PreferencesTable extends Preferences
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _lastSyncMeta = const VerificationMeta(
+    'lastSync',
+  );
+  @override
+  late final GeneratedColumn<String> lastSync = GeneratedColumn<String>(
+    'last_sync',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2237,6 +2248,7 @@ class $PreferencesTable extends Preferences
     earnQuestions,
     earnMinutes,
     earnGrantedOn,
+    lastSync,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2316,6 +2328,12 @@ class $PreferencesTable extends Preferences
         ),
       );
     }
+    if (data.containsKey('last_sync')) {
+      context.handle(
+        _lastSyncMeta,
+        lastSync.isAcceptableOrUnknown(data['last_sync']!, _lastSyncMeta),
+      );
+    }
     return context;
   }
 
@@ -2356,6 +2374,10 @@ class $PreferencesTable extends Preferences
       earnGrantedOn: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}earn_granted_on'],
+      ),
+      lastSync: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}last_sync'],
       ),
     );
   }
@@ -2426,6 +2448,9 @@ class Preference extends DataClass implements Insertable<Preference> {
   /// the app skip a doomed push and tell the parent "already granted today"
   /// without a network round-trip.
   final String? earnGrantedOn;
+
+  /// How the last sync ended, as a [LastSync] name, or null before the first.
+  final String? lastSync;
   const Preference({
     required this.id,
     this.practiceDaysPerWeek,
@@ -2435,6 +2460,7 @@ class Preference extends DataClass implements Insertable<Preference> {
     this.earnQuestions,
     this.earnMinutes,
     this.earnGrantedOn,
+    this.lastSync,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2460,6 +2486,9 @@ class Preference extends DataClass implements Insertable<Preference> {
     }
     if (!nullToAbsent || earnGrantedOn != null) {
       map['earn_granted_on'] = Variable<String>(earnGrantedOn);
+    }
+    if (!nullToAbsent || lastSync != null) {
+      map['last_sync'] = Variable<String>(lastSync);
     }
     return map;
   }
@@ -2488,6 +2517,9 @@ class Preference extends DataClass implements Insertable<Preference> {
       earnGrantedOn: earnGrantedOn == null && nullToAbsent
           ? const Value.absent()
           : Value(earnGrantedOn),
+      lastSync: lastSync == null && nullToAbsent
+          ? const Value.absent()
+          : Value(lastSync),
     );
   }
 
@@ -2511,6 +2543,7 @@ class Preference extends DataClass implements Insertable<Preference> {
       earnQuestions: serializer.fromJson<int?>(json['earnQuestions']),
       earnMinutes: serializer.fromJson<int?>(json['earnMinutes']),
       earnGrantedOn: serializer.fromJson<String?>(json['earnGrantedOn']),
+      lastSync: serializer.fromJson<String?>(json['lastSync']),
     );
   }
   @override
@@ -2525,6 +2558,7 @@ class Preference extends DataClass implements Insertable<Preference> {
       'earnQuestions': serializer.toJson<int?>(earnQuestions),
       'earnMinutes': serializer.toJson<int?>(earnMinutes),
       'earnGrantedOn': serializer.toJson<String?>(earnGrantedOn),
+      'lastSync': serializer.toJson<String?>(lastSync),
     };
   }
 
@@ -2537,6 +2571,7 @@ class Preference extends DataClass implements Insertable<Preference> {
     Value<int?> earnQuestions = const Value.absent(),
     Value<int?> earnMinutes = const Value.absent(),
     Value<String?> earnGrantedOn = const Value.absent(),
+    Value<String?> lastSync = const Value.absent(),
   }) => Preference(
     id: id ?? this.id,
     practiceDaysPerWeek: practiceDaysPerWeek.present
@@ -2556,6 +2591,7 @@ class Preference extends DataClass implements Insertable<Preference> {
     earnGrantedOn: earnGrantedOn.present
         ? earnGrantedOn.value
         : this.earnGrantedOn,
+    lastSync: lastSync.present ? lastSync.value : this.lastSync,
   );
   Preference copyWithCompanion(PreferencesCompanion data) {
     return Preference(
@@ -2581,6 +2617,7 @@ class Preference extends DataClass implements Insertable<Preference> {
       earnGrantedOn: data.earnGrantedOn.present
           ? data.earnGrantedOn.value
           : this.earnGrantedOn,
+      lastSync: data.lastSync.present ? data.lastSync.value : this.lastSync,
     );
   }
 
@@ -2594,7 +2631,8 @@ class Preference extends DataClass implements Insertable<Preference> {
           ..write('nestwatchFingerprint: $nestwatchFingerprint, ')
           ..write('earnQuestions: $earnQuestions, ')
           ..write('earnMinutes: $earnMinutes, ')
-          ..write('earnGrantedOn: $earnGrantedOn')
+          ..write('earnGrantedOn: $earnGrantedOn, ')
+          ..write('lastSync: $lastSync')
           ..write(')'))
         .toString();
   }
@@ -2609,6 +2647,7 @@ class Preference extends DataClass implements Insertable<Preference> {
     earnQuestions,
     earnMinutes,
     earnGrantedOn,
+    lastSync,
   );
   @override
   bool operator ==(Object other) =>
@@ -2621,7 +2660,8 @@ class Preference extends DataClass implements Insertable<Preference> {
           other.nestwatchFingerprint == this.nestwatchFingerprint &&
           other.earnQuestions == this.earnQuestions &&
           other.earnMinutes == this.earnMinutes &&
-          other.earnGrantedOn == this.earnGrantedOn);
+          other.earnGrantedOn == this.earnGrantedOn &&
+          other.lastSync == this.lastSync);
 }
 
 class PreferencesCompanion extends UpdateCompanion<Preference> {
@@ -2633,6 +2673,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
   final Value<int?> earnQuestions;
   final Value<int?> earnMinutes;
   final Value<String?> earnGrantedOn;
+  final Value<String?> lastSync;
   const PreferencesCompanion({
     this.id = const Value.absent(),
     this.practiceDaysPerWeek = const Value.absent(),
@@ -2642,6 +2683,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     this.earnQuestions = const Value.absent(),
     this.earnMinutes = const Value.absent(),
     this.earnGrantedOn = const Value.absent(),
+    this.lastSync = const Value.absent(),
   });
   PreferencesCompanion.insert({
     this.id = const Value.absent(),
@@ -2652,6 +2694,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     this.earnQuestions = const Value.absent(),
     this.earnMinutes = const Value.absent(),
     this.earnGrantedOn = const Value.absent(),
+    this.lastSync = const Value.absent(),
   });
   static Insertable<Preference> custom({
     Expression<int>? id,
@@ -2662,6 +2705,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     Expression<int>? earnQuestions,
     Expression<int>? earnMinutes,
     Expression<String>? earnGrantedOn,
+    Expression<String>? lastSync,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2674,6 +2718,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
       if (earnQuestions != null) 'earn_questions': earnQuestions,
       if (earnMinutes != null) 'earn_minutes': earnMinutes,
       if (earnGrantedOn != null) 'earn_granted_on': earnGrantedOn,
+      if (lastSync != null) 'last_sync': lastSync,
     });
   }
 
@@ -2686,6 +2731,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     Value<int?>? earnQuestions,
     Value<int?>? earnMinutes,
     Value<String?>? earnGrantedOn,
+    Value<String?>? lastSync,
   }) {
     return PreferencesCompanion(
       id: id ?? this.id,
@@ -2696,6 +2742,7 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
       earnQuestions: earnQuestions ?? this.earnQuestions,
       earnMinutes: earnMinutes ?? this.earnMinutes,
       earnGrantedOn: earnGrantedOn ?? this.earnGrantedOn,
+      lastSync: lastSync ?? this.lastSync,
     );
   }
 
@@ -2728,6 +2775,9 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
     if (earnGrantedOn.present) {
       map['earn_granted_on'] = Variable<String>(earnGrantedOn.value);
     }
+    if (lastSync.present) {
+      map['last_sync'] = Variable<String>(lastSync.value);
+    }
     return map;
   }
 
@@ -2741,7 +2791,8 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
           ..write('nestwatchFingerprint: $nestwatchFingerprint, ')
           ..write('earnQuestions: $earnQuestions, ')
           ..write('earnMinutes: $earnMinutes, ')
-          ..write('earnGrantedOn: $earnGrantedOn')
+          ..write('earnGrantedOn: $earnGrantedOn, ')
+          ..write('lastSync: $lastSync')
           ..write(')'))
         .toString();
   }
@@ -2757,6 +2808,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ParseFailuresTable parseFailures = $ParseFailuresTable(this);
   late final $SnapshotParsesTable snapshotParses = $SnapshotParsesTable(this);
   late final $PreferencesTable preferences = $PreferencesTable(this);
+  late final Index observationsSnapshot = Index(
+    'observations_snapshot',
+    'CREATE INDEX observations_snapshot ON observations (snapshot_id)',
+  );
   late final Index parsedEventsOccurredAt = Index(
     'parsed_events_occurred_at',
     'CREATE INDEX parsed_events_occurred_at ON parsed_events (occurred_at)',
@@ -2781,6 +2836,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     parseFailures,
     snapshotParses,
     preferences,
+    observationsSnapshot,
     parsedEventsOccurredAt,
     parsedEventsSubject,
     parsedEventsSnapshot,
@@ -4888,6 +4944,7 @@ typedef $$PreferencesTableCreateCompanionBuilder =
       Value<int?> earnQuestions,
       Value<int?> earnMinutes,
       Value<String?> earnGrantedOn,
+      Value<String?> lastSync,
     });
 typedef $$PreferencesTableUpdateCompanionBuilder =
     PreferencesCompanion Function({
@@ -4899,6 +4956,7 @@ typedef $$PreferencesTableUpdateCompanionBuilder =
       Value<int?> earnQuestions,
       Value<int?> earnMinutes,
       Value<String?> earnGrantedOn,
+      Value<String?> lastSync,
     });
 
 class $$PreferencesTableFilterComposer
@@ -4947,6 +5005,11 @@ class $$PreferencesTableFilterComposer
 
   ColumnFilters<String> get earnGrantedOn => $composableBuilder(
     column: $table.earnGrantedOn,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get lastSync => $composableBuilder(
+    column: $table.lastSync,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -4999,6 +5062,11 @@ class $$PreferencesTableOrderingComposer
     column: $table.earnGrantedOn,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get lastSync => $composableBuilder(
+    column: $table.lastSync,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$PreferencesTableAnnotationComposer
@@ -5047,6 +5115,9 @@ class $$PreferencesTableAnnotationComposer
     column: $table.earnGrantedOn,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get lastSync =>
+      $composableBuilder(column: $table.lastSync, builder: (column) => column);
 }
 
 class $$PreferencesTableTableManager
@@ -5088,6 +5159,7 @@ class $$PreferencesTableTableManager
                 Value<int?> earnQuestions = const Value.absent(),
                 Value<int?> earnMinutes = const Value.absent(),
                 Value<String?> earnGrantedOn = const Value.absent(),
+                Value<String?> lastSync = const Value.absent(),
               }) => PreferencesCompanion(
                 id: id,
                 practiceDaysPerWeek: practiceDaysPerWeek,
@@ -5097,6 +5169,7 @@ class $$PreferencesTableTableManager
                 earnQuestions: earnQuestions,
                 earnMinutes: earnMinutes,
                 earnGrantedOn: earnGrantedOn,
+                lastSync: lastSync,
               ),
           createCompanionCallback:
               ({
@@ -5108,6 +5181,7 @@ class $$PreferencesTableTableManager
                 Value<int?> earnQuestions = const Value.absent(),
                 Value<int?> earnMinutes = const Value.absent(),
                 Value<String?> earnGrantedOn = const Value.absent(),
+                Value<String?> lastSync = const Value.absent(),
               }) => PreferencesCompanion.insert(
                 id: id,
                 practiceDaysPerWeek: practiceDaysPerWeek,
@@ -5117,6 +5191,7 @@ class $$PreferencesTableTableManager
                 earnQuestions: earnQuestions,
                 earnMinutes: earnMinutes,
                 earnGrantedOn: earnGrantedOn,
+                lastSync: lastSync,
               ),
           withReferenceMapper: (p0) => p0
               .map((e) => (e.readTable(table), BaseReferences(db, table, e)))

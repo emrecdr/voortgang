@@ -188,13 +188,12 @@ class DashboardScreen extends StatefulWidget {
   /// took to answer — or to time out.
   final int storeGeneration;
 
-  /// The last sync run in this session is known not to have seen everything.
+  /// The last sync is known not to have seen everything.
   ///
   /// A plain bool rather than the `SyncReport` it comes from, so that
   /// `lib/dashboard/` stays off `lib/sync/` — the same boundary `SyncFreshness`
-  /// keeps, and for the same reason. False after a restart, because a report
-  /// describes a run and no run has happened yet; the store's shortfall
-  /// survives the restart but the app's knowledge of it does not.
+  /// keeps, and for the same reason. It outlives a restart, as the shortfall
+  /// does: see `LastSync`.
   final bool syncIncomplete;
 
   /// What the header says about the StudyGo sign-in. See [SignInStanding];
