@@ -20,6 +20,16 @@ class MainFlutterWindow: NSWindow {
     // screen is actually meant to take on a desktop.
     self.contentMinSize = NSSize(width: 480, height: 600)
 
+    // Wide enough for the two-column layout, which the template's own size is
+    // not. Only until there is a size to come back to: the order matters,
+    // because naming the window first would save this one over it.
+    let name = "MainWindow"
+    if !self.setFrameUsingName(name) {
+      self.setContentSize(NSSize(width: 1100, height: 800))
+      self.center()
+    }
+    self.setFrameAutosaveName(name)
+
     RegisterGeneratedPlugins(registry: flutterViewController)
 
     super.awakeFromNib()
