@@ -1153,6 +1153,15 @@ final class FadingTopic {
   /// an answer; five rows padded out to fill a box is not.
   static const double refresherBelow = 0.6;
 
+  /// How long ago a topic may have been practised last and still be worth
+  /// going back to, in days.
+  ///
+  /// About a term. The list is ranked oldest first and only its top is shown,
+  /// so without an end to it last school year's topics took every row. It also
+  /// ends the list for a topic practised on many days, which fades later than
+  /// this: by then the class has moved on from it.
+  static const int maximumAgeDays = 90;
+
   final int topicId;
 
   /// The title from the most recent attempt, per `TopicAccuracy.topicTitle`.

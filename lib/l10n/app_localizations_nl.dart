@@ -359,6 +359,21 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String againstYesterday(String before) {
+    return 'tegenover $before gisteren';
+  }
+
+  @override
+  String againstLastWeek(String before) {
+    return 'tegenover $before in heel vorige week';
+  }
+
+  @override
+  String againstLastMonth(String before) {
+    return 'tegenover $before in heel vorige maand';
+  }
+
+  @override
   String get against => 'tegenover';
 
   @override
@@ -695,6 +710,11 @@ class AppLocalizationsNl extends AppLocalizations {
       'Van geen enkel vak is nog geoefend werk vastgelegd.';
 
   @override
+  String noSubjectPracticeLately(int days) {
+    return 'De afgelopen $days dagen is er niet geoefend.';
+  }
+
+  @override
   String get weakSpots => 'Zwakke plekken';
 
   @override
@@ -741,8 +761,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get nothingDueRevisit => 'Niets dat om herhaling vraagt.';
 
   @override
-  String get nothingDueRevisitDetail =>
-      'Elk onderwerp met drie of meer vastgelegde vragen is óf recent genoeg geoefend, óf staat hierboven al als zwakke plek.';
+  String nothingDueRevisitDetail(int days) {
+    return 'Elk onderwerp met drie of meer vragen in de afgelopen $days dagen is óf recent genoeg geoefend, óf staat hierboven al als zwakke plek.';
+  }
 
   @override
   String showingLongestUntouched(int limit, int total) {
@@ -1040,6 +1061,11 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get close => 'Sluiten';
+
+  @override
+  String weekShareHeading(String range) {
+    return 'StudyGo-oefenwerk, $range';
+  }
 
   @override
   String get weekSoFar => 'Deze week tot nu toe';

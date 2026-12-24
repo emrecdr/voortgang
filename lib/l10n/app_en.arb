@@ -346,6 +346,33 @@
       }
     }
   },
+  "againstYesterday": "against {before} yesterday",
+  "@againstYesterday": {
+    "description": "Beside today's running total, in place of upFrom and downFrom: half a day is not 'down from' a whole one.",
+    "placeholders": {
+      "before": {
+        "type": "String"
+      }
+    }
+  },
+  "againstLastWeek": "against {before} in all of last week",
+  "@againstLastWeek": {
+    "description": "As againstYesterday, for a week that is not over.",
+    "placeholders": {
+      "before": {
+        "type": "String"
+      }
+    }
+  },
+  "againstLastMonth": "against {before} in all of last month",
+  "@againstLastMonth": {
+    "description": "As againstYesterday, for a month that is not over.",
+    "placeholders": {
+      "before": {
+        "type": "String"
+      }
+    }
+  },
   "against": "against",
   "@against": {
     "description": "Used where the direction is inside the noise band: states both numbers and asserts nothing about the gap."
@@ -736,6 +763,15 @@
   },
   "accuracyBySubject": "Accuracy by subject",
   "noSubjectPractice": "No subject has any practice on record yet.",
+  "noSubjectPracticeLately": "No practice in the last {days} days.",
+  "@noSubjectPracticeLately": {
+    "description": "In place of noSubjectPractice when there is practice on record, but all of it is older than the two stretches the panel compares.",
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "weakSpots": "Weak spots",
   "weakSpotsSubtitle": "Topics with wrong or skipped answers, most recent and most frequent first.",
   "nothingFlagged": "Nothing flagged.",
@@ -778,7 +814,14 @@
   "worthGoingBackTo": "Worth going back to",
   "worthGoingBackToSubtitle": "Topics he had, and has not practised since. Longest untouched relative to how much practice they had, first.",
   "nothingDueRevisit": "Nothing due a revisit.",
-  "nothingDueRevisitDetail": "Every topic with three or more questions on record has either been practised recently enough, or is already listed as a weak spot above.",
+  "nothingDueRevisitDetail": "Every topic with three or more questions in the last {days} days has either been practised recently enough, or is already listed as a weak spot above.",
+  "@nothingDueRevisitDetail": {
+    "placeholders": {
+      "days": {
+        "type": "int"
+      }
+    }
+  },
   "showingLongestUntouched": "Showing the {limit} longest untouched of {total}.",
   "@showingLongestUntouched": {
     "placeholders": {
@@ -1074,6 +1117,15 @@
   },
   "close": "Close",
   "@close": {"description": "Dismisses an informational dialog that asks nothing. Not 'Not now', which is for an action being declined."},
+  "weekShareHeading": "StudyGo practice, {range}",
+  "@weekShareHeading": {
+    "description": "First line of the shareable week block, so a message says which week it is about whenever it is read. range is '14–20 December 2026'.",
+    "placeholders": {
+      "range": {
+        "type": "String"
+      }
+    }
+  },
   "weekSoFar": "This week so far",
   "@weekSoFar": {"description": "Heading of the shareable week block, while the week is still running."},
   "weekWhole": "That week",

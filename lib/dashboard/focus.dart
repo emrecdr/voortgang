@@ -426,7 +426,8 @@ class FadedTopicsSection extends StatelessWidget {
       title: strings.worthGoingBackTo,
       subtitle: strings.worthGoingBackToSubtitle,
       emptyHeadline: topics.isEmpty ? strings.nothingDueRevisit : null,
-      emptyDetail: strings.nothingDueRevisitDetail,
+      emptyDetail: strings
+          .nothingDueRevisitDetail(FadingTopic.maximumAgeDays),
       shownOf: topics.length > limit
           ? strings.showingLongestUntouched(limit, topics.length)
           : null,

@@ -268,7 +268,7 @@ final class PdfReportExport {
   /// finished is already not fully observed, so [PeriodReport.fullyObserved]
   /// is only worth mentioning for a period that is over.
   List<pw.Widget> _reachNotes(PeriodReport<Object> report) {
-    final period = report.period.label;
+    final period = periodName(strings, report.period);
 
     if (report.recordStartsOn == null) {
       return [
@@ -373,6 +373,8 @@ final class PdfReportExport {
       case NoBaseline(:final gap):
         return [_paragraph(noBaselineReason(strings, gap, range))];
       case PeriodChange(:final previous, :final current):
+        final running =
+            report.horizon == ReportHorizon.inProgress ? report.period : null;
         return [
           _text(strings.comparedWithRange(range), style: _subheadStyle),
           pw.SizedBox(height: 4),
@@ -382,6 +384,7 @@ final class PdfReportExport {
             '${comparisonPhrase(strings, now: current.timeSpent.inMinutes,
               before: previous.timeSpent.inMinutes,
               beforePhrase: minutesPhrase(strings, previous.timeSpent),
+              running: running,
             )}',
           ),
           _figure(
@@ -394,6 +397,7 @@ final class PdfReportExport {
                 previous.questionsAttempted,
                 CountedNoun.question,
               ),
+              running: running,
             )}',
           ),
           _figure(
@@ -502,7 +506,9 @@ final class PdfReportExport {
     if (trends.isEmpty) {
       return [
         _sectionTitle(strings.sectionAccuracyTrend),
-        _paragraph(strings.noSubjectPractice),
+        _paragraph(noSubjectPracticeLine(strings,
+            anyPractice:
+                report.standing.streak.computed.lastPractisedDay != null)),
       ];
     }
 

@@ -224,7 +224,11 @@ class TrendsSection extends StatelessWidget {
       // 24 here and the 16 above were the only two spacings on the screen
       // that agreed with nothing else.
       const SizedBox(height: Gap.inner),
-      SubjectAccuracyTrends(trends: report.standing.accuracyTrends),
+      SubjectAccuracyTrends(
+        trends: report.standing.accuracyTrends,
+        anyPractice:
+            report.standing.streak.computed.lastPractisedDay != null,
+      ),
     ],
   );
   }
@@ -324,6 +328,8 @@ class PeriodTotals extends StatelessWidget {
 
     final summary = report.summary;
     final comparison = report.comparison;
+    final running =
+        report.horizon == ReportHorizon.inProgress ? report.period : null;
 
     return _Panel(
       icon: Icons.calendar_today_outlined,
@@ -345,6 +351,7 @@ class PeriodTotals extends StatelessWidget {
                       now: summary.timeSpent.inMinutes,
                       before: previous.timeSpent.inMinutes,
                       beforePhrase: minutesPhrase(l, previous.timeSpent),
+                      running: running,
                     ),
                     NoBaseline<Object>() => null,
                   },
@@ -363,6 +370,7 @@ class PeriodTotals extends StatelessWidget {
                         previous.questionsAttempted,
                         CountedNoun.question,
                       ),
+                      running: running,
                     ),
                     NoBaseline<Object>() => null,
                   },
@@ -464,7 +472,12 @@ Widget? practisedDrillDown(
 /// sentence says why there is no line rather than leaving a parent to infer it
 /// from an absence.
 class SubjectAccuracyTrends extends StatelessWidget {
-  const SubjectAccuracyTrends({super.key, required this.trends});
+  const SubjectAccuracyTrends(
+      {super.key, required this.trends, this.anyPractice = false});
+
+  /// Whether there is practice on record at all. Without a single subject in
+  /// [trends], this is what tells "never" from "not lately".
+  final bool anyPractice;
 
   /// `StandingMetrics.accuracyTrends`, in the order layer 5 produced it —
   /// busiest subject first. The order is not re-derived here, and the colour
@@ -483,7 +496,7 @@ class SubjectAccuracyTrends extends StatelessWidget {
         icon: Icons.show_chart,
         title: l.accuracyBySubject,
         child: Text(
-          l.noSubjectPractice,
+          noSubjectPracticeLine(l, anyPractice: anyPractice),
           style: theme.textTheme.bodyMedium,
         ),
       );

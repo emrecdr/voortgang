@@ -359,6 +359,21 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String againstYesterday(String before) {
+    return 'against $before yesterday';
+  }
+
+  @override
+  String againstLastWeek(String before) {
+    return 'against $before in all of last week';
+  }
+
+  @override
+  String againstLastMonth(String before) {
+    return 'against $before in all of last month';
+  }
+
+  @override
   String get against => 'against';
 
   @override
@@ -693,6 +708,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get noSubjectPractice => 'No subject has any practice on record yet.';
 
   @override
+  String noSubjectPracticeLately(int days) {
+    return 'No practice in the last $days days.';
+  }
+
+  @override
   String get weakSpots => 'Weak spots';
 
   @override
@@ -738,8 +758,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nothingDueRevisit => 'Nothing due a revisit.';
 
   @override
-  String get nothingDueRevisitDetail =>
-      'Every topic with three or more questions on record has either been practised recently enough, or is already listed as a weak spot above.';
+  String nothingDueRevisitDetail(int days) {
+    return 'Every topic with three or more questions in the last $days days has either been practised recently enough, or is already listed as a weak spot above.';
+  }
 
   @override
   String showingLongestUntouched(int limit, int total) {
@@ -1036,6 +1057,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get close => 'Close';
+
+  @override
+  String weekShareHeading(String range) {
+    return 'StudyGo practice, $range';
+  }
 
   @override
   String get weekSoFar => 'This week so far';

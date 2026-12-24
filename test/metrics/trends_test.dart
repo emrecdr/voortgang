@@ -1313,6 +1313,21 @@ void main() {
       expect(row.lastPractisedOn, CalendarDay(2026, 7, 6));
     });
 
+    test('a topic from the last school year is not', () {
+      // The oldest rank first and the panel shows a handful, so topics nobody
+      // is taught any more took every row from the ones worth an evening.
+      List<int> daysSince(int days) => fading([
+            attempt(
+                finishedAt: reference.subtract(Duration(days: days)),
+                topicId: 100,
+                questionsTotal: 4,
+                correctCount: 4),
+          ]).map((row) => row.daysSince).toList();
+
+      expect(daysSince(FadingTopic.maximumAgeDays), [90]);
+      expect(daysSince(FadingTopic.maximumAgeDays + 1), isEmpty);
+    });
+
     test('a topic he practised last week is not', () {
       // 0.794 is above the three-fifths threshold, and there is nothing to do
       // about a topic he saw on Tuesday. A panel that named it anyway would

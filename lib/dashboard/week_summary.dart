@@ -4,6 +4,7 @@ import '../export/export_service.dart';
 import '../format/copy.dart';
 import '../l10n/app_localizations.dart';
 import '../metrics/metric_types.dart';
+import '../metrics/time_buckets.dart';
 import 'theme.dart';
 
 /// The week in three sentences, and a way to send them.
@@ -30,6 +31,7 @@ class WeekSummaryCard extends StatelessWidget {
     required this.week,
     required this.timeSpent,
     this.weakestTopic,
+    this.lastChecked,
     this.service,
   });
 
@@ -44,6 +46,9 @@ class WeekSummaryCard extends StatelessWidget {
   /// paragraph.
   final String? weakestTopic;
 
+  /// The day StudyGo last answered on. See [asFarAsChecked].
+  final CalendarDay? lastChecked;
+
   /// Overridable so a test needs no share plugin.
   final ExportService? service;
 
@@ -56,6 +61,7 @@ class WeekSummaryCard extends StatelessWidget {
       week: week,
       timeSpent: timeSpent,
       weakestTopic: weakestTopic,
+      lastChecked: lastChecked,
     );
 
     // A plain card rather than `focus.dart`'s `_SectionCard`, which is private

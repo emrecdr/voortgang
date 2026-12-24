@@ -304,7 +304,8 @@ void main() {
     });
 
     test('it does not fade as a topic does', () {
-      final longAgo = DateTime.utc(2026, 3, 2, 10);
+      // Long enough to have faded, and within `FadingTopic.maximumAgeDays`.
+      final longAgo = DateTime.utc(2026, 7, 2, 10);
       expect(
         amsterdam.fadingTopics([
           chapterTest(finishedAt: longAgo, questionsTotal: 40, correctCount: 40),

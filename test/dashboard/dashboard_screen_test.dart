@@ -787,6 +787,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('This week so far'), findsOneWidget);
+      expect(find.textContaining('Worth sitting down with'), findsOneWidget);
     });
 
     testWidgets('a week stepped back to is "that week"', (tester) async {
@@ -809,6 +810,8 @@ void main() {
 
       expect(find.text('That week'), findsOneWidget);
       expect(find.text('This week so far'), findsNothing);
+      // Ranked as of today, so it is not news about that week.
+      expect(find.textContaining('Worth sitting down with'), findsNothing);
     });
   });
 

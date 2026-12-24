@@ -847,6 +847,7 @@ final class MetricsEngine {
 
       final lastOn = tally.lastPractisedOn!;
       final daysSince = lastOn.daysUntil(referenceDay);
+      if (daysSince > FadingTopic.maximumAgeDays) continue;
       final score = FadingTopic.scoreFor(
         daysSince: daysSince,
         sessionDays: tally.days.length,

@@ -42,6 +42,7 @@ void main() {
       );
 
       expect(lines, [
+        'StudyGo practice, 24–30 August 2026',
         'Practised on 3 days so far.',
         '42 minutes in all.',
         'Worth sitting down with: De afstand van een punt tot een lijn.',
@@ -57,7 +58,7 @@ void main() {
         timeSpent: const Duration(minutes: 42),
       );
 
-      expect(lines, hasLength(2));
+      expect(lines, hasLength(3));
       expect(lines.join(' '), isNot(contains('sitting down')));
     });
 
@@ -72,7 +73,7 @@ void main() {
         timeSpent: const Duration(minutes: 42),
       );
 
-      expect(lines.first, isNot(contains('so far')));
+      expect(lines[1], 'Practised on 3 days.');
     });
 
     test('still says "so far" on Sunday, which is not over yet', () {
@@ -82,7 +83,7 @@ void main() {
         timeSpent: const Duration(minutes: 42),
       );
 
-      expect(lines.first, contains('so far'));
+      expect(lines[1], contains('so far'));
     });
 
     test('never rounds a real session down to no minutes', () {
@@ -95,7 +96,29 @@ void main() {
         timeSpent: const Duration(seconds: 40),
       );
 
-      expect(lines[1], isNot(contains('0 minutes')));
+      expect(lines[2], isNot(contains('0 minutes')));
+    });
+
+    test('does not report days nobody has checked as days without practice',
+        () {
+      expect(
+        weekParagraph(en,
+            week: weekOf(practised: 1, elapsed: 5),
+            timeSpent: const Duration(minutes: 12),
+            lastChecked: CalendarDay(2026, 8, 25)),
+        [
+          'StudyGo practice, 24–30 August 2026',
+          'Practised on 1 day so far. Counted up to Tuesday.',
+          '12 minutes in all.',
+        ],
+      );
+      expect(
+        weekParagraph(en,
+            week: weekOf(elapsed: 5),
+            timeSpent: Duration.zero,
+            lastChecked: CalendarDay(2026, 8, 20)),
+        ['StudyGo practice, 24–30 August 2026', 'Not checked yet this week.'],
+      );
     });
   });
 
@@ -138,7 +161,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(shared, hasLength(1));
-      expect(shared.single.$1, 'Practised on 3 days so far.\n'
+      expect(shared.single.$1, 'StudyGo practice, 24–30 August 2026\n'
+          'Practised on 3 days so far.\n'
           '42 minutes in all.\n'
           'Worth sitting down with: Breuken.');
     });

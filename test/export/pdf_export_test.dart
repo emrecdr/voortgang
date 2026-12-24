@@ -104,6 +104,7 @@ void main() {
         'days to',
         'StudyGo counts',
         'snapshot taken',
+        ' month ',
       ]) {
         expect(text, isNot(contains(english)),
             reason: '"$english" on a Dutch page');
@@ -111,6 +112,7 @@ void main() {
       // And the sentences are there, in Dutch: not an empty page passing.
       expect(text, contains('fout'));
       expect(text, contains('tegenover'));
+      expect(text, contains('Deze maand is nog niet voorbij'));
     });
   });
 
@@ -307,6 +309,17 @@ void main() {
       final text = drawnText(bytes);
       expect(text, contains('Sem'));
       expect(text, contains('nothing here to report'));
+    });
+
+    test('a subject section with only older practice says how far it looked',
+        () async {
+      final later = reference.add(const Duration(days: 120));
+      final report = engine.weeklyReport(fixtureEvents(reference), later);
+      expect(report.standing.accuracyTrends, isEmpty, reason: 'the premise');
+
+      final text = drawnText(await export.renderOne(report));
+      expect(text, contains('No practice in the last 56 days.'));
+      expect(text, isNot(contains('on record yet')));
     });
 
     test('a store that has never been synced is not reported as a bad week',

@@ -153,7 +153,9 @@ String asFarAsChecked(AppLocalizations l, String counted, PracticeWeek week,
   if (lastChecked == null || lastChecked.compareTo(week.through) >= 0) {
     return counted;
   }
-  if (lastChecked.compareTo(week.week.start) < 0) return l.weekNotChecked;
+  if (!week.over && lastChecked.compareTo(week.week.start) < 0) {
+    return l.weekNotChecked;
+  }
   final day = relativeDayName(l, lastChecked, relativeTo: week.through);
   return '$counted ${l.countedUpTo(day)}';
 }
@@ -355,12 +357,24 @@ String minutesPhrase(AppLocalizations l, Duration spent) {
 /// ten is a positive delta and renders as "18, up from 18", reading as a bug
 /// in the app rather than as rounding. The word and the numbers beside it
 /// have to agree on screen.
+///
+/// [running] is the period, when it is not over: then the two are not alike,
+/// and "12 minutes, down from 36" on a Tuesday sets two days against a whole
+/// week. The figure before is given with what it covers, and no direction.
 String comparisonPhrase(
   AppLocalizations l, {
   required int now,
   required int before,
   required String beforePhrase,
+  ReportPeriod? running,
 }) {
+  if (running != null) {
+    return switch (running) {
+      ReportPeriod.day => l.againstYesterday(beforePhrase),
+      ReportPeriod.week => l.againstLastWeek(beforePhrase),
+      ReportPeriod.month => l.againstLastMonth(beforePhrase),
+    };
+  }
   if (now > before) return l.upFrom(beforePhrase);
   if (now < before) return l.downFrom(beforePhrase);
   return l.sameAs(beforePhrase);
@@ -718,7 +732,20 @@ String streakRunLine(AppLocalizations l, int days) => days == 0
     ? l.streakNoRun
     : l.streakRun(counted(l, days, CountedNoun.day));
 
+/// Why the subject panel is empty: never practised, or not lately.
+///
+/// The panel compares two stretches of [SubjectTrend.defaultWindowDays], and a
+/// subject outside both has no row. "On record yet" after a summer off denied
+/// the whole school year before it.
+String noSubjectPracticeLine(AppLocalizations l, {required bool anyPractice}) =>
+    anyPractice
+        ? l.noSubjectPracticeLately(2 * SubjectTrend.defaultWindowDays)
+        : l.noSubjectPractice;
+
 /// The week, as a paragraph somebody can send.
+///
+/// Opens with which week it is: a message is read on another day than it was
+/// written, and often about a week the cursor had been moved back to.
 ///
 /// **Composed rather than invented.** Every sentence here comes from a
 /// function or a metric that already exists: [practiceWeekSummary] counts the
@@ -740,12 +767,24 @@ List<String> weekParagraph(
   required PracticeWeek week,
   required Duration timeSpent,
   String? weakestTopic,
-}) =>
-    [
-      practiceWeekSummary(l, week),
-      l.weekTotalMinutes(minutesPhrase(l, timeSpent)),
-      if (weakestTopic != null) l.weekWorthSittingWith(weakestTopic),
-    ];
+  CalendarDay? lastChecked,
+}) {
+  final heading = l.weekShareHeading(dayRange(
+      l, week.week.start, week.week.end,
+      style: MonthStyle.full));
+  // Nothing about this week is known yet, its minutes included.
+  if (!week.over &&
+      lastChecked != null &&
+      lastChecked.compareTo(week.week.start) < 0) {
+    return [heading, l.weekNotChecked];
+  }
+  return [
+    heading,
+    asFarAsChecked(l, practiceWeekSummary(l, week), week, lastChecked),
+    l.weekTotalMinutes(minutesPhrase(l, timeSpent)),
+    if (weakestTopic != null) l.weekWorthSittingWith(weakestTopic),
+  ];
+}
 
 /// What was got wrong on a weak spot, in the units the child was asked in.
 ///

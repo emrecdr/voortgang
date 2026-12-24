@@ -518,6 +518,24 @@ abstract class AppLocalizations {
   /// **'the same as {before}'**
   String sameAs(String before);
 
+  /// Beside today's running total, in place of upFrom and downFrom: half a day is not 'down from' a whole one.
+  ///
+  /// In en, this message translates to:
+  /// **'against {before} yesterday'**
+  String againstYesterday(String before);
+
+  /// As againstYesterday, for a week that is not over.
+  ///
+  /// In en, this message translates to:
+  /// **'against {before} in all of last week'**
+  String againstLastWeek(String before);
+
+  /// As againstYesterday, for a month that is not over.
+  ///
+  /// In en, this message translates to:
+  /// **'against {before} in all of last month'**
+  String againstLastMonth(String before);
+
   /// Used where the direction is inside the noise band: states both numbers and asserts nothing about the gap.
   ///
   /// In en, this message translates to:
@@ -985,6 +1003,12 @@ abstract class AppLocalizations {
   /// **'No subject has any practice on record yet.'**
   String get noSubjectPractice;
 
+  /// In place of noSubjectPractice when there is practice on record, but all of it is older than the two stretches the panel compares.
+  ///
+  /// In en, this message translates to:
+  /// **'No practice in the last {days} days.'**
+  String noSubjectPracticeLately(int days);
+
   /// No description provided for @weakSpots.
   ///
   /// In en, this message translates to:
@@ -1060,8 +1084,8 @@ abstract class AppLocalizations {
   /// No description provided for @nothingDueRevisitDetail.
   ///
   /// In en, this message translates to:
-  /// **'Every topic with three or more questions on record has either been practised recently enough, or is already listed as a weak spot above.'**
-  String get nothingDueRevisitDetail;
+  /// **'Every topic with three or more questions in the last {days} days has either been practised recently enough, or is already listed as a weak spot above.'**
+  String nothingDueRevisitDetail(int days);
 
   /// No description provided for @showingLongestUntouched.
   ///
@@ -1518,6 +1542,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Close'**
   String get close;
+
+  /// First line of the shareable week block, so a message says which week it is about whenever it is read. range is '14–20 December 2026'.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo practice, {range}'**
+  String weekShareHeading(String range);
 
   /// Heading of the shareable week block, while the week is still running.
   ///

@@ -138,6 +138,44 @@ void main() {
   });
 
   group('PeriodTotals', () {
+    testWidgets('a week that is not over is not called down on a whole one',
+        (tester) async {
+      PeriodReport<Object> running(ReportPeriod period) => _report(
+            period: period,
+            firstDay: _day(2026, 8, 24),
+            lastDay: _day(2026, 8, 30),
+            referenceDay: reference,
+            recordStartsOn: _day(2026, 7, 1),
+            summary: _summary(_day(2026, 8, 24),
+                attempts: 1, time: const Duration(minutes: 12), questions: 9),
+            comparison: PeriodChange(
+              previousBucket: _day(2026, 8, 17),
+              previousFirstDay: _day(2026, 8, 17),
+              previousLastDay: _day(2026, 8, 23),
+              current: _summary(_day(2026, 8, 24),
+                  attempts: 1, time: const Duration(minutes: 12), questions: 9),
+              previous: _summary(_day(2026, 8, 17),
+                  attempts: 6, time: const Duration(minutes: 36), questions: 4),
+            ),
+          );
+
+      await _pump(
+          tester, PeriodTotals(report: running(ReportPeriod.week)));
+      expect(find.text('against 36 minutes in all of last week'),
+          findsOneWidget);
+      expect(find.text('against 4 questions in all of last week'),
+          findsOneWidget);
+      expect(find.textContaining('down from'), findsNothing);
+      expect(find.textContaining('up from'), findsNothing);
+
+      await _pump(
+          tester, PeriodTotals(report: running(ReportPeriod.month)));
+      expect(find.text('against 36 minutes in all of last month'),
+          findsOneWidget);
+      await _pump(tester, PeriodTotals(report: running(ReportPeriod.day)));
+      expect(find.text('against 36 minutes yesterday'), findsOneWidget);
+    });
+
     testWidgets('renders both totals against the period before them', (
       tester,
     ) async {
@@ -714,6 +752,15 @@ void main() {
       );
       expect(find.textContaining('down'), findsNothing);
       expect(find.textContaining('up from'), findsNothing);
+    });
+
+    testWidgets('practice that is all older than the panel looks is not '
+        'called no practice', (tester) async {
+      await _pump(
+          tester, const SubjectAccuracyTrends(trends: [], anyPractice: true));
+
+      expect(find.text('No practice in the last 56 days.'), findsOneWidget);
+      expect(find.textContaining('on record yet'), findsNothing);
     });
 
     testWidgets('no subjects at all says so rather than drawing empty axes', (

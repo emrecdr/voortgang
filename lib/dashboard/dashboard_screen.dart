@@ -840,15 +840,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   ) {
     final report = browsed.report;
     final daily = today.daily;
+    final freshness = SyncFreshness.observed(
+      newest: today.newest,
+      reference: now,
+      incomplete: widget.syncIncomplete,
+      unreachable: widget.syncUnreachable,
+      signIn: widget.signIn,
+    );
     final header = DashboardHeader(
       report: daily,
-      freshness: SyncFreshness.observed(
-        newest: today.newest,
-        reference: now,
-        incomplete: widget.syncIncomplete,
-        unreachable: widget.syncUnreachable,
-        signIn: widget.signIn,
-      ),
+      freshness: freshness,
       week: today.week,
       onSignIn: widget.onLogin,
       onSync: widget.onSync,
@@ -868,9 +869,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
       final week => WeekSummaryCard(
           week: week,
           timeSpent: report.summary.timeSpent,
+          lastChecked: freshness.checkedOn,
           // The focus panel's own top row, so the card points at the
-          // topic the app was already pointing at.
-          weakestTopic: daily.standing.weakSpots.isEmpty
+          // topic the app was already pointing at. Ranked as of today, so
+          // never beside a week that is over.
+          weakestTopic: week.over || daily.standing.weakSpots.isEmpty
               ? null
               : daily.standing.weakSpots.first.topicTitle,
         ),
