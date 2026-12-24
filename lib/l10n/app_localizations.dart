@@ -1429,6 +1429,12 @@ abstract class AppLocalizations {
   /// **'Enough practice for PC time today.'**
   String get earnedTimeReached;
 
+  /// After earnedTimeReached, when the last attempt to tell the PC did not get through. Tried again whenever the app comes forward and after every sync, so it names no remedy.
+  ///
+  /// In en, this message translates to:
+  /// **'The PC has not been reached yet.'**
+  String get pcNotReached;
+
   /// The settings-menu route into the debug shell. Named for what a parent would be looking for rather than for what the screen is: they reach it because an error screen told them to, not because they wanted to debug. The bar it left holds three actions — Sync, Export, Settings — where a fourth tool icon sat beside them looking like an equal.
   ///
   /// In en, this message translates to:
@@ -2305,11 +2311,17 @@ abstract class AppLocalizations {
   /// **'Checked: this link may only add PC time.'**
   String get nestwatchScopeVerified;
 
-  /// Pairing health line when the scope check could not run — an older Nestwatch, or one that could not be reached.
+  /// Pairing health line when the scope check could not run — an older Nestwatch, which has nothing to say about it.
   ///
   /// In en, this message translates to:
   /// **'Could not check what this link may do just now.'**
   String get nestwatchScopeUnknown;
+
+  /// Pairing health line when nothing answered at the address in the link. Being off, or away from home, is ordinary; an address the router gave to something else is not, and nothing else says so.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach the PC just now. If it is on, its address may have changed: unlink, then link again.'**
+  String get nestwatchScopeUnreached;
 
   /// Pairing health line when the stored session is no longer recognised.
   ///

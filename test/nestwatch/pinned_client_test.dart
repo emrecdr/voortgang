@@ -149,6 +149,30 @@ N0OjEau8fU5QAwv4M5KJFAnZgd7BXUMtThkgE9d6OtGrMrtF3gqN29aU
     expect(credentials, isEmpty);
   });
 
+  test('a certificate that is not the pinned one is told from no answer',
+      () async {
+    NestwatchClient at(int port) => NestwatchClient(
+        authority: '127.0.0.1:$port',
+        fingerprint: List.filled(32, 0),
+        sessionCookie: _secret);
+
+    await expectLater(at(server.port).usageToday(),
+        throwsA(isA<CertificateMismatch>()));
+    expect(reached, isEmpty);
+
+    // Nothing listening, and something listening that does not speak TLS:
+    // neither says anything about the certificate.
+    final plain = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    plain.listen((socket) => socket
+      ..write('no\r\n')
+      ..close());
+    await expectLater(at(plain.port).usageToday(),
+        throwsA(isNot(isA<CertificateMismatch>())));
+    await plain.close();
+    await expectLater(at(plain.port).usageToday(),
+        throwsA(isNot(isA<CertificateMismatch>())));
+  });
+
   test('one flipped byte in the pin is enough to refuse', () async {
     // The last byte, so a comparison that returns early on the first
     // difference still has to walk the whole digest to reach the verdict.

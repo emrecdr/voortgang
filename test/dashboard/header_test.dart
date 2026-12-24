@@ -144,6 +144,7 @@ void main() {
     EarnedProgress? earned,
     int questionsToday = 0,
     int? rewardMinutes,
+    bool pcUnreached = false,
     Locale locale = const Locale('en'),
     Future<void> Function()? onSync,
     VoidCallback? onSeeToday,
@@ -181,6 +182,7 @@ void main() {
             earned: earned,
             questionsToday: questionsToday,
             rewardMinutes: rewardMinutes,
+            pcUnreached: pcUnreached,
             onSync: onSync,
             onSeeToday: onSeeToday,
           ),
@@ -1376,6 +1378,21 @@ void main() {
       expect(text, contains('Enough practice for PC time today.'));
       expect(text, isNot(contains('minutes of PC time')));
       expect(text, isNot(contains('24 of 20')));
+    });
+
+    testWidgets('a PC that has not been told is named, once there is something '
+        'to tell it', (tester) async {
+      EarnedProgress after(int questions) => EarnedProgress(
+          honestQuestions: questions, honestMinutes: 9, required: 20);
+
+      await pump(tester, reportOf(), earned: after(20), pcUnreached: true);
+      expect(
+          find.text('Enough practice for PC time today. '
+              'The PC has not been reached yet.'),
+          findsOneWidget);
+
+      await pump(tester, reportOf(), earned: after(19), pcUnreached: true);
+      expect(find.textContaining('has not been reached'), findsNothing);
     });
 
     testWidgets('clearing the bar is not congratulated', (tester) async {

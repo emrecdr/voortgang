@@ -703,9 +703,13 @@ class _HomePageState extends State<HomePage> {
   Future<void> _pushEarnedTime(AppDatabase database) => _pushes.push(
       () => (widget.sendEarnedTime ?? _sendEarnedTime)(database, _now()));
 
+  /// The last push did not get through. See `DashboardHeader.pcUnreached`.
+  bool _pcUnreached = false;
+
   /// Says what a push came to, when there is something to say.
   void _showPushReport(PushReport report) {
     if (!mounted) return;
+    setState(() => _pcUnreached = report.result == PushResult.unreached);
 
     // Which sentence, if any, is `push_copy.dart`'s — exhaustively, so a ninth
     // `PushResult` is a compile error rather than a silence. All this does is
@@ -1286,6 +1290,7 @@ class _HomePageState extends State<HomePage> {
                 (_lastSyncOnDisk == LastSync.started ||
                     _lastSyncOnDisk == LastSync.incomplete),
             syncUnreachable: _lastReport?.unreachable ?? false,
+            pcUnreached: _pcUnreached,
             signIn: _signIn,
             syncError: _refreshError,
             // Set from `_now()`, the clock this state also hands the screen

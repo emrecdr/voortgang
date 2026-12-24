@@ -1065,6 +1065,10 @@
   "@earnedTimeTooFast": {"description": "Appended to earnedTimeProgress when some of today's questions were answered faster than the pace floor allows. Without it the two question counts on the same screen disagree with no explanation.", "placeholders": {"skipped": {"type": "int"}}},
   "earnedTimeReached": "Enough practice for PC time today.",
   "@earnedTimeReached": {"description": "Header line, shown when today's practice has cleared the bar. Says the practice is enough, not that the PC has been told — the grant is reported separately, and claiming delivery here would be a promise this line cannot keep."},
+  "pcNotReached": "The PC has not been reached yet.",
+  "@pcNotReached": {
+    "description": "After earnedTimeReached, when the last attempt to tell the PC did not get through. Tried again whenever the app comes forward and after every sync, so it names no remedy."
+  },
   "diagnostics": "Diagnostics",
   "@diagnostics": {
     "description": "The settings-menu route into the debug shell. Named for what a parent would be looking for rather than for what the screen is: they reach it because an error screen told them to, not because they wanted to debug. The bar it left holds three actions — Sync, Export, Settings — where a fourth tool icon sat beside them looking like an equal."
@@ -1553,7 +1557,9 @@
   "nestwatchScopeVerified": "Checked: this link may only add PC time.",
   "@nestwatchScopeVerified": { "description": "Pairing health line when the server confirms this app's own integration scope." },
   "nestwatchScopeUnknown": "Could not check what this link may do just now.",
-  "@nestwatchScopeUnknown": { "description": "Pairing health line when the scope check could not run — an older Nestwatch, or one that could not be reached." },
+  "@nestwatchScopeUnknown": { "description": "Pairing health line when the scope check could not run — an older Nestwatch, which has nothing to say about it." },
+  "nestwatchScopeUnreached": "Could not reach the PC just now. If it is on, its address may have changed: unlink, then link again.",
+  "@nestwatchScopeUnreached": { "description": "Pairing health line when nothing answered at the address in the link. Being off, or away from home, is ordinary; an address the router gave to something else is not, and nothing else says so." },
   "nestwatchScopeLapsed": "The PC no longer accepts this link. Unlink, then link again to keep earning PC time.",
   "@nestwatchScopeLapsed": { "description": "Pairing health line when the stored session is no longer recognised." },
   "nestwatchLinkKeyMissing": "This device no longer holds the key for this link, so it cannot add PC time. Unlink, then link again.",

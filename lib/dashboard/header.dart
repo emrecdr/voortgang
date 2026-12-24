@@ -265,6 +265,7 @@ class DashboardHeader extends StatelessWidget {
     this.earned,
     this.questionsToday = 0,
     this.rewardMinutes,
+    this.pcUnreached = false,
     this.onSignIn,
     this.onSync,
     this.onSeeToday,
@@ -355,6 +356,11 @@ class DashboardHeader extends StatelessWidget {
   /// invent it, and the one time it tried — reading a local `earnMinutes` that
   /// nothing ever set — it announced thirty minutes whatever was granted.
   final int? rewardMinutes;
+
+  /// The last attempt to tell the PC did not get through. Said beside a bar
+  /// that has been cleared, where "enough practice" over a locked PC otherwise
+  /// leaves the two to be reconciled by whoever is standing at it.
+  final bool pcUnreached;
 
   /// The strip above the numbers, if there is one: what the sign-in standing
   /// says, or — when it says nothing — that StudyGo could not be reached, or
@@ -458,6 +464,7 @@ class DashboardHeader extends StatelessWidget {
                     earned: earned,
                     questionsToday: questionsToday,
                     rewardMinutes: rewardMinutes,
+                    pcUnreached: pcUnreached,
                     onSeeToday: onSeeToday),
                 _Streaks(
                     streak: report.standing.streak,
@@ -492,6 +499,7 @@ class _TodayStatus extends StatelessWidget {
     required this.earned,
     required this.questionsToday,
     required this.rewardMinutes,
+    required this.pcUnreached,
     required this.onSeeToday,
   });
 
@@ -500,6 +508,7 @@ class _TodayStatus extends StatelessWidget {
   final EarnedProgress? earned;
   final int questionsToday;
   final int? rewardMinutes;
+  final bool pcUnreached;
   final VoidCallback? onSeeToday;
 
   @override
@@ -643,7 +652,11 @@ class _TodayStatus extends StatelessWidget {
   String? _earnedLine(AppLocalizations l) {
     final progress = earned;
     if (progress == null) return null;
-    if (progress.earned) return l.earnedTimeReached;
+    if (progress.earned) {
+      return pcUnreached
+          ? '${l.earnedTimeReached} ${l.pcNotReached}'
+          : l.earnedTimeReached;
+    }
 
     // The reward when the PC has said what it is, and the shorter sentence
     // when it has not. Stating "towards 25 minutes of PC time" is quoting the

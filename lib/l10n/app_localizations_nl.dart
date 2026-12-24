@@ -999,6 +999,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get earnedTimeReached => 'Genoeg geoefend voor pc-tijd vandaag.';
 
   @override
+  String get pcNotReached => 'De pc is nog niet bereikt.';
+
+  @override
   String get diagnostics => 'Diagnose';
 
   @override
@@ -1541,6 +1544,10 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get nestwatchScopeUnknown =>
       'Kon nu niet controleren wat deze link mag doen.';
+
+  @override
+  String get nestwatchScopeUnreached =>
+      'Kon de pc nu niet bereiken. Staat hij aan, dan kan zijn adres veranderd zijn: ontkoppel en koppel opnieuw.';
 
   @override
   String get nestwatchScopeLapsed =>

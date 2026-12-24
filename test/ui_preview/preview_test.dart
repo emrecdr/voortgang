@@ -293,6 +293,7 @@ void main() {
           // one because the sentence that carries a reward is the richer of
           // the two and the one worth looking at.
           rewardMinutes: 30,
+          pcUnreached: false,
         ),
         const SizedBox(height: 8),
         TrendsSection(
@@ -350,6 +351,7 @@ void main() {
           // one because the sentence that carries a reward is the richer of
           // the two and the one worth looking at.
           rewardMinutes: 30,
+          pcUnreached: false,
         ),
         const SizedBox(height: 8),
         TrendsSection(
@@ -409,6 +411,7 @@ void main() {
           // one because the sentence that carries a reward is the richer of
           // the two and the one worth looking at.
           rewardMinutes: 30,
+          pcUnreached: false,
         ),
         const SizedBox(height: 8),
         TrendsSection(
@@ -466,6 +469,7 @@ void main() {
           // one because the sentence that carries a reward is the richer of
           // the two and the one worth looking at.
           rewardMinutes: 30,
+          pcUnreached: false,
         ),
         const SizedBox(height: 8),
         IntrinsicHeight(

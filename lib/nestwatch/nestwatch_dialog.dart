@@ -9,6 +9,7 @@ import 'earned.dart';
 import 'nestwatch_client.dart';
 import 'nestwatch_session_store.dart';
 import 'pair_invite.dart';
+import 'pinned_client.dart';
 import 'practice_push.dart';
 import 'practice_push_factory.dart';
 
@@ -183,18 +184,16 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
     }
   }
 
-  /// [NestwatchClient.sessionScope], with every failure folded into "the
-  /// server did not say".
-  ///
-  /// The type is not inspected, for the reason [_linkNestwatch] gives: an
-  /// unreachable machine, a certificate that did not match the pin and a body
-  /// this app cannot place are one situation to a parent, and none of them is
-  /// evidence about the link itself.
+  /// [NestwatchClient.sessionScope], with every failure to connect folded into
+  /// "nothing answered" — but for another certificate than the pinned one, which
+  /// says the link has had its day.
   Future<PairingScope> _scopeOf(PairingSink client) async {
     try {
       return await client.sessionScope(expecting: PracticePush.source);
+    } on CertificateMismatch {
+      return const PairingScope(PairingScopeKind.needsPairing);
     } catch (_) {
-      return const PairingScope(PairingScopeKind.unknown);
+      return const PairingScope(PairingScopeKind.unreached);
     }
   }
 
@@ -334,6 +333,7 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
           },
         PairingScopeKind.foreign => l.nestwatchScopeWrong,
         PairingScopeKind.needsPairing => l.nestwatchScopeLapsed,
+        PairingScopeKind.unreached => l.nestwatchScopeUnreached,
         PairingScopeKind.unknown => l.nestwatchScopeUnknown,
       };
 

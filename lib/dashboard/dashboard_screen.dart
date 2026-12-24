@@ -52,6 +52,7 @@ class DashboardScreen extends StatefulWidget {
     this.storeGeneration = 0,
     this.syncIncomplete = false,
     this.syncUnreachable = false,
+    this.pcUnreached = false,
     this.signIn = const SignInFine(),
     this.syncError,
     this.onStopSync,
@@ -199,6 +200,9 @@ class DashboardScreen extends StatefulWidget {
 
   /// The last sync got no answer from StudyGo. See `SyncReport.unreachable`.
   final bool syncUnreachable;
+
+  /// The last push to the paired Nestwatch did not get through.
+  final bool pcUnreached;
 
   /// What the header says about the StudyGo sign-in. See [SignInStanding];
   /// the composition root is what knows which one holds.
@@ -864,6 +868,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       // Null until the pairing screen has heard a figure from the PC, which
       // renders the sentence without a reward rather than one with a guess.
       rewardMinutes: _nestwatchLinked ? _earnReward : null,
+      pcUnreached: widget.pcUnreached,
     );
     final weekCard = switch (browsed.week) {
       null => null,

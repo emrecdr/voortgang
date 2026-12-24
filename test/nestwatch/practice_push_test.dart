@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/metrics/metrics.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
 import 'package:voortgang/nestwatch/nestwatch_client.dart';
+import 'package:voortgang/nestwatch/pinned_client.dart';
 import 'package:voortgang/nestwatch/practice_push.dart';
 import 'package:voortgang/parser/events.dart';
 import 'package:voortgang/store/database.dart';
@@ -72,6 +73,9 @@ class _RefusingSink implements GrantSink {
 
 /// A sink that throws, standing in for a network or pin failure.
 class _ThrowingSink implements GrantSink {
+  _ThrowingSink([this.error = const SocketException('no route')]);
+
+  final Exception error;
   var called = false;
 
   @override
@@ -86,7 +90,7 @@ class _ThrowingSink implements GrantSink {
     ReportedProgress? progress,
   }) async {
     called = true;
-    throw const SocketException('no route');
+    throw error;
   }
 }
 
@@ -389,6 +393,17 @@ void main() {
     // the parent re-links, the next sync runs, and the practice already done
     // still earns. Settling the day here would quietly cost the child the work
     // they had already put in before anyone noticed the pairing had lapsed.
+    expect(await prefs.earnGrantedOn(), isNull);
+  });
+
+  test('another certificate asks for a new link, not for patience', () async {
+    // Swallowed with every other failed connection, it was "tried again next
+    // sync" for ever: the certificate does not come back.
+    final sink = _ThrowingSink(const CertificateMismatch());
+    final report =
+        await push(sink).pushIfEarned(attempts(questions: 20, seconds: 600), now);
+
+    expect(report.result, PushResult.needsPairing);
     expect(await prefs.earnGrantedOn(), isNull);
   });
 

@@ -9,6 +9,7 @@ import 'package:voortgang/nestwatch/nestwatch_client.dart';
 import 'package:voortgang/session/keystore_queue.dart';
 import 'package:voortgang/nestwatch/nestwatch_dialog.dart';
 import 'package:voortgang/nestwatch/nestwatch_session_store.dart';
+import 'package:voortgang/nestwatch/pinned_client.dart';
 import 'package:voortgang/store/database.dart';
 
 import '../support/localised.dart';
@@ -450,16 +451,17 @@ void main() {
         server: _FakeNestwatch(
           cookie: 'hh_session=throwing',
           scope: const PairingScope(PairingScopeKind.foreign),
-          throwOnScope: true,
+          scopeError: const SocketException('no route to host'),
         ),
       );
       await pasteAndLink(tester);
       // Even though the fake would have answered `foreign`: a socket that
       // failed says nothing about the link, and treating a transport error as
       // a refusal would make pairing depend on the network being up twice.
-      expect(scopeSentence(tester), contains('Could not check'));
+      expect(scopeSentence(tester), contains('its address may have changed'));
       expect(await PreferencesStore(db).nestwatchPairing(), isNotNull);
     });
+
   });
 
   group('a pairing that has stopped working', () {
@@ -468,6 +470,22 @@ void main() {
           fingerprint: 'D3:CA:F7:C7:0A:2D:50:F3:67:9C:94:A1:A6:67:DE:2E'
               ':F5:53:EE:25:56:BA:4D:BA:35:FA:56:2B:80:21:5D:65',
         ));
+
+    testWidgets('another certificate at that address asks for a new link',
+        (tester) async {
+      keychain['nestwatch_session_v1'] = 'hh_session=old';
+      await open(
+        tester,
+        server: _FakeNestwatch(
+          cookie: null,
+          scope: const PairingScope(PairingScopeKind.unknown),
+          scopeError: const CertificateMismatch(),
+        ),
+      );
+      await settle(tester);
+
+      expect(scopeSentence(tester), contains('no longer accepts this link'));
+    });
 
     testWidgets('says so here, instead of only on the day it is needed',
         (tester) async {
@@ -617,12 +635,12 @@ class _FakeNestwatch implements PairingSink {
   _FakeNestwatch({
     required this.cookie,
     required this.scope,
-    this.throwOnScope = false,
+    this.scopeError,
   });
 
   final String? cookie;
   final PairingScope scope;
-  final bool throwOnScope;
+  final Exception? scopeError;
 
   /// Recorded so a test can tell "refused after asking" from "never asked" —
   /// which look identical from the stores alone.
@@ -636,7 +654,7 @@ class _FakeNestwatch implements PairingSink {
   Future<PairingScope> sessionScope({required String expecting}) async {
     scopeAsked = true;
     expected = expecting;
-    if (throwOnScope) throw const SocketException('no route to host');
+    if (scopeError case final error?) throw error;
     return scope;
   }
 }

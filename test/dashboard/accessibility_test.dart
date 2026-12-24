@@ -96,6 +96,7 @@ void main() {
           // With a reward, so the longer of the two PC-time sentences is
           // the one whose contrast and wrapping get checked.
           rewardMinutes: 30,
+          pcUnreached: false,
         ),
         const SizedBox(height: 8),
         // **Wired as `DashboardScreen` wires it, which it was not.** `onStep`

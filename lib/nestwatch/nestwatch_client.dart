@@ -100,9 +100,14 @@ final class NestwatchClient implements GrantSink, PairingSink {
   /// hang this fixes would come back. A fifth request cannot forget it,
   /// because the only way to get a client here is through this method.
   Future<T> _exchange<T>(Future<T> Function(HttpClient) send) async {
-    final client = pinnedHttpClient(fingerprint, connectTimeout: timeout);
+    var mismatch = false;
+    final client = pinnedHttpClient(fingerprint,
+        connectTimeout: timeout, onMismatch: () => mismatch = true);
     try {
       return await send(client).timeout(timeout);
+    } catch (_) {
+      if (mismatch) throw const CertificateMismatch();
+      rethrow;
     } finally {
       client.close(force: true);
     }
@@ -582,7 +587,7 @@ final class PairingScope {
   /// **[PairingScopeKind.unknown] is not, and that is the whole point of
   /// having this separate from "is it verified".** A Nestwatch PC that is
   /// switched off is the ordinary evening state of a household, and so is a
-  /// phone that has left the LAN — both answer `unknown`. Marking those as a
+  /// phone that has left the LAN — both are `unreached`. Marking those as a
   /// fault would put a warning in front of a parent almost every time they
   /// opened the screen, which is how a warning stops being read. The two that
   /// remain are the two that will not fix themselves: a link the PC no longer
@@ -602,7 +607,7 @@ final class PairingScope {
   /// so a household on an older Nestwatch sees exactly what it saw before.
   bool get needsAttention => switch (kind) {
         PairingScopeKind.ours => !provider.canGrant,
-        PairingScopeKind.unknown => false,
+        PairingScopeKind.unknown || PairingScopeKind.unreached => false,
         PairingScopeKind.foreign => true,
         PairingScopeKind.needsPairing => true,
       };
@@ -662,7 +667,7 @@ final class ProviderInstalled extends ProviderState {
   const ProviderInstalled({required this.enabled, this.minutes});
 }
 
-/// The four things a pairing can turn out to be, exactly one of which is true.
+/// The things a pairing can turn out to be, exactly one of which is true.
 enum PairingScopeKind {
   /// An integration scope naming this app's own source. The only one worth
   /// storing.
@@ -679,8 +684,12 @@ enum PairingScopeKind {
   /// Either way the remedy is the same: link the phone again.
   needsPairing,
 
-  /// The server did not say: it could not be reached, it is a build from
-  /// before scopes, or it answered something this app cannot place.
+  /// Nothing answered: the PC is off, this device is not at home, or the PC's
+  /// address has changed. No more of a failure than [unknown].
+  unreached,
+
+  /// The server did not say: it is a build from before scopes, or it answered
+  /// something this app cannot place.
   ///
   /// Never treated as a failure. A household whose link is fine must not be
   /// unable to pair because a verification step could not run.

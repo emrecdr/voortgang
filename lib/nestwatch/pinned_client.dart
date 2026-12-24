@@ -2,6 +2,16 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 
+/// The far end answered with another certificate than the pinned one.
+///
+/// Its own type because it has its own remedy. A PC that is off answers nothing
+/// and is back tomorrow; this is a PC that was set up again, or an address the
+/// router has given to something else, and only a new link repairs either. As
+/// one more failed connection it was retried for ever and said nothing.
+class CertificateMismatch implements Exception {
+  const CertificateMismatch();
+}
+
 /// An `HttpClient` that trusts exactly one certificate: the one whose DER
 /// SHA-256 equals [pinnedSha256].
 ///
@@ -33,14 +43,22 @@ import 'package:crypto/crypto.dart';
 /// handshake and then goes quiet — which is precisely how a sleeping PC on
 /// the LAN presents — so [NestwatchClient] also bounds the exchange itself.
 /// Both are needed; neither is sufficient.
+///
+/// [onMismatch] is told when a certificate is refused, during the handshake.
+/// The exception that follows cannot say: any fault in a handshake throws the
+/// same type.
 HttpClient pinnedHttpClient(
   List<int> pinnedSha256, {
   Duration? connectTimeout,
+  void Function()? onMismatch,
 }) {
   final client = HttpClient(context: SecurityContext(withTrustedRoots: false));
   client.connectionTimeout = connectTimeout;
-  client.badCertificateCallback = (cert, host, port) =>
-      _constantTimeEquals(_sha256OfDer(cert.der), pinnedSha256);
+  client.badCertificateCallback = (cert, host, port) {
+    final pinned = _constantTimeEquals(_sha256OfDer(cert.der), pinnedSha256);
+    if (!pinned) onMismatch?.call();
+    return pinned;
+  };
   return client;
 }
 

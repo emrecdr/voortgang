@@ -571,6 +571,30 @@ void main() {
           contains('The last sync did not get everything'));
     });
 
+    testWidgets('pays for it, and says so while the PC cannot be told',
+        (tester) async {
+      final database = await quitAfter(1000);
+      final preferences = PreferencesStore(database);
+      await preferences.setNestwatchPairing(
+          authority: '192.0.2.1:8443', fingerprint: '0' * 64);
+      await preferences.setEarnQuestions(3);
+      var result = PushResult.unreached;
+      await launch(tester,
+          sessionStore: InMemorySessionStore(),
+          at: at,
+          openStore: () async => (database, File('store.sqlite')),
+          sendEarnedTime: (_, _) async => PushReport(result));
+
+      expect(screenText(tester), contains('The PC has not been reached yet.'));
+
+      result = PushResult.granted;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(screenText(tester), contains('Enough practice for PC time today.'));
+      expect(screenText(tester), isNot(contains('has not been reached')));
+    });
+
     testWidgets('is asked for again at once, not an hour later',
         (tester) async {
       final database = await quitAfter(4);

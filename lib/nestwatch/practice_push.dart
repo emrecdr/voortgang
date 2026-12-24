@@ -4,6 +4,7 @@ import '../parser/events.dart';
 import '../store/database.dart';
 import 'earned.dart';
 import 'nestwatch_client.dart';
+import 'pinned_client.dart';
 
 /// Decides whether today's practice has earned PC time, and if so pushes one
 /// grant to the paired Nestwatch.
@@ -176,8 +177,11 @@ final class PracticePush {
                 minutes: progress.honestMinutes,
               ),
       );
+    } on CertificateMismatch {
+      // The one failure that trying again cannot repair.
+      return const PushReport(PushResult.needsPairing);
     } catch (_) {
-      // The type is not even inspected: a transport failure here is a
+      // The type is not even inspected: any other transport failure here is a
       // "try again next sync", not a diagnosis. See the doc above.
       return const PushReport(PushResult.unreached);
     }
@@ -359,9 +363,10 @@ enum PushResult {
   /// Today's honest practice has not reached the threshold yet.
   notYetEarned,
 
-  /// The paired Nestwatch could not be reached (off, off-LAN, pin changed).
-  /// The next sync will try again, and nothing is said — an unreachable PC is
-  /// not something a parent can act on from here.
+  /// The paired Nestwatch could not be reached (off, or this device is not at
+  /// home). The next sync will try again, and nothing interrupts — an
+  /// unreachable PC is not something a parent can act on from here. The header
+  /// says it beside a bar that has been cleared.
   unreached,
 
   /// Nestwatch reported a grant that today's budget does not show. The known
@@ -374,8 +379,9 @@ enum PushResult {
   /// remedy to name, and the one failure they *can* fix has its own result.
   notUnderstood,
 
-  /// Nestwatch rejected the pairing itself, so nothing this app does will work
-  /// until the phone is linked again.
+  /// Nestwatch rejected the pairing itself, or another machine answers at its
+  /// address, so nothing this app does will work until the phone is linked
+  /// again.
   ///
   /// Worth its own result rather than sharing [notConfigured]'s: both are a
   /// 4xx and a parent can fix either in under a minute, but only if they are
