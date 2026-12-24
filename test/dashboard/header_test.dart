@@ -147,7 +147,7 @@ void main() {
     bool pcUnreached = false,
     Locale locale = const Locale('en'),
     Future<void> Function()? onSync,
-    VoidCallback? onSeeToday,
+    ValueChanged<CalendarDay>? onSeeDay,
   }) {
     final shown = week ??
         weekOf(
@@ -184,7 +184,7 @@ void main() {
             rewardMinutes: rewardMinutes,
             pcUnreached: pcUnreached,
             onSync: onSync,
-            onSeeToday: onSeeToday,
+            onSeeDay: onSeeDay,
           ),
         ),
       ),
@@ -498,7 +498,7 @@ void main() {
       final text = screenText(tester);
       expect(text, contains('Not checked today'));
       expect(text,
-          contains('Last synced Saturday. Last practice on record: Thursday.'));
+          contains('Last synced Saturday.\nLast practice on record: Thursday.'));
       expect(text, isNot(contains('No finished exercise')));
       expect(text, isNot(contains('PC time')));
       expect(text, isNot(contains('cannot see')));
@@ -1511,25 +1511,49 @@ void main() {
     // alone it sat under the fold of the screen it describes.
     testWidgets('is offered when there was practice, and opens it',
         (tester) async {
-      var opened = 0;
+      final opened = <CalendarDay>[];
       await pump(
         tester,
         reportOf(
             summary: summaryFor(today,
                 attempts: 2, time: const Duration(minutes: 9), questions: 10,
                 correct: 8)),
-        onSeeToday: () => opened++,
+        onSeeDay: opened.add,
       );
 
       await tester.tap(find.textContaining('What he practised'));
-      expect(opened, 1);
+      expect(opened, [today]);
     });
 
     testWidgets('is not offered on a day with nothing to open',
         (tester) async {
       await pump(tester, reportOf(summary: summaryFor(today)),
-          onSeeToday: () {});
+          onSeeDay: (_) {});
       expect(find.textContaining('What he practised'), findsNothing);
+    });
+
+    testWidgets('on an empty day, the last one with practice is a tap away',
+        (tester) async {
+      // Five presses on the arrow back, for a day the header had just named.
+      final opened = <CalendarDay>[];
+      final last = today.addDays(-3);
+      await pump(
+        tester,
+        reportOf(streak: streakStatus(lastPractised: last)),
+        onSeeDay: opened.add,
+      );
+      await tester.tap(find.textContaining('Last practised'));
+      expect(opened, [last]);
+
+      await pump(
+        tester,
+        reportOf(streak: streakStatus(lastPractised: last)),
+        freshness: SyncFreshness.observed(
+            newest: DateTime(2026, 8, 24, 21), reference: reference),
+        onSeeDay: opened.add,
+      );
+      await tester.tap(find.textContaining('Last practice on record'));
+      expect(opened, [last, last]);
     });
   });
 }

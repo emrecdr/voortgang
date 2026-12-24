@@ -80,7 +80,7 @@ void main() {
           onSignIn: () async {},
           // The same, for the strip that says the numbers are behind.
           onSync: () async {},
-          onSeeToday: () {},
+          onSeeDay: (_) {},
           // No goal, so this measures the strip in the state a parent who
           // never set one sees — which is the majority state and the one
           // whose contrast and tap targets were never checked before.

@@ -268,7 +268,7 @@ class DashboardHeader extends StatelessWidget {
     this.pcUnreached = false,
     this.onSignIn,
     this.onSync,
-    this.onSeeToday,
+    this.onSeeDay,
   });
 
   /// Opens StudyGo's login page, offered on the strip that says the session
@@ -282,12 +282,12 @@ class DashboardHeader extends StatelessWidget {
   /// press. Null draws no button.
   final Future<void> Function()? onSync;
 
-  /// Opens what was practised on [report]'s day. Drawn only when there was
-  /// something; `practisedDrillDown` says why.
+  /// Opens what was practised on a day: [report]'s own, or on an empty one the
+  /// last with practice. Drawn only when there is something to open.
   ///
   /// Here because a phone shows the header on opening; on the period card
   /// alone, the way in sat under the fold of the screen it describes.
-  final VoidCallback? onSeeToday;
+  final ValueChanged<CalendarDay>? onSeeDay;
 
   /// The day being reported on. Normally today; the header says which day it
   /// is about whenever `report.bucket` is not `report.referenceDay`, so a
@@ -465,7 +465,7 @@ class DashboardHeader extends StatelessWidget {
                     questionsToday: questionsToday,
                     rewardMinutes: rewardMinutes,
                     pcUnreached: pcUnreached,
-                    onSeeToday: onSeeToday),
+                    onSeeDay: onSeeDay),
                 _Streaks(
                     streak: report.standing.streak,
                     reference: report.reference),
@@ -500,7 +500,7 @@ class _TodayStatus extends StatelessWidget {
     required this.questionsToday,
     required this.rewardMinutes,
     required this.pcUnreached,
-    required this.onSeeToday,
+    required this.onSeeDay,
   });
 
   final DailyReport report;
@@ -509,18 +509,23 @@ class _TodayStatus extends StatelessWidget {
   final int questionsToday;
   final int? rewardMinutes;
   final bool pcUnreached;
-  final VoidCallback? onSeeToday;
+  final ValueChanged<CalendarDay>? onSeeDay;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l = AppLocalizations.of(context)!;
     final summary = report.summary;
+    final last = report.standing.streak.computed.lastPractisedDay;
+    final lastName = last == null
+        ? null
+        : relativeDayName(l, last, relativeTo: report.referenceDay);
     final when =
         relativeDayPhrase(l, report.bucket, relativeTo: report.referenceDay);
 
     final String headline;
     final String? detail;
+    String? lastLine;
     String? unseenLine;
     var unchecked = false;
 
@@ -541,17 +546,16 @@ class _TodayStatus extends StatelessWidget {
                 checkedOn.compareTo(report.bucket) < 0:
           unchecked = true;
           headline = l.headlineNotChecked;
-          detail = [
-            l.lastSyncedOn(relativeDayName(l, checkedOn,
-                relativeTo: report.referenceDay)),
-            if (report.standing.streak.computed.lastPractisedDay
-                case final last?)
-              l.lastPracticeOnRecord(
-                  relativeDayName(l, last, relativeTo: report.referenceDay)),
-          ].join(' ');
+          detail = l.lastSyncedOn(relativeDayName(l, checkedOn,
+              relativeTo: report.referenceDay));
+          if (lastName != null) lastLine = l.lastPracticeOnRecord(lastName);
         case PracticeDay.none:
           headline = l.headlineNoPractice(when);
-          detail = _lastPractisedLine(l, report);
+          // The useful fact on an empty day is not the zero, which is already
+          // the headline, but when the last non-empty day was. Nothing when
+          // the record holds no practice at all.
+          detail = null;
+          if (lastName != null) lastLine = l.lastPractised(lastName);
           // Only about today: "this week" is the week the screen is read in.
           // And not after a run that is known to have missed something, which
           // may be the very practice StudyGo counted.
@@ -600,6 +604,18 @@ class _TodayStatus extends StatelessWidget {
             ),
           ),
         ],
+        if (lastLine != null)
+          if ((onSeeDay, last) case (final see?, final day?))
+            DrillDownRow(label: lastLine, onTap: () => see(day))
+          else ...[
+            const SizedBox(height: 6),
+            Text(
+              lastLine,
+              style: theme.textTheme.titleMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         if (unseenLine != null) ...[
           const SizedBox(height: 6),
           Text(
@@ -631,7 +647,14 @@ class _TodayStatus extends StatelessWidget {
             ),
           ),
         ],
-        ?practisedDrillDown(l, summary, onSeeToday),
+        ?practisedDrillDown(
+          l,
+          summary,
+          switch (onSeeDay) {
+            null => null,
+            final see => () => see(report.bucket),
+          },
+        ),
       ],
     );
   }
@@ -690,19 +713,6 @@ class _TodayStatus extends StatelessWidget {
   /// disagree.
   String? _accuracyLine(AppLocalizations l, DailySummary summary) =>
       answersLine(l, summary);
-
-  /// What to say on a day with nothing in it.
-  ///
-  /// The useful fact on an empty day is not the zero, which is already the
-  /// headline, but when the last non-empty day was. Null when the record holds
-  /// no practice at or before the reference day, in which case there is
-  /// genuinely nothing to add and the header adds nothing.
-  String? _lastPractisedLine(AppLocalizations l, DailyReport report) {
-    final last = report.standing.streak.computed.lastPractisedDay;
-    if (last == null) return null;
-    return l.lastPractised(
-        relativeDayName(l, last, relativeTo: report.referenceDay));
-  }
 }
 
 /// Both streak numbers, and why they differ when they do.

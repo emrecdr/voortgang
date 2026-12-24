@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/dashboard_screen.dart';
 import 'package:voortgang/metrics/goal.dart';
 import 'package:voortgang/dashboard/header.dart';
+import 'package:voortgang/dashboard/practice_detail_screen.dart';
 import 'package:voortgang/dashboard/trends.dart';
 import 'package:voortgang/store/database.dart';
 import '../support/seeded_database.dart';
@@ -649,6 +650,22 @@ void main() {
         expect(after, same(written));
       });
     });
+  });
+
+  testWidgets('the last day with practice opens from the header',
+      (tester) async {
+    final now = DateTime(2026, 9, 10, 17);
+    final database = await databaseWithOneAttempt(DateTime(2026, 9, 7, 16));
+    addTearDown(database.close);
+    await seedSnapshot(database, fetchedAt: now);
+    await pump(tester, DashboardScreen(database: database, clock: () => now));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Last practised Monday.'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PracticeDetailScreen), findsOneWidget);
+    expect(find.text('7 Sep'), findsOneWidget);
   });
 
   testWidgets("today's drill-down is in the header, once", (tester) async {

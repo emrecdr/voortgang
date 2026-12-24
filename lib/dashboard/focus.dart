@@ -1140,7 +1140,11 @@ class _SectionCard extends StatelessWidget {
                 child: Semantics(
                   button: true,
                   expanded: open,
-                  child: SizedBox(height: 48, child: heading),
+                  child: ConstrainedBox(
+                    constraints:
+                        const BoxConstraints(minHeight: minimumTapTarget),
+                    child: heading,
+                  ),
                 ),
               ),
             if (open) ...[

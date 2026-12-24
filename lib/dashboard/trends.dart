@@ -582,6 +582,9 @@ class SubjectAccuracyTrends extends StatelessWidget {
     );
   }
 
+  /// Between a label on the scale and the plot.
+  static const double _labelGap = 8;
+
   /// Two x positions — 0 is the earlier stretch, 1 the recent one — with a
   /// little slack either side so that a dot at 0% or 100% is not half drawn
   /// off the edge of the plot.
@@ -594,6 +597,15 @@ class SubjectAccuracyTrends extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     final gridColour = theme.colorScheme.outlineVariant;
     final labelStyle = theme.textTheme.labelSmall;
+    // Measured, since the room it takes depends on the device's font as much
+    // as on the size of the text.
+    final widest = TextPainter(
+      text: TextSpan(text: percent(1), style: labelStyle),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final scaleWidth = widest.width.ceilToDouble() + 2 * _labelGap;
+    widest.dispose();
 
     return LineChartData(
       minX: -0.12,
@@ -620,9 +632,10 @@ class SubjectAccuracyTrends extends StatelessWidget {
           sideTitles: SideTitles(
             showTitles: true,
             interval: 0.5,
-            reservedSize: 40,
+            reservedSize: scaleWidth,
             getTitlesWidget: (value, meta) => SideTitleWidget(
               meta: meta,
+              space: _labelGap,
               child: Text(percent(value), style: labelStyle),
             ),
           ),

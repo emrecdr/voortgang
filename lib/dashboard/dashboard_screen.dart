@@ -878,7 +878,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
       week: today.week,
       onSignIn: widget.onLogin,
       onSync: widget.onSync,
-      onSeeToday: () => _openDetail(events, engine, daily),
+      onSeeDay: (day) => _openDetail(
+          events, engine, engine.dailyReport(events, now, day: day)),
       goal: today.goal,
       earned: today.earned,
       // The day's raw total, so the header can explain the gap when the

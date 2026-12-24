@@ -565,6 +565,34 @@ void main() {
       expect(find.text('100%'), findsOneWidget);
     });
 
+    testWidgets('the scale keeps each label on one line in large type',
+        (tester) async {
+      // Room for the text at one size: "100%" broke into "100" and "%", and
+      // with the Mac's own font it did so at the normal size.
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await _pump(
+        tester,
+        SubjectAccuracyTrends(trends: [
+          _comparison(
+              subjectId: 1,
+              subjectName: 'Wiskunde',
+              window: window,
+              recentCorrect: 11,
+              previousCorrect: 22),
+        ]),
+      );
+      await tester.pumpAndSettle();
+
+      for (final label in ['0%', '50%', '100%']) {
+        final wanted = (tester.renderObject(find.text(label)) as RenderBox)
+            .getMaxIntrinsicWidth(double.infinity);
+        expect(tester.getSize(find.text(label)).width,
+            greaterThanOrEqualTo(wanted - 0.5),
+            reason: label);
+      }
+    });
+
     testWidgets('a subject whose accuracy rose reads as up, without praise', (
       tester,
     ) async {

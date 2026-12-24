@@ -1777,6 +1777,23 @@ void main() {
           reason: 'the section that was open is now folded');
     });
 
+    testWidgets('a long title in large type keeps its second line',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await pump(
+          tester, FocusPanel(standing: standing(), collapsible: true));
+
+      final title = find.text('Recommended, not booked');
+      final wanted = (tester.renderObject(title) as RenderBox)
+          .getMaxIntrinsicHeight(tester.getSize(title).width);
+      final card = find.ancestor(of: title, matching: find.byType(InkWell));
+      expect(tester.getSize(card.first).height, greaterThanOrEqualTo(wanted));
+    });
+
     testWidgets('a folded section says how many rows are behind it',
         (tester) async {
       // A closed header that says nothing gives no reason to open it. The
