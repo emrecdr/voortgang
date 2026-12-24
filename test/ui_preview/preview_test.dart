@@ -160,7 +160,7 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    for (final tap in find.text('Show the question').evaluate().toList()) {
+    for (final tap in find.text('Show his answer').evaluate().toList()) {
       await tester.tap(find.byWidget(tap.widget));
       await tester.pumpAndSettle();
     }
@@ -242,11 +242,9 @@ void main() {
     ));
     await tester.pumpAndSettle();
     // Opened, because a shut disclosure shows none of what this shot is for.
-    for (final label in ['Show the question', 'Show his answer']) {
-      for (final e in find.text(label).evaluate().toList()) {
-        await tester.tap(find.byWidget(e.widget));
-        await tester.pumpAndSettle();
-      }
+    for (final e in find.text('Show his answer').evaluate().toList()) {
+      await tester.tap(find.byWidget(e.widget));
+      await tester.pumpAndSettle();
     }
     await expectLater(
       find.byType(MaterialApp),

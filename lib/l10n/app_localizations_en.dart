@@ -1619,12 +1619,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'The questions for this topic have not been fetched yet. Sync again and they will appear here.';
 
   @override
-  String get hideTheQuestion => 'Hide the question';
-
-  @override
-  String get showTheQuestion => 'Show the question';
-
-  @override
   String get hideHisAnswer => 'Hide his answer';
 
   @override

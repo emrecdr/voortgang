@@ -67,16 +67,11 @@ void main() {
         observedAt: DateTime.utc(2026, 8, 26),
       );
 
-  /// Opens every disclosure on the page.
-  ///
-  /// Both labels: a question derived before parser v3 has answers and no
-  /// question, and its control says so.
+  /// Opens every question still shut. The wrong ones already are open.
   Future<void> openAll(WidgetTester tester) async {
-    for (final label in ['Show the question', 'Show his answer']) {
-      for (final e in find.text(label).evaluate().toList()) {
-        await tester.tap(find.byWidget(e.widget));
-        await tester.pumpAndSettle();
-      }
+    for (final e in find.text('Show his answer').evaluate().toList()) {
+      await tester.tap(find.byWidget(e.widget));
+      await tester.pumpAndSettle();
     }
   }
 
@@ -197,7 +192,7 @@ void main() {
       outcome(questionId: 1, title: 'Bereken de afstand'),
     ]);
 
-    final toggle = find.bySemanticsLabel(RegExp('Show'));
+    final toggle = find.bySemanticsLabel(RegExp('Hide'));
     expect(toggle, findsOneWidget,
         reason: 'the detail toggle must be its own reachable node');
 
@@ -260,9 +255,40 @@ void main() {
   });
 
   group('the question itself', () {
-    testWidgets('is folded shut until asked for', (tester) async {
-      // A parent scanning thirty questions for the two wrong ones wants the
-      // list; showing all of this to both readers buries the first.
+    testWidgets('is open where he was wrong, and shut where he was not',
+        (tester) async {
+      // The wrong ones are what a parent opens this screen for, and each cost
+      // a tap. The others stay one line, or thirty questions bury the two.
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(
+            questionId: 1,
+            body: '<p>Bereken de afstand in millimeters.</p>',
+            given: '4mm'),
+        outcome(
+            questionId: 2,
+            body: '<p>Meet de lijn.</p>',
+            correct: true,
+            given: '12cm'),
+        outcome(
+            questionId: 3,
+            body: '<p>Teken de hoogtelijn.</p>',
+            skipped: true,
+            expected: '90 graden'),
+      ]);
+
+      expect(find.textContaining('4mm', findRichText: true), findsOneWidget);
+      expect(find.text('Hide his answer'), findsOneWidget);
+
+      expect(find.text('Meet de lijn.'), findsOneWidget);
+      expect(find.text('Teken de hoogtelijn.'), findsOneWidget);
+      expect(find.textContaining('12cm', findRichText: true), findsNothing);
+      expect(
+          find.textContaining('90 graden', findRichText: true), findsNothing);
+      expect(find.text('Show his answer'), findsNWidgets(2));
+    });
+
+    testWidgets('and shuts when asked', (tester) async {
       await pump(tester, [
         attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
         outcome(
@@ -271,11 +297,11 @@ void main() {
             given: '4mm'),
       ]);
 
-      // The label is the question, so it is on screen — that is the point of
-      // labelling rows by the body. What is folded away is his answer.
-      expect(find.text('Bereken de afstand in millimeters.'), findsOneWidget);
+      await tester.tap(find.text('Hide his answer'));
+      await tester.pumpAndSettle();
+
       expect(find.textContaining('4mm', findRichText: true), findsNothing);
-      expect(find.text('Show the question'), findsOneWidget);
+      expect(find.text('Bereken de afstand in millimeters.'), findsOneWidget);
     });
 
     testWidgets('shows what was asked, answered and expected', (tester) async {
@@ -316,6 +342,7 @@ void main() {
         attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
         outcome(
             questionId: 1,
+            correct: true,
             body: '<p>Zie de figuur.</p><p>Teken de afstand.</p>'),
       ]);
 
@@ -408,26 +435,11 @@ void main() {
       expect(find.text('· given'), findsOneWidget);
     });
 
-    testWidgets('names the disclosure for what is behind it', (tester) async {
-      // Derived before parser v3: the answers were kept, the question was not.
-      // "Show the question" over a block that cannot show one is a promise
-      // the screen does not keep.
-      await pump(tester, [
-        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
-        outcome(questionId: 1, given: 'AC LIJN', expected: 'AC'),
-      ]);
-
-      expect(find.text('Show his answer'), findsOneWidget);
-      expect(find.text('Show the question'), findsNothing);
-    });
-
     testWidgets('and says how to get the question back', (tester) async {
       await pump(tester, [
         attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
         outcome(questionId: 1, given: 'AC LIJN', expected: 'AC'),
       ]);
-      await tester.tap(find.text('Show his answer'));
-      await tester.pumpAndSettle();
 
       // The bodies were on disk the whole time; only the derivation discarded
       // them, so this costs a sync and no request to StudyGo.
@@ -514,29 +526,7 @@ void main() {
         outcome(questionId: 1, given: null, expected: null),
       ]);
       expectDrawn(tester, '1 question · 0 right, 1 wrong');
-      expect(find.text('Show the question'), findsNothing);
+      expect(find.textContaining('his answer'), findsNothing);
     });
-  });
-
-  testWidgets('an answer is never shown without being asked for',
-      (tester) async {
-    // This screen does show the child's answers — see `QuestionResult` for
-    // why the rule changed here and nowhere else. What it must not do is put
-    // them on screen unbidden: the list is for scanning, and a reader who has
-    // not opened a question has not asked to read his answer.
-    await pump(tester, [
-      attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
-      outcome(
-          questionId: 1,
-          title: 'Bereken de afstand',
-          body: '<p>Bereken de afstand</p>'),
-    ]);
-
-    final painted = screenText(tester);
-    // Non-vacuous: the question itself is on screen, so the absences below
-    // are about the answers and not about an empty page.
-    expect(painted, contains('Bereken de afstand'));
-    expect(painted, isNot(contains('TYPED-BY-THE-CHILD')));
-    expect(painted, isNot(contains('THE-MODEL-ANSWER')));
   });
 }

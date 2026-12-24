@@ -1623,12 +1623,6 @@ class AppLocalizationsNl extends AppLocalizations {
       'De vragen bij dit onderwerp zijn nog niet opgehaald. Haal opnieuw op, dan verschijnen ze hier.';
 
   @override
-  String get hideTheQuestion => 'Verberg de vraag';
-
-  @override
-  String get showTheQuestion => 'Toon de vraag';
-
-  @override
   String get hideHisAnswer => 'Verberg zijn antwoord';
 
   @override

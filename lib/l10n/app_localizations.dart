@@ -2425,25 +2425,13 @@ abstract class AppLocalizations {
   /// **'The questions for this topic have not been fetched yet. Sync again and they will appear here.'**
   String get questionsNotFetched;
 
-  /// No description provided for @hideTheQuestion.
-  ///
-  /// In en, this message translates to:
-  /// **'Hide the question'**
-  String get hideTheQuestion;
-
-  /// No description provided for @showTheQuestion.
-  ///
-  /// In en, this message translates to:
-  /// **'Show the question'**
-  String get showTheQuestion;
-
   /// No description provided for @hideHisAnswer.
   ///
   /// In en, this message translates to:
   /// **'Hide his answer'**
   String get hideHisAnswer;
 
-  /// Used where the stored record has answers but no question text, so 'Show the question' would be a promise the screen cannot keep.
+  /// Opens one question: all of it, the options, his answer and the right one. The first line of the question is always shown.
   ///
   /// In en, this message translates to:
   /// **'Show his answer'**

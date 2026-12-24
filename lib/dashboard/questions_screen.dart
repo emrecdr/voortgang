@@ -157,7 +157,8 @@ class _QuestionRow extends StatefulWidget {
 }
 
 class _QuestionRowState extends State<_QuestionRow> {
-  bool _open = false;
+  /// The wrong ones start open: they are what a parent opens this screen for.
+  late bool _open = widget.question.wasWrong;
 
   @override
   Widget build(BuildContext context) {
@@ -265,9 +266,8 @@ class _QuestionRowState extends State<_QuestionRow> {
 
 /// The question as it was asked, what was answered, and what was expected.
 ///
-/// Folded shut by default. A parent scanning for the two wrong answers among
-/// thirty wants the list; a parent who has found one wants all of this, and
-/// showing it to both would bury the first inside the second.
+/// Shut for a question he had right or skipped, which stays one line: opened
+/// too, they would bury the wrong ones this screen is read for.
 class _QuestionDetail extends StatelessWidget {
   const _QuestionDetail({
     required this.question,
@@ -302,16 +302,9 @@ class _QuestionDetail extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  // Named for what is actually behind it. A question derived
-                  // before parser v3 has answers and no question, and
-                  // "Show the question" over a block that cannot show one is
-                  // a promise the screen does not keep.
-                  switch ((open, question.questionTextKnown)) {
-                    (true, true) => l.hideTheQuestion,
-                    (false, true) => l.showTheQuestion,
-                    (true, false) => l.hideHisAnswer,
-                    (false, false) => l.showHisAnswer,
-                  },
+                  // Not "the question": its first line stands above, open or
+                  // shut. His answer is what this folds away.
+                  open ? l.hideHisAnswer : l.showHisAnswer,
                   style: theme.textTheme.bodySmall
                       ?.copyWith(color: theme.colorScheme.primary),
                 ),

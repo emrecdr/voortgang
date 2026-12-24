@@ -1607,12 +1607,10 @@
   "answersAddUpDifferently": "The count is StudyGo's own. The answers below add up differently, and StudyGo does not say at which question.",
   "@answersAddUpDifferently": { "description": "Under the count on the questions screen, when StudyGo's own right and wrong counts do not match the marks on its answers. A question with several right answers can be half right." },
   "questionsNotFetched": "The questions for this topic have not been fetched yet. Sync again and they will appear here.",
-  "hideTheQuestion": "Hide the question",
-  "showTheQuestion": "Show the question",
   "hideHisAnswer": "Hide his answer",
   "showHisAnswer": "Show his answer",
   "@showHisAnswer": {
-    "description": "Used where the stored record has answers but no question text, so 'Show the question' would be a promise the screen cannot keep."
+    "description": "Opens one question: all of it, the options, his answer and the right one. The first line of the question is always shown."
   },
   "questionTextNotKept": "The question itself was not kept when this was last read. Sync once and it will be recovered from what is already stored.",
   "answeredNothingSkipped": "nothing — this one was skipped",
