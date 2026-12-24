@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../metrics/time_buckets.dart';
+
 /// Where an exported file goes, and how the user gets at it.
 ///
 /// The awkward fact this class exists to handle: **macOS is sandboxed in
@@ -75,6 +77,24 @@ class ExportService {
     final file = File(_join(await _directory(), filename));
     await file.parent.create(recursive: true);
     return file;
+  }
+
+  /// The day of the newest file kept as [extension], by the name [filenameFor]
+  /// gave it, or null when there is none.
+  Future<CalendarDay?> newestKept(String extension) async {
+    final dir = await _directory();
+    if (!dir.existsSync()) return null;
+    final named = RegExp(
+        '^voortgang-(\\d{4})-(\\d{2})-(\\d{2})\\.${RegExp.escape(extension)}\$');
+    CalendarDay? newest;
+    for (final entry in dir.listSync()) {
+      final match = named.firstMatch(entry.uri.pathSegments.last);
+      if (match == null) continue;
+      final day = CalendarDay(int.parse(match[1]!), int.parse(match[2]!),
+          int.parse(match[3]!));
+      if (newest == null || day.compareTo(newest) > 0) newest = day;
+    }
+    return newest;
   }
 
   /// Writes the export [bytes] as [filename] and returns the file.

@@ -180,6 +180,27 @@ void main() {
       expect(readBack(backup, backupKey("mum''s the word")), answer);
     });
 
+    test('one that fails leaves the one made earlier that day', () {
+      // Same day, same name. The earlier file went first and the new one was
+      // made in its place, so a disk that filled up cost both.
+      final store = storeWith(answer);
+      final backup = File('${dir.path}/out.${StoreBackup.extension}');
+      void make(String key) => StoreBackup.write(
+            store: store,
+            deviceKey: key,
+            passphrase: 'grandma horse battery',
+            destination: backup,
+          );
+      make(deviceKey);
+
+      expect(() => make(otherDeviceKey), throwsA(anything));
+
+      expect(readBack(backup, backupKey('grandma horse battery')), answer);
+      expect(
+          dir.listSync().where((f) => f.path.startsWith(backup.path)).length, 1,
+          reason: 'and nothing half-made beside it');
+    });
+
     test('leaves no file behind when it fails', () {
       // A half-written backup is worse than none: it is a file a parent keeps,
       // believing their history is in it.
@@ -324,6 +345,48 @@ void main() {
           'something-else',
           reason: 'the existing store is untouched until the replacement '
               'has been verified');
+    });
+
+    test('a damaged backup is not blamed on the passphrase', () {
+      // The right passphrase, refused for ever: nothing told a parent to stop
+      // retyping it and look for another copy.
+      final origin = storeWith(answer, name: 'origin');
+      sqlite3.open(origin.path)
+        ..execute("pragma hexkey = '$deviceKey';")
+        ..execute('with recursive n(i) as (select 1 union all '
+            'select i + 1 from n where i < 400) '
+            'insert into events select hex(randomblob(200)) from n;')
+        ..close();
+      final whole = File('${dir.path}/in.${StoreBackup.extension}');
+      StoreBackup.write(
+        store: origin,
+        deviceKey: deviceKey,
+        passphrase: 'grandma horse battery',
+        destination: whole,
+      );
+      final bytes = whole.readAsBytesSync();
+      final cut = bytes.sublist(0, bytes.length ~/ 2);
+      final changed = [...bytes];
+      changed[bytes.length ~/ 2] ^= 0xff;
+      final store = storeWith('something-else', key: otherDeviceKey);
+
+      for (final damaged in [cut, changed]) {
+        whole.writeAsBytesSync(damaged);
+        expect(StoreBackup.opens(whole, 'grandma horse battery'), isTrue,
+            reason: 'so the dialog lets the restore say what is wrong');
+        expect(StoreBackup.opens(whole, 'another'), isFalse);
+        expect(
+          () => StoreBackup.restoreInto(
+            backup: whole,
+            store: store,
+            passphrase: 'grandma horse battery',
+            deviceKey: otherDeviceKey,
+          ),
+          throwsA(isA<BackupDamaged>()),
+        );
+        expect(readBack(store, "pragma hexkey = '$otherDeviceKey';"),
+            'something-else');
+      }
     });
 
     test('the rejection carries no message that could quote the passphrase',

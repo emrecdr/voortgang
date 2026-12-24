@@ -25,6 +25,7 @@ import 'nestwatch/practice_push_factory.dart';
 import 'nestwatch/push_queue.dart';
 import 'parser/parser_service.dart';
 import 'metrics/metrics.dart';
+import 'metrics/time_buckets.dart';
 import 'refresh.dart';
 import 'session/login_page.dart';
 import 'session/session_cookies.dart';
@@ -468,6 +469,19 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  /// See [DashboardScreen.lastBackup].
+  CalendarDay? _lastBackup;
+
+  Future<void> _readLastBackup() async {
+    try {
+      final day = await ExportService().newestKept(StoreBackup.extension);
+      if (mounted) setState(() => _lastBackup = day);
+    } catch (_) {
+      // A folder that cannot be read says nothing about a backup, and the menu
+      // goes on offering one.
+    }
+  }
+
   /// Writes a passphrase-locked copy of the store and offers to share it.
   ///
   /// The store keeps running throughout: `StoreBackup.write` snapshots through
@@ -513,7 +527,9 @@ class _HomePageState extends State<HomePage> {
           destination: destination,
         ),
       );
-      if (!wrote || !mounted) return;
+      if (!wrote) return;
+      await _readLastBackup();
+      if (!mounted) return;
       // The same sheet the export uses, and for a reason that bites harder
       // here: a backup nobody gets off the device is a file the parent
       // believes protects their history, sitting in the one place a dead
@@ -553,9 +569,9 @@ class _HomePageState extends State<HomePage> {
 
   /// Replaces the store with a backup the parent picks.
   ///
-  /// Offered only from the first-run screen, so this always runs against an
-  /// empty store. Restoring over a history that already exists is a different
-  /// and far more dangerous action, and nothing in this app needs it.
+  /// Over whatever is there: an empty store from the first-run screen, a
+  /// history from the settings menu. The passphrase dialog says that it goes,
+  /// and [StoreBackup.restoreInto] keeps it until the backup has been verified.
   ///
   /// The database is closed first, because this replaces the file underneath
   /// it, and reopened afterwards whatever happened — a failed restore leaves
@@ -613,6 +629,8 @@ class _HomePageState extends State<HomePage> {
         );
       } on BackupPassphraseRejected {
         failure = l.restoreWrongPassphrase;
+      } on BackupDamaged {
+        failure = l.restoreDamaged;
       } on StoreFromNewerVersion {
         failure = l.restoreFromNewerVersion;
       } catch (e) {
@@ -816,6 +834,7 @@ class _HomePageState extends State<HomePage> {
     );
     _loadSession();
     _openDatabase();
+    _readLastBackup();
   }
 
   /// Fires when the app is brought back to the front, and when it is about to
@@ -1321,10 +1340,9 @@ class _HomePageState extends State<HomePage> {
             // in over one wants a new one. A first sign-in keeps whatever
             // the browser already has, which saves typing a password.
             onLogin: () => _login(replacing: _session != null),
-            // Only where there is a store to copy, and only where there is
-            // not one to overwrite: back up from the dashboard's settings,
-            // restore from the first-run screen.
+            // Only where there is a store to copy.
             onBackUp: _databaseFile != null ? _backUp : null,
+            lastBackup: _lastBackup,
             // Withheld while anything owns the store. Restoring renames the
             // file, and offering that during a sync is offering to break it.
             onRestore: job == null ? _restore : null,

@@ -15,6 +15,7 @@ import 'package:voortgang/store/store_backup.dart';
 import '../support/localised.dart';
 import '../support/real_time.dart';
 import '../support/screen_text.dart';
+import '../support/seeded_database.dart';
 
 /// Restoring a backup, driven through the screen a parent actually presses.
 ///
@@ -110,16 +111,8 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  /// Press Restore and answer the passphrase dialog with [answer].
-  ///
-  /// The two buttons both read "Restore a backup" — the affordance and the
-  /// dialog's confirm — so the finder names the widget type as well. A bare
-  /// text finder here matches two widgets and fails for a reason that has
-  /// nothing to do with restoring.
-  Future<void> restoreWith(WidgetTester tester, String answer) async {
-    await tester.tap(find.text('Restore a backup'));
-    await tester.pumpAndSettle();
-
+  /// Types [answer] in the passphrase dialog, and waits for what comes of it.
+  Future<void> answerWith(WidgetTester tester, String answer) async {
     await tester.enterText(find.byType(TextField), answer);
     await tester.tap(find.widgetWithText(FilledButton, 'Restore a backup'));
     // Real time, not only frames: the passphrase check and the restore both
@@ -133,6 +126,18 @@ void main() {
             .isNotEmpty;
     await pumpUntilReal(tester, done);
     await tester.pumpAndSettle();
+  }
+
+  /// Press Restore and answer the passphrase dialog with [answer].
+  ///
+  /// The two buttons both read "Restore a backup" — the affordance and the
+  /// dialog's confirm — so the finder names the widget type as well. A bare
+  /// text finder here matches two widgets and fails for a reason that has
+  /// nothing to do with restoring.
+  Future<void> restoreWith(WidgetTester tester, String answer) async {
+    await tester.tap(find.text('Restore a backup'));
+    await tester.pumpAndSettle();
+    await answerWith(tester, answer);
   }
 
   testWidgets('is offered on the first-run screen', (tester) async {
@@ -183,6 +188,41 @@ void main() {
         reason: 'said, by type, rather than thrown into nowhere');
     expect(find.text('Restore a backup'), findsOneWidget,
         reason: 'offered again, so the lock was released');
+  });
+
+  testWidgets('works over a history too, and says what that costs first',
+      (tester) async {
+    // It was offered on the first-run screen only. A parent who synced before
+    // they thought of the backup had no way to it but deleting the store.
+    var opened = 0;
+    final seeded = await databaseWithOneAttempt(DateTime.utc(2026, 9, 9));
+    await launch(
+      tester,
+      picked: backup,
+      database: () =>
+          opened++ == 0 ? seeded : AppDatabase(NativeDatabase.memory()),
+    );
+    expect(screenText(tester), isNot(contains('Nothing to show yet')));
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Restore a backup'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('There is no undo'), findsOneWidget);
+
+    await answerWith(tester, passphrase);
+    expect(screenText(tester), contains('Backup restored.'));
+    expect(opened, 2);
+  });
+
+  testWidgets('says a damaged backup is damaged', (tester) async {
+    final bytes = backup.readAsBytesSync();
+    backup.writeAsBytesSync(bytes.sublist(0, bytes.length ~/ 2));
+
+    await launch(tester, picked: backup);
+    await restoreWith(tester, passphrase);
+
+    expect(screenText(tester), contains('This backup is damaged'));
   });
 
   testWidgets('says which failure it was when the passphrase is wrong',

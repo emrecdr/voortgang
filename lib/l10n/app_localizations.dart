@@ -1645,10 +1645,22 @@ abstract class AppLocalizations {
   /// **'Back up'**
   String get backUp;
 
+  /// Under Back up in the settings menu: the day of the newest backup kept on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Last made {date}'**
+  String backUpLast(String date);
+
+  /// In place of backUpLast when no backup is kept on this device.
+  ///
+  /// In en, this message translates to:
+  /// **'Not made yet'**
+  String get backUpNotYet;
+
   /// The dialog body. Says what it is for and, in the second paragraph, the exact thing a re-sync cannot rebuild, which is the reason a backup is worth the trouble at all.
   ///
   /// In en, this message translates to:
-  /// **'Makes a copy of everything this app has recorded, locked with a passphrase you choose. The copy can be opened on another device; this one cannot open it without the passphrase either.\n\nWorth doing before you change phones, reinstall, or reset. A sync afterwards fetches the practice history back, but not the record of when this app checked and found nothing had changed — that can only be known by having asked at the time.'**
+  /// **'Makes a copy of everything this app has recorded, locked with a passphrase you choose. The copy can be opened on another device; this one cannot open it without the passphrase either.\n\nWorth doing before you change phones, reinstall, or reset. A sync afterwards fetches back only what StudyGo still shows. Earlier chapter tests and exercises it no longer shows do not come back, and nor does the record of when this app checked and found nothing had changed.'**
   String get backUpExplain;
 
   /// No description provided for @passphrase.
@@ -1705,7 +1717,7 @@ abstract class AppLocalizations {
   /// **'The backup could not be made ({type}).'**
   String backUpFailed(String type);
 
-  /// First-run screen, under the sign-in step. Only offered there: restoring over a store that already has history is a different and more dangerous action, and this app does not need it.
+  /// First-run screen, under the sign-in step, and in the settings menu. Also the confirm button on its dialog, which says what it replaces.
   ///
   /// In en, this message translates to:
   /// **'Restore a backup'**
@@ -1714,7 +1726,7 @@ abstract class AppLocalizations {
   /// No description provided for @restoreExplain.
   ///
   /// In en, this message translates to:
-  /// **'Opens a backup made by this app on this or another device. You will need the passphrase it was locked with.\n\nThis replaces whatever is on this device now.'**
+  /// **'Opens a backup made by this app on this or another device. You will need the passphrase it was locked with.\n\nThis replaces everything this app has on this device now. Practice from after the backup comes back with the next sync, as far as StudyGo still shows it. There is no undo.'**
   String get restoreExplain;
 
   /// By far the likeliest failure, and the only one the parent can act on — so it is told apart from a damaged file rather than folded into one message.
@@ -1722,6 +1734,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'That passphrase does not open this backup.'**
   String get restoreWrongPassphrase;
+
+  /// The passphrase opened the file and the rest of it cannot be read. Apart from restoreWrongPassphrase, so nobody goes on retyping a passphrase that was right.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is damaged and cannot be restored. Try another copy of it. Nothing on this device has changed.'**
+  String get restoreDamaged;
 
   /// Anything that is not a wrong passphrase: a file that is not a backup, a damaged one, a disk that is full. TYPE only, as everywhere else.
   ///
@@ -1744,7 +1762,7 @@ abstract class AppLocalizations {
   /// No description provided for @startAgainBody.
   ///
   /// In en, this message translates to:
-  /// **'This deletes the copy on this device. It does not touch anything on StudyGo.\n\nA sync afterwards fetches the practice history back — that is where it came from. What does not come back is the record of when this app checked and found nothing had changed, because that can only be established by having asked at the time.\n\nThere is no undo.'**
+  /// **'This deletes the copy on this device. It does not touch anything on StudyGo.\n\nA sync afterwards fetches back what StudyGo still shows, which is most of the practice. Earlier chapter tests and exercises it no longer shows do not come back, and nor does the record of when this app checked and found nothing had changed.\n\nThere is no undo.'**
   String get startAgainBody;
 
   /// No description provided for @keepIt.
@@ -1780,7 +1798,7 @@ abstract class AppLocalizations {
   /// The exception TYPE, never its message: a sqlite exception can quote the statement parameter holding a raw response body.
   ///
   /// In en, this message translates to:
-  /// **'The local database could not be opened ({type}).\n\nNothing has been lost from StudyGo — this app keeps its own copy, and the copy is what could not be read. Deleting it and syncing again rebuilds it.'**
+  /// **'The local database could not be opened ({type}).\n\nNothing has been lost from StudyGo — this app keeps its own copy, and the copy is what could not be read. Deleting it and syncing again brings back what StudyGo still shows. If you made a backup, delete the copy and restore the backup instead: it has earlier chapter tests too.'**
   String databaseOpenFailed(String type);
 
   /// No description provided for @databaseFromNewerVersion.

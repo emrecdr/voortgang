@@ -1125,8 +1125,16 @@ class AppLocalizationsNl extends AppLocalizations {
   String get backUp => 'Back-up maken';
 
   @override
+  String backUpLast(String date) {
+    return 'Laatst gemaakt op $date';
+  }
+
+  @override
+  String get backUpNotYet => 'Nog niet gemaakt';
+
+  @override
   String get backUpExplain =>
-      'Maakt een kopie van alles wat deze app heeft vastgelegd, met een wachtwoordzin van jou op slot. De kopie kan op een ander apparaat geopend worden; dit apparaat kan hem zonder die zin ook niet openen.\n\nHandig voordat je van telefoon wisselt, opnieuw installeert of het toestel wist. Synchroniseren haalt de oefengeschiedenis daarna terug, maar niet wat deze app wist over de momenten waarop er niets veranderd was — dat kun je alleen weten door het toen gevraagd te hebben.';
+      'Maakt een kopie van alles wat deze app heeft vastgelegd, met een wachtwoordzin van jou op slot. De kopie kan op een ander apparaat geopend worden; dit apparaat kan hem zonder die zin ook niet openen.\n\nHandig voordat je van telefoon wisselt, opnieuw installeert of het toestel wist. Synchroniseren haalt daarna alleen terug wat StudyGo nog laat zien. Eerdere hoofdstuktoetsen en oefeningen die daar niet meer staan komen niet terug, en ook niet wanneer deze app gekeken heeft en niets veranderd vond.';
 
   @override
   String get passphrase => 'Wachtwoordzin';
@@ -1164,11 +1172,15 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get restoreExplain =>
-      'Opent een back-up die deze app heeft gemaakt, op dit of een ander apparaat. Je hebt de wachtwoordzin nodig waarmee hij op slot ging.\n\nDit vervangt wat er nu op dit apparaat staat.';
+      'Opent een back-up die deze app heeft gemaakt, op dit of een ander apparaat. Je hebt de wachtwoordzin nodig waarmee hij op slot ging.\n\nDit vervangt alles wat deze app nu op dit apparaat heeft. Oefenwerk van na de back-up komt terug met de volgende synchronisatie, voor zover StudyGo het nog laat zien. Dit kan niet ongedaan gemaakt worden.';
 
   @override
   String get restoreWrongPassphrase =>
       'Met die wachtwoordzin gaat deze back-up niet open.';
+
+  @override
+  String get restoreDamaged =>
+      'Deze back-up is beschadigd en kan niet teruggezet worden. Probeer een andere kopie ervan. Er is niets veranderd op dit apparaat.';
 
   @override
   String restoreFailed(String type) {
@@ -1183,7 +1195,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get startAgainBody =>
-      'Dit verwijdert de kopie op dit apparaat. Er verandert niets bij StudyGo.\n\nEén keer ophalen haalt de oefengeschiedenis daarna terug — daar kwam die vandaan. Wat niet terugkomt is de vastlegging van wanneer deze app gekeken heeft en niets veranderd vond, want dat kan alleen worden vastgesteld door op dat moment te kijken.\n\nDit kan niet ongedaan gemaakt worden.';
+      'Dit verwijdert de kopie op dit apparaat. Er verandert niets bij StudyGo.\n\nSynchroniseren haalt daarna terug wat StudyGo nog laat zien, en dat is het meeste oefenwerk. Eerdere hoofdstuktoetsen en oefeningen die daar niet meer staan komen niet terug, en ook niet wanneer deze app gekeken heeft en niets veranderd vond.\n\nDit kan niet ongedaan gemaakt worden.';
 
   @override
   String get keepIt => 'Behouden';
@@ -1203,7 +1215,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String databaseOpenFailed(String type) {
-    return 'De lokale database kon niet geopend worden ($type).\n\nEr is niets verloren bij StudyGo — deze app bewaart een eigen kopie, en het is die kopie die niet gelezen kon worden. Hem verwijderen en opnieuw synchroniseren bouwt hem weer op.';
+    return 'De lokale database kon niet geopend worden ($type).\n\nEr is niets verloren bij StudyGo — deze app bewaart een eigen kopie, en het is die kopie die niet gelezen kon worden. Hem verwijderen en opnieuw synchroniseren haalt terug wat StudyGo nog laat zien. Heb je een back-up, verwijder dan de kopie en zet de back-up terug: daar staan ook eerdere hoofdstuktoetsen in.';
   }
 
   @override

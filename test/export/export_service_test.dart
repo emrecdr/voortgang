@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/backup_flow.dart';
 import 'package:voortgang/store/store_backup.dart';
 import 'package:voortgang/export/export_service.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
 
 void main() {
   _backupNameTests();
@@ -18,6 +19,24 @@ void main() {
         scratch: () async => temp,
         share: (path, subject) async => shared?.add('$subject|$path'),
       );
+
+  test('knows the day of the newest file kept with an extension', () async {
+    final svc = service();
+    Future<CalendarDay?> newest() => svc.newestKept(StoreBackup.extension);
+
+    expect(await newest(), isNull, reason: 'not even a folder yet');
+
+    for (final name in [
+      backupFilename(DateTime(2026, 12, 22)),
+      backupFilename(DateTime(2026, 9, 30)),
+      'voortgang-2027-01-01.csv',
+      'copy of voortgang-2027-01-01.${StoreBackup.extension}',
+      '${backupFilename(DateTime(2027, 1, 1))}.part',
+    ]) {
+      (await svc.fileFor(name)).writeAsBytesSync([1]);
+    }
+    expect(await newest(), CalendarDay(2026, 12, 22));
+  });
 
   group('write', () {
     test('writes the bytes it was given, unchanged', () async {

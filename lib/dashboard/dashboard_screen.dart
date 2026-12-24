@@ -57,6 +57,7 @@ class DashboardScreen extends StatefulWidget {
     this.syncError,
     this.onStopSync,
     this.onBackUp,
+    this.lastBackup,
     this.onRestore,
     this.syncStopping = false,
     this.syncStartedAt,
@@ -232,12 +233,14 @@ class DashboardScreen extends StatefulWidget {
   /// thing a parent does twice a year rather than a thing they do.
   final Future<void> Function()? onBackUp;
 
+  /// The day of the newest backup kept on this device, or null for none.
+  final CalendarDay? lastBackup;
+
   /// Puts a backup back, or null to hide the button.
   ///
-  /// On the first-run screen only. That screen is the state in which there is
-  /// nothing to lose, which is the only state where restoring is a safe
-  /// offer — over an existing history it would be a destructive action
-  /// wearing a helpful label.
+  /// On the first-run screen, and in the settings menu for the parent who
+  /// synced before they thought of the backup. The passphrase dialog stands
+  /// between either and the store, and says that it replaces it.
   final Future<void> Function()? onRestore;
 
   /// True once Stop has been pressed and before the run has ended.
@@ -447,8 +450,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: _MenuRow(
                       icon: Icons.save_alt_outlined,
                       label: l.backUp,
+                      detail: switch (widget.lastBackup) {
+                        null => l.backUpNotYet,
+                        final day => l.backUpLast(dayLabel(l, day,
+                            relativeTo: const MetricsEngine.device()
+                                .buckets
+                                .dayOf(
+                                    (widget.clock ?? DateTime.now)()))),
+                      },
                     ),
                   ),
+                if (widget.onRestore case final restore?)
+                  if (widget.database != null)
+                    PopupMenuItem(
+                      value: () => restore(),
+                      child: _MenuRow(
+                        icon: Icons.settings_backup_restore_outlined,
+                        label: l.restore,
+                      ),
+                    ),
                 if (widget.database != null)
                 PopupMenuItem(
                   value: _editLanguage,
@@ -1429,12 +1449,11 @@ class _CannotOpen extends StatelessWidget {
 
   /// Asks before deleting, and says what is actually lost.
   ///
-  /// The two figures are not the same and conflating them would be the
-  /// dishonest version of this dialog. Practice history is *re-fetchable* —
-  /// StudyGo serves dated history, which is the finding this whole app rests
-  /// on. What cannot come back is [Observations]: the record that a topic was
-  /// *unchanged* at a given moment, which is established by having asked at
-  /// that moment and can never be established again.
+  /// Most of the history is *re-fetchable*: StudyGo serves dated history, which
+  /// is the finding this whole app rests on. Three things are not. A chapter
+  /// shows only its last finished test, an exercise StudyGo retires is gone,
+  /// and [Observations] — the record that a topic was *unchanged* at a given
+  /// moment — is established by having asked at that moment.
   Future<void> _confirm(BuildContext context) async {
     final l = AppLocalizations.of(context)!;
     final agreed = await showDialog<bool>(
@@ -1507,23 +1526,39 @@ class _CannotOpen extends StatelessWidget {
   }
 }
 
-/// One row of the settings menu: its glyph, then its name.
+/// One row of the settings menu: its glyph, then its name, and under it what
+/// there is to know before opening it.
 ///
-/// A named widget rather than an inline `Row`, because the three rows differ
-/// only in those two values and an inline version would repeat the spacing
-/// three times — the shape `copy.dart` and `theme.dart` both argue against.
+/// A named widget rather than an inline `Row`, because the rows differ only in
+/// those values and an inline version would repeat the spacing in each — the
+/// shape `copy.dart` and `theme.dart` both argue against.
 class _MenuRow extends StatelessWidget {
-  const _MenuRow({required this.icon, required this.label});
+  const _MenuRow({required this.icon, required this.label, this.detail});
 
   final IconData icon;
   final String label;
+  final String? detail;
 
   @override
   Widget build(BuildContext context) => Row(
         children: [
           Icon(icon, size: 20),
           const SizedBox(width: 12),
-          Text(label),
+          Flexible(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label),
+                if (detail case final detail?)
+                  Text(
+                    detail,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant),
+                  ),
+              ],
+            ),
+          ),
         ],
       );
 }

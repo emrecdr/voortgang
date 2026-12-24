@@ -134,7 +134,7 @@ void main() {
 
       final text = screenText(tester);
       expect(text, contains('does not touch anything on StudyGo'));
-      expect(text, contains('does not come back'));
+      expect(text, contains('no longer shows do not come back'));
       expect(text, contains('no undo'));
     });
 

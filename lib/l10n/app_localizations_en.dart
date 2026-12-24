@@ -1121,8 +1121,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backUp => 'Back up';
 
   @override
+  String backUpLast(String date) {
+    return 'Last made $date';
+  }
+
+  @override
+  String get backUpNotYet => 'Not made yet';
+
+  @override
   String get backUpExplain =>
-      'Makes a copy of everything this app has recorded, locked with a passphrase you choose. The copy can be opened on another device; this one cannot open it without the passphrase either.\n\nWorth doing before you change phones, reinstall, or reset. A sync afterwards fetches the practice history back, but not the record of when this app checked and found nothing had changed — that can only be known by having asked at the time.';
+      'Makes a copy of everything this app has recorded, locked with a passphrase you choose. The copy can be opened on another device; this one cannot open it without the passphrase either.\n\nWorth doing before you change phones, reinstall, or reset. A sync afterwards fetches back only what StudyGo still shows. Earlier chapter tests and exercises it no longer shows do not come back, and nor does the record of when this app checked and found nothing had changed.';
 
   @override
   String get passphrase => 'Passphrase';
@@ -1160,11 +1168,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreExplain =>
-      'Opens a backup made by this app on this or another device. You will need the passphrase it was locked with.\n\nThis replaces whatever is on this device now.';
+      'Opens a backup made by this app on this or another device. You will need the passphrase it was locked with.\n\nThis replaces everything this app has on this device now. Practice from after the backup comes back with the next sync, as far as StudyGo still shows it. There is no undo.';
 
   @override
   String get restoreWrongPassphrase =>
       'That passphrase does not open this backup.';
+
+  @override
+  String get restoreDamaged =>
+      'This backup is damaged and cannot be restored. Try another copy of it. Nothing on this device has changed.';
 
   @override
   String restoreFailed(String type) {
@@ -1179,7 +1191,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get startAgainBody =>
-      'This deletes the copy on this device. It does not touch anything on StudyGo.\n\nA sync afterwards fetches the practice history back — that is where it came from. What does not come back is the record of when this app checked and found nothing had changed, because that can only be established by having asked at the time.\n\nThere is no undo.';
+      'This deletes the copy on this device. It does not touch anything on StudyGo.\n\nA sync afterwards fetches back what StudyGo still shows, which is most of the practice. Earlier chapter tests and exercises it no longer shows do not come back, and nor does the record of when this app checked and found nothing had changed.\n\nThere is no undo.';
 
   @override
   String get keepIt => 'Keep it';
@@ -1199,7 +1211,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String databaseOpenFailed(String type) {
-    return 'The local database could not be opened ($type).\n\nNothing has been lost from StudyGo — this app keeps its own copy, and the copy is what could not be read. Deleting it and syncing again rebuilds it.';
+    return 'The local database could not be opened ($type).\n\nNothing has been lost from StudyGo — this app keeps its own copy, and the copy is what could not be read. Deleting it and syncing again brings back what StudyGo still shows. If you made a backup, delete the copy and restore the backup instead: it has earlier chapter tests too.';
   }
 
   @override

@@ -90,6 +90,9 @@ class StoreBackup {
   /// `DatabaseEncryption.encryptInPlace` does at startup, where it is the only
   /// thing open.
   ///
+  /// Made beside [destination] and moved onto it once it has been verified, so
+  /// a second backup that fails leaves the one made earlier that day.
+  ///
   /// Throws if the snapshot could not be made or verified, having removed the
   /// partial file. A caller that catches this has lost nothing.
   static void write({
@@ -101,23 +104,24 @@ class StoreBackup {
     if (passphrase.isEmpty) {
       throw ArgumentError.value(passphrase, 'passphrase', 'must not be empty');
     }
-    // `vacuum into` refuses to overwrite. An earlier backup at the same path
-    // is stale by definition — this one is being made now — so it goes.
-    if (destination.existsSync()) destination.deleteSync();
+    final part = File('${destination.path}.part');
+    // `vacuum into` refuses to overwrite, and an app that was stopped half way
+    // leaves one.
+    if (part.existsSync()) part.deleteSync();
     destination.parent.createSync(recursive: true);
 
     try {
       final live = sqlite3.open(store.path);
       try {
         live.execute("pragma hexkey = '${_escape(deviceKey)}';");
-        live.execute("vacuum into '${_escape(destination.path)}';");
+        live.execute("vacuum into '${_escape(part.path)}';");
       } finally {
         live.close();
       }
 
       // The copy arrives under the device key and is re-keyed in place. It is
       // encrypted at every instant in between.
-      final copy = sqlite3.open(destination.path);
+      final copy = sqlite3.open(part.path);
       try {
         copy.execute("pragma hexkey = '${_escape(deviceKey)}';");
         // After the device key is in and before the passphrase replaces it:
@@ -129,12 +133,13 @@ class StoreBackup {
         copy.close();
       }
 
-      verifyDatabase(destination, _keyedBy(passphrase, kdfIterations),
+      verifyDatabase(part, _keyedBy(passphrase, kdfIterations),
           subject: 'backup');
+      part.renameSync(destination.path);
     } catch (_) {
       // A half-written backup is worse than none: it is a file a parent would
       // keep, believing it is a copy of their history.
-      if (destination.existsSync()) destination.deleteSync();
+      if (part.existsSync()) part.deleteSync();
       rethrow;
     }
   }
@@ -147,9 +152,10 @@ class StoreBackup {
   /// parent's only backup — see `StoreBackup.restoreInto`.
   ///
   /// Throws [BackupPassphraseRejected] when the passphrase does not open it,
-  /// which is by far the likeliest failure and the one a parent can act on. A
-  /// wrong passphrase and a corrupt file are told apart here rather than at
-  /// the screen, because only this layer can see the difference.
+  /// which is by far the likeliest failure and the one a parent can act on, and
+  /// [BackupDamaged] when it does and the rest of the file cannot be read. Told
+  /// apart here rather than at the screen, because only this layer can see the
+  /// difference.
   static void _adopt(File backup, String passphrase, String deviceKey) {
     // A wrong passphrase and an older backup look identical from here — both
     // fail to decipher — so the next stretching is what tells them apart. It
@@ -176,7 +182,7 @@ class StoreBackup {
       // the middle of the re-key, on the parent's data.
       final result = db.select('pragma integrity_check;');
       final verdict = result.isEmpty ? 'no result' : result.first.values.first;
-      if (verdict != 'ok') throw const BackupPassphraseRejected();
+      if (verdict != 'ok') throw const BackupDamaged();
       // **Back to the library's own default before the device key goes in.**
       // The setting does not stay with the passphrase: measured on
       // 2026-09-28, a hex key is derived through it too, so re-keying here at
@@ -187,11 +193,14 @@ class StoreBackup {
       // device store is opened with" is the only correct answer.
       db.execute('pragma kdf_iter = ${_defaultKdfIterations()};');
       db.execute("pragma hexrekey = '${_escape(deviceKey)}';");
-    } on SqliteException {
-      // The library's way of saying "this key does not open this file". Not
-      // re-thrown as itself: an exception message from sqlite can quote a
+    } on SqliteException catch (e) {
+      // Never re-thrown as itself: an exception message from sqlite can quote a
       // statement parameter, and the statement here contains the passphrase.
-      throw const BackupPassphraseRejected();
+      throw switch (e.resultCode) {
+        SqlError.SQLITE_NOTADB => const BackupPassphraseRejected(),
+        SqlError.SQLITE_CORRUPT => const BackupDamaged(),
+        final code => StateError('sqlite answered $code'),
+      };
     } finally {
       db.close();
     }
@@ -261,7 +270,8 @@ class StoreBackup {
   /// as the first page: a wrong key cannot decipher that page, and the
   /// parent's file is left exactly as it was. [restoreInto] still checks the
   /// whole file before anything is replaced. A file that is not a database
-  /// at all is a no too, and the same answer the restore would give.
+  /// at all is a no too, and the same answer the restore would give. A damaged
+  /// one is a yes: the first page had to be deciphered to find that out.
   static bool opens(File backup, String passphrase) => _stretchings
       .any((iterations) => _opensAt(backup, passphrase, iterations));
 
@@ -276,10 +286,10 @@ class StoreBackup {
       db.execute(_keyedBy(passphrase, iterations));
       db.select('select count(*) from sqlite_master;');
       return true;
-    } on SqliteException {
+    } on SqliteException catch (e) {
       // Not re-thrown, for the reason [_adoptAt] gives: the statement that
       // failed has the passphrase in it.
-      return false;
+      return e.resultCode == SqlError.SQLITE_CORRUPT;
     } finally {
       db.close();
     }
@@ -388,6 +398,16 @@ class StoreBackup {
   /// derivation, which is the key's.
   static String _keyedBy(String passphrase, int iterations) =>
       "pragma kdf_iter = $iterations; pragma key = '${_escape(passphrase)}';";
+}
+
+/// The passphrase opened the backup, and what is in it cannot be read: a copy
+/// that was cut short, or a drive that lost some of it. Another copy is the
+/// only remedy, and no passphrase is.
+class BackupDamaged implements Exception {
+  const BackupDamaged();
+
+  @override
+  String toString() => 'BackupDamaged';
 }
 
 /// The passphrase did not open the backup.

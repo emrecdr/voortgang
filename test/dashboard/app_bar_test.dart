@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/dashboard_screen.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
 import 'package:voortgang/store/database.dart';
 
 import '../support/localised.dart';
@@ -76,5 +77,39 @@ void main() {
     expect(find.text('Weekly aim'), findsOneWidget);
     expect(find.text('Language'), findsOneWidget);
     expect(find.text('PC time'), findsOneWidget);
+  });
+
+  testWidgets('the menu says when the last backup was, and takes one back',
+      (tester) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    var restored = 0;
+    Future<void> openMenu(CalendarDay? lastBackup) async {
+      await tester.pumpWidget(localisedApp(
+        home: DashboardScreen(
+          database: db,
+          clock: () => DateTime.utc(2026, 9, 10),
+          onBackUp: () async {},
+          lastBackup: lastBackup,
+          onRestore: () async => restored++,
+        ),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+    }
+
+    await openMenu(null);
+    expect(find.text('Not made yet'), findsOneWidget);
+    await tester.tap(find.text('Back up'));
+    await tester.pumpAndSettle();
+
+    await openMenu(CalendarDay(2026, 8, 3));
+    expect(find.text('Last made 3 Aug'), findsOneWidget);
+    await tester.tap(find.descendant(
+        of: find.byWidgetPredicate((w) => w is PopupMenuItem),
+        matching: find.text('Restore a backup')));
+    await tester.pumpAndSettle();
+    expect(restored, 1);
   });
 }
