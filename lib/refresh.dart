@@ -67,23 +67,37 @@ class StoreRefresh {
   /// StudyGo can do to it, so anything that escapes here came from sqlite and
   /// is the caller's to render — as a type, never a message, because a sqlite
   /// exception can quote the statement parameter holding a raw response body.
-  Future<SyncReport> run() async {
-    final preferences = PreferencesStore(database);
-    await preferences.setLastSync(LastSync.started);
-    final report = await SyncService(
-      client: StudyGoClient(httpClient: httpClient, session: session),
-      snapshots: SnapshotStore(database),
-      topicStates: TopicStateStore(database),
-      requestInterval: requestInterval,
-      shouldCancel: shouldCancel ?? _neverCancel,
-    ).sync();
-
-    await ParserService(database).parseNew();
-    await preferences.setLastSync(
-        report.incomplete ? LastSync.incomplete : LastSync.complete);
-    return report;
-  }
+  Future<SyncReport> run() => onRecord(database, () async {
+        final report = await SyncService(
+          client: StudyGoClient(httpClient: httpClient, session: session),
+          snapshots: SnapshotStore(database),
+          topicStates: TopicStateStore(database),
+          requestInterval: requestInterval,
+          shouldCancel: shouldCancel ?? _neverCancel,
+        ).sync();
+        await ParserService(database).parseNew();
+        return report;
+      });
 }
+
+/// Runs [sync] with how it ends on record in [database] from before its first
+/// request. For everything that syncs, or a warning from the run before comes
+/// back at the next launch over a store that has been completed since.
+Future<SyncReport> onRecord(
+    AppDatabase database, Future<SyncReport> Function() sync) async {
+  final preferences = PreferencesStore(database);
+  await preferences.setLastSync(LastSync.started);
+  final report = await sync();
+  await preferences.setLastSync(howItEnded(report));
+  return report;
+}
+
+/// What there is to remember of [report] once the app has been closed.
+LastSync howItEnded(SyncReport report) => switch (report) {
+      SyncReport(unreachable: true) => LastSync.unreachable,
+      SyncReport(incomplete: true) => LastSync.incomplete,
+      _ => LastSync.complete,
+    };
 
 /// The default for [StoreRefresh.shouldCancel]: no caller asked to stop.
 ///

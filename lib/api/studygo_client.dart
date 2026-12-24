@@ -166,6 +166,11 @@ class StudyGoClient {
     return uri;
   }
 
+  /// The address the app's own client files the answer to [path] under, for a
+  /// reader of the store that has no client.
+  static String addressOf(String path) =>
+      Uri.parse('$defaultBaseUrl$path').toString();
+
   /// Fetches [path] with the session attached. Non-2xx responses are
   /// returned rather than thrown, because a 401 is information the
   /// caller needs (re-login) rather than an exceptional condition.

@@ -296,6 +296,7 @@ class _RunRow extends StatelessWidget {
         theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant);
     final at = buckets.clockAt(run.finishedAt);
     final accuracy = run.accuracy;
+    final score = run.score;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: Gap.inner),
@@ -368,13 +369,12 @@ class _RunRow extends StatelessWidget {
                 // reader would have to discover by pressing: this is what
                 // reads as tappable, even though the target is the whole row.
                 Text(
-                  '${l.answersRight(run.questionsCorrect)}, '
-                  '${l.answersWrong(run.questionsIncorrect)}'
+                  '${l.answersRight(score.right)}, '
+                  '${l.answersWrong(score.wrong)}'
                   // Named rather than left as arithmetic the reader has to
-                  // do and then distrust. Only appears when StudyGo's three
-                  // counts do not reconcile.
-                  '${run.questionsUnanswered == 0 ? '' : ', '
-                      '${l.answersUnanswered(run.questionsUnanswered)}'}'
+                  // do and then distrust.
+                  '${score.skipped == 0 ? '' : ', '
+                      '${l.answersSkipped(score.skipped)}'}'
                   '${accuracy == null ? '' : ' · ${percent(accuracy)}'}'
                   ' · ${describeDuration(l, run.timeSpent)}',
                   style: theme.textTheme.bodyMedium?.copyWith(

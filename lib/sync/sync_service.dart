@@ -315,6 +315,7 @@ class SyncService {
       // evidence that the topic is back.
       if (await _isGone(
         Endpoints.topic(item.topicId),
+        holding: 'topic',
         since: DateTime.fromMillisecondsSinceEpoch(item.lastTouched * 1000),
       )) {
         draft.topicsSkipped++;
@@ -400,7 +401,7 @@ class SyncService {
       if (stored != null) {
         draft.skipped++;
         body = stored.raw;
-      } else if (await _isGone(Endpoints.topic(topicId))) {
+      } else if (await _isGone(Endpoints.topic(topicId), holding: 'topic')) {
         draft.skipped++;
         continue;
       } else {
@@ -445,6 +446,7 @@ class SyncService {
     const testKey = 'finished_diagnostic_exercise_id';
     // Null until a chapter has answered in this run.
     bool? testKeySeen;
+    var refusedInARow = 0;
 
     for (final (:chapterId, :leftAt) in await _suggestedChapters()) {
       final path = Endpoints.chapter(chapterId);
@@ -459,7 +461,7 @@ class SyncService {
       if (settled != null) {
         draft.skipped++;
         chapter = _at(_decoded(settled.raw), 'chapter');
-      } else if (await _isGone(path)) {
+      } else if (await _isGone(path, holding: 'chapter')) {
         draft.skipped++;
         continue;
       } else {
@@ -467,8 +469,14 @@ class SyncService {
             holding: 'chapter', optional: true);
         if (response == null) {
           draft.incomplete = true;
+          // One the account may not open costs itself. All of them would cost
+          // a request each on every sync, since nothing settles a refusal.
+          refusedInARow =
+              draft.failures.last.statusCode == 403 ? refusedInARow + 1 : 0;
+          if (refusedInARow == maxConsecutiveUnanswered) return;
           continue;
         }
+        refusedInARow = 0;
         chapter = _at(_decoded(response.body), 'chapter');
         testKeySeen = (testKeySeen ?? false) ||
             (chapter is Map && chapter.containsKey(testKey));
@@ -588,7 +596,7 @@ class SyncService {
       }
       // Settled, not missing: asking every sync after kept the topic — and
       // the "did not get everything" warning — open for good.
-      if (await _isGone(path)) {
+      if (await _isGone(path, holding: holding)) {
         draft.skipped++;
         continue;
       }
@@ -607,22 +615,24 @@ class SyncService {
     return complete;
   }
 
-  /// How far apart two 404s must be to mean that an item has gone: an evening
-  /// and the next morning. Closer together they can be one bad hour at StudyGo
-  /// with Sync pressed twice, and giving up is for good.
+  /// How far apart two such answers must be to mean that an item has gone: an
+  /// evening and the next morning. Closer together they can be one bad hour at
+  /// StudyGo with Sync pressed twice, and giving up is for good.
   static const _settled = Duration(hours: 12);
 
-  /// Whether [path] has gone, by StudyGo's own answer over [_settled], with no
-  /// success after it.
+  /// Whether [path] has gone, or never had what [holding] names: StudyGo's own
+  /// answer over [_settled], with nothing better after it.
   ///
   /// Without this a topic that had gone was asked for on every sync,
   /// because the only thing that stops the asking is a bookmark or a stored
-  /// body, and a 404 leaves neither. The 404s stay in the store for
-  /// Diagnostics. [since] leaves out the ones before a moment that would make
-  /// them out of date.
-  Future<bool> _isGone(String path, {DateTime? since}) async =>
-      await _snapshots.notFoundFor(_client.urlFor(path).toString(),
-          since: since) >=
+  /// body, and a 404 leaves neither. The answers stay in the store, so a
+  /// version of this app that knows [holding] by another name finds it there.
+  /// [since] leaves out the ones before a moment that would make them out of
+  /// date.
+  Future<bool> _isGone(String path,
+          {required String holding, DateTime? since}) async =>
+      await _snapshots.withoutAnswerFor(_client.urlFor(path).toString(),
+          holding: holding, since: since) >=
       _settled;
 
   /// Issues one request, stores whatever came back, and returns it only if it
@@ -805,7 +815,8 @@ class SyncService {
       // the first page anyway, so the branch bought nothing.
       final offset = draft.recentItemsReceived;
       final response =
-          await _fetchAndRecord(Endpoints.recentItemsFrom(offset), draft);
+          await _fetchAndRecord(Endpoints.recentItemsFrom(offset), draft,
+              holding: 'recent_items');
 
       if (response == null) {
         if (page == 0) return null;
@@ -842,17 +853,7 @@ class SyncService {
   /// `recentItemsReceived` accumulates across pages rather than being set, so
   /// the report counts what the whole walk saw and not just its last request.
   List<_RecentTopic> _readRecentItems(String body, _ReportDraft draft) {
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(body);
-    } on FormatException {
-      // A 200 that is not JSON: a maintenance page, or a shape change. The
-      // body is already stored, so this is recoverable later; right now the
-      // only honest thing to report is that nothing was traversed.
-      draft.incomplete = true;
-      return const [];
-    }
-
+    final decoded = _decoded(body);
     final items = _at(decoded, 'recent_items');
     if (items is! List) {
       draft.incomplete = true;

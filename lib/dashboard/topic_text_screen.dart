@@ -38,7 +38,7 @@ class TopicTextScreen extends StatelessWidget {
             final html => [
                 Text(l.topicTextSource, style: muted),
                 const SizedBox(height: Gap.inner),
-                Text.rich(TextSpan(children: spansOf(html, body)), style: body),
+                HtmlText(html, style: body),
                 if (hasDrawing(html)) ...[
                   const SizedBox(height: Gap.section),
                   Text(l.topicTextDrawing, style: muted),

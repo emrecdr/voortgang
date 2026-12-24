@@ -634,8 +634,7 @@ void main() {
         ),
       ]);
 
-      expect(sessions.single.runs.single.questionsUnanswered, 1);
-      expect(sessions.single.questionsUnanswered, 1);
+      expect(sessions.single.runs.single.score.skipped, 1);
     });
 
     test('are zero when the counts reconcile', () {
@@ -645,7 +644,7 @@ void main() {
             questionsTotal: 10,
             correctCount: 8),
       ]);
-      expect(sessions.single.runs.single.questionsUnanswered, isZero);
+      expect(sessions.single.runs.single.score.skipped, isZero);
     });
 
     test('never go negative on a payload that over-counts', () {
@@ -659,7 +658,7 @@ void main() {
           incorrectCount: 2,
         ),
       ]);
-      expect(sessions.single.runs.single.questionsUnanswered, isZero);
+      expect(sessions.single.runs.single.score.skipped, isZero);
     });
   });
 

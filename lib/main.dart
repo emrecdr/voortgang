@@ -275,8 +275,14 @@ class _HomePageState extends State<HomePage> {
   /// key store for the same key. See `KeystoreUnavailable`.
   bool _keyUnreadable = false;
 
-  /// How the last sync ended before this launch. See [LastSync].
-  LastSync? _lastSyncOnDisk;
+  /// How the last sync ended, in this run of the app or before it, or null
+  /// when there has been none.
+  ///
+  /// Read with the store it is about, so a restored or a new one brings its
+  /// own. Held at the root rather than only in [SyncPanel] because the
+  /// dashboard needs it and the panel is inside the shell the dashboard
+  /// replaces.
+  LastSync? _lastSync;
 
   /// The store is a newer version's. Nothing is wrong with it, so the screen
   /// must not offer to delete it. See [StoreFromNewerVersion].
@@ -294,12 +300,6 @@ class _HomePageState extends State<HomePage> {
   /// See [StoreJob].
   final ValueNotifier<StoreJob?> _busy = ValueNotifier(null);
 
-  /// The last sync run this session, or null before the first one.
-  ///
-  /// Held at the root rather than only in [SyncPanel] because the dashboard
-  /// needs it and the panel is inside the shell the dashboard replaces.
-  SyncReport? _lastReport;
-
   /// How many times a sync has written the store this session; the
   /// dashboard reloads when it moves. See [_recordReport].
   int _storeGeneration = 0;
@@ -316,8 +316,8 @@ class _HomePageState extends State<HomePage> {
   /// the session itself, the refusal names what it was about, a new sign-in is
   /// simply a different session, and capture has nothing to reset.
   ///
-  /// **Session state, which is why it is not read back out of [_lastReport]
-  /// even though it arrives inside one.** The two facts a report carries have
+  /// **Session state, which is why it is not kept in [_lastSync] even though
+  /// it arrives with it.** The two facts a report carries have
   /// different lifetimes: whether the store has a gap describes *this* store
   /// and dies with it, where a 401 describes the login and outlives any
   /// number of stores. Restoring a backup replaces the store and everything
@@ -342,7 +342,7 @@ class _HomePageState extends State<HomePage> {
 
   /// Why the last dashboard refresh threw, or null.
   ///
-  /// Separate from [_lastReport]: a report describes a run that finished and
+  /// Separate from [_lastSync]: a report describes a run that finished and
   /// says what StudyGo did to it, where this is the run that did not finish
   /// at all. Held here rather than in `DashboardScreen` because pulling to
   /// refresh rebuilds that widget, which would clear the message that
@@ -371,13 +371,13 @@ class _HomePageState extends State<HomePage> {
   /// wherever it was started from.
   ///
   /// One method rather than the two assignments repeated at each call site,
-  /// because [_lastReport] and [_refusedSession] have to be written together
+  /// because [_lastSync] and [_refusedSession] have to be written together
   /// and the reason they are two fields at all is that a path forgot which
   /// half it owned. A caller that sets only one is the bug this prevents.
   void _recordReport(SyncReport report, SessionCookies session) {
     if (!mounted) return;
     setState(() {
-      _lastReport = report;
+      _lastSync = howItEnded(report);
       if (report.sessionExpired) {
         _refusedSession = session;
       } else if (report.fetched > 0) {
@@ -415,9 +415,7 @@ class _HomePageState extends State<HomePage> {
     setState(() {
       // Asked for again, whatever comes of it: without this a sync that fails
       // would be tried on every switch back to the app.
-      if (_lastSyncOnDisk == LastSync.started) {
-        _lastSyncOnDisk = LastSync.incomplete;
-      }
+      if (_lastSync == LastSync.started) _lastSync = LastSync.incomplete;
       _refreshError = null;
       _stopRequested = false;
       _refreshStartedAt = _now();
@@ -640,19 +638,12 @@ class _HomePageState extends State<HomePage> {
     });
     if (!ran) return;
 
-    // Only on success, and only the report. `restoreInto` copies to a scratch
-    // file and verifies it before renaming, so a failure leaves the original
-    // store untouched and the last sync still describes it accurately —
-    // clearing here would throw away a true warning. On success the report
-    // describes a database that no longer exists, and the dashboard would go
-    // on saying "the last sync did not get everything" about it.
+    // Either way. On success this opens the restored history, with how its own
+    // last sync ended; on failure it reopens the store that was never
+    // replaced.
     //
     // [_refusedSession] deliberately survives both: a restored backup is not
     // a fresh login. See its own note.
-    if (failure == null && mounted) setState(() => _lastReport = null);
-
-    // Either way. On success this opens the restored history; on failure it
-    // reopens the store that was never replaced.
     await _openDatabase();
     if (!mounted) return;
     messenger.showSnackBar(
@@ -883,7 +874,7 @@ class _HomePageState extends State<HomePage> {
     // Never synced: the backfill is the parent's to start.
     if (last == null) return false;
     // Cut off halfway: what it did fetch says nothing about the rest.
-    if (_lastSyncOnDisk == LastSync.started) return true;
+    if (_lastSync == LastSync.started) return true;
     return _now().difference(last) >= autoRefreshAfter;
   }
 
@@ -986,7 +977,14 @@ class _HomePageState extends State<HomePage> {
         return;
       }
       await _readWhatIsStored(database);
-      final lastSync = await PreferencesStore(database).lastSync();
+      final LastSync? lastSync;
+      try {
+        lastSync = await PreferencesStore(database).lastSync();
+      } catch (_) {
+        // The screen this leads to offers to delete the file.
+        await database.close();
+        rethrow;
+      }
       if (!mounted) {
         await database.close();
         return;
@@ -994,7 +992,7 @@ class _HomePageState extends State<HomePage> {
       setState(() {
         _database = database;
         _databaseFile = file;
-        _lastSyncOnDisk = lastSync;
+        _lastSync = lastSync;
         // Cleared here rather than by whoever called: "the store is open"
         // is this method's own outcome, and leaving it to callers is how
         // they came to reset four different subsets of it. `_discardStore`
@@ -1125,7 +1123,6 @@ class _HomePageState extends State<HomePage> {
       // `_databaseError` and `_storeNote` are not cleared here: `_openDatabase`
       // clears its own outcome, and doing it in both places is how the two
       // fell out of step in the first place.
-      _lastReport = null;
     });
     await _openDatabase();
   }
@@ -1242,14 +1239,14 @@ class _HomePageState extends State<HomePage> {
   /// The strip said "Sign in again to sync", and after signing in nothing
   /// synced: days-old numbers under a strip with no button, and earned PC
   /// time waiting for a press nobody had been told to make. Aged by the last
-  /// *successful* answer rather than [_isStale]'s last fetch: the refused run
+  /// list of practice rather than [_isStale]'s last fetch: the refused run
   /// counts as a fetch there, on purpose, so signing in again within the hour
   /// would have synced nothing. Never on a store that has not synced before —
   /// the first sync is the backfill, which the first-run screen asks for.
   Future<void> _syncAfterSignIn() async {
     final database = _database;
     if (database == null) return;
-    final answered = await SnapshotStore(database).lastSuccessfulFetchAt();
+    final answered = await SnapshotStore(database).lastPracticeListAt();
     if (answered == null || !mounted) return;
     if (_now().difference(answered) < autoRefreshAfter) return;
     await _refresh();
@@ -1303,12 +1300,9 @@ class _HomePageState extends State<HomePage> {
             // one would do nothing when pressed.
             syncing: job != null,
             storeGeneration: _storeGeneration,
-            // From disk until this run of the app has synced: a shortfall
-            // outlives a restart, and the warning did not.
-            syncIncomplete: _lastReport?.incomplete ??
-                (_lastSyncOnDisk == LastSync.started ||
-                    _lastSyncOnDisk == LastSync.incomplete),
-            syncUnreachable: _lastReport?.unreachable ?? false,
+            syncIncomplete:
+                _lastSync != null && _lastSync != LastSync.complete,
+            syncUnreachable: _lastSync == LastSync.unreachable,
             pcUnreached: _pcUnreached,
             signIn: _signIn,
             syncError: _refreshError,

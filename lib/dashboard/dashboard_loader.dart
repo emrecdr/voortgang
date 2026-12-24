@@ -49,21 +49,21 @@ class DashboardLoader {
       // select — four sequential round-trips to drift's background isolate,
       // on every load, every pull-to-refresh and after every sync.
       final settings = await PreferencesStore(database).dashboardSettings();
-      // One column, no decoding. See `SnapshotStore.lastSuccessfulFetchAt`
-      // for why the header cannot take this from the events.
-      final lastAnswered = await SnapshotStore(database).lastSuccessfulFetchAt();
+      // See `SnapshotStore.lastPracticeListAt` for why the header cannot take
+      // this from the events.
+      final lastChecked = await SnapshotStore(database).lastPracticeListAt();
       return DashboardData(
         events: events,
         current: current,
-        lastAnswered: lastAnswered,
+        lastChecked: lastChecked,
         goal: settings.goal,
         earnBar: settings.earnQuestions,
         earnReward: settings.earnMinutes,
         nestwatchLinked: settings.nestwatchLinked,
         testDates: await PreferencesStore(database).testDates(),
-        practiceUnread: lastAnswered != null &&
+        practiceUnread: lastChecked != null &&
             await ParsedEventStore(database).practiceUnreadSince(
-                lastAnswered.subtract(const Duration(days: 14))),
+                lastChecked.subtract(const Duration(days: 14))),
       );
     } catch (error) {
       // **A type, never the object**, and narrowed here rather than at the
@@ -84,7 +84,7 @@ class DashboardData {
   const DashboardData({
     required this.events,
     required this.current,
-    this.lastAnswered,
+    this.lastChecked,
     this.goal,
     this.earnBar,
     this.earnReward,
@@ -96,7 +96,7 @@ class DashboardData {
   const DashboardData.failed(String this.errorType)
       : events = const [],
         current = const {},
-        lastAnswered = null,
+        lastChecked = null,
         goal = null,
         earnBar = null,
         earnReward = null,
@@ -110,8 +110,8 @@ class DashboardData {
   /// time of that answer. See `MetricsEngine.standingAt`.
   final Map<StudyGoEvent, DateTime> current;
 
-  /// When StudyGo last answered with a success, or null if it never has.
-  final DateTime? lastAnswered;
+  /// When StudyGo last sent the list of practice, or null if it never has.
+  final DateTime? lastChecked;
 
   /// The weekly aim, or null when none is set.
   final PracticeGoal? goal;

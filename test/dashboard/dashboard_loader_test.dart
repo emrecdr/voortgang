@@ -9,6 +9,7 @@ import 'package:voortgang/metrics/time_buckets.dart';
 import 'package:voortgang/parser/parser_service.dart';
 import 'package:voortgang/store/database.dart';
 
+import '../support/seed_snapshot.dart';
 import '../support/seeded_database.dart';
 
 /// The dashboard's one read of the store, asserted without a widget.
@@ -50,13 +51,20 @@ void main() {
     final fetched = DateTime.utc(2026, 9, 1);
 
     Future<bool> unreadAfter(
-        Future<void> Function(Future<void> Function(String, String, DateTime))
+        Future<void> Function(
+                Future<void> Function(String, String, DateTime, {int status}))
             fetch) async {
       final database = await databaseWithOneAttempt(fetched);
       addTearDown(database.close);
-      await fetch((endpoint, body, at) => SnapshotStore(database).record(
-          RawResponse(
-              endpoint: endpoint, statusCode: 200, body: body, fetchedAt: at)));
+      Future<void> store(String path, String body, DateTime at,
+              {int status = 200}) =>
+          seedSnapshot(database,
+              endpoint: StudyGoClient.addressOf(path),
+              body: body,
+              statusCode: status,
+              fetchedAt: at);
+      await seedPracticeList(database, fetched);
+      await fetch(store);
       await ParserService(database).parseNew();
       return (await DashboardLoader(database).load()).practiceUnread;
     }
@@ -82,11 +90,28 @@ void main() {
       }), isFalse);
     });
 
+    test('and once it reads as it did before, which stores nothing new',
+        () async {
+      expect(await unreadAfter((fetch) async {
+        await fetch(topic, good, fetched);
+        await fetch(topic, changed, fetched.add(const Duration(hours: 1)));
+        await fetch(topic, good, fetched.add(const Duration(hours: 2)));
+      }), isFalse);
+    });
+
+    test('is not over because the page has gone since', () async {
+      expect(await unreadAfter((fetch) async {
+        await fetch(topic, changed, fetched);
+        await fetch(topic, '{"error":"404"}',
+            fetched.add(const Duration(hours: 1)), status: 404);
+      }), isTrue);
+    });
+
     test('is not brought up for good over one old exercise', () async {
       expect(await unreadAfter((fetch) async {
         await fetch(topic, changed, fetched);
-        await fetch(
-            Endpoints.userData, '{}', fetched.add(const Duration(days: 15)));
+        await fetch(Endpoints.recentItems, '{"recent_items":[]}',
+            fetched.add(const Duration(days: 15)));
       }), isFalse);
     });
 

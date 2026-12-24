@@ -187,6 +187,19 @@ void main() {
   });
 
   group('a completed sync', () {
+    testWidgets('is on record as the last one', (tester) async {
+      // Run from here it wrote nothing, so a warning from the sync before came
+      // back at the next launch, over a store this one had completed.
+      final preferences = PreferencesStore(database);
+      await preferences.setLastSync(LastSync.incomplete);
+      await pumpPanel(tester, client: serving(oneTopicOneExercise()));
+
+      await tester.tap(find.text('Sync now'));
+      await tester.pumpAndSettle();
+
+      expect(await preferences.lastSync(), LastSync.complete);
+    });
+
     testWidgets('renders the counters the report carries', (tester) async {
       await pumpPanel(tester, client: serving(oneTopicOneExercise()));
 

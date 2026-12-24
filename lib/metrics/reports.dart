@@ -326,6 +326,10 @@ final class StandingMetrics {
   /// lose the sections and then get them back, which reads as breakage.
   final bool tutoringSeen;
 
+  /// The last day practice was looked for on, or null when that is not known.
+  /// The record says nothing about a day after it.
+  final CalendarDay? checkedOn;
+
   const StandingMetrics({
     required this.reference,
     required this.referenceDay,
@@ -339,6 +343,7 @@ final class StandingMetrics {
     required this.upcoming,
     required this.offered,
     required this.tutoringSeen,
+    this.checkedOn,
   });
 
   @override
@@ -356,7 +361,8 @@ final class StandingMetrics {
           _sameList(other.suggestedChapters, suggestedChapters) &&
           _sameList(other.upcoming, upcoming) &&
           _sameList(other.offered, offered) &&
-          other.tutoringSeen == tutoringSeen;
+          other.tutoringSeen == tutoringSeen &&
+          other.checkedOn == checkedOn;
 
   @override
   int get hashCode => Object.hash(
@@ -372,6 +378,7 @@ final class StandingMetrics {
     Object.hashAll(upcoming),
     Object.hashAll(offered),
     tutoringSeen,
+    checkedOn,
   );
 
   @override
@@ -493,12 +500,25 @@ final class PeriodReport<B> {
   /// to the previous one when the comparison is chosen. The record runs from
   /// [recordStartsOn] to [referenceDay] and no further in either direction:
   /// earlier than its start nobody was watching, and later than the reference
-  /// nothing has happened yet.
+  /// nothing has happened yet. It ends sooner when nobody has looked since:
+  /// see [StandingMetrics.checkedOn].
   bool coversDays(CalendarDay first, CalendarDay last) {
     final start = recordStartsOn;
+    final checkedOn = standing.checkedOn;
     return start != null &&
         start.compareTo(first) <= 0 &&
-        last.compareTo(referenceDay) <= 0;
+        last.compareTo(referenceDay) <= 0 &&
+        (checkedOn == null || last.compareTo(checkedOn) <= 0);
+  }
+
+  /// The day the figures of this period were counted up to, when that is
+  /// before its last one that has begun. Null when they are whole that far.
+  CalendarDay? get countedUpTo {
+    final checkedOn = standing.checkedOn;
+    if (checkedOn == null || horizon == ReportHorizon.future) return null;
+    final through =
+        lastDay.compareTo(referenceDay) < 0 ? lastDay : referenceDay;
+    return checkedOn.compareTo(through) < 0 ? checkedOn : null;
   }
 
   @override

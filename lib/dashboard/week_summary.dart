@@ -46,7 +46,7 @@ class WeekSummaryCard extends StatelessWidget {
   /// paragraph.
   final String? weakestTopic;
 
-  /// The day StudyGo last answered on. See [asFarAsChecked].
+  /// The day practice was last looked for on. See [asFarAsChecked].
   final CalendarDay? lastChecked;
 
   /// Overridable so a test needs no share plugin.

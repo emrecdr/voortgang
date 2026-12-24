@@ -17,7 +17,7 @@ void main() {
   tearDown(() => db.close());
 
   Future<void> store(String body, {int id = 1620}) => seedSnapshot(db,
-      endpoint: '${StudyGoClient.defaultBaseUrl}${Endpoints.topic(id)}',
+      endpoint: StudyGoClient.addressOf(Endpoints.topic(id)),
       body: body,
       fetchedAt: DateTime.utc(2026, 9, 1));
 
@@ -50,7 +50,6 @@ void main() {
   }
 
   test('a body that is not JSON says nothing, and does not throw', () async {
-    // It holds "topic", which is all the store asks before handing it over.
     await store('{"topic": {"id": 1620, "summary": ');
 
     expect(await storedTopicText(db, 1620), isNull);

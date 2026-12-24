@@ -11,6 +11,7 @@ import 'package:drift/extensions/json1.dart';
 import 'package:drift/isolate.dart';
 import 'package:drift/native.dart';
 
+import '../api/endpoints.dart';
 import '../api/studygo_client.dart';
 import '../metrics/goal.dart';
 import '../metrics/time_buckets.dart';
@@ -295,6 +296,9 @@ enum LastSync {
   /// It reported back without everything.
   incomplete,
 
+  /// StudyGo could not be reached, or stopped answering.
+  unreachable,
+
   /// It got everything, and what it got was read.
   complete,
 }
@@ -440,10 +444,13 @@ class ParsedEventRow {
 Expression<String> _jsonOrNull(Expression<String> source, String path) =>
     CaseWhenExpression(cases: [
       CaseWhen(
-        FunctionCallExpression<bool>('json_valid', [source]),
+        _isJson(source),
         then: source.jsonExtract<String>(path),
       ),
     ]);
+
+Expression<bool> _isJson(Expression<String> source) =>
+    FunctionCallExpression<bool>('json_valid', [source]);
 
 /// Whether [source] is JSON with an object or a list under [key].
 ///
@@ -452,7 +459,7 @@ Expression<bool> _holds(Expression<String> source, String key) =>
     CaseWhenExpression<bool>(
       cases: [
         CaseWhen(
-          FunctionCallExpression<bool>('json_valid', [source]),
+          _isJson(source),
           then: FunctionCallExpression<String>(
               'json_type', [source, Constant('\$.$key')]).isIn(
               const ['object', 'array']),
@@ -740,23 +747,29 @@ class SnapshotStore {
     return row?.read(newest);
   }
 
-  /// When StudyGo last answered this app with a success, or null if it never
-  /// has.
+  /// When StudyGo last sent the list of practice, or null if it never has.
   ///
-  /// What the header ages, where [lastFetchedAt] is what the resume rule
-  /// ages, and they differ on purpose. A refused or failed run must leave the
-  /// screen saying how old its numbers are; a run that succeeded and found
-  /// nothing new must not. Aging by the events instead missed the second: a
-  /// body StudyGo had sent before writes an observation and no snapshot, so
-  /// no event moves, and the header said "Synced 3 days ago" a minute after a
-  /// sync that worked — on exactly the days nothing changed.
-  Future<DateTime?> lastSuccessfulFetchAt() async {
-    final newest = _db.observations.fetchedAt.max();
-    final row = await (_db.selectOnly(_db.observations)
-          ..addColumns([newest])
-          ..where(_db.observations.statusCode.isBetweenValues(200, 299)))
-        .getSingleOrNull();
-    return row?.read(newest);
+  /// What the header ages and what makes a day a checked one, where
+  /// [lastFetchedAt] is what the resume rule ages, and they differ on purpose.
+  /// A run that was refused, failed or cut off before the list has looked at
+  /// no practice, whatever else it brought, and must leave the screen saying
+  /// how old its numbers are. A run that found nothing new must not: a body
+  /// StudyGo had sent before writes an observation and no snapshot, so no event
+  /// moves, and aged by the events the header said "Synced 3 days ago" a minute
+  /// after a sync that worked.
+  Future<DateTime?> lastPracticeListAt() async {
+    final answers = await _successesOf(
+        [StudyGoClient.addressOf(Endpoints.recentItems)]);
+    // Newest first, and one body at a time: the first is nearly always it.
+    for (final (:snapshotId, :at, endpoint: _) in answers.reversed) {
+      final list = await (_db.selectOnly(_db.snapshots)
+            ..addColumns([_db.snapshots.id])
+            ..where(_db.snapshots.id.equals(snapshotId) &
+                _holds(_db.snapshots.raw, 'recent_items')))
+          .getSingleOrNull();
+      if (list != null) return at;
+    }
+    return null;
   }
 
   /// The body [endpoint] returned when it was last fetched, or null if it
@@ -815,11 +828,13 @@ class SnapshotStore {
   /// cannot answer alone: snapshots are content-addressed, so a body StudyGo
   /// serves again writes an observation and no snapshot, and the newest
   /// snapshot is not what the endpoint serves now. Ordered by observation, as
-  /// [latestFor] is, with failures left out.
+  /// [latestFor] is, with failures left out — and a page that is no answer,
+  /// which would otherwise end everything the answer before it said.
   ///
   /// Endpoints first, then only their successful observations, with the
   /// columns this needs and not the bodies — a join that read `raw` would
-  /// carry a whole profile body per observation.
+  /// carry a whole profile body per observation. Only the latest body of each
+  /// is looked into, and an older one when that was no answer.
   Future<Map<int, DateTime>> latestSuccessfulAmong(
       Iterable<int> snapshotIds) async {
     final ids = snapshotIds.toSet();
@@ -830,6 +845,26 @@ class SnapshotStore {
         .map((row) => row.read(_db.snapshots.endpoint)!)
         .get();
 
+    final answers = await _successesOf(endpoints);
+    while (true) {
+      final latest = {for (final answer in answers) answer.endpoint: answer};
+      final pages = await _notJson({
+        for (final answer in latest.values) answer.snapshotId,
+      });
+      if (pages.isEmpty) {
+        return {
+          for (final (:snapshotId, :at, endpoint: _) in latest.values)
+            if (ids.contains(snapshotId)) snapshotId: at,
+        };
+      }
+      answers.removeWhere((answer) => pages.contains(answer.snapshotId));
+    }
+  }
+
+  /// Every answer with a success status to any of [endpoints], oldest first,
+  /// without the bodies.
+  Future<List<({String endpoint, int snapshotId, DateTime at})>> _successesOf(
+      List<String> endpoints) {
     final query = _db.selectOnly(_db.observations).join([
       innerJoin(
         _db.snapshots,
@@ -849,18 +884,25 @@ class SnapshotStore {
         // Ties within a second broken by insertion order, as [latestFor] does.
         OrderingTerm.asc(_db.observations.id),
       ]);
-    final latest = <String, (int, DateTime)>{};
-    for (final row in await query.get()) {
-      latest[row.read(_db.snapshots.endpoint)!] = (
-        row.read(_db.observations.snapshotId)!,
-        row.read(_db.observations.fetchedAt)!,
-      );
-    }
-    return {
-      for (final (snapshotId, at) in latest.values)
-        if (ids.contains(snapshotId)) snapshotId: at,
-    };
+    return query
+        .map((row) => (
+              endpoint: row.read(_db.snapshots.endpoint)!,
+              snapshotId: row.read(_db.observations.snapshotId)!,
+              at: row.read(_db.observations.fetchedAt)!,
+            ))
+        .get();
   }
+
+  /// Which of [snapshotIds] are no JSON: a maintenance page, say, which can
+  /// arrive with a success status.
+  Future<Set<int>> _notJson(Set<int> snapshotIds) async => {
+        ...await (_db.selectOnly(_db.snapshots)
+              ..addColumns([_db.snapshots.id])
+              ..where(_db.snapshots.id.isIn(snapshotIds) &
+                  _isJson(_db.snapshots.raw).not()))
+            .map((row) => row.read(_db.snapshots.id)!)
+            .get(),
+      };
 
   /// The bodies [endpoint] served with a success, oldest first, each with the
   /// id of the observation that brought it.
@@ -903,23 +945,30 @@ class SnapshotStore {
     ];
   }
 
-  /// How long [endpoint] has answered 404: from the first since it last
-  /// answered with a success, at or after [since] when it is given, to the
-  /// latest. Zero for one 404, or none.
+  /// How long [endpoint] has answered without what [holding] names: with a 404,
+  /// or with JSON that has no such thing in it. From the first since it last
+  /// had it, at or after [since] when it is given, to the latest. Zero for one
+  /// such answer, or none.
   ///
-  /// StudyGo's items expire that way (see `Endpoints`), and sync reads this
+  /// StudyGo's items expire with a 404 (see `Endpoints`), and sync reads this
   /// to stop asking for one that has gone — rather than keeping its topic
-  /// open, and the run "incomplete", for good. A success in between is proof
-  /// that the item had not gone, so the 404s before it count for nothing.
-  Future<Duration> notFoundFor(String endpoint, {DateTime? since}) async {
+  /// open, and the run "incomplete", for good. An answer in between is proof
+  /// that the item had not gone, so what came before it counts for nothing.
+  ///
+  /// A page that is not JSON is StudyGo being down, and says nothing about the
+  /// item.
+  Future<Duration> withoutAnswerFor(String endpoint,
+      {required String holding, DateTime? since}) async {
+    final succeeded = _db.observations.statusCode.isBetweenValues(200, 299);
     final served = await (_selectObservationsOf(endpoint)
-          ..where(_db.observations.statusCode.isBetweenValues(200, 299))
+          ..where(succeeded & _holds(_db.snapshots.raw, holding))
           ..orderBy([OrderingTerm.desc(_db.observations.id)])
           ..limit(1))
         .map((row) => row.readTable(_db.observations).id)
         .getSingleOrNull();
     final query = _selectObservationsOf(endpoint)
-      ..where(_db.observations.statusCode.equals(404) &
+      ..where((_db.observations.statusCode.equals(404) |
+              succeeded & _isJson(_db.snapshots.raw)) &
           _db.observations.id.isBiggerThanValue(served ?? 0));
     if (since != null) {
       query.where(_db.observations.fetchedAt.isBiggerOrEqualValue(since));

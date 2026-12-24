@@ -635,6 +635,18 @@ void main() {
       expect(_cell(past, 'horizon'), 'past');
       expect(_cell(past, 'fully_observed'), 'true');
 
+      final unchecked = _parseCsv(
+        rfc.periodRowsText([
+          engine.dailyReport(events, reference,
+              day: CalendarDay(2026, 8, 24),
+              standing: engine.standingAt(events, reference,
+                  checkedAt: DateTime.utc(2026, 8, 23, 18))),
+        ]),
+        delimiter: ',',
+      );
+      expect(_cell(unchecked, 'fully_observed'), 'false',
+          reason: 'nobody has looked since the day before');
+
       final ahead = _parseCsv(
         rfc.periodRowsText([
           engine.dailyReport(events, reference, day: CalendarDay(2026, 8, 26)),

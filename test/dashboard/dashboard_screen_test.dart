@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/api/endpoints.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/dashboard/dashboard_screen.dart';
+import 'package:voortgang/dashboard/export_button.dart';
 import 'package:voortgang/metrics/goal.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
 import 'package:voortgang/dashboard/header.dart';
@@ -665,7 +666,7 @@ void main() {
     final now = DateTime(2026, 9, 10, 17);
     final database = await databaseWithOneAttempt(DateTime(2026, 9, 7, 16));
     addTearDown(database.close);
-    await seedSnapshot(database, fetchedAt: now);
+    await seedPracticeList(database, now);
     await pump(tester, DashboardScreen(database: database, clock: () => now));
     await tester.pumpAndSettle();
 
@@ -742,6 +743,39 @@ void main() {
     expect(await PreferencesStore(database).testDates(), isEmpty);
   });
 
+  testWidgets('a day is checked by the list of practice and nothing else',
+      (tester) async {
+    // A sync asks for the profile first. Cut off there, it had looked at no
+    // practice, and the screen said that there was none.
+    final now = DateTime(2026, 9, 11, 20);
+    final database = await databaseWithOneAttempt(DateTime(2026, 9, 10, 16));
+    addTearDown(database.close);
+    await seedPracticeList(database, DateTime(2026, 9, 10, 17));
+    await seedSnapshot(database,
+        endpoint: StudyGoClient.addressOf(Endpoints.userData), fetchedAt: now);
+    await pump(tester, DashboardScreen(database: database, clock: () => now));
+    await tester.pumpAndSettle();
+
+    expect(screenText(tester), contains('Not checked today'));
+    expect(screenText(tester), isNot(contains('No finished exercise today')));
+    expect(
+        tester
+            .widget<ExportButton>(find.byType(ExportButton))
+            .report
+            .standing
+            .checkedOn,
+        CalendarDay(2026, 9, 10),
+        reason: 'an export has to know it too');
+
+    await seedPracticeList(database, now);
+    await pump(
+        tester,
+        DashboardScreen(
+            key: UniqueKey(), database: database, clock: () => now));
+    await tester.pumpAndSettle();
+    expect(screenText(tester), contains('No finished exercise today'));
+  });
+
   testWidgets('a topic explains itself, in the words StudyGo sent',
       (tester) async {
     tester.view.physicalSize = const Size(1400, 4000);
@@ -751,8 +785,7 @@ void main() {
     final database = await databaseWithOneAttempt(DateTime(2026, 9, 10, 16));
     addTearDown(database.close);
     Future<void> storeTopic(String body, DateTime at) => seedSnapshot(database,
-        endpoint: '${StudyGoClient.defaultBaseUrl}'
-            '${Endpoints.topic(capturedTopicId)}',
+        endpoint: StudyGoClient.addressOf(Endpoints.topic(capturedTopicId)),
         body: body,
         fetchedAt: at);
     await storeTopic(
@@ -816,9 +849,9 @@ void main() {
     final database = await databaseWithOneAttempt(practisedAt);
     addTearDown(database.close);
     final now = practisedAt.add(const Duration(days: 3));
-    // The seed's own body, answered again a minute ago.
-    await seedSnapshot(database,
-        fetchedAt: now.subtract(const Duration(minutes: 1)));
+    // The same list, answered again a minute ago.
+    await seedPracticeList(database, practisedAt);
+    await seedPracticeList(database, now.subtract(const Duration(minutes: 1)));
 
     await pump(tester, DashboardScreen(database: database, clock: () => now));
     await tester.pumpAndSettle();

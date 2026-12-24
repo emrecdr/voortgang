@@ -1009,11 +1009,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           timeSpent: report.summary.timeSpent,
           lastChecked: freshness.checkedOn,
           // The focus panel's own top row, so the card points at the
-          // topic the app was already pointing at. Ranked as of today, so
-          // never beside a week that is over.
-          weakestTopic: week.over || daily.standing.weakSpots.isEmpty
-              ? null
-              : daily.standing.weakSpots.first.topicTitle,
+          // topic the app was already pointing at.
+          weakestTopic: daily.standing.weakSpots.firstOrNull?.topicTitle,
         ),
     };
 
@@ -1273,25 +1270,23 @@ final class _Today {
     // Computed once and shared by every report this frame, the browsed one
     // included. `standingAt` is the expensive half — five passes over the
     // stream — and its own doc asks for exactly this.
-    final standing = engine.standingAt(events, now, current: data.current);
+    final standing = engine.standingAt(events, now,
+        current: data.current, checkedAt: data.lastChecked);
     final daily = engine.dailyReport(events, now, standing: standing);
     // Derived once and handed to both. The strip renders whether or not an
     // aim exists, and when one does its count is taken from this same week
     // rather than from a second walk of the stream — so the number under
     // the marks cannot disagree with the marks.
     final week = engine.practiceWeek(events, now);
-    // The newest thing observed, or the last time StudyGo answered at all if
-    // that is later. An event is stamped with when its body was *first*
-    // seen, so a sync that got nothing new moves no event; it still
-    // established that nothing was new. [events] is never empty here: the
-    // empty store has its own screen.
-    var newest = events.first.observedAt;
-    for (final event in events) {
-      if (event.observedAt.isAfter(newest)) newest = event.observedAt;
-    }
-    if (data.lastAnswered case final answered? when answered.isAfter(newest)) {
-      newest = answered;
-    }
+    // The last list of practice, and not the newest event: a body is stamped
+    // with when it was *first* seen, and it may be the profile's, which a sync
+    // cut off before the list has brought. A store filled by hand from the
+    // shell can hold practice and no list; the events are all it has. They are
+    // never empty here: the empty store has its own screen.
+    final newest = data.lastChecked ??
+        events
+            .map((event) => event.observedAt)
+            .reduce((a, b) => a.isAfter(b) ? a : b);
     final goal = data.goal;
     return _Today._(
       data,
@@ -1605,11 +1600,14 @@ class _CannotOpen extends StatelessWidget {
         const SizedBox(height: Gap.inner),
         Text(reason, style: theme.textTheme.bodyMedium),
         const SizedBox(height: Gap.section),
-        Text(
-          l.cannotBeReadBody,
-          style: theme.textTheme.bodyMedium
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-        ),
+        // Not for a store there is nothing wrong with, which is the one that
+        // cannot be deleted from here.
+        if (onDiscard != null)
+          Text(
+            l.cannotBeReadBody,
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
         if (onRetry case final retry?) ...[
           const SizedBox(height: Gap.panel),
           // Filled, and above the way out: when the key store is what

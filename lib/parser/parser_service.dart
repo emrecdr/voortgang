@@ -502,18 +502,14 @@ class ParsedEventStore {
   /// missing practice. And only lately: one odd exercise from last spring must
   /// not hold a warning up for good.
   Future<bool> practiceUnreadSince(DateTime since) async {
-    final row = await _db.customSelect(
-      'SELECT EXISTS (SELECT 1 FROM parse_failures f '
-      'JOIN snapshots s ON s.id = f.snapshot_id '
-      'JOIN observations o ON o.snapshot_id = s.id '
-      "WHERE (s.endpoint LIKE '%/public/topics/%' "
-      "OR s.endpoint LIKE '%/public/exercises/%/results%') "
-      'AND o.fetched_at >= ? '
-      'AND s.id = (SELECT MAX(id) FROM snapshots WHERE endpoint = s.endpoint)'
-      ') AS unread',
-      variables: [Variable.withDateTime(since)],
-    ).getSingle();
-    return row.read<bool>('unread');
+    final failed = await (_db.selectOnly(_db.parseFailures, distinct: true)
+          ..addColumns([_db.parseFailures.snapshotId])
+          ..where(_db.parseFailures.endpoint.like('%/public/topics/%') |
+              _db.parseFailures.endpoint.like('%/public/exercises/%/results%')))
+        .map((row) => row.read(_db.parseFailures.snapshotId)!)
+        .get();
+    final served = await SnapshotStore(_db).latestSuccessfulAmong(failed);
+    return served.values.any((at) => !at.isBefore(since));
   }
 
   /// Every stored event's row, in the order they were written.

@@ -307,22 +307,6 @@ final class ExerciseRun {
   /// Whether StudyGo's figure was too large to believe and was cut down.
   bool get timeWasCapped => measuredTime > timeSpent;
 
-  /// Questions counted in the exercise that came back neither right nor
-  /// wrong.
-  ///
-  /// StudyGo reports the three counts independently and does not promise they
-  /// reconcile — `QuestionOutcome` has a `wasSkipped` distinct from
-  /// `wasCorrect`, so a skipped question is a real thing in its vocabulary. A
-  /// row saying "7 right, 2 wrong" under a heading saying "7 of 10" leaves a
-  /// question unaccounted for and the reader to wonder whether the app lost
-  /// it.
-  ///
-  int get questionsUnanswered => scoreByCounters(
-        total: questionsTotal,
-        correct: questionsCorrect,
-        incorrect: questionsIncorrect,
-      ).skipped;
-
   /// Correct over attempted, or null when nothing was attempted.
   ///
   /// Null rather than zero, as everywhere else in this layer: an exercise with
@@ -398,10 +382,6 @@ final class TopicSession {
   /// [ExerciseRun.timeWasCapped].
   final int runsWithCappedTime;
 
-  /// Questions in this topic that came back neither right nor wrong. See
-  /// [ExerciseRun.questionsUnanswered].
-  final int questionsUnanswered;
-
   const TopicSession._({
     required this.topicId,
     required this.topicTitle,
@@ -415,7 +395,6 @@ final class TopicSession {
     required this.questionsCorrect,
     required this.questionsIncorrect,
     required this.runsWithCappedTime,
-    required this.questionsUnanswered,
   });
 
   /// Totals accumulated in one pass.
@@ -439,14 +418,12 @@ final class TopicSession {
     var attempted = 0;
     var correct = 0;
     var incorrect = 0;
-    var unanswered = 0;
     var capped = 0;
     for (final run in runs) {
       time += run.timeSpent;
       attempted += run.questionsTotal;
       correct += run.questionsCorrect;
       incorrect += run.questionsIncorrect;
-      unanswered += run.questionsUnanswered;
       if (run.timeWasCapped) capped++;
     }
 
@@ -463,7 +440,6 @@ final class TopicSession {
       questionsCorrect: correct,
       questionsIncorrect: incorrect,
       runsWithCappedTime: capped,
-      questionsUnanswered: unanswered,
     );
   }
 

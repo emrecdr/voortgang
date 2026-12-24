@@ -156,6 +156,10 @@ void main() {
     }).run();
     expect(report.incomplete, isFalse, reason: 'the premise');
     expect(await preferences.lastSync(), LastSync.complete);
+
+    await run(MockClient((_) async => throw http.ClientException('no Wi-Fi')))
+        .run();
+    expect(await preferences.lastSync(), LastSync.unreachable);
   }, timeout: generous);
 
   test('an incomplete fetch still derives the half that arrived', () async {

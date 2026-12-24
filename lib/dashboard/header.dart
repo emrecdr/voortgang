@@ -98,7 +98,7 @@ final class SyncFreshness {
   /// When the newest thing in the store was observed, or null when the store
   /// holds nothing.
   ///
-  /// The last time StudyGo answered with a success, not the last time Sync
+  /// The last time StudyGo sent the list of practice, not the last time Sync
   /// was pressed. A run that was refused or failed moves the second and not
   /// the first, and it is the first that decides whether the numbers on
   /// screen can be trusted. A run that succeeded and found nothing new moves
@@ -161,8 +161,8 @@ final class SyncFreshness {
   /// Whether the store has never held an observation.
   bool get neverSynced => age == null;
 
-  /// The day StudyGo last answered on, or null if it never has. An empty day
-  /// after this one is a day nobody looked at.
+  /// The day practice was last looked for on, or null if it never was. An
+  /// empty day after this one is a day nobody looked at.
   CalendarDay? get checkedOn => switch (newestObservation) {
         final at? => const TimeBuckets.device().dayOf(at),
         null => null,

@@ -1,3 +1,4 @@
+import 'package:voortgang/api/endpoints.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/store/database.dart';
 
@@ -17,19 +18,20 @@ import 'package:voortgang/store/database.dart';
 /// to hold. Tests that assert against an impossible state prove less than
 /// they appear to, whatever they report.
 ///
-/// The body is deliberately minimal. Nothing that calls this reads the
-/// snapshot back; they need a row to point at, and a realistic body would
-/// invite a later reader to believe the payload below it was parsed from
-/// this. It is `{}` so that it obviously was not.
+/// The body is minimal unless a test reads the snapshot back and passes one.
+/// The others need a row to point at, and a realistic body would invite a
+/// later reader to believe the payload below it was parsed from this. It is
+/// `{}` so that it obviously was not.
 Future<int> seedSnapshot(
   AppDatabase database, {
   String endpoint = '/test/seed',
   String body = '{}',
+  int statusCode = 200,
   DateTime? fetchedAt,
 }) =>
     SnapshotStore(database).record(RawResponse(
       endpoint: endpoint,
-      statusCode: 200,
+      statusCode: statusCode,
       body: body,
       // Fixed rather than `DateTime.now()`: a drift `DateTimeColumn` is unix
       // seconds, and two seeds in the same second would be one row by the
@@ -38,3 +40,10 @@ Future<int> seedSnapshot(
       // distinguishes them anyway.
       fetchedAt: fetchedAt ?? DateTime(2026, 8, 25, 9),
     ));
+
+/// The list of practice, answered [at]. What makes a day a checked one.
+Future<int> seedPracticeList(AppDatabase database, DateTime at) => seedSnapshot(
+    database,
+    endpoint: StudyGoClient.addressOf(Endpoints.recentItems),
+    body: '{"recent_items":[],"total_count":0}',
+    fetchedAt: at);

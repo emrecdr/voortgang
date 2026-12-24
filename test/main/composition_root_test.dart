@@ -107,8 +107,7 @@ void main() {
   Future<(AppDatabase, File)> seededStore([DateTime? fetchedAt]) async {
     final database = await databaseWithOneAttempt(DateTime.utc(2026, 9, 1));
     if (fetchedAt != null) {
-      await seedSnapshot(database,
-          endpoint: '/test/fetched-at', fetchedAt: fetchedAt);
+      await seedPracticeList(database, fetchedAt);
     }
     return (database, File('composition-root-test.sqlite'));
   }
@@ -312,7 +311,7 @@ void main() {
           // store as it was — stale — before the sync has written anything.
           httpClient: MockClient((_) async {
             await Future<void>.delayed(const Duration(seconds: 1));
-            return http.Response('{}', 200);
+            return http.Response('{"recent_items":[],"total_count":0}', 200);
           }),
           clearBrowserCookies: () async {},
           sendEarnedTime: (_, _) => pc.future,
@@ -651,6 +650,38 @@ void main() {
       expect(screenText(tester),
           contains('The last sync did not get everything'));
     });
+  });
+
+  testWidgets('a sync that found no connection still says so after a restart',
+      (tester) async {
+    final at = DateTime(2026, 9, 10, 20);
+    final database =
+        await databaseWithOneAttempt(at.subtract(const Duration(minutes: 20)));
+    await PreferencesStore(database).setLastSync(LastSync.unreachable);
+    await launch(tester,
+        sessionStore:
+            storeHolding(realShapedToken(at.add(const Duration(days: 9)))),
+        at: at,
+        openStore: () async => (database, File('store.sqlite')));
+
+    expect(screenText(tester), contains('Could not reach StudyGo'));
+    expect(screenText(tester), isNot(contains('did not get everything')));
+  });
+
+  testWidgets('a store that opens and cannot be used is closed again',
+      (tester) async {
+    // It is offered for deletion, and a connection left on the file would
+    // still hold what was deleted.
+    final database = AppDatabase(NativeDatabase.memory());
+    await database.customStatement('DROP TABLE preferences');
+    await launch(tester,
+        sessionStore: InMemorySessionStore(),
+        at: expiry,
+        openStore: () async => (database, File('store.sqlite')));
+
+    expect(screenText(tester), contains('The local copy cannot be read'));
+    await expectLater(
+        database.customSelect('select 1').get(), throwsStateError);
   });
 
   group('quitting', () {
@@ -1567,6 +1598,8 @@ void main() {
         openStore: () async => throw const StoreFromNewerVersion());
 
     expect(screenText(tester), contains('a newer version of this app'));
+    expect(screenText(tester), isNot(contains('it is that copy which cannot')),
+        reason: 'beside "Nothing is wrong with it"');
     expect(find.text('Delete the local copy and start again'), findsNothing);
   });
 

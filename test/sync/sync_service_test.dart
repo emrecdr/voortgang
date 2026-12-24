@@ -1031,6 +1031,15 @@ void main() {
       expect(report.incomplete, isTrue);
     });
 
+    test('a recent_items answer without the list is a failure', () async {
+      api.serve(Endpoints.recentItems, '{"error":"temporarily unavailable"}');
+
+      final report = await buildService().sync();
+
+      expect(report.failures.single.endpoint, Endpoints.recentItems);
+      expect(report.incomplete, isTrue);
+    });
+
     for (final (what, body) in [
       ('a maintenance page', '<!doctype html><p>onderhoud</p>'),
       ('nothing', ''),
@@ -1341,6 +1350,21 @@ void main() {
       expect(report.incomplete, isTrue);
     });
 
+    test('and an account refused every chapter is not asked for them all',
+        () async {
+      // Nothing settles a refusal, so each sync would ask for every chapter
+      // StudyGo has ever suggested.
+      suggest([for (var id = 501; id <= 520; id++) id]);
+      api.serveAll((path) => path.startsWith(chapterPath(5)),
+          '{"error":"refused"}', status: 403);
+
+      final report = await buildService().sync();
+
+      expect(api.requests.where((path) => path.startsWith(chapterPath(5))),
+          hasLength(3));
+      expect(report.incomplete, isTrue);
+    });
+
     test('a chapter that left and answered with no chapter is asked for again',
         () async {
       suggest([501]);
@@ -1624,6 +1648,41 @@ void main() {
       await buildService().sync();
       expect(api.requests, isNot(contains(Endpoints.topic(1620))),
           reason: 'the topic is bookmarked now');
+    });
+
+    test('nor does one StudyGo answers without questions', () async {
+      // Not a 404, and no question list either. It would be asked for on every
+      // sync after, and three of them in a row would end each of those early.
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [777]));
+      api.serve(Endpoints.exerciseResults(777), '{"exercise":{}}');
+      api.serve(Endpoints.exerciseQuestions(777), '{"kind":"other"}');
+
+      expect((await buildService().sync()).incomplete, isTrue);
+      await aDayPasses();
+      expect((await buildService().sync()).incomplete, isTrue,
+          reason: 'one more try, in case the first was a blip');
+
+      api.requests.clear();
+      final third = await buildService().sync();
+
+      expect(api.requests, isNot(contains(Endpoints.exerciseQuestions(777))));
+      expect(third.isClean, isTrue);
+    });
+
+    test('a maintenance page a day apart retires nothing', () async {
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [777]));
+      api.serve(Endpoints.exerciseResults(777), '{"exercise":{}}');
+      api.serve(Endpoints.exerciseQuestions(777), '<p>onderhoud</p>');
+      await buildService().sync();
+      await aDayPasses();
+      await buildService().sync();
+      api.requests.clear();
+
+      await buildService().sync();
+
+      expect(api.requests, contains(Endpoints.exerciseQuestions(777)));
     });
 
     test('two 404s within one bad hour do not retire anything', () async {

@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import '../api/studygo_client.dart';
 import '../session/session_cookies.dart';
 import '../parser/parser_service.dart';
+import '../refresh.dart';
 import '../store/database.dart';
 import '../store/database_file.dart';
 import '../sync/sync_service.dart';
@@ -208,15 +209,18 @@ class _SyncPanelState extends State<SyncPanel> {
     });
 
     try {
-      final report = await SyncService(
-        client: StudyGoClient(
-          httpClient: widget.httpClient,
-          session: session,
-        ),
-        snapshots: SnapshotStore(database),
-        topicStates: TopicStateStore(database),
-        requestInterval: widget.requestInterval,
-      ).sync();
+      final report = await onRecord(
+        database,
+        SyncService(
+          client: StudyGoClient(
+            httpClient: widget.httpClient,
+            session: session,
+          ),
+          snapshots: SnapshotStore(database),
+          topicStates: TopicStateStore(database),
+          requestInterval: widget.requestInterval,
+        ).sync,
+      );
       // Before the mounted check, deliberately. Leaving the shell for the
       // dashboard mid-run disposes this panel, and that is exactly the case
       // where the dashboard needs the outcome — a report dropped here would

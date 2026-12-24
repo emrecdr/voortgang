@@ -70,6 +70,9 @@ void main() {
 
     await tester.pumpWidget(localisedApp(home: DashboardScreen(
       database: database,
+      // As the app passes it for every store but one from a newer version,
+      // and that one never gets as far as being read.
+      onDiscardStore: () async {},
     )));
     await tester.pumpAndSettle();
     return screenText(tester);

@@ -22,6 +22,7 @@ void main() {
             const Text('PLAIN'),
             Text.rich(const TextSpan(text: 'TEXTRICH')),
             const HtmlText('<p>HTML_<em>SPAN</em></p>'),
+            RichText(text: const TextSpan(text: 'BARE_RICH')),
             const SelectableText('SELECTABLE'),
             TextField(controller: TextEditingController(text: 'FIELD')),
             const Tooltip(message: 'TOOLTIP', child: Icon(Icons.abc)),
@@ -39,7 +40,8 @@ void main() {
     // than reporting that a long string no longer matches.
     expect(text, contains('PLAIN'), reason: 'a plain Text');
     expect(text, contains('TEXTRICH'), reason: 'Text.rich');
-    expect(text, contains('HTML_SPAN'), reason: 'HtmlText — a bare RichText');
+    expect(text, contains('HTML_SPAN'), reason: 'HtmlText');
+    expect(text, contains('BARE_RICH'), reason: 'a bare RichText');
     expect(text, contains('SELECTABLE'), reason: 'SelectableText');
     expect(text, contains('FIELD'), reason: 'a TextField\'s contents');
     expect(text, contains('TOOLTIP'), reason: 'a Tooltip message');
@@ -51,7 +53,8 @@ void main() {
     await pumpAll(tester);
 
     // The old "Text family": what parse_panel, sync_panel and focus read.
-    // It could not see a bare RichText, which is what HtmlText renders.
+    // It could not see a bare RichText, which is what HtmlText once rendered
+    // and what a new widget can again.
     final textFamily = <String>[
       for (final w in tester.allWidgets)
         if (w is Text) ...[
@@ -60,7 +63,7 @@ void main() {
         ] else if (w is SelectableText && w.data != null)
           w.data!,
     ].join('\n');
-    expect(textFamily, isNot(contains('HTML_SPAN')),
+    expect(textFamily, isNot(contains('BARE_RICH')),
         reason: 'the blind spot this helper exists to close');
 
     // The old "RichText family": what questions_screen and
@@ -75,7 +78,7 @@ void main() {
 
     // And the union has neither.
     final union = screenText(tester);
-    expect(union, contains('HTML_SPAN'));
+    expect(union, contains('BARE_RICH'));
     expect(union, contains('SELECTABLE'));
   });
 

@@ -12,7 +12,7 @@ import '../store/database.dart';
 /// export or shared file, and those are built from events.
 Future<String?> storedTopicText(AppDatabase database, int topicId) async {
   final stored = await SnapshotStore(database).latestSuccessfulFor(
-      '${StudyGoClient.defaultBaseUrl}${Endpoints.topic(topicId)}',
+      StudyGoClient.addressOf(Endpoints.topic(topicId)),
       holding: 'topic');
   if (stored == null) return null;
   final Object? body;

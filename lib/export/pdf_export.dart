@@ -264,9 +264,10 @@ final class PdfReportExport {
   /// Four states, and every one of them changes what a zero on this page
   /// means, which is why they sit above the figures rather than in a footnote.
   /// The order is the order in which each makes the next irrelevant: with no
-  /// record at all the horizon does not matter, and a period that has not
-  /// finished is already not fully observed, so [PeriodReport.fullyObserved]
-  /// is only worth mentioning for a period that is over.
+  /// record at all the horizon does not matter, and a running count is no
+  /// whole one wherever the record begins, so that is only worth mentioning
+  /// for a period that is over. Last, the days nobody
+  /// has looked at: "No practice on this day" is about this app there.
   List<pw.Widget> _reachNotes(PeriodReport<Object> report) {
     final period = periodName(strings, report.period);
 
@@ -278,6 +279,11 @@ final class PdfReportExport {
       ];
     }
 
+    final unchecked = switch (report.countedUpTo) {
+      null => null,
+      final day => _paragraph(strings.countedUpTo(
+          dayLabel(strings, day, style: MonthStyle.full, alwaysYear: true))),
+    };
     switch (report.horizon) {
       case ReportHorizon.future:
         return [
@@ -293,16 +299,18 @@ final class PdfReportExport {
                 dayLabel(strings, report.referenceDay,
                     style: MonthStyle.full, alwaysYear: true)),
           ),
+          ?unchecked,
         ];
       case ReportHorizon.past:
-        if (report.fullyObserved) return const [];
         return [
-          _paragraph(
-            strings.reportRecordBeginsLater(
-                period,
-                dayLabel(strings, report.recordStartsOn!,
-                    style: MonthStyle.full, alwaysYear: true)),
-          ),
+          if (report.recordStartsOn!.compareTo(report.firstDay) > 0)
+            _paragraph(
+              strings.reportRecordBeginsLater(
+                  period,
+                  dayLabel(strings, report.recordStartsOn!,
+                      style: MonthStyle.full, alwaysYear: true)),
+            ),
+          ?unchecked,
         ];
     }
   }

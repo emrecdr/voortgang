@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:voortgang/api/endpoints.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/metrics/goal.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
@@ -163,34 +164,63 @@ void main() {
     });
   });
 
-  group('SnapshotStore.lastSuccessfulFetchAt', () {
-    // What the header ages. A run that found nothing new is still StudyGo
-    // answering; a run StudyGo refused or failed is not.
-    test('is null before StudyGo has ever answered', () async {
-      expect(await store.lastSuccessfulFetchAt(), isNull);
-      await store.record(response('/topics/1', 'denied', status: 401));
-      expect(await store.lastSuccessfulFetchAt(), isNull);
+  group('SnapshotStore.lastPracticeListAt', () {
+    // What the header ages and what makes a day a checked one. The list of
+    // practice is what says whether there was any, so only a good one counts.
+    final list = StudyGoClient.addressOf(Endpoints.recentItems);
+    final later = t0.add(const Duration(days: 3));
+
+    test('is null before StudyGo has ever sent one', () async {
+      expect(await store.lastPracticeListAt(), isNull);
+      await store.record(response(list, 'denied', status: 401));
+      expect(await store.lastPracticeListAt(), isNull);
     });
 
-    test('moves when an unchanged body comes back', () async {
+    test('moves when an unchanged list comes back', () async {
       // An observation and no snapshot: the case aging by events missed.
-      await store.record(response('/topics/1', '{"a":1}'));
-      final later = t0.add(const Duration(days: 3));
-      await store.record(response('/topics/1', '{"a":1}', at: later));
+      await store.record(response(list, '{"recent_items":[]}'));
+      await store.record(response(list, '{"recent_items":[]}', at: later));
 
-      expect(await store.lastSuccessfulFetchAt(), later);
+      expect(await store.lastPracticeListAt(), later);
     });
 
-    test('does not move for an answer that was not a success', () async {
-      // Unlike `lastFetchedAt`, which counts a 401 on purpose — that is what
-      // keeps a dead token to one request an hour.
-      await store.record(response('/topics/1', '{"a":1}'));
-      final later = t0.add(const Duration(days: 3));
-      await store.record(response('/topics/1', 'denied', status: 401, at: later));
-      await store.record(response('/topics/2', 'oops', status: 500, at: later));
+    for (final (what, path, status, body) in [
+      ('a refusal', Endpoints.recentItems, 401, 'denied'),
+      ('a maintenance page', Endpoints.recentItems, 200, '<p>onderhoud</p>'),
+      ('an error in JSON', Endpoints.recentItems, 200, '{"error":"later"}'),
+      ('the profile', Endpoints.userData, 200, '{"streak":{"count":1}}'),
+    ]) {
+      test('does not move for $what', () async {
+        await store.record(response(list, '{"recent_items":[]}'));
+        await store.record(response(StudyGoClient.addressOf(path), body,
+            status: status, at: later));
 
-      expect(await store.lastSuccessfulFetchAt(), t0);
-      expect(await store.lastFetchedAt(), later);
+        expect(await store.lastPracticeListAt(), t0);
+        expect(await store.lastFetchedAt(), later,
+            reason: 'which is what keeps a dead token to one request an hour');
+      });
+    }
+  });
+
+  group('SnapshotStore.latestSuccessfulAmong', () {
+    test('is what the endpoint served last, a page that is no answer aside',
+        () async {
+      // A maintenance page can arrive with a success status. Taken for the
+      // latest answer, it emptied the lesson lists and the streak.
+      final first = await store.record(response('/lessons', '{"a":1}'));
+      final second = await store.record(response('/lessons', '{"a":2}',
+          at: t0.add(const Duration(days: 1))));
+      final page = await store.record(response('/lessons', '<p>onderhoud</p>',
+          at: t0.add(const Duration(days: 2))));
+
+      expect(await store.latestSuccessfulAmong([first, second, page]),
+          {second: t0.add(const Duration(days: 1))});
+    });
+
+    test('is nothing for an endpoint that never answered', () async {
+      final page = await store.record(response('/lessons', '<p>onderhoud</p>'));
+
+      expect(await store.latestSuccessfulAmong([page]), isEmpty);
     });
   });
 

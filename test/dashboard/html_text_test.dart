@@ -204,6 +204,20 @@ void main() {
     });
   });
 
+  testWidgets('grows with the text size the parent chose', (tester) async {
+    Future<double> heightAt(double scale) async {
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: const Scaffold(body: HtmlText('Bereken de afstand')),
+        ),
+      ));
+      return tester.getSize(find.byType(HtmlText)).height;
+    }
+
+    expect(await heightAt(2), greaterThan(await heightAt(1)));
+  });
+
   testWidgets('renders as a widget with the caller\'s own style',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(

@@ -32,9 +32,9 @@ class HtmlText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final base = style ?? DefaultTextStyle.of(context).style;
-    return RichText(
-      text: TextSpan(style: base, children: spansOf(html, base)),
-    );
+    // Not a bare `RichText`, which keeps its own size whatever text size the
+    // parent has chosen, and cannot be selected.
+    return Text.rich(TextSpan(children: spansOf(html, base)), style: base);
   }
 }
 

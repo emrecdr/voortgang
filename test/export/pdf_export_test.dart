@@ -116,6 +116,34 @@ void main() {
     });
   });
 
+  group('days nobody has looked at', () {
+    // Exported days after the last sync, "No practice on this day" is about
+    // this app. On paper there is no header above it to say so.
+    Future<String> weekAsOf(DateTime reference, {DateTime? checkedAt}) async {
+      final events = fixtureEvents(DateTime.utc(2026, 8, 25, 12));
+      return drawnText(await export.renderOne(engine.weeklyReport(
+          events, reference,
+          week: IsoWeek.containing(CalendarDay(2026, 8, 24)),
+          standing: engine.standingAt(events, reference,
+              checkedAt: checkedAt))));
+    }
+
+    test('are named, in a week that is running and in one that is over',
+        () async {
+      final checkedAt = DateTime.utc(2026, 8, 26, 12);
+      for (final reference in [
+        DateTime.utc(2026, 8, 28, 12),
+        DateTime.utc(2026, 9, 3, 12),
+      ]) {
+        expect(await weekAsOf(reference, checkedAt: checkedAt),
+            contains('Counted up to 26 August 2026.'));
+        expect(await weekAsOf(reference, checkedAt: reference),
+            isNot(contains('Counted up to')));
+        expect(await weekAsOf(reference), isNot(contains('Counted up to')));
+      }
+    });
+  });
+
   group('a document is produced at all', () {
     test('a populated report renders bytes that begin %PDF', () async {
       final report = engine.dailyReport(

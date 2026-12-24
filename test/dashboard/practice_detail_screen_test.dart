@@ -80,24 +80,7 @@ void main() {
       tester,
       [
         attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
-        ExerciseAttempt(
-          exerciseId: 2,
-          topicId: null,
-          topicTitle: null,
-          chapterId: capturedChapterId,
-          chapterTitle: capturedChapterTitle,
-          subjectId: capturedSubjectId,
-          subjectName: capturedSubjectName,
-          finishedAt: DateTime.utc(2026, 8, 25, 8),
-          elapsedSeconds: 240,
-          questionsTotal: 10,
-          correctCount: 8,
-          incorrectCount: 2,
-          percentage: 80,
-          localizedGrade: null,
-          targetGrade: null,
-          observedAt: DateTime.utc(2026, 8, 26),
-        ),
+        chapterTest(finishedAt: DateTime.utc(2026, 8, 25, 8)),
       ],
       onAboutTopic: (id, title) => asked.add((id, title)),
     );
@@ -281,6 +264,25 @@ void main() {
           observedAt: DateTime.utc(2026, 8, 26),
         );
 
+    testWidgets('are counted as the questions screen counts them',
+        (tester) async {
+      // StudyGo can count a skipped question as a wrong one, and its marks say
+      // which it was. Two screens a tap apart gave two scores.
+      await pump(tester, [
+        attempt(
+            finishedAt: DateTime.utc(2026, 8, 25, 7),
+            questionsTotal: 3,
+            correctCount: 1,
+            incorrectCount: 2),
+        outcome(questionId: 1, correct: true),
+        outcome(questionId: 2),
+        outcome(questionId: 3, skipped: true),
+      ]);
+
+      expect(find.textContaining('1 right, 1 wrong, 1 skipped'),
+          findsOneWidget);
+    });
+
     testWidgets('are counted here and named one tap away', (tester) async {
       // This row used to list them inline, by StudyGo's label for each — which
       // against a live account is markup, and a generic instruction repeated
@@ -456,7 +458,7 @@ void main() {
           incorrectCount: 2),
     ]);
 
-    expect(find.textContaining('7 right, 2 wrong, 1 unanswered'),
+    expect(find.textContaining('7 right, 2 wrong, 1 skipped'),
         findsOneWidget);
   });
 
@@ -468,7 +470,7 @@ void main() {
           correctCount: 8),
     ]);
     expectDrawn(tester, 'De afstand van een punt tot een lijn');
-    expect(find.textContaining('unanswered'), findsNothing);
+    expect(find.textContaining('skipped'), findsNothing);
   });
 
   testWidgets('a period with nothing in it says so rather than showing zeros',

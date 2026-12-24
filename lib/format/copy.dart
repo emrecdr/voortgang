@@ -782,7 +782,9 @@ List<String> weekParagraph(
     heading,
     asFarAsChecked(l, practiceWeekSummary(l, week), week, lastChecked),
     l.weekTotalMinutes(minutesPhrase(l, timeSpent)),
-    if (weakestTopic != null) l.weekWorthSittingWith(weakestTopic),
+    // Ranked as of today, so not beside a week that is over.
+    if (weakestTopic != null && !week.over)
+      l.weekWorthSittingWith(weakestTopic),
   ];
 }
 

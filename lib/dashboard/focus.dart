@@ -889,7 +889,7 @@ class OfferedLessonsSection extends StatelessWidget {
     this.collapse,
   });
 
-  /// Null on a wide layout. See [SectionCollapse].
+  /// See [SectionCollapse].
   final SectionCollapse? collapse;
 
   /// Sorted soonest-first by `MetricsEngine.offeredLessons`. Not re-sorted.

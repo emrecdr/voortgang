@@ -1325,6 +1325,9 @@ final class MetricsEngine {
     /// `ParsedEventStore.allEventsWithCurrent`. Null treats every event as
     /// current, which is what a caller with no store behind it has.
     Map<StudyGoEvent, DateTime>? current,
+
+    /// When practice was last looked for. See [StandingMetrics.checkedOn].
+    DateTime? checkedAt,
   }) {
     final now = _standingNow(events, current);
     // Bound once and passed on, because `fadingTopics` excludes what this
@@ -1348,6 +1351,7 @@ final class MetricsEngine {
       // is not `upcoming.isNotEmpty || offered.isNotEmpty`.
       tutoringSeen: events
           .any((e) => e is PlannedLesson || e is AvailableLesson),
+      checkedOn: checkedAt == null ? null : buckets.dayOf(checkedAt),
     );
   }
 
