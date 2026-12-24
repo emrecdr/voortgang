@@ -607,19 +607,23 @@ class SyncService {
     return complete;
   }
 
-  /// Whether [path] has gone, by StudyGo's own answer on two separate runs
-  /// with no success after them.
+  /// How far apart two 404s must be to mean that an item has gone: an evening
+  /// and the next morning. Closer together they can be one bad hour at StudyGo
+  /// with Sync pressed twice, and giving up is for good.
+  static const _settled = Duration(hours: 12);
+
+  /// Whether [path] has gone, by StudyGo's own answer over [_settled], with no
+  /// success after it.
   ///
-  /// One 404 could be a blip and is asked again; a second means the item has
-  /// expired. Without this a topic that had gone was asked for on every sync,
+  /// Without this a topic that had gone was asked for on every sync,
   /// because the only thing that stops the asking is a bookmark or a stored
   /// body, and a 404 leaves neither. The 404s stay in the store for
   /// Diagnostics. [since] leaves out the ones before a moment that would make
   /// them out of date.
   Future<bool> _isGone(String path, {DateTime? since}) async =>
-      await _snapshots.notFoundCount(_client.urlFor(path).toString(),
+      await _snapshots.notFoundFor(_client.urlFor(path).toString(),
           since: since) >=
-      2;
+      _settled;
 
   /// Issues one request, stores whatever came back, and returns it only if it
   /// was a 2xx with an answer in it. Null means "counted as a failure, carry

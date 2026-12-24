@@ -885,14 +885,15 @@ class SnapshotStore {
     ];
   }
 
-  /// How many times [endpoint] has answered 404 since it last answered with a
-  /// success, at or after [since] when it is given.
+  /// How long [endpoint] has answered 404: from the first since it last
+  /// answered with a success, at or after [since] when it is given, to the
+  /// latest. Zero for one 404, or none.
   ///
   /// StudyGo's items expire that way (see `Endpoints`), and sync reads this
   /// to stop asking for one that has gone — rather than keeping its topic
   /// open, and the run "incomplete", for good. A success in between is proof
   /// that the item had not gone, so the 404s before it count for nothing.
-  Future<int> notFoundCount(String endpoint, {DateTime? since}) async {
+  Future<Duration> notFoundFor(String endpoint, {DateTime? since}) async {
     final served = await (_selectObservationsOf(endpoint)
           ..where(_db.observations.statusCode.isBetweenValues(200, 299))
           ..orderBy([OrderingTerm.desc(_db.observations.id)])
@@ -905,7 +906,11 @@ class SnapshotStore {
     if (since != null) {
       query.where(_db.observations.fetchedAt.isBiggerOrEqualValue(since));
     }
-    return (await query.get()).length;
+    final at = [
+      for (final row in await query.get())
+        row.readTable(_db.observations).fetchedAt,
+    ]..sort();
+    return at.isEmpty ? Duration.zero : at.last.difference(at.first);
   }
 
   /// Whether [endpoint] has ever returned a 2xx that was stored.

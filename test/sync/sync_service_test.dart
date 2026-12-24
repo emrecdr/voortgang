@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:drift/drift.dart'
+    show DateTimeExpressions, DateTimeModifier;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -153,6 +155,14 @@ void main() {
         // requests were issued and in what order, and not one of them is
         // about time.
         delay: (_) async {},
+      );
+
+  /// Moves everything stored so far a day into the past.
+  Future<void> aDayPasses() => db.update(db.observations).write(
+        ObservationsCompanion.custom(
+          fetchedAt: db.observations.fetchedAt
+              .modify(const DateTimeModifier.days(-1)),
+        ),
       );
 
   /// The three fixed calls plus `recent_items`, in traversal order. Steady
@@ -1376,6 +1386,7 @@ void main() {
       suggest([501]);
       api.serveStatus(chapterPath(501), 404);
       await buildService().sync();
+      await aDayPasses();
       await buildService().sync();
       api.requests.clear();
 
@@ -1393,6 +1404,7 @@ void main() {
         await buildService().sync();
         serveChapter(501);
         await buildService().sync();
+        await aDayPasses();
       }
       api.requests.clear();
 
@@ -1591,13 +1603,14 @@ void main() {
       // The endpoint notes say items expire with a 404. One that does kept its
       // topic unbookmarked for good: two requests and "did not get
       // everything" on every sync after, which teaches a parent to ignore the
-      // warning. Two 404s on separate runs settle it; one could be a blip.
+      // warning. A second 404 a day later settles it; one could be a blip.
       api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
       api.serve(Endpoints.topic(1620), topicBody(1620, [777]));
       api.serve(Endpoints.exerciseResults(777), '{"exercise":{}}');
       api.serveStatus(Endpoints.exerciseQuestions(777), 404);
 
       expect((await buildService().sync()).incomplete, isTrue);
+      await aDayPasses();
       expect((await buildService().sync()).incomplete, isTrue,
           reason: 'one more try, in case the first was a blip');
 
@@ -1613,6 +1626,24 @@ void main() {
           reason: 'the topic is bookmarked now');
     });
 
+    test('two 404s within one bad hour do not retire anything', () async {
+      // Syncing twice while StudyGo answered everything with a 404 gave an
+      // exercise up for good, and nothing on screen ever said so.
+      api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+      api.serve(Endpoints.topic(1620), topicBody(1620, [777]));
+      api.serve(Endpoints.exerciseResults(777), '{"exercise":{}}');
+      api.serveStatus(Endpoints.exerciseQuestions(777), 404);
+      await buildService().sync();
+      await buildService().sync();
+
+      api.serve(Endpoints.exerciseQuestions(777), '{"questions":[]}');
+      api.requests.clear();
+      final report = await buildService().sync();
+
+      expect(api.requests, contains(Endpoints.exerciseQuestions(777)));
+      expect(report.incomplete, isFalse);
+    });
+
     test('a listed topic StudyGo no longer serves is asked for twice, then left',
         () async {
       // The recent list can keep naming a topic that has gone, and with no
@@ -1621,6 +1652,7 @@ void main() {
       api.serveStatus(Endpoints.topic(1620), 404);
 
       await buildService().sync();
+      await aDayPasses();
       api.requests.clear();
       await buildService().sync();
       expect(api.requests, contains(Endpoints.topic(1620)),
@@ -1640,6 +1672,7 @@ void main() {
       api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
       api.serveStatus(Endpoints.topic(1620), 404);
       await buildService().sync();
+      await aDayPasses();
       await buildService().sync();
 
       final touchedLater = DateTime.now()
@@ -1671,6 +1704,7 @@ void main() {
       api.serveStatus(Endpoints.topic(495), 404);
 
       await buildService().sync();
+      await aDayPasses();
       api.requests.clear();
       await buildService().sync();
       expect(api.requests, contains(Endpoints.topic(495)),

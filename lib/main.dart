@@ -333,7 +333,8 @@ class _HomePageState extends State<HomePage> {
   /// explaining why the dashboard was empty, and keeping the report kept a
   /// completeness claim about a database that no longer exists.
   ///
-  /// Last-write rather than sticky, so a good sync clears it.
+  /// A sync that got an answer clears it. One that got none — no connection —
+  /// says nothing about the sign-in, and leaves it.
   SessionCookies? _refusedSession;
 
   /// Whether StudyGo refused the session this app holds now. False on a cold
@@ -382,7 +383,11 @@ class _HomePageState extends State<HomePage> {
     if (!mounted) return;
     setState(() {
       _lastReport = report;
-      _refusedSession = report.sessionExpired ? session : null;
+      if (report.sessionExpired) {
+        _refusedSession = session;
+      } else if (report.fetched > 0) {
+        _refusedSession = null;
+      }
       // A report means the store has been written — fetched, and in
       // `_refresh` parsed too — so the numbers on screen are behind it *now*,
       // not when the lock clears. `_refresh` goes on to push to Nestwatch

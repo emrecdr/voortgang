@@ -502,6 +502,28 @@ void main() {
     expect(screenText(tester), isNot(contains('Could not reach StudyGo.')));
   });
 
+  testWidgets('a sync without a connection does not renew a refused sign-in',
+      (tester) async {
+    // StudyGo said no, and then nobody was asked. The strip went away with
+    // the Wi-Fi, and took the one button that helps with it.
+    final at = DateTime(2026, 9, 10, 17);
+    var answer = () => http.Response('{"error_type":"invalid_token"}', 401);
+    await launch(tester,
+        sessionStore:
+            storeHolding(realShapedToken(at.add(const Duration(days: 9)))),
+        at: at,
+        openStore: () => seededStore(DateTime(2026, 9, 9, 21)),
+        httpClient: MockClient((_) async => answer()));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(screenText(tester), contains('The StudyGo sign-in has expired'));
+
+    answer = () => throw http.ClientException('no route');
+    await tester.tap(find.byTooltip('Sync now'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+
+    expect(screenText(tester), contains('The StudyGo sign-in has expired'));
+  });
+
   group('a sync the app was quit in', () {
     final practised = DateTime.utc(2026, 9, 10, 15);
     final at = DateTime.utc(2026, 9, 10, 16);
