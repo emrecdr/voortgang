@@ -6,14 +6,15 @@
 	<true/>
 	<key>com.apple.security.network.client</key>
 	<true/>
-	<!-- Restore opens a backup the parent picks, and under the sandbox an
-	     NSOpenPanel hands back a file the app cannot read without this.
-	     read-only, not read-write: the file is copied to a scratch path and
-	     re-keyed there, and the parent's own backup is never written to.
+	<!-- Restore opens a backup the parent picks, and "Save to…" writes one
+	     where they choose. Under the sandbox the open and save windows hand
+	     back a file the app cannot touch without this, and it reaches nothing
+	     that was not picked in one of them. Restore still never writes to the
+	     parent's own backup: it re-keys a scratch copy.
 	     DebugProfile turns the sandbox off entirely, so this is invisible in
 	     development and would have failed only in the shipped build, which is
 	     the trap export_service.dart warns about in its own words. -->
-	<key>com.apple.security.files.user-selected.read-only</key>
+	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>
 </dict>
 </plist>

@@ -1352,6 +1352,10 @@
   "@savedFileReach": {
     "description": "Under the filename on the sheet that follows an export or a backup. Says the thing that is not obvious and that decides whether the file is any use: the app documents directory is app-private on Android, so nothing else on the phone can open it. Phrased for both platforms because on macOS it is a sandbox container, which is reachable but not where anybody would look."
   },
+  "savedFileSave": "This copy is inside the app, in a folder that is hard to find. Save one where you can find it.",
+  "@savedFileSave": {
+    "description": "In place of savedFileReach on a Mac, where the app can ask for a folder and the share menu has none."
+  },
   "@savedFile": {
     "placeholders": {
       "name": {
@@ -1371,6 +1375,19 @@
   "exportReadyReach": "Share it to keep it: the app does not keep exports for long. You can make another at any time.",
   "@exportReadyReach": {
     "description": "Under the filename on the sheet that follows an export, in place of savedFileReach. True of an export and not of a backup: the file is cleared a day later, and a new one costs a tap because it is rebuilt from the store."
+  },
+  "exportReadySave": "Save it to keep it: the app does not keep exports for long. You can make another at any time.",
+  "@exportReadySave": {
+    "description": "In place of exportReadyReach on a Mac. See savedFileSave."
+  },
+  "saveTo": "Save to…",
+  "@saveTo": {
+    "description": "Button on the file-ready sheet on a Mac. Opens the system's save window, hence the ellipsis."
+  },
+  "saveFailed": "It could not be saved there ({type}). Try another place.",
+  "@saveFailed": {
+    "description": "On the file-ready sheet, after the chosen folder refused the file. The sheet stays open.",
+    "placeholders": {"type": {"type": "String"}}
   },
   "share": "Share",
   "shareSubject": "StudyGo practice",

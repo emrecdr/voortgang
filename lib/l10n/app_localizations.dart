@@ -1999,6 +1999,12 @@ abstract class AppLocalizations {
   /// **'It is kept inside this app. Share it to put it somewhere you can reach — on a phone that is the only way out.'**
   String get savedFileReach;
 
+  /// In place of savedFileReach on a Mac, where the app can ask for a folder and the share menu has none.
+  ///
+  /// In en, this message translates to:
+  /// **'This copy is inside the app, in a folder that is hard to find. Save one where you can find it.'**
+  String get savedFileSave;
+
   /// Title of the sheet that follows a CSV or PDF export, in place of savedFile. Not 'saved': an export is written to scratch space and cleared a day later, so nothing keeps it unless it is shared.
   ///
   /// In en, this message translates to:
@@ -2010,6 +2016,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share it to keep it: the app does not keep exports for long. You can make another at any time.'**
   String get exportReadyReach;
+
+  /// In place of exportReadyReach on a Mac. See savedFileSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save it to keep it: the app does not keep exports for long. You can make another at any time.'**
+  String get exportReadySave;
+
+  /// Button on the file-ready sheet on a Mac. Opens the system's save window, hence the ellipsis.
+  ///
+  /// In en, this message translates to:
+  /// **'Save to…'**
+  String get saveTo;
+
+  /// On the file-ready sheet, after the chosen folder refused the file. The sheet stays open.
+  ///
+  /// In en, this message translates to:
+  /// **'It could not be saved there ({type}). Try another place.'**
+  String saveFailed(String type);
 
   /// No description provided for @share.
   ///

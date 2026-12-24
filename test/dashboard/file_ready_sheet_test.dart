@@ -6,6 +6,7 @@ import 'package:voortgang/dashboard/file_ready_sheet.dart';
 import 'package:voortgang/export/export_service.dart';
 
 import '../support/localised.dart';
+import '../support/real_time.dart';
 
 /// What the app says after writing a file the parent is meant to keep.
 ///
@@ -17,17 +18,24 @@ import '../support/localised.dart';
 void main() {
   late List<(String path, String subject)> shared;
 
-  ExportService recordingService() {
+  ExportService recordingService({
+    Future<String?> Function(String name)? chooseWhere,
+  }) {
     shared = [];
     return ExportService(
       directory: () async => Directory.systemTemp,
       share: (path, subject) async => shared.add((path, subject)),
+      chooseWhere: chooseWhere,
     );
   }
 
-  Future<void> show(WidgetTester tester,
-      {required File file, bool temporary = false}) async {
-    final service = recordingService();
+  Future<void> show(
+    WidgetTester tester, {
+    required File file,
+    bool temporary = false,
+    Future<String?> Function(String name)? chooseWhere,
+  }) async {
+    final service = recordingService(chooseWhere: chooseWhere);
     await tester.pumpWidget(localisedApp(
       home: Builder(
         builder: (context) => Center(
@@ -125,5 +133,86 @@ void main() {
 
     expect(shared, isEmpty);
     expect(find.textContaining('voortgang-2026-09-09'), findsNothing);
+  });
+
+  group('where the app can ask for a folder', () {
+    // The Mac's share menu has no "save to a folder": it offers people and
+    // other apps. A backup made there stayed in the sandbox container, where
+    // the parent who made it could not find it.
+    late Directory dir;
+    late File made;
+
+    setUp(() {
+      dir = Directory.systemTemp.createTempSync('voortgang_sheet');
+      made = File('${dir.path}/voortgang-2026-12-24.voortgang-backup')
+        ..writeAsStringSync('the history');
+    });
+    tearDown(() => dir.deleteSync(recursive: true));
+
+    final saveTo = find.widgetWithText(FilledButton, 'Save to…');
+
+    /// Presses Save, and waits in real time: the copy is real file work.
+    Future<void> pressSave(WidgetTester tester, bool Function() done) async {
+      await tester.tap(saveTo);
+      await pumpUntilReal(tester, done);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('saving comes first, and sharing stays', (tester) async {
+      await show(tester, file: made, chooseWhere: (_) async => null);
+
+      expect(saveTo, findsOneWidget);
+      expect(find.widgetWithText(TextButton, 'Share'), findsOneWidget);
+      expect(find.textContaining('hard to find'), findsOneWidget);
+      expect(find.textContaining('on a phone'), findsNothing);
+    });
+
+    testWidgets('an export is saved to be kept, not shared', (tester) async {
+      await show(tester,
+          file: made, temporary: true, chooseWhere: (_) async => null);
+
+      expect(find.textContaining('Save it to keep it'), findsOneWidget);
+      expect(find.textContaining('Share it to keep it'), findsNothing);
+    });
+
+    testWidgets('puts a copy there and closes', (tester) async {
+      final chosen = File('${dir.path}/chosen.voortgang-backup');
+      await show(tester, file: made, chooseWhere: (_) async => chosen.path);
+      await pressSave(tester, () => saveTo.evaluate().isEmpty);
+
+      expect(chosen.readAsStringSync(), 'the history');
+      expect(saveTo, findsNothing);
+    });
+
+    testWidgets('stays when nobody picks a place', (tester) async {
+      // Backing out of the save window is not a wish to lose the offer.
+      var asked = false;
+      await show(tester, file: made, chooseWhere: (_) async {
+        asked = true;
+        return null;
+      });
+      await pressSave(tester, () => asked);
+
+      expect(saveTo, findsOneWidget);
+    });
+
+    testWidgets('says so when it could not be saved, and stays',
+        (tester) async {
+      await show(tester,
+          file: made,
+          chooseWhere: (_) async => '${dir.path}/no-such-folder/a.csv');
+      final said = find.textContaining('could not be saved there');
+      await pressSave(tester, () => said.evaluate().isNotEmpty);
+
+      expect(said, findsOneWidget);
+      expect(find.textContaining('no-such-folder'), findsNothing,
+          reason: 'the type of the failure, never its message');
+      expect(saveTo, findsOneWidget, reason: 'to try another place');
+    });
+  });
+
+  testWidgets('a phone is offered Share alone', (tester) async {
+    await show(tester, file: file);
+    expect(find.text('Save to…'), findsNothing);
   });
 }

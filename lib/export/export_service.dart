@@ -1,6 +1,7 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -19,14 +20,16 @@ import '../metrics/time_buckets.dart';
 /// A message reading "saved to Documents" is therefore true in Debug and a
 /// lie in Release, and testing only the convenient configuration is exactly
 /// how that ships. The resolution is not to guess: write somewhere always
-/// writable, report the **actual** path, and offer the platform's own share
-/// sheet, which is how a file leaves a sandbox on macOS and the only way
-/// anyone moves a document on a phone.
+/// writable, report the **actual** path, and offer the platform's own way
+/// out. On a phone that is the share sheet ([share]). On a Mac it is the save
+/// window ([save]): the share menu there offers people and other apps, and no
+/// folder.
 class ExportService {
   /// Overridable so tests need no real filesystem or plugin.
   final Future<Directory> Function() _directory;
   final Future<Directory> Function() _scratch;
   final Future<void> Function(String path, String subject)? _share;
+  final Future<String?> Function(String name)? _chooseWhere;
 
   /// How long an export is left in scratch space before the next export
   /// clears it. See [write].
@@ -36,6 +39,7 @@ class ExportService {
     Future<Directory> Function()? directory,
     Future<Directory> Function()? scratch,
     Future<void> Function(String path, String subject)? share,
+    Future<String?> Function(String name)? chooseWhere,
   })  : _directory = directory ?? getApplicationDocumentsDirectory,
         _scratch = scratch ?? _exportsDirectory,
         // Named `share` rather than `_share` on purpose: an initializing
@@ -43,7 +47,14 @@ class ExportService {
         // callers outside this library unable to name the argument. The same
         // trade StudyGoClient and SyncService make.
         // ignore: prefer_initializing_formals
-        _share = share;
+        _share = share,
+        _chooseWhere = chooseWhere ??
+            (defaultTargetPlatform == TargetPlatform.macOS
+                ? _saveWindow
+                : null);
+
+  static Future<String?> _saveWindow(String name) async =>
+      (await getSaveLocation(suggestedName: name))?.path;
 
   /// Hands [text] to the platform's share sheet.
   ///
@@ -154,13 +165,28 @@ class ExportService {
     }
   }
 
+  /// Whether [save] can ask for a place: on a Mac. A phone's share sheet has
+  /// its own way to a folder.
+  bool get canSave => _chooseWhere != null;
+
+  /// Copies [file] to a place the parent chooses, and says whether they chose
+  /// one. Only where [canSave].
+  ///
+  /// The bytes are written rather than the file copied. The sandbox opens the
+  /// one path the save window returned, and `File.copy` on macOS also sets
+  /// attributes on it.
+  Future<bool> save(File file) async {
+    final chosen = await _chooseWhere!(file.uri.pathSegments.last);
+    if (chosen == null) return false;
+    await File(chosen).writeAsBytes(await file.readAsBytes(), flush: true);
+    return true;
+  }
+
   /// Hands [file] to the platform's share sheet.
   ///
-  /// On macOS this is `NSSharingServicePicker`, which is how a sandboxed app
-  /// legitimately gets a file out of its container without the
-  /// user-selected-files entitlement. On Android it is the share intent,
-  /// which is how anyone actually moves a document off a phone — a path in
-  /// app-private storage would be technically correct and practically
+  /// On macOS this is `NSSharingServicePicker`. On Android it is the share
+  /// intent, which is how anyone actually moves a document off a phone — a
+  /// path in app-private storage would be technically correct and practically
   /// useless.
   Future<void> share(File file, {required String subject}) async {
     final custom = _share;

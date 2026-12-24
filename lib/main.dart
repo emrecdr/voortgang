@@ -102,6 +102,7 @@ class HomePage extends StatefulWidget {
     this.clearBrowserCookies,
     this.sendEarnedTime,
     this.forgetDatabaseKey,
+    this.export,
   });
 
   /// Reports the stored language up to [SkeletonApp], which owns the locale.
@@ -189,6 +190,14 @@ class HomePage extends StatefulWidget {
   /// Null means production: [DatabaseKeyStore.forget].
   final Future<void> Function()? forgetDatabaseKey;
 
+  /// Where a backup is written, and how the parent gets at it.
+  ///
+  /// A seam for the reason [pickBackup] is one: the folder comes from a
+  /// platform channel and the place it is saved to from a native window.
+  ///
+  /// Null means production: [ExportService] as it builds itself.
+  final ExportService? export;
+
   @override
   State<HomePage> createState() => _HomePageState();
 }
@@ -199,6 +208,8 @@ class _HomePageState extends State<HomePage> {
 
   /// The one reading of the wall clock in this file.
   DateTime _now() => (widget.clock ?? DateTime.now)();
+
+  late final ExportService _export = widget.export ?? ExportService();
   SessionCookies? _session;
 
   /// Whether the saved session has been looked for, whatever was found.
@@ -472,7 +483,7 @@ class _HomePageState extends State<HomePage> {
 
   Future<void> _readLastBackup() async {
     try {
-      final day = await ExportService().newestKept(StoreBackup.extension);
+      final day = await _export.newestKept(StoreBackup.extension);
       if (mounted) setState(() => _lastBackup = day);
     } catch (_) {
       // A folder that cannot be read says nothing about a backup, and the menu
@@ -496,9 +507,8 @@ class _HomePageState extends State<HomePage> {
 
     final l = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
-    final export = ExportService();
     try {
-      final destination = await export.fileFor(backupFilename(_now()));
+      final destination = await _export.fileFor(backupFilename(_now()));
       // The same key the store is already open under. `loadOrCreate` returns
       // the existing entry; it only creates one when there is none, which
       // cannot be the case here because the store opened.
@@ -535,7 +545,7 @@ class _HomePageState extends State<HomePage> {
       await showFileReady(
         context,
         file: destination,
-        service: export,
+        service: _export,
         subject: l.backUp,
       );
       if (mounted) {

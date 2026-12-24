@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/backup_flow.dart';
 import 'package:voortgang/store/store_backup.dart';
@@ -36,6 +37,43 @@ void main() {
       (await svc.fileFor(name)).writeAsBytesSync([1]);
     }
     expect(await newest(), CalendarDay(2026, 12, 22));
+  });
+
+  group('save', () {
+    test('offers the file under its own name, and copies it whole', () async {
+      final made = File('${temp.path}/voortgang-2026-12-24.pdf')
+        ..writeAsBytesSync([0x25, 0x50, 0x00, 0xFF]);
+      final chosen = File('${temp.path}/for school.pdf')
+        ..writeAsStringSync('an older report, and a longer one');
+      String? offered;
+      final svc = ExportService(chooseWhere: (name) async {
+        offered = name;
+        return chosen.path;
+      });
+
+      expect(await svc.save(made), isTrue);
+      expect(offered, 'voortgang-2026-12-24.pdf');
+      expect(chosen.readAsBytesSync(), [0x25, 0x50, 0x00, 0xFF],
+          reason: 'the save window has already asked about replacing');
+      expect(made.existsSync(), isTrue, reason: 'a copy, not a move');
+    });
+
+    test('says that nothing was saved when nobody picks a place', () async {
+      final made = File('${temp.path}/a.pdf')..writeAsBytesSync([1]);
+      final svc = ExportService(chooseWhere: (_) async => null);
+      expect(await svc.save(made), isFalse);
+    });
+
+    test('is on offer on a Mac, and not on a phone', () {
+      // A phone's own share sheet already has a way to a folder.
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      expect(ExportService().canSave, isTrue);
+      for (final phone in [TargetPlatform.android, TargetPlatform.iOS]) {
+        debugDefaultTargetPlatformOverride = phone;
+        expect(ExportService().canSave, isFalse, reason: '$phone');
+      }
+    });
   });
 
   group('write', () {

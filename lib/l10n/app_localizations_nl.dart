@@ -1345,6 +1345,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Het bestand blijft binnen deze app. Deel het om het ergens te zetten waar je erbij kunt — op een telefoon is dat de enige weg naar buiten.';
 
   @override
+  String get savedFileSave =>
+      'Deze kopie staat in de app, in een map die moeilijk te vinden is. Bewaar er een waar je hem terugvindt.';
+
+  @override
   String exportReady(String name) {
     return '$name staat klaar';
   }
@@ -1352,6 +1356,18 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get exportReadyReach =>
       'Deel het om het te bewaren: de app bewaart exports niet lang. Je kunt altijd een nieuwe maken.';
+
+  @override
+  String get exportReadySave =>
+      'Bewaar het bestand om het te houden: de app bewaart exports niet lang. Je kunt altijd een nieuwe maken.';
+
+  @override
+  String get saveTo => 'Bewaren in…';
+
+  @override
+  String saveFailed(String type) {
+    return 'Daar kon het niet worden bewaard ($type). Probeer een andere plek.';
+  }
 
   @override
   String get share => 'Delen';

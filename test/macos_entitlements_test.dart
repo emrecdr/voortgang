@@ -50,17 +50,18 @@ void main() {
     );
   });
 
-  test('and may open a backup the parent picks', () {
+  test('and may open a backup the parent picks, and save one where they choose',
+      () {
     // `file_selector`'s own README requires this: under the sandbox an
-    // NSOpenPanel hands back a URL the app cannot read without it. Read-only
-    // is deliberate — restore copies the chosen file to a scratch path and
-    // re-keys it there, so the parent's own backup is never written to.
+    // NSOpenPanel hands back a URL the app cannot read without it, and an
+    // NSSavePanel one it cannot write. It reaches only what the parent picks
+    // in one of those two windows. Read-only was enough until "Save to…":
+    // restore still never writes to the parent's own backup.
     expect(
       entitlements('Release.entitlements'),
-      contains('com.apple.security.files.user-selected.read-only'),
-      reason: 'restore picks a file, and the sandbox refuses to open one '
-          'without this. It cannot be caught in development, where '
-          'DebugProfile switches the sandbox off.',
+      contains('com.apple.security.files.user-selected.read-write'),
+      reason: 'the sandbox refuses the chosen file without this. It cannot be '
+          'caught in development, where DebugProfile switches the sandbox off.',
     );
   });
 

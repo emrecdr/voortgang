@@ -1340,6 +1340,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'It is kept inside this app. Share it to put it somewhere you can reach — on a phone that is the only way out.';
 
   @override
+  String get savedFileSave =>
+      'This copy is inside the app, in a folder that is hard to find. Save one where you can find it.';
+
+  @override
   String exportReady(String name) {
     return '$name is ready';
   }
@@ -1347,6 +1351,18 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get exportReadyReach =>
       'Share it to keep it: the app does not keep exports for long. You can make another at any time.';
+
+  @override
+  String get exportReadySave =>
+      'Save it to keep it: the app does not keep exports for long. You can make another at any time.';
+
+  @override
+  String get saveTo => 'Save to…';
+
+  @override
+  String saveFailed(String type) {
+    return 'It could not be saved there ($type). Try another place.';
+  }
 
   @override
   String get share => 'Share';
