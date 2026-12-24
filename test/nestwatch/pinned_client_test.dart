@@ -149,28 +149,19 @@ N0OjEau8fU5QAwv4M5KJFAnZgd7BXUMtThkgE9d6OtGrMrtF3gqN29aU
     expect(credentials, isEmpty);
   });
 
-  test('a certificate that is not the pinned one is told from no answer',
+  test('another certificate fails as any connection does, and says no more',
       () async {
-    NestwatchClient at(int port) => NestwatchClient(
-        authority: '127.0.0.1:$port',
-        fingerprint: List.filled(32, 0),
-        sessionCookie: _secret);
-
-    await expectLater(at(server.port).usageToday(),
-        throwsA(isA<CertificateMismatch>()));
+    // It may be a PC that was set up again, or something on another network at
+    // an address half the world's routers give out. The app cannot tell, and
+    // told as "link again" the second sent a parent to undo a good link.
+    await expectLater(
+        NestwatchClient(
+                authority: '127.0.0.1:${server.port}',
+                fingerprint: List.filled(32, 0),
+                sessionCookie: _secret)
+            .usageToday(),
+        throwsA(isA<HandshakeException>()));
     expect(reached, isEmpty);
-
-    // Nothing listening, and something listening that does not speak TLS:
-    // neither says anything about the certificate.
-    final plain = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
-    plain.listen((socket) => socket
-      ..write('no\r\n')
-      ..close());
-    await expectLater(at(plain.port).usageToday(),
-        throwsA(isNot(isA<CertificateMismatch>())));
-    await plain.close();
-    await expectLater(at(plain.port).usageToday(),
-        throwsA(isNot(isA<CertificateMismatch>())));
   });
 
   test('one flipped byte in the pin is enough to refuse', () async {

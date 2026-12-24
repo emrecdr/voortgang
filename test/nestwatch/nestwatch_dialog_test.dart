@@ -9,7 +9,6 @@ import 'package:voortgang/nestwatch/nestwatch_client.dart';
 import 'package:voortgang/session/keystore_queue.dart';
 import 'package:voortgang/nestwatch/nestwatch_dialog.dart';
 import 'package:voortgang/nestwatch/nestwatch_session_store.dart';
-import 'package:voortgang/nestwatch/pinned_client.dart';
 import 'package:voortgang/store/database.dart';
 
 import '../support/localised.dart';
@@ -470,22 +469,6 @@ void main() {
           fingerprint: 'D3:CA:F7:C7:0A:2D:50:F3:67:9C:94:A1:A6:67:DE:2E'
               ':F5:53:EE:25:56:BA:4D:BA:35:FA:56:2B:80:21:5D:65',
         ));
-
-    testWidgets('another certificate at that address asks for a new link',
-        (tester) async {
-      keychain['nestwatch_session_v1'] = 'hh_session=old';
-      await open(
-        tester,
-        server: _FakeNestwatch(
-          cookie: null,
-          scope: const PairingScope(PairingScopeKind.unknown),
-          scopeError: const CertificateMismatch(),
-        ),
-      );
-      await settle(tester);
-
-      expect(scopeSentence(tester), contains('no longer accepts this link'));
-    });
 
     testWidgets('says so here, instead of only on the day it is needed',
         (tester) async {

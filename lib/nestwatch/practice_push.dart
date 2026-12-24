@@ -4,7 +4,6 @@ import '../parser/events.dart';
 import '../store/database.dart';
 import 'earned.dart';
 import 'nestwatch_client.dart';
-import 'pinned_client.dart';
 
 /// Decides whether today's practice has earned PC time, and if so pushes one
 /// grant to the paired Nestwatch.
@@ -177,12 +176,11 @@ final class PracticePush {
                 minutes: progress.honestMinutes,
               ),
       );
-    } on CertificateMismatch {
-      // The one failure that trying again cannot repair.
-      return const PushReport(PushResult.needsPairing);
     } catch (_) {
-      // The type is not even inspected: any other transport failure here is a
-      // "try again next sync", not a diagnosis. See the doc above.
+      // The type is not even inspected: a transport failure here is a "try
+      // again next sync", not a diagnosis. See the doc above. Another
+      // certificate is one too: a PC that was set up again shows one, and so
+      // does whatever has that address on another network.
       return const PushReport(PushResult.unreached);
     }
     // What happened, decided in one place the analyzer polices. Reading the
@@ -379,9 +377,8 @@ enum PushResult {
   /// remedy to name, and the one failure they *can* fix has its own result.
   notUnderstood,
 
-  /// Nestwatch rejected the pairing itself, or another machine answers at its
-  /// address, so nothing this app does will work until the phone is linked
-  /// again.
+  /// Nestwatch rejected the pairing itself, so nothing this app does will work
+  /// until the phone is linked again.
   ///
   /// Worth its own result rather than sharing [notConfigured]'s: both are a
   /// 4xx and a parent can fix either in under a minute, but only if they are

@@ -100,14 +100,9 @@ final class NestwatchClient implements GrantSink, PairingSink {
   /// hang this fixes would come back. A fifth request cannot forget it,
   /// because the only way to get a client here is through this method.
   Future<T> _exchange<T>(Future<T> Function(HttpClient) send) async {
-    var mismatch = false;
-    final client = pinnedHttpClient(fingerprint,
-        connectTimeout: timeout, onMismatch: () => mismatch = true);
+    final client = pinnedHttpClient(fingerprint, connectTimeout: timeout);
     try {
       return await send(client).timeout(timeout);
-    } catch (_) {
-      if (mismatch) throw const CertificateMismatch();
-      rethrow;
     } finally {
       client.close(force: true);
     }
@@ -684,8 +679,9 @@ enum PairingScopeKind {
   /// Either way the remedy is the same: link the phone again.
   needsPairing,
 
-  /// Nothing answered: the PC is off, this device is not at home, or the PC's
-  /// address has changed. No more of a failure than [unknown].
+  /// The linked PC did not answer: it is off, this device is not at home, or
+  /// the PC's address or certificate has changed. No more of a failure than
+  /// [unknown].
   unreached,
 
   /// The server did not say: it is a build from before scopes, or it answered

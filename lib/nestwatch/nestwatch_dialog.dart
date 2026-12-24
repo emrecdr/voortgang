@@ -9,7 +9,6 @@ import 'earned.dart';
 import 'nestwatch_client.dart';
 import 'nestwatch_session_store.dart';
 import 'pair_invite.dart';
-import 'pinned_client.dart';
 import 'practice_push.dart';
 import 'practice_push_factory.dart';
 
@@ -185,13 +184,11 @@ class _NestwatchDialogState extends State<NestwatchDialog> {
   }
 
   /// [NestwatchClient.sessionScope], with every failure to connect folded into
-  /// "nothing answered" — but for another certificate than the pinned one, which
-  /// says the link has had its day.
+  /// "could not reach the PC", whose sentence names the new link that repairs
+  /// the lasting ones.
   Future<PairingScope> _scopeOf(PairingSink client) async {
     try {
       return await client.sessionScope(expecting: PracticePush.source);
-    } on CertificateMismatch {
-      return const PairingScope(PairingScopeKind.needsPairing);
     } catch (_) {
       return const PairingScope(PairingScopeKind.unreached);
     }
