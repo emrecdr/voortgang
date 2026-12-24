@@ -1145,6 +1145,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get databaseFromNewerVersion =>
+      'This history was saved by a newer version of this app, so this version cannot open it.\n\nNothing is wrong with it. Install the newest version of the app and it opens again.';
+
+  @override
+  String get restoreFromNewerVersion =>
+      'That backup was made by a newer version of this app. Install the newest version, then restore it.';
+
+  @override
   String keystoreUnavailable(String type) {
     return 'The key that unlocks the local copy could not be read ($type).\n\nThe copy itself has not been touched. This is often temporary: try again, or restart the device first. Deleting the local copy and starting again also works, but it cannot be undone and may ask you to sign in again.';
   }

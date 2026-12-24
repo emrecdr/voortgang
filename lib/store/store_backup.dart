@@ -3,6 +3,7 @@ import 'dart:isolate';
 
 import 'package:sqlite3/sqlite3.dart';
 
+import 'database.dart' show AppDatabase, StoreFromNewerVersion;
 import 'database_encryption.dart';
 import 'database_sidecars.dart';
 
@@ -221,8 +222,13 @@ class StoreBackup {
     try {
       backup.copySync(scratch.path);
       _adopt(scratch, passphrase, deviceKey);
-      verifyDatabase(scratch, "pragma hexkey = '${_escape(deviceKey)}';",
-          subject: 'restored store');
+      final keyed = "pragma hexkey = '${_escape(deviceKey)}';";
+      verifyDatabase(scratch, keyed, subject: 'restored store');
+      // Asked before the swap: in place, it would be a store this build cannot
+      // open where one it could open had been.
+      if (_schemaOf(scratch, keyed) > AppDatabase.currentSchema) {
+        throw const StoreFromNewerVersion();
+      }
 
       // The swap. The old store is moved aside rather than deleted, so the
       // window in which neither file is in place is a rename rather than a
@@ -325,6 +331,16 @@ class StoreBackup {
             passphrase: passphrase,
             deviceKey: deviceKey,
           ));
+
+  static int _schemaOf(File file, String keyPragma) {
+    final db = sqlite3.open(file.path, mode: OpenMode.readOnly);
+    try {
+      db.execute(keyPragma);
+      return db.userVersion;
+    } finally {
+      db.close();
+    }
+  }
 
   /// The rounds a fresh connection derives with — what the device store is
   /// opened at everywhere else in the app.

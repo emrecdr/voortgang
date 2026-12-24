@@ -200,6 +200,28 @@ void main() {
         reason: 'said where it was typed, so it can be typed again');
   });
 
+  testWidgets('says so when the backup is from a newer version',
+      (tester) async {
+    final newer = File('${dir.path}/newer.sqlite');
+    store.copySync(newer.path);
+    final raw = sqlite3.open(newer.path)
+      ..execute("pragma hexkey = '$deviceKey';")
+      ..userVersion = AppDatabase.currentSchema + 1;
+    raw.close();
+    final picked = File('${dir.path}/newer.${StoreBackup.extension}');
+    StoreBackup.write(
+      store: newer,
+      deviceKey: deviceKey,
+      passphrase: passphrase,
+      destination: picked,
+    );
+
+    await launch(tester, picked: picked);
+    await restoreWith(tester, passphrase);
+
+    expect(screenText(tester), contains('a newer version of this app'));
+  });
+
   testWidgets('leaves the store untouched when the file is not a backup',
       (tester) async {
     // **The assertion this file exists for.** `restoreInto` verifies a

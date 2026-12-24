@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:drift/isolate.dart';
+
 import 'database.dart';
 import 'database_encryption.dart';
 import 'database_file.dart';
@@ -64,7 +66,18 @@ Future<AppDatabase> openEncryptedStore(
   // cannot be created would first report itself in the middle of a backfill,
   // as a failed sync rather than as what it is. It also forces any pending
   // migration to run here, where the caller is still holding the error path.
-  await database.customSelect('select 1').getSingle();
+  try {
+    await database.customSelect('select 1').getSingle();
+  } on DriftRemoteException catch (error) {
+    // The migration is run from behind drift's isolate and back, and what it
+    // throws is wrapped once each way.
+    Object cause = error;
+    while (cause is DriftRemoteException) {
+      cause = cause.remoteCause;
+    }
+    if (cause is StoreFromNewerVersion) throw cause;
+    rethrow;
+  }
 
   // Last, and only now. Up to this line a copy-aside is the safety net; past
   // it the store has proven itself readable under its key, so anything still

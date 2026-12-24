@@ -274,6 +274,10 @@ class _HomePageState extends State<HomePage> {
   /// key store for the same key. See `KeystoreUnavailable`.
   bool _keyUnreadable = false;
 
+  /// The store is a newer version's. Nothing is wrong with it, so the screen
+  /// must not offer to delete it. See [StoreFromNewerVersion].
+  bool _storeIsNewer = false;
+
   /// Set while [_openDatabase] runs, so a second Try again pressed before the
   /// first has answered does not open a second connection to the same file.
   bool _opening = false;
@@ -601,6 +605,8 @@ class _HomePageState extends State<HomePage> {
         );
       } on BackupPassphraseRejected {
         failure = l.restoreWrongPassphrase;
+      } on StoreFromNewerVersion {
+        failure = l.restoreFromNewerVersion;
       } catch (e) {
         // The type only, for the reason every other handler here gives.
         failure = l.restoreFailed('${e.runtimeType}');
@@ -957,6 +963,7 @@ class _HomePageState extends State<HomePage> {
         _databaseError = null;
         _storeNote = null;
         _keyUnreadable = false;
+        _storeIsNewer = false;
       });
 
       // Read after the store is open and reported upward, so the app can
@@ -980,6 +987,7 @@ class _HomePageState extends State<HomePage> {
       if (mounted) {
         setState(() {
           _keyUnreadable = keyUnreadable;
+          _storeIsNewer = e is StoreFromNewerVersion;
           // The shell keeps the full text; the dashboard gets the type only,
           // for the reason the refresh error gives — a sqlite exception can
           // quote a statement parameter holding a raw response body.
@@ -987,9 +995,12 @@ class _HomePageState extends State<HomePage> {
           // Built from the app's own bundle rather than the widget tree's:
           // this runs from `initState`, before any `BuildContext` here has a
           // `Localizations` ancestor to read.
-          _databaseError = keyUnreadable
-              ? deviceStrings().keystoreUnavailable(type)
-              : deviceStrings().databaseOpenFailed(type);
+          _databaseError = switch (e) {
+            KeystoreUnavailable() => deviceStrings().keystoreUnavailable(type),
+            StoreFromNewerVersion() =>
+              deviceStrings().databaseFromNewerVersion,
+            _ => deviceStrings().databaseOpenFailed(type),
+          };
         });
       }
     } finally {
@@ -1223,7 +1234,9 @@ class _HomePageState extends State<HomePage> {
             // while its own text told the parent the local copy was the
             // problem. Which failure it was is that widget's question; this
             // one only has to be able to answer it.
-            onDiscardStore: _discardStore,
+            //
+            // Not for a newer version's store: that one is intact.
+            onDiscardStore: _storeIsNewer ? null : _discardStore,
             onRetryOpen: _keyUnreadable ? _openDatabase : null,
             onLanguageChanged: widget.onLanguageLoaded,
             // Any store job, not only a sync: a parse started in the shell

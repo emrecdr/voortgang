@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sqlite3/sqlite3.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/metrics/goal.dart';
 import 'package:voortgang/store/database.dart';
@@ -509,6 +512,43 @@ void main() {
       await fresh.select(fresh.preferences).get();
 
       expect(await preferencesSql(migrated), await preferencesSql(fresh));
+    });
+  });
+
+  // -------------------------------------------- a store from a newer build
+
+  group('a store a newer build wrote', () {
+    test('is refused, and keeps the version it was stamped with', () async {
+      // drift calls `onUpgrade` for any difference, a lower one included. No
+      // branch matched, and it then stamped the file with this build's
+      // version — so the newer build ran its last step again on a store that
+      // had it, and never opened that store any more.
+      final dir = Directory.systemTemp.createTempSync('voortgang_newer');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/store.sqlite');
+      final today = AppDatabase(NativeDatabase(file));
+      await today.select(today.preferences).get();
+      await today.close();
+
+      int version([int? stamp]) {
+        final raw = sqlite3.open(file.path);
+        try {
+          if (stamp != null) raw.userVersion = stamp;
+          return raw.userVersion;
+        } finally {
+          raw.close();
+        }
+      }
+
+      const newer = AppDatabase.currentSchema + 1;
+      version(newer);
+
+      final older = AppDatabase(NativeDatabase(file));
+      await expectLater(older.select(older.preferences).get(),
+          throwsA(isA<StoreFromNewerVersion>()));
+      await older.close();
+
+      expect(version(), newer);
     });
   });
 

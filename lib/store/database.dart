@@ -420,8 +420,11 @@ class AppDatabase extends _$AppDatabase {
   /// genuine linkage test while needing no filesystem or path_provider.
   AppDatabase.memory() : super(NativeDatabase.memory());
 
+  /// The layout this build reads and writes.
+  static const int currentSchema = 6;
+
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => currentSchema;
 
   /// Whether this connection already lives on a drift isolate: true of the
   /// store `openAppDatabaseAt` opens, false of an in-memory one.
@@ -524,6 +527,10 @@ class AppDatabase extends _$AppDatabase {
           await customStatement('pragma busy_timeout = 5000;');
         },
         onUpgrade: (m, from, to) async {
+          // drift calls this for a lower version too, and stamps the file with
+          // it afterwards. The newer build then ran steps the file already had
+          // and could never open it again.
+          if (from > to) throw const StoreFromNewerVersion();
           if (from < 2) await m.createTable(topicStates);
           if (from < 3) {
             await m.createTable(parsedEvents);
@@ -569,6 +576,18 @@ class AppDatabase extends _$AppDatabase {
           }
         },
       );
+}
+
+/// The store was written by a newer version of this app.
+///
+/// Its own type because its remedy is its own: nothing is wrong with the file,
+/// and the newer version opens it. Deleting it — the way out of a store that
+/// cannot be read — would lose the history for nothing.
+final class StoreFromNewerVersion implements Exception {
+  const StoreFromNewerVersion();
+
+  @override
+  String toString() => 'StoreFromNewerVersion';
 }
 
 /// Writes responses into [Snapshots] and [Observations], and reads them back.

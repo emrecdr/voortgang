@@ -1149,6 +1149,14 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get databaseFromNewerVersion =>
+      'Deze geschiedenis is opgeslagen door een nieuwere versie van deze app, dus deze versie kan hem niet openen.\n\nEr is niets mis mee. Installeer de nieuwste versie van de app, dan gaat hij weer open.';
+
+  @override
+  String get restoreFromNewerVersion =>
+      'Die back-up is gemaakt door een nieuwere versie van deze app. Installeer eerst de nieuwste versie en zet hem dan terug.';
+
+  @override
   String keystoreUnavailable(String type) {
     return 'De sleutel die de lokale kopie ontgrendelt kon niet gelezen worden ($type).\n\nDe kopie zelf is niet aangeraakt. Vaak is dit tijdelijk: probeer het opnieuw, of start het apparaat eerst opnieuw op. De lokale kopie verwijderen en opnieuw beginnen kan ook, maar dat kan niet ongedaan gemaakt worden en vraagt mogelijk opnieuw in te loggen.';
   }

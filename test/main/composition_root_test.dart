@@ -1380,6 +1380,19 @@ void main() {
             'decide what "now" is there too:\n${shell.join('\n')}');
   });
 
+  testWidgets('a store from a newer version is not offered for deletion',
+      (tester) async {
+    // It is intact, and the newer version opens it. Delete is the way out of
+    // every other store that will not open.
+    await launch(tester,
+        sessionStore: InMemorySessionStore(),
+        at: DateTime.utc(2026, 9, 1, 12),
+        openStore: () async => throw const StoreFromNewerVersion());
+
+    expect(screenText(tester), contains('a newer version of this app'));
+    expect(find.text('Delete the local copy and start again'), findsNothing);
+  });
+
   group('a key store that cannot answer', () {
     // The key store refusing is not the store being unreadable. The file it
     // guards is intact, and a store that was busy or locked answers the next

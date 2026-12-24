@@ -420,6 +420,21 @@ void main() {
       expect(DatabaseEncryption.needsEncrypting(file), isTrue,
           reason: 'never handed a key, so never converted');
     });
+
+    test('a store a newer build wrote is named as such', () async {
+      // The migration runs behind drift's isolate, which wraps what it throws.
+      // The screen has to be able to tell this apart: deleting the file is the
+      // remedy for every other store that will not open, and never for this.
+      final file = databaseFileIn(dir);
+      final keys = DatabaseKeyStore(storage: FakeSecureStorage({}));
+      final today = await openEncryptedStore(file, keys: keys);
+      await today.customStatement(
+          'pragma user_version = ${AppDatabase.currentSchema + 1};');
+      await today.close();
+
+      await expectLater(openEncryptedStore(file, keys: keys),
+          throwsA(isA<StoreFromNewerVersion>()));
+    });
   });
 
   group('a backup an earlier run left behind', () {

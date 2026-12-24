@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:voortgang/store/database.dart';
 import 'package:voortgang/store/store_backup.dart';
 
 /// That a backup is a copy of the history somebody else's device can open,
@@ -226,6 +227,37 @@ void main() {
       );
 
       expect(readBack(store, "pragma hexkey = '$otherDeviceKey';"), answer);
+    });
+
+    test('one from a newer version of the app is refused, and changes nothing',
+        () {
+      // Put in place, it would be a store this build cannot open — on the
+      // device whose own history it had just replaced.
+      final origin = storeWith(answer, name: 'origin');
+      final raw = sqlite3.open(origin.path)
+        ..execute("pragma hexkey = '$deviceKey';")
+        ..userVersion = AppDatabase.currentSchema + 1;
+      raw.close();
+      final backup = File('${dir.path}/newer.${StoreBackup.extension}');
+      StoreBackup.write(
+        store: origin,
+        deviceKey: deviceKey,
+        passphrase: 'grandma horse battery',
+        destination: backup,
+      );
+      final store = storeWith('what was here', key: otherDeviceKey);
+
+      expect(
+        () => StoreBackup.restoreInto(
+          backup: backup,
+          store: store,
+          passphrase: 'grandma horse battery',
+          deviceKey: otherDeviceKey,
+        ),
+        throwsA(isA<StoreFromNewerVersion>()),
+      );
+      expect(readBack(store, "pragma hexkey = '$otherDeviceKey';"),
+          'what was here');
     });
 
     test('a backup written before the stretching still comes back', () {

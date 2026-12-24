@@ -267,6 +267,8 @@
   "cannotBeReadBody": "Er is niets gebeurd met het StudyGo-account. Deze app bewaart een eigen kopie van wat hij heeft opgehaald, en het is die kopie die niet gelezen kan worden.",
   "deleteLocalCopy": "Verwijder de lokale kopie en begin opnieuw",
   "databaseOpenFailed": "De lokale database kon niet geopend worden ({type}).\n\nEr is niets verloren bij StudyGo — deze app bewaart een eigen kopie, en het is die kopie die niet gelezen kon worden. Hem verwijderen en opnieuw synchroniseren bouwt hem weer op.",
+  "databaseFromNewerVersion": "Deze geschiedenis is opgeslagen door een nieuwere versie van deze app, dus deze versie kan hem niet openen.\n\nEr is niets mis mee. Installeer de nieuwste versie van de app, dan gaat hij weer open.",
+  "restoreFromNewerVersion": "Die back-up is gemaakt door een nieuwere versie van deze app. Installeer eerst de nieuwste versie en zet hem dan terug.",
   "keystoreUnavailable": "De sleutel die de lokale kopie ontgrendelt kon niet gelezen worden ({type}).\n\nDe kopie zelf is niet aangeraakt. Vaak is dit tijdelijk: probeer het opnieuw, of start het apparaat eerst opnieuw op. De lokale kopie verwijderen en opnieuw beginnen kan ook, maar dat kan niet ongedaan gemaakt worden en vraagt mogelijk opnieuw in te loggen.",
   "tryAgain": "Opnieuw proberen",
   "finishedAtRight": "Klaar om {time} · {correct} van {total} goed",
