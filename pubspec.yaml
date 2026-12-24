@@ -93,7 +93,9 @@ dependencies:
   flutter_secure_storage: 10.3.1
   http: ^1.2.0
   drift: ^2.34.3
-  sqlite3: ^3.5.2
+  # Not below the version that stops a statement being freed twice when the app
+  # quits while the store is busy, which macOS reported as a crash.
+  sqlite3: ^3.9.3
   crypto: ^3.0.7
 
   # Task 7 only. The app needs one real database file rather than the

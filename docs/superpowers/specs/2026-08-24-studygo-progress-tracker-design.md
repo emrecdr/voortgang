@@ -497,7 +497,7 @@ fails when the two disagree.
 | Embedded browser | `flutter_inappwebview` | **6.1.5 (pinned exactly)** | See 8.1 — do not float this constraint |
 | Session storage | `flutter_secure_storage` | **10.3.1 (pinned exactly)** | Keychain / Credential Manager. 11.0.0 exists and was backed out in Phase 1; see 8.3 |
 | Database | `drift` | ^2.34.3 | Zero native setup |
-| SQLite | `sqlite3` | ^3.5.2 | Via drift's native build hooks; **not** `sqlite3_flutter_libs` |
+| SQLite | `sqlite3` | ^3.9.3 | Via drift's native build hooks; **not** `sqlite3_flutter_libs` |
 | HTTP | `http` | ^1.2.0 | |
 | Hashing | `crypto` | ^3.0.7 | Snapshot content addressing |
 | App data directory | `path_provider` | ^2.1.6 | The only way to ask the platform where app data belongs |
