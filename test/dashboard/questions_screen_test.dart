@@ -107,15 +107,34 @@ void main() {
         findsOneWidget);
   });
 
+  testWidgets('goes by StudyGo\'s own count where the answers say otherwise',
+      (tester) async {
+    // The screen before this one said "2 right, 1 wrong" and this one, a tap
+    // later, "3 right, 0 wrong": a tick-all question with one of its two right
+    // boxes ticked carries no mark that says so.
+    await pump(tester, [
+      attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+      for (var id = 1; id <= 3; id++) outcome(questionId: id, correct: true),
+    ]);
+
+    expect(find.textContaining('3 questions · 2 right, 1 wrong'),
+        findsOneWidget);
+    expect(find.textContaining('add up differently'), findsOneWidget);
+  });
+
   testWidgets('leaves skipped out of the headline when there are none',
       (tester) async {
     await pump(tester, [
-      attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+      attempt(
+          finishedAt: DateTime.utc(2026, 8, 25, 7),
+          questionsTotal: 2,
+          correctCount: 1),
       outcome(questionId: 1, correct: true),
       outcome(questionId: 2),
     ]);
     expectDrawn(tester, '2 questions · 1 right, 1 wrong');
     expect(find.textContaining('skipped'), findsNothing);
+    expect(find.textContaining('add up differently'), findsNothing);
   });
 
   testWidgets('names every question, right ones included', (tester) async {
@@ -488,7 +507,10 @@ void main() {
         (tester) async {
       // Anything parsed before version 3 carries no body and no options.
       await pump(tester, [
-        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        attempt(
+            finishedAt: DateTime.utc(2026, 8, 25, 7),
+            questionsTotal: 1,
+            correctCount: 0),
         outcome(questionId: 1, given: null, expected: null),
       ]);
       expectDrawn(tester, '1 question · 0 right, 1 wrong');

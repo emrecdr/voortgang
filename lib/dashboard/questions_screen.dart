@@ -47,10 +47,11 @@ class QuestionsScreen extends StatelessWidget {
     final l = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final known = runs.where((run) => run.questionDetailKnown).toList();
-    final questions = known.expand((run) => run.questions).toList();
-    final wrong = questions.where((q) => q.wasWrong).length;
-    final skipped = questions.where((q) => q.wasSkipped).length;
-    final right = questions.length - wrong - skipped;
+    final scores = [for (final run in known) run.score];
+    final total = known.fold(0, (sum, run) => sum + run.questionsTotal);
+    final right = scores.fold(0, (sum, score) => sum + score.right);
+    final wrong = scores.fold(0, (sum, score) => sum + score.wrong);
+    final skipped = scores.fold(0, (sum, score) => sum + score.skipped);
 
     return Scaffold(
       appBar: AppBar(title: Text(title)),
@@ -66,11 +67,19 @@ class QuestionsScreen extends StatelessWidget {
               ),
               children: [
                 Text(
-                  '${counted(l, questions.length, CountedNoun.question)} · '
+                  '${counted(l, total, CountedNoun.question)} · '
                   '${l.answersRight(right)}, ${l.answersWrong(wrong)}'
                   '${skipped == 0 ? '' : ', ${l.answersSkipped(skipped)}'}',
                   style: theme.textTheme.titleMedium,
                 ),
+                if (known.any((run) => !run.marksAddUp)) ...[
+                  const SizedBox(height: Gap.inner),
+                  Text(
+                    l.answersAddUpDifferently,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ],
                 // Named when it happened rather than left as an absence. A
                 // topic whose second exercise failed to fetch would otherwise
                 // show one exercise and look complete.

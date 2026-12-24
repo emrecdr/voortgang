@@ -736,6 +736,28 @@ void main() {
       expect(amsterdam.weakSpots(events, reference), isEmpty);
     });
 
+    test('answers that look better than StudyGo\'s own count clear nothing', () {
+      // Two ways the marks come out clean over an exercise that was not: a
+      // tick-all question half answered is marked right, and a question with
+      // no answer at all has no mark.
+      for (final marked in [5, 4]) {
+        final events = [
+          badInJuly(),
+          attempt(
+            finishedAt: recently,
+            exerciseId: 2,
+            topicId: 300,
+            questionsTotal: 5,
+            correctCount: 4,
+          ),
+          ...answers(exerciseId: 2, count: marked),
+        ];
+        final spot = amsterdam.weakSpots(events, reference).single;
+        expect(spot.questionsWrong, 4, reason: '3 in July and 1 now');
+        expect(spot.questionsSeen, 10);
+      }
+    });
+
     test('without the clean re-test the same topic is listed', () {
       // The control, so the previous test is about recovery rather than about
       // the topic never having qualified.
@@ -854,8 +876,8 @@ void main() {
     final today = DateTime.utc(2026, 8, 25, 8);
 
     test('per-question outcomes win over the attempt counters', () {
-      // No double counting: the attempt claims five wrong and the questions
-      // say two, and two is what a row reports.
+      // No double counting: the attempt claims five wrong, and the questions
+      // know that three of those were skipped.
       final events = <StudyGoEvent>[
         attempt(
           finishedAt: today,
@@ -864,12 +886,12 @@ void main() {
           questionsTotal: 10,
           correctCount: 5,
         ),
-        ...answers(exerciseId: 11, count: 10, wrong: 2),
+        ...answers(exerciseId: 11, count: 10, wrong: 2, skipped: 3),
       ];
       final row = amsterdam.weakSpots(events, reference).single;
       expect(row.questionsSeen, 10);
       expect(row.questionsWrong, 2);
-      expect(row.questionsSkipped, 0);
+      expect(row.questionsSkipped, 3);
     });
 
     test("the attempt's own counters stand in when they were not", () {

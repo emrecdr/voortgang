@@ -12,6 +12,8 @@
 /// exercise timing is shown as itself rather than folded into a total.
 library;
 
+import 'dart:math' as math;
+
 import '../format/html.dart';
 import '../parser/events.dart';
 
@@ -150,6 +152,43 @@ final class QuestionResult {
       '${hasDetail ? ', detail redacted' : ''})';
 }
 
+/// How one exercise went.
+typedef Score = ({int right, int wrong, int skipped});
+
+/// How it went by the mark StudyGo puts on every answer, or null where the
+/// marks do not come to its own number of questions and of right ones.
+///
+/// They do not when a tick-all question has one of its two right boxes ticked,
+/// which no mark says, or when a question has no answer to carry one. Either
+/// made an exercise look cleaner than it was.
+Score? scoreByMarks({
+  required int total,
+  required int correct,
+  required Iterable<({bool correct, bool skipped})> marks,
+}) {
+  // Skipped first: a skipped question still reports an `is_correct`, and
+  // counting it as wrong too would charge the child twice for one thing they
+  // did not do.
+  final skipped = marks.where((mark) => mark.skipped).length;
+  final right = marks.where((mark) => !mark.skipped && mark.correct).length;
+  if (marks.length != total || right != correct) return null;
+  return (right: right, wrong: total - right - skipped, skipped: skipped);
+}
+
+/// How it went by StudyGo's own two counters. What they leave of the total was
+/// skipped — never less than nothing, which would be a claim about StudyGo's
+/// bookkeeping.
+Score scoreByCounters({
+  required int total,
+  required int correct,
+  required int incorrect,
+}) =>
+    (
+      right: correct,
+      wrong: incorrect,
+      skipped: math.max(0, total - correct - incorrect),
+    );
+
 /// One exercise, as it was done.
 final class ExerciseRun {
   final int exerciseId;
@@ -235,6 +274,27 @@ final class ExerciseRun {
 
   /// Whether the per-question detail was fetched at all.
   bool get questionDetailKnown => questions.isNotEmpty;
+
+  /// The count every screen gives: by the marks, which know which questions
+  /// were skipped, or by the counters where the marks do not add up.
+  Score get score =>
+      _byMarks ??
+      scoreByCounters(
+          total: questionsTotal,
+          correct: questionsCorrect,
+          incorrect: questionsIncorrect);
+
+  /// Whether the marks on [questions] come to StudyGo's own count.
+  bool get marksAddUp => _byMarks != null;
+
+  Score? get _byMarks => scoreByMarks(
+        total: questionsTotal,
+        correct: questionsCorrect,
+        marks: [
+          for (final q in questions)
+            (correct: q.wasCorrect, skipped: q.wasSkipped),
+        ],
+      );
 
   /// The questions answered wrongly, in the order StudyGo served them.
   Iterable<QuestionResult> get wrongQuestions =>

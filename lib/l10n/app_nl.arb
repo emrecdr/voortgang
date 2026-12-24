@@ -385,6 +385,7 @@
   "languageDutch": "Nederlands",
   "noExercisesInPeriod": "Geen oefeningen afgerond in deze periode.",
   "otherExercisesNotFetched": "{count, plural, =1{Van één andere oefening bij dit onderwerp zijn de vragen niet opgehaald, dus die staat er niet bij.} other{Van {count} andere oefeningen bij dit onderwerp zijn de vragen niet opgehaald, dus die staan er niet bij.}}",
+  "answersAddUpDifferently": "De telling is van StudyGo zelf. De antwoorden hieronder tellen anders op, en StudyGo zegt niet bij welke vraag.",
   "questionsNotFetched": "De vragen bij dit onderwerp zijn nog niet opgehaald. Haal opnieuw op, dan verschijnen ze hier.",
   "hideTheQuestion": "Verberg de vraag",
   "showTheQuestion": "Toon de vraag",

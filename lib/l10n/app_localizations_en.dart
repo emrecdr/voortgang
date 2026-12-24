@@ -1611,6 +1611,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get answersAddUpDifferently =>
+      'The count is StudyGo\'s own. The answers below add up differently, and StudyGo does not say at which question.';
+
+  @override
   String get questionsNotFetched =>
       'The questions for this topic have not been fetched yet. Sync again and they will appear here.';
 

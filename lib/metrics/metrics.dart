@@ -1643,8 +1643,8 @@ final class _WeakSpotTally {
   /// true now.
   bool recovered = false;
 
-  /// Fold one attempt in, using [answers] when the questions were synced and
-  /// the attempt's own counters when they were not.
+  /// Fold one attempt in, by the marks on its [answers] where they add up and
+  /// by its own counters where they do not or were never fetched.
   void add(
     ExerciseAttempt attempt,
     String topicTitle,
@@ -1652,29 +1652,20 @@ final class _WeakSpotTally {
     CalendarDay day,
     double decay,
   ) {
-    final int questions;
-    final int incorrect;
-    final int passed;
-    if (answers != null && answers.isNotEmpty) {
-      questions = answers.length;
-      passed = answers.where((a) => a.wasSkipped).length;
-      // Skipped takes precedence over wrong: a skipped question still
-      // reports an `is_correct`, and counting it in both places would charge
-      // the child twice for one thing they did not do.
-      incorrect = answers.where((a) => !a.wasSkipped && !a.wasCorrect).length;
-    } else {
-      questions = attempt.questionsTotal;
-      incorrect = attempt.incorrectCount;
-      // The gap between the total and the two counters is StudyGo's skipped
-      // questions; see PeriodSummary.questionsUnresolved. Clamped at zero
-      // here, unlike there, because a negative would be a *reduction* in a
-      // ranking weight and would silently move a topic down the list, where
-      // there it stays visible as the finding it is.
-      passed = math.max(
-        0,
-        attempt.questionsTotal - attempt.correctCount - attempt.incorrectCount,
-      );
-    }
+    final questions = attempt.questionsTotal;
+    final (right: _, wrong: incorrect, skipped: passed) = scoreByMarks(
+          total: questions,
+          correct: attempt.correctCount,
+          marks: [
+            for (final answer in answers ?? const <QuestionOutcome>[])
+              (correct: answer.wasCorrect, skipped: answer.wasSkipped),
+          ],
+        ) ??
+        scoreByCounters(
+          total: questions,
+          correct: attempt.correctCount,
+          incorrect: attempt.incorrectCount,
+        );
 
     final missed = incorrect + passed * TopicWeakSpot.skippedWeight;
     seen += questions;

@@ -1615,6 +1615,10 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get answersAddUpDifferently =>
+      'De telling is van StudyGo zelf. De antwoorden hieronder tellen anders op, en StudyGo zegt niet bij welke vraag.';
+
+  @override
   String get questionsNotFetched =>
       'De vragen bij dit onderwerp zijn nog niet opgehaald. Haal opnieuw op, dan verschijnen ze hier.';
 
