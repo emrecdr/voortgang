@@ -570,7 +570,7 @@ above). Its first run, `20c1963`, was green: Android 10 minutes, macOS and iOS
 4 together.
 
 It runs only when `pubspec.*`, `android/`, `ios/`, `macos/` or the workflows
-change. The repository is private and a macOS minute costs about ten Linux
+change. The repository was private then and a macOS minute cost about ten Linux
 ones; the goldens job alone came to 184 macOS minutes in the thirty days
 before, and 17 of the 173 commits in that window touched anything a platform
 build compiles against. CI's toolchain pin moved from 3.44.6 to 3.47.3 the

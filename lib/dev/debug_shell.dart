@@ -19,6 +19,10 @@ import 'response_digest.dart';
 import '../store/store_job.dart';
 import 'sync_panel.dart';
 
+/// The commit this copy was built from, as `tool/install_macos.sh` passes it.
+/// Empty in a build made any other way.
+const builtFromCommit = String.fromEnvironment('BUILT_FROM');
+
 /// The screen where the next unknown gets diagnosed.
 ///
 /// **Kept, and kept one tap from the dashboard, on purpose.** A dashboard
@@ -58,7 +62,10 @@ class DebugShell extends StatefulWidget {
     required this.onSessionCleared,
     required this.onReport,
     this.initialNote,
+    this.builtFrom = builtFromCommit,
   });
+
+  final String builtFrom;
 
   /// The captured session, or null when signed out. Read, never written —
   /// clearing it goes through [onSessionCleared] so the root stays the one
@@ -420,6 +427,9 @@ class _DebugShellState extends State<DebugShell> {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        SelectableText('Built from: '
+            '${widget.builtFrom.isEmpty ? 'not recorded' : widget.builtFrom}'),
+        const SizedBox(height: 4),
         Text('Session cookies: $names'),
         const SizedBox(height: 4),
         SelectableText(_describeToken(),

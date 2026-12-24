@@ -17,22 +17,25 @@ Runs on **macOS**, **Android** and **iOS**. Everything stays on the device — n
 ### macOS
 
 ```bash
-flutter build macos --release
-open build/macos/Build/Products/Release/
+tool/install_macos.sh
 ```
 
-Drag `voortgang.app` to Applications and double-click.
+That builds the release app, checks its signature, asks a running copy to quit, puts the new one in Applications and checks it again. The copy it replaces goes to the Trash, and the history stays where it is. **Diagnostics** then says which commit the app was built from.
+
+Use the script rather than `flutter build macos --release` and a drag: a second release build over the first leaves an app whose signature no longer matches its contents, and still reports success.
 
 **Build it on the Mac you will run it on.** macOS quarantines apps *downloaded* from the internet and refuses to open them; the quarantine flag is applied by whatever downloaded the file, so a locally built app is never marked and simply opens. Copying the built `.app` to another machine over a network re-introduces the problem. Signing and notarising it properly costs $99/yr and is only needed to give the app to other people.
 
 ### Android
 
 ```bash
-flutter build apk --release
+flutter build apk --release \
+  --build-number="$(git rev-list --count HEAD)" \
+  --dart-define=BUILT_FROM="$(git rev-parse --short HEAD)"
 adb install -r build/app/outputs/flutter-apk/app-release.apk
 ```
 
-Or copy the APK to the phone and tap it — Android will ask once for permission to install from this source.
+Or copy the APK to the phone and tap it — Android will ask once for permission to install from this source. The build number counts the commits, so Android refuses to put an older build over a newer one.
 
 **Sign it with a key you keep.** Copy `android/key.properties.example` to `android/key.properties` and point it at a keystore you made yourself; both that file and the keystore are gitignored. Without it the build falls back to Android's per-machine debug key and says so in the build log. That fallback is fine for `flutter run --release` and wrong for anything you install and keep, because Android identifies an app by the key that signed it: an install signed with a key you no longer have can never be updated, only uninstalled, and uninstalling takes the store with it — the manifest sets `allowBackup="false"` on purpose, since the store holds a child's history and the wrapped key that decrypts it.
 

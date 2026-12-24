@@ -7,7 +7,7 @@
 # Android is built: that machine has no Android SDK.
 #
 # **Its own workflow, and path-filtered, because of what a macOS minute
-# costs.** The repository is private, a macOS minute is listed at about ten
+# costs.** The repository was private then, a macOS minute was listed at about ten
 # times a Linux one, and the two-minute goldens job alone came to 184 macOS
 # minutes in the thirty days to 2026-09-26. Building both Apple platforms on
 # every push would roughly triple that for nothing: a platform build can only
@@ -47,8 +47,8 @@ on:
 
 # Read-only, and said here rather than inherited: the repository default is
 # already read, but a default is a setting somebody can change, and every
-# job checks out a private repository. Every action is pinned to a commit
-# for the same reason — a tag can be repointed (the 2025 tj-actions
+# job checks out this repository with a token. Every action is pinned to a
+# commit for the same reason — a tag can be repointed (the 2025 tj-actions
 # compromise), a SHA cannot. test/ci_pinning_test.dart holds both.
 permissions:
   contents: read

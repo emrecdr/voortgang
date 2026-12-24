@@ -9,8 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// or anyone who took over the account — can repoint, the pattern of the 2025
 /// `tj-actions` compromise, where tags were moved to code that dumped CI
 /// memory. The token here was already read-only by the repository's default,
-/// but reading is the risk: every job checks out this private repository, and
-/// a hijacked action can send it anywhere. A commit SHA cannot be moved.
+/// but a hijacked action runs inside every job, and decides whether it is green.
+/// A commit SHA cannot be moved.
 ///
 /// A test rather than a habit, because the failure is silent: `@v3` works
 /// perfectly, right up to the day it does something else.
