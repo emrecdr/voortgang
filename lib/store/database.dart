@@ -404,6 +404,22 @@ Expression<String> _jsonOrNull(Expression<String> source, String path) =>
       ),
     ]);
 
+/// Whether [source] is JSON with an object or a list under [key].
+///
+/// Guarded as [_jsonOrNull] is, and for its reason.
+Expression<bool> _holds(Expression<String> source, String key) =>
+    CaseWhenExpression<bool>(
+      cases: [
+        CaseWhen(
+          FunctionCallExpression<bool>('json_valid', [source]),
+          then: FunctionCallExpression<String>(
+              'json_type', [source, Constant('\$.$key')]).isIn(
+              const ['object', 'array']),
+        ),
+      ],
+      orElse: const Constant(false),
+    );
+
 @DriftDatabase(tables: [
   Snapshots,
   Observations,
@@ -724,9 +740,15 @@ class SnapshotStore {
   /// cut short had already learned is not lost to the next one.
   ///
   /// [after] is an observation id, and leaves out what was served before it.
-  Future<Snapshot?> latestSuccessfulFor(String endpoint, {int after = 0}) {
+  ///
+  /// [holding] names the object a real answer has at its top. A maintenance
+  /// page arrives with a success status too, and is stored like the rest: read
+  /// as the answer, it was the last time that body was ever asked for.
+  Future<Snapshot?> latestSuccessfulFor(String endpoint,
+      {required String holding, int after = 0}) {
     return (_selectObservationsOf(endpoint)
           ..where(_db.observations.statusCode.isBetweenValues(200, 299) &
+              _holds(_db.snapshots.raw, holding) &
               _db.observations.id.isBiggerThanValue(after))
           ..orderBy([
             OrderingTerm.desc(_db.observations.fetchedAt),
@@ -864,9 +886,13 @@ class SnapshotStore {
   /// Sync asks this question about exercise endpoints, which are immutable
   /// once written and therefore fetched exactly once *successfully*, however
   /// many times they were attempted.
-  Future<bool> hasSuccessfulObservationOf(String endpoint) async {
+  ///
+  /// [holding] is [latestSuccessfulFor]'s, and for its reason.
+  Future<bool> hasSuccessfulObservationOf(String endpoint,
+      {required String holding}) async {
     final row = await (_selectObservationsOf(endpoint)
-          ..where(_db.observations.statusCode.isBetweenValues(200, 299))
+          ..where(_db.observations.statusCode.isBetweenValues(200, 299) &
+              _holds(_db.snapshots.raw, holding))
           ..limit(1))
         .getSingleOrNull();
     return row != null;

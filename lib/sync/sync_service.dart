@@ -98,9 +98,14 @@ class SyncService {
   /// Three, and *consecutive*, so one flaky endpoint cannot end a healthy
   /// run: each request in the traversal addresses a different path, so three
   /// in a row failing at the transport is the network and not the resource.
-  /// The counter resets on any response at all, including a 500 — a server
-  /// that answers with an error is a server that can be reached.
-  static const int maxConsecutiveTransportFailures = 3;
+  /// The counter resets on any response that answers, including a 500 — a
+  /// server that answers with an error is a server that can be reached.
+  ///
+  /// A success without the object that was asked for counts as no answer. It is
+  /// a maintenance page, or a field StudyGo renamed — and since nothing is
+  /// bookmarked on one, a rename would have the whole list asked for again on
+  /// every sync.
+  static const int maxConsecutiveUnanswered = 3;
 
   /// How many pages of `recent_items` one run will walk.
   ///
@@ -223,8 +228,8 @@ class SyncService {
     // Step 1. Cheap, fixed, and none of them gates anything below, so a
     // failure here costs its own data and nothing else.
     final profile = await _fetchAndRecord(Endpoints.userData, draft);
-    await _fetchAndRecord(Endpoints.itemsOverview, draft);
-    await _fetchAndRecord(Endpoints.scheduledLessons, draft);
+    await _fetchAndRecord(Endpoints.itemsOverview, draft, optional: true);
+    await _fetchAndRecord(Endpoints.scheduledLessons, draft, optional: true);
 
     // Step 1b. The tutoring catalogue — what the child *could* book, as
     // opposed to what `scheduled_lessons` says is booked or suggested.
@@ -245,6 +250,7 @@ class SyncService {
           gradeNumber: year.gradeNumber,
         ),
         draft,
+        optional: true,
       );
     }
 
@@ -254,14 +260,14 @@ class SyncService {
     // its path, and no id means no request rather than a guessed one.
     final userId = profile == null ? null : userIdFrom(profile.body);
     if (userId != null) {
-      await _fetchAndRecord(Endpoints.recommendedLessonsFor(userId), draft);
+      await _fetchAndRecord(Endpoints.recommendedLessonsFor(userId), draft,
+          optional: true);
     }
 
     await _syncTopics(draft);
 
-    // Step 5. Chapter tests, which no topic lists. After the topics, because a
-    // refusal ends the run: one for a chapter this account may not open would
-    // otherwise end every run before any practice was read.
+    // Step 5. Chapter tests, which no topic lists. After the topics, which
+    // carry the practice: a run that stops early should stop here.
     await _syncChapterTests(draft);
   }
 
@@ -298,7 +304,8 @@ class SyncService {
         // skipping this topic and never naming them again. A store read, not
         // a request.
         final stored = await _snapshots.latestSuccessfulFor(
-            _client.urlFor(Endpoints.topic(item.topicId)).toString());
+            _client.urlFor(Endpoints.topic(item.topicId)).toString(),
+            holding: 'topic');
         if (stored != null) discovered.addAll(_readParentTopicIds(stored.raw));
         continue;
       }
@@ -314,16 +321,18 @@ class SyncService {
         continue;
       }
 
-      final topic = await _fetchAndRecord(Endpoints.topic(item.topicId), draft);
+      final topic = await _fetchAndRecord(Endpoints.topic(item.topicId), draft,
+          holding: 'topic');
       if (topic == null) {
         // No bookmark is written, so the next run retries this topic. That is
         // the entire retry mechanism: absence of a bookmark, not a queue.
+        draft.incomplete = true;
         continue;
       }
       draft.topicsFetched++;
 
       var complete = true;
-      for (final exerciseId in _readExerciseIds(topic.body, draft)) {
+      for (final exerciseId in _readExerciseIds(topic.body)) {
         if (!await _syncExercise(exerciseId, draft)) complete = false;
       }
 
@@ -384,7 +393,8 @@ class SyncService {
       // for good, and every later run reported clean. The exercise check
       // below costs no request for what is already stored.
       final url = _client.urlFor(Endpoints.topic(topicId)).toString();
-      final stored = await _snapshots.latestSuccessfulFor(url);
+      final stored =
+          await _snapshots.latestSuccessfulFor(url, holding: 'topic');
       final String body;
       if (stored != null) {
         draft.skipped++;
@@ -393,8 +403,12 @@ class SyncService {
         draft.skipped++;
         continue;
       } else {
-        final topic = await _fetchAndRecord(Endpoints.topic(topicId), draft);
-        if (topic == null) continue;
+        final topic = await _fetchAndRecord(Endpoints.topic(topicId), draft,
+            holding: 'topic');
+        if (topic == null) {
+          draft.incomplete = true;
+          continue;
+        }
         draft.topicsFetched++;
         draft.topicsDiscovered++;
         body = topic.body;
@@ -409,7 +423,7 @@ class SyncService {
       // against, so `incomplete` is the only signal available — and saying
       // so is what makes the next run's retry visible rather than silent.
       var complete = true;
-      for (final exerciseId in _readExerciseIds(body, draft)) {
+      for (final exerciseId in _readExerciseIds(body)) {
         if (!await _syncExercise(exerciseId, draft)) complete = false;
       }
       if (!complete) draft.incomplete = true;
@@ -437,6 +451,7 @@ class SyncService {
           ? null
           : await _snapshots.latestSuccessfulFor(
               _client.urlFor(path).toString(),
+              holding: 'chapter',
               after: leftAt);
 
       final Object? chapter;
@@ -447,17 +462,15 @@ class SyncService {
         draft.skipped++;
         continue;
       } else {
-        final response = await _fetchAndRecord(path, draft);
+        final response = await _fetchAndRecord(path, draft,
+            holding: 'chapter', optional: true);
         if (response == null) {
           draft.incomplete = true;
           continue;
         }
         chapter = _at(_decoded(response.body), 'chapter');
-        if (chapter is! Map) {
-          draft.incomplete = true;
-          continue;
-        }
-        testKeySeen = (testKeySeen ?? false) || chapter.containsKey(testKey);
+        testKeySeen = (testKeySeen ?? false) ||
+            (chapter is Map && chapter.containsKey(testKey));
       }
 
       switch (_at(chapter, testKey)) {
@@ -560,15 +573,15 @@ class SyncService {
 
     var complete = true;
     var fetchedAnything = false;
-    for (final path in [
-      Endpoints.exerciseResults(exerciseId),
-      Endpoints.exerciseQuestions(exerciseId),
+    for (final (path, holding) in [
+      (Endpoints.exerciseResults(exerciseId), 'exercise'),
+      (Endpoints.exerciseQuestions(exerciseId), 'questions'),
     ]) {
       final url = _client.urlFor(path).toString();
       // A *successful* observation, not merely any observation: `record`
       // stores failures too, so the weaker test would retire an endpoint the
       // first time it errored. See SnapshotStore.hasSuccessfulObservationOf.
-      if (await _snapshots.hasSuccessfulObservationOf(url)) {
+      if (await _snapshots.hasSuccessfulObservationOf(url, holding: holding)) {
         draft.skipped++;
         continue;
       }
@@ -579,7 +592,9 @@ class SyncService {
         continue;
       }
       fetchedAnything = true;
-      if (await _fetchAndRecord(path, draft) == null) complete = false;
+      if (await _fetchAndRecord(path, draft, holding: holding) == null) {
+        complete = false;
+      }
     }
 
     if (fetchedAnything) {
@@ -606,13 +621,25 @@ class SyncService {
       2;
 
   /// Issues one request, stores whatever came back, and returns it only if it
-  /// was a 2xx. Null means "counted as a failure, carry on".
+  /// was a 2xx with an answer in it. Null means "counted as a failure, carry
+  /// on".
+  ///
+  /// [holding] names the object or list the answer must have at its top;
+  /// without it, any JSON will do. A maintenance page can arrive as a 200.
+  ///
+  /// [optional] is for a part of StudyGo an account may not have. Refused, it
+  /// costs itself; refused anywhere else, the run ends.
   ///
   /// Every response is recorded before it is judged, including the failures.
   /// A 401 is evidence about when the session expired and a 500 is evidence
   /// about when StudyGo was down; both answer "why is there no data for that
   /// week", and dropping them turns a knowable gap into a mystery.
-  Future<RawResponse?> _fetchAndRecord(String path, _ReportDraft draft) async {
+  Future<RawResponse?> _fetchAndRecord(
+    String path,
+    _ReportDraft draft, {
+    String? holding,
+    bool optional = false,
+  }) async {
     // Tested before the request is issued rather than after, and that ordering
     // is load-bearing: the throw always lands on the call that would have been
     // *next*, so a topic whose final exercise just succeeded still reaches its
@@ -668,18 +695,26 @@ class SyncService {
             ? error.toString()
             : '${error.runtimeType}',
       );
-      if (++draft.consecutiveTransportFailures >=
-          maxConsecutiveTransportFailures) {
-        throw const _NetworkLost();
-      }
+      draft.unanswered();
       return null;
     }
 
-    // Reset on the response rather than on a 2xx: reaching this line means
-    // something answered, so whatever was wrong with the connection is over.
-    draft.consecutiveTransportFailures = 0;
-
     await _snapshots.record(response);
+
+    if (response.isSuccess) {
+      final answer = _decoded(response.body);
+      final found = holding == null ? answer : _at(answer, holding);
+      if (holding == null ? found == null : found is! Map && found is! List) {
+        draft.fail(path, response.statusCode,
+            holding == null ? 'not JSON' : 'no $holding in the answer');
+        draft.unanswered();
+        return null;
+      }
+    }
+
+    // Reset on any answer rather than on a 2xx: a server that answers with an
+    // error can be reached, so whatever was wrong with the connection is over.
+    draft.consecutiveUnanswered = 0;
 
     if (response.statusCode == 401) {
       draft.fail(path, 401, 'session expired');
@@ -706,8 +741,13 @@ class SyncService {
     // else, and stopping on it would let one missing topic abort every sync
     // forever. 5xx stays per-request for the same reason: it is transient and
     // usually specific to what was asked for.
+    //
+    // A 403 for a part this account may not have is about that part. The
+    // practice list comes after the lesson pages, so one refused page ended
+    // every run before any practice was read.
     if (response.statusCode == 403 || response.statusCode == 429) {
       draft.fail(path, response.statusCode, 'refused');
+      if (optional && response.statusCode == 403) return null;
       throw const _Refused();
     }
     if (!response.isSuccess) {
@@ -877,16 +917,8 @@ class SyncService {
   /// part-finished. Until somebody makes it, the reason to skip the id is
   /// that an unfinished attempt has no result worth two requests a topic —
   /// not that the server has been seen refusing.
-  List<int> _readExerciseIds(String body, _ReportDraft draft) {
-    final Object? decoded;
-    try {
-      decoded = jsonDecode(body);
-    } on FormatException {
-      draft.incomplete = true;
-      return const [];
-    }
-
-    final exercises = _at(_at(decoded, 'topic'), 'exercises');
+  static List<int> _readExerciseIds(String body) {
+    final exercises = _at(_at(_decoded(body), 'topic'), 'exercises');
     if (exercises is! List) {
       // A topic with no exercises is ordinary — one never practised has none —
       // so this is not marked incomplete and not counted as a failure.
@@ -1024,8 +1056,8 @@ class _Cancelled implements Exception {
   const _Cancelled();
 }
 
-/// Thrown when [SyncService.maxConsecutiveTransportFailures] requests in a row
-/// never reached a server.
+/// Thrown when [SyncService.maxConsecutiveUnanswered] requests in a row got no
+/// answer: no server, or one that said nothing this app asked for.
 ///
 /// An exception rather than a flag checked by the loops, for the reason
 /// [_BudgetExhausted] gives: unwinding skips the `markSynced` of the topic in
@@ -1091,13 +1123,22 @@ class _ReportDraft {
   int recentItemsReceived = 0;
   int recentItemsTotal = 0;
 
-  /// Requests since the last response of any kind. See
-  /// [SyncService.maxConsecutiveTransportFailures].
+  /// Requests since the last one that was answered. See
+  /// [SyncService.maxConsecutiveUnanswered].
   ///
   /// Not on the report: it is scaffolding for one decision during the run,
   /// and after the run the failure list says everything about it that is
   /// true afterwards.
-  int consecutiveTransportFailures = 0;
+  int consecutiveUnanswered = 0;
+
+  /// Counts a request nothing answered, and ends the run at the last one it
+  /// allows.
+  void unanswered() {
+    if (++consecutiveUnanswered >= SyncService.maxConsecutiveUnanswered) {
+      throw const _NetworkLost();
+    }
+  }
+
   bool incomplete = false;
   bool sessionExpired = false;
   bool budgetExhausted = false;

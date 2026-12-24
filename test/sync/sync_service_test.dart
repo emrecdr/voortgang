@@ -402,6 +402,9 @@ void main() {
       expect(report.topicsFetched, 2);
       expect(report.failed, 1);
       expect(report.failures.single.endpoint, Endpoints.topic(1620));
+      expect(report.incomplete, isTrue,
+          reason: 'the dashboard reads this flag and not the count, so without '
+              'it the practice was missing under a sync that looked clean');
     });
 
     test('a dropped connection on one topic is a failure, not a crash',
@@ -696,6 +699,44 @@ void main() {
               'and not the other');
     });
 
+    test('a refused lesson page costs only itself', () async {
+      // The practice list comes after these, so a 403 for a part of StudyGo
+      // the account may not open ended every run before any practice.
+      api.serve(Endpoints.userData,
+          '{"id":7,"formatted_grade":"1 havo","streak":{"count":13}}');
+      final catalogue = Endpoints.publicLessons(
+          schoolTrack: 'havo', gradeNumber: 1);
+      final recommended = Endpoints.recommendedLessonsFor(7);
+      api.serve(catalogue, '{"results":[]}');
+      api.serve(recommended, '{"results":[]}');
+      api.serve(Endpoints.recentItems, recentItemsBody({}));
+
+      for (final path in [
+        Endpoints.itemsOverview,
+        Endpoints.scheduledLessons,
+        catalogue,
+        recommended,
+      ]) {
+        api.requests.clear();
+        api.serveStatus(path, 403);
+
+        await buildService().sync();
+
+        expect(api.requests, contains(Endpoints.recentItems), reason: path);
+        api.serve(path, '{}');
+      }
+    });
+
+    test('a 429 on a lesson page still ends the run', () async {
+      // It is about how often this client asks, not about the page.
+      api.serveStatus(Endpoints.scheduledLessons, 429);
+
+      final report = await buildService().sync();
+
+      expect(api.requests.last, Endpoints.scheduledLessons);
+      expect(report.incomplete, isTrue);
+    });
+
     test('a 429 aborts too, for the same reason', () async {
       api.serve(Endpoints.userData, 'Too Many Requests', status: 429);
 
@@ -964,6 +1005,58 @@ void main() {
       expect(report.incomplete, isTrue);
     });
 
+    for (final (what, body) in [
+      ('a maintenance page', '<!doctype html><p>onderhoud</p>'),
+      ('nothing', ''),
+      ('an error in JSON', '{"error":"temporarily unavailable"}'),
+    ]) {
+      test('a topic answered with $what is asked for again', () async {
+        // With a status of 200 it was taken for the topic, and bookmarked:
+        // the practice was never fetched, and every later run said clean.
+        api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
+        api.serve(Endpoints.topic(1620), body);
+
+        expect((await buildService().sync()).incomplete, isTrue);
+        expect(await topicStates.lastTouchedByTopic(), isEmpty);
+
+        api.serve(Endpoints.topic(1620), topicBody(1620, []));
+        final second = await buildService().sync();
+
+        expect(second.topicsFetched, 1);
+        expect(second.isClean, isTrue);
+      });
+
+      test('an exercise answered with $what is asked for again', () async {
+        api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
+        api.serve(Endpoints.topic(1620), topicBody(1620, [77]));
+        api.serve(Endpoints.exerciseResults(77), body);
+        api.serve(Endpoints.exerciseQuestions(77), '{"questions":[]}');
+
+        expect((await buildService().sync()).incomplete, isTrue);
+
+        api.serve(Endpoints.exerciseResults(77), '{"exercise":{}}');
+        api.requests.clear();
+        final second = await buildService().sync();
+
+        expect(api.requests, contains(Endpoints.exerciseResults(77)));
+        expect(second.isClean, isTrue);
+      });
+    }
+
+    test('three answers in a row that say nothing end the run', () async {
+      // A field StudyGo renames would leave every topic unbookmarked, and the
+      // whole list asked for again on every sync.
+      api.serve(Endpoints.recentItems,
+          recentItemsBody({for (var id = 1; id <= 20; id++) id: 1787500000}));
+      api.serveAll((path) => path.startsWith('/api/v3/public/topics/'),
+          '{"subject":{}}');
+
+      final report = await buildService().sync();
+
+      expect(report.requested, fixedCalls.length + 3);
+      expect(report.incomplete, isTrue);
+    });
+
     test('survives a topic body with no readable exercises', () async {
       api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787500000}));
       api.serve(Endpoints.topic(1620), '{"topic":{"id":1620}}');
@@ -1210,6 +1303,34 @@ void main() {
       expect(report.incomplete, isTrue);
     });
 
+    test('nor does it cost the chapters after it', () async {
+      suggest([501, 502]);
+      api.serveStatus(chapterPath(501), 403);
+      serveChapter(502, finishedTest: 9001);
+      serveExercise(9001);
+
+      final report = await buildService().sync();
+
+      expect(report.exercisesFetched, 1);
+      expect(report.incomplete, isTrue);
+    });
+
+    test('a chapter that left and answered with no chapter is asked for again',
+        () async {
+      suggest([501]);
+      serveChapter(501);
+      await buildService().sync();
+      suggest([]);
+      api.serve(chapterPath(501), '<html>onderhoud</html>');
+      await buildService().sync();
+      serveChapter(501);
+      api.requests.clear();
+
+      await buildService().sync();
+
+      expect(api.requests, contains(chapterPath(501)));
+    });
+
     test('a chapter that could not be read leaves the run incomplete',
         () async {
       suggest([501]);
@@ -1280,7 +1401,6 @@ void main() {
         final report = await buildService().sync();
 
         expect(api.requests, contains(Endpoints.recentItems));
-        expect(report.failed, 0);
         expect(report.incomplete, isTrue,
             reason: 'a test may be named where nobody reads it');
       });
