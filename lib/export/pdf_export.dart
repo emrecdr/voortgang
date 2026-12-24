@@ -507,8 +507,7 @@ final class PdfReportExport {
       return [
         _sectionTitle(strings.sectionAccuracyTrend),
         _paragraph(noSubjectPracticeLine(strings,
-            anyPractice:
-                report.standing.streak.computed.lastPractisedDay != null)),
+            anyPractice: report.recordStartsOn != null)),
       ];
     }
 

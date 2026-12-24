@@ -153,12 +153,17 @@ String asFarAsChecked(AppLocalizations l, String counted, PracticeWeek week,
   if (lastChecked == null || lastChecked.compareTo(week.through) >= 0) {
     return counted;
   }
-  if (!week.over && lastChecked.compareTo(week.week.start) < 0) {
-    return l.weekNotChecked;
-  }
+  if (_notCheckedYet(week, lastChecked)) return l.weekNotChecked;
   final day = relativeDayName(l, lastChecked, relativeTo: week.through);
   return '$counted ${l.countedUpTo(day)}';
 }
+
+/// Whether nobody has looked at [week] at all, so that nothing about it is
+/// known: not its days and not its minutes.
+bool _notCheckedYet(PracticeWeek week, CalendarDay? lastChecked) =>
+    !week.over &&
+    lastChecked != null &&
+    lastChecked.compareTo(week.week.start) < 0;
 
 /// What the strip is showing, for a reader who cannot see it.
 ///
@@ -772,12 +777,7 @@ List<String> weekParagraph(
   final heading = l.weekShareHeading(dayRange(
       l, week.week.start, week.week.end,
       style: MonthStyle.full));
-  // Nothing about this week is known yet, its minutes included.
-  if (!week.over &&
-      lastChecked != null &&
-      lastChecked.compareTo(week.week.start) < 0) {
-    return [heading, l.weekNotChecked];
-  }
+  if (_notCheckedYet(week, lastChecked)) return [heading, l.weekNotChecked];
   return [
     heading,
     asFarAsChecked(l, practiceWeekSummary(l, week), week, lastChecked),

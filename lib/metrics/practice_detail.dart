@@ -317,13 +317,11 @@ final class ExerciseRun {
   /// question unaccounted for and the reader to wonder whether the app lost
   /// it.
   ///
-  /// Clamped at zero rather than going negative: if StudyGo ever reports more
-  /// answers than questions, that is a claim about its own bookkeeping and not
-  /// something to render as a negative count.
-  int get questionsUnanswered {
-    final answered = questionsCorrect + questionsIncorrect;
-    return questionsTotal > answered ? questionsTotal - answered : 0;
-  }
+  int get questionsUnanswered => scoreByCounters(
+        total: questionsTotal,
+        correct: questionsCorrect,
+        incorrect: questionsIncorrect,
+      ).skipped;
 
   /// Correct over attempted, or null when nothing was attempted.
   ///

@@ -297,12 +297,7 @@ class _HomePageState extends State<HomePage> {
   /// The last sync run this session, or null before the first one.
   ///
   /// Held at the root rather than only in [SyncPanel] because the dashboard
-  /// needs it and the panel is inside the shell the dashboard replaces. Not
-  /// persisted: a report describes a run, and after a restart the honest
-  /// answer to "did the last sync get everything" is that this app has not
-  /// run one. The store's shortfall outlives the process; the knowledge of
-  /// it does not, and inventing it back would be a claim with nothing behind
-  /// it.
+  /// needs it and the panel is inside the shell the dashboard replaces.
   SyncReport? _lastReport;
 
   /// How many times a sync has written the store this session; the

@@ -85,13 +85,12 @@ class ExportService {
     final dir = await _directory();
     if (!dir.existsSync()) return null;
     final named = RegExp(
-        '^voortgang-(\\d{4})-(\\d{2})-(\\d{2})\\.${RegExp.escape(extension)}\$');
+        '^voortgang-(\\d{4}-\\d{2}-\\d{2})\\.${RegExp.escape(extension)}\$');
     CalendarDay? newest;
     for (final entry in dir.listSync()) {
       final match = named.firstMatch(entry.uri.pathSegments.last);
-      if (match == null) continue;
-      final day = CalendarDay(int.parse(match[1]!), int.parse(match[2]!),
-          int.parse(match[3]!));
+      final day = match == null ? null : CalendarDay.tryParse(match[1]!);
+      if (day == null) continue;
       if (newest == null || day.compareTo(newest) > 0) newest = day;
     }
     return newest;

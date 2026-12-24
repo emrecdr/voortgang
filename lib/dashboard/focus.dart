@@ -97,7 +97,8 @@ class FocusPanel extends StatefulWidget {
 
   /// Fold the sections behind their headers, one open at a time.
   ///
-  /// **Narrow layouts only, and the wide one is untouched.** Five sections of
+  /// **Narrow layouts only.** A wide one folds just the two lists nobody has
+  /// signed up for, each on its own. Five sections of
   /// up to five rows is a long scroll on a phone — the panel measured 992dp
   /// against an 811dp viewport before the empty case was gated out, and 528dp
   /// after, which is still most of a screen before the analysis starts. On a
@@ -146,9 +147,9 @@ class _FocusPanelState extends State<FocusPanel> {
 
   /// Whether the two lists nobody has signed up for are open on a wide layout.
   ///
-  /// Shut at first: up to ten lessons StudyGo would like to sell stood between
-  /// the lesson he has to be at and the topics he gets wrong. Shut, each still
-  /// says how many there are.
+  /// Shut at first: the lessons StudyGo would like to sell stood between the
+  /// lesson he has to be at and the topics he gets wrong. Shut, each still says
+  /// how many there are.
   bool _suggestedOpen = false;
   bool _offeredOpen = false;
 
@@ -331,9 +332,6 @@ class TestsAheadSection extends StatelessWidget {
       icon: Icons.assignment_outlined,
       title: l.testsComingUp,
       subtitle: l.testsComingUpSubtitle,
-      emptyHeadline: null,
-      emptyDetail: '',
-      shownOf: null,
       children: [
         for (final test in tests)
           _Row(
@@ -1141,8 +1139,7 @@ class NotStartedTile extends StatelessWidget {
 ///
 /// One object rather than three parameters threaded through five section
 /// widgets, none of which has an opinion about collapsing — they only pass it
-/// down. Null means "not collapsible", which is the wide layout and every
-/// existing test.
+/// down. Null means "not collapsible", as most sections are on a wide layout.
 class SectionCollapse {
   const SectionCollapse({required this.expanded, required this.onToggle});
 
@@ -1162,10 +1159,10 @@ class _SectionCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
-    required this.emptyHeadline,
-    required this.emptyDetail,
-    required this.shownOf,
     required this.children,
+    this.emptyHeadline,
+    this.emptyDetail = '',
+    this.shownOf,
     this.collapse,
   });
 

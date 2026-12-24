@@ -463,11 +463,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       label: l.backUp,
                       detail: switch (widget.lastBackup) {
                         null => l.backUpNotYet,
-                        final day => l.backUpLast(dayLabel(l, day,
-                            relativeTo: const MetricsEngine.device()
-                                .buckets
-                                .dayOf(
-                                    (widget.clock ?? DateTime.now)()))),
+                        final day => l.backUpLast(
+                            dayLabel(l, day, relativeTo: _localToday)),
                       },
                     ),
                   ),
@@ -990,7 +987,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       onSignIn: widget.onLogin,
       onSync: widget.onSync,
       onSeeDay: (day) => _openDetail(
-          events, engine, engine.dailyReport(events, now, day: day)),
+          events,
+          engine,
+          engine.dailyReport(events, now,
+              day: day, standing: daily.standing)),
       goal: today.goal,
       earned: today.earned,
       // The day's raw total, so the header can explain the gap when the
@@ -1354,8 +1354,8 @@ final class _Browsed {
     final onToday = cursor.period == ReportPeriod.day &&
         cursor.anchor == engine.buckets.dayOf(now);
     final PeriodReport<Object> report = switch (cursor.period) {
-      // Today's own report when the cursor is on today, which is the state
-      // the screen opens in and returns to — the two would be identical.
+      // Today's own report when the cursor is on today: the two would be
+      // identical.
       _ when onToday => today.daily,
       ReportPeriod.day => engine.dailyReport(events, now,
           day: cursor.anchor, standing: standing),

@@ -287,7 +287,7 @@ class TestDates extends Table {
 ///
 /// On disk because the app can be quit in the middle of one. What had arrived
 /// by then looks like any other answer, so the next launch took the numbers
-/// for fresh ones and did not ask again for an hour.
+/// for fresh ones and did not ask again until they had grown old.
 enum LastSync {
   /// It began and never reported back.
   started,
@@ -943,14 +943,8 @@ class SnapshotStore {
   ///
   /// [holding] is [latestSuccessfulFor]'s, and for its reason.
   Future<bool> hasSuccessfulObservationOf(String endpoint,
-      {required String holding}) async {
-    final row = await (_selectObservationsOf(endpoint)
-          ..where(_db.observations.statusCode.isBetweenValues(200, 299) &
-              _holds(_db.snapshots.raw, holding))
-          ..limit(1))
-        .getSingleOrNull();
-    return row != null;
-  }
+          {required String holding}) async =>
+      await latestSuccessfulFor(endpoint, holding: holding) != null;
 
   /// Every fetch of [endpoint], oldest first — including the ones that
   /// changed nothing, which is what makes repeat practice recoverable.

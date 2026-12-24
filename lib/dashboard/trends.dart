@@ -226,8 +226,7 @@ class TrendsSection extends StatelessWidget {
       const SizedBox(height: Gap.inner),
       SubjectAccuracyTrends(
         trends: report.standing.accuracyTrends,
-        anyPractice:
-            report.standing.streak.computed.lastPractisedDay != null,
+        anyPractice: report.recordStartsOn != null,
       ),
     ],
   );
