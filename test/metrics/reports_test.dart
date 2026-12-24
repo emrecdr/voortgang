@@ -4,6 +4,7 @@ import 'package:voortgang/metrics/metrics.dart';
 import 'package:voortgang/metrics/reports.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
 
+import '../support/captured.dart';
 import '../support/fixture_events.dart';
 
 /// End-to-end demonstration: real captured responses in, a report out.
@@ -105,6 +106,30 @@ void main() {
       // "down 100%" would be an artefact of when we started looking rather
       // than anything about the child.
       expect(report.comparison, isA<PeriodComparison>());
+    });
+
+    test('a week nobody has looked at to its end is no baseline', () {
+      // The seeded practice is in the week of 17 August. Its days after the
+      // last sync are unknown, and "against 4 minutes in all of last week"
+      // would be about a week that may have held an hour.
+      PeriodComparison comparedWhenChecked(DateTime checkedAt) {
+        final events = [
+          ...fixtureEvents(observedAt),
+          chapterTest(finishedAt: DateTime.utc(2026, 8, 10, 15)),
+        ];
+        return engine
+            .weeklyReport(events, observedAt,
+                standing: engine.standingAt(events, observedAt,
+                    checkedAt: checkedAt))
+            .comparison;
+      }
+
+      expect(comparedWhenChecked(DateTime.utc(2026, 8, 23, 18)),
+          isA<PeriodChange>());
+      expect(
+          comparedWhenChecked(DateTime.utc(2026, 8, 21, 18)),
+          isA<NoBaseline>()
+              .having((none) => none.gap, 'gap', BaselineGap.notChecked));
     });
   });
 }

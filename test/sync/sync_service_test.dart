@@ -753,6 +753,38 @@ void main() {
       }
     });
 
+    group('lesson pages that answer with nothing', () {
+      setUp(() {
+        api.serve(Endpoints.userData,
+            '{"id":7,"formatted_grade":"1 havo","streak":{"count":13}}');
+        for (final path in [
+          Endpoints.scheduledLessons,
+          Endpoints.publicLessons(schoolTrack: 'havo', gradeNumber: 1),
+          Endpoints.recommendedLessonsFor(7),
+        ]) {
+          api.serve(path, '');
+        }
+      });
+
+      test('cost only themselves', () async {
+        // Three in a row, and all before the practice list.
+        api.serve(Endpoints.recentItems, recentItemsBody({1620: 1787501163}));
+        api.serve(Endpoints.topic(1620), topicBody(1620, []));
+
+        final report = await buildService().sync();
+
+        expect(report.topicsFetched, 1);
+        expect(report.unreachable, isFalse);
+      });
+
+      test('are StudyGo being down when the practice list is no better',
+          () async {
+        api.serve(Endpoints.recentItems, '<html>onderhoud</html>');
+
+        expect((await buildService().sync()).unreachable, isTrue);
+      });
+    });
+
     test('a 429 on a lesson page still ends the run', () async {
       // It is about how often this client asks, not about the page.
       api.serveStatus(Endpoints.scheduledLessons, 429);
@@ -1363,6 +1395,20 @@ void main() {
       expect(api.requests.where((path) => path.startsWith(chapterPath(5))),
           hasLength(3));
       expect(report.incomplete, isTrue);
+    });
+
+    test('nor are they all when StudyGo has renamed what a chapter is in',
+        () async {
+      suggest([for (var id = 501; id <= 520; id++) id]);
+      api.serveAll((path) => path.startsWith(chapterPath(5)), '{"part":{}}');
+
+      final report = await buildService().sync();
+
+      expect(api.requests.where((path) => path.startsWith(chapterPath(5))),
+          hasLength(3));
+      expect(report.incomplete, isTrue);
+      expect(report.unreachable, isFalse,
+          reason: 'everything else has answered');
     });
 
     test('a chapter that left and answered with no chapter is asked for again',

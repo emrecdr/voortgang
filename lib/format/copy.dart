@@ -154,7 +154,11 @@ String asFarAsChecked(AppLocalizations l, String counted, PracticeWeek week,
     return counted;
   }
   if (_notCheckedYet(week, lastChecked)) return l.weekNotChecked;
-  final day = relativeDayName(l, lastChecked, relativeTo: week.through);
+  // Measured from the last day of a week that is over, "yesterday" would be
+  // that week's Saturday, and is read as the day before today.
+  final day = week.over
+      ? dayLabel(l, lastChecked, relativeTo: week.through)
+      : relativeDayName(l, lastChecked, relativeTo: week.through);
   return '$counted ${l.countedUpTo(day)}';
 }
 
@@ -387,7 +391,7 @@ String comparisonPhrase(
 
 /// Why there is no comparison, in the parent's terms rather than the type's.
 ///
-/// One sentence per [BaselineGap], because the three invite different actions:
+/// One sentence per [BaselineGap], because they invite different actions:
 /// press Sync, come back later, or accept that the app was not watching yet.
 ///
 /// [previousRange] names the period instead of leaving it at "no comparison
@@ -403,6 +407,7 @@ String noBaselineReason(
       BaselineGap.stillRunning => l.noBaselineStillRunning(previousRange),
       BaselineGap.recordBeginsLater =>
         l.noBaselineRecordBeginsLater(previousRange),
+      BaselineGap.notChecked => l.noBaselineNotChecked(previousRange),
     };
 
 /// A time of day, zero-padded: "09:14".

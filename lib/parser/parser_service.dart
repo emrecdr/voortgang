@@ -496,16 +496,25 @@ class ParsedEventStore {
   /// Whether a topic or an exercise result fetched since [since] had a shape no
   /// parser here knows, and has not been read well since.
   ///
+  /// One that was counted all the same is not among them: a failure is written
+  /// down for an odd grade as well, beside an attempt that has everything else.
+  ///
   /// A failure is written down for a screen no parent opens, so a field StudyGo
   /// renamed took practice off the dashboard and the day looked empty. Only
   /// what an attempt is made of counts: a lesson that cannot be read is no
   /// missing practice. And only lately: one odd exercise from last spring must
   /// not hold a warning up for good.
   Future<bool> practiceUnreadSince(DateTime since) async {
+    final read = _db.selectOnly(_db.parsedEvents)
+      ..addColumns([_db.parsedEvents.snapshotId])
+      ..where(_db.parsedEvents.type.isIn(
+          [_EventType.topicSnapshot.name, _EventType.exerciseAttempt.name]));
     final failed = await (_db.selectOnly(_db.parseFailures, distinct: true)
           ..addColumns([_db.parseFailures.snapshotId])
-          ..where(_db.parseFailures.endpoint.like('%/public/topics/%') |
-              _db.parseFailures.endpoint.like('%/public/exercises/%/results%')))
+          ..where((_db.parseFailures.endpoint.like('%/public/topics/%') |
+                  _db.parseFailures.endpoint
+                      .like('%/public/exercises/%/results%')) &
+              _db.parseFailures.snapshotId.isNotInQuery(read)))
         .map((row) => row.read(_db.parseFailures.snapshotId)!)
         .get();
     final served = await SnapshotStore(_db).latestSuccessfulAmong(failed);

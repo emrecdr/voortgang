@@ -560,6 +560,12 @@ abstract class AppLocalizations {
   /// **'This app has no record reaching back to {range}, so there is nothing to compare with.'**
   String noBaselineRecordBeginsLater(String range);
 
+  /// No description provided for @noBaselineNotChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'This app has not looked at all of {range} yet, so there is nothing to compare with.'**
+  String noBaselineNotChecked(String range);
+
   /// No description provided for @cappedTimeOne.
   ///
   /// In en, this message translates to:

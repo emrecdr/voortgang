@@ -92,8 +92,7 @@ enum ReportHorizon {
 
 /// Why a period has nothing to be compared against.
 ///
-/// Three reasons, kept apart because Phase 5 has three different sentences to
-/// write. "You have only been tracking since Sunday" invites patience; "this
+/// Kept apart because each has its own sentence. "You have only been tracking since Sunday" invites patience; "this
 /// week is not over" invites coming back on Monday; "nothing has been synced
 /// yet" invites pressing Sync.
 enum BaselineGap {
@@ -111,6 +110,10 @@ enum BaselineGap {
   /// The totals for it would be a lower bound, and a lower bound printed as
   /// "down from 34" is a number a parent would act on and could not check.
   recordBeginsLater,
+
+  /// Nobody has looked since before the period ended, so what came after is
+  /// not in its totals. See [StandingMetrics.checkedOn].
+  notChecked,
 }
 
 /// How a period compares with the one immediately before it.
@@ -147,10 +150,11 @@ sealed class PeriodComparison<B> {
 /// and "0 minutes last week" is a statement about a child rather than about
 /// the app's reach.
 final class NoBaseline<B> extends PeriodComparison<B> {
-  /// Which of the three reasons applies. Where more than one is true the
-  /// order is [BaselineGap.noRecord], then [BaselineGap.stillRunning], then
-  /// [BaselineGap.recordBeginsLater]: first whether there is anything at all,
-  /// then whether the period has happened, then whether it was watched.
+  /// Which reason applies. Where more than one is true the order is
+  /// [BaselineGap.noRecord], then [BaselineGap.stillRunning], then
+  /// [BaselineGap.recordBeginsLater], then [BaselineGap.notChecked]: first
+  /// whether there is anything at all, then whether the period has happened,
+  /// then whether it was watched from its start, and then to its end.
   final BaselineGap gap;
 
   const NoBaseline({

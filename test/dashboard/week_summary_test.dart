@@ -120,6 +120,18 @@ void main() {
         ['StudyGo practice, 24–30 August 2026', 'Not checked yet this week.'],
       );
     });
+
+    test('gives the date in a week that is over', () {
+      // "Yesterday" was the day before that Sunday, and is read as the day
+      // before today.
+      expect(
+        weekParagraph(en,
+            week: weekOf(practised: 3, elapsed: 7, over: true),
+            timeSpent: const Duration(minutes: 12),
+            lastChecked: CalendarDay(2026, 8, 29))[1],
+        'Practised on 3 days. Counted up to 29 Aug.',
+      );
+    });
   });
 
   group('the card', () {

@@ -373,6 +373,7 @@ final class CsvExport {
           BaselineGap.noRecord => 'no_record',
           BaselineGap.stillRunning => 'still_running',
           BaselineGap.recordBeginsLater => 'record_begins_later',
+          BaselineGap.notChecked => 'not_checked',
         };
         attemptsDelta = '';
         secondsDelta = '';

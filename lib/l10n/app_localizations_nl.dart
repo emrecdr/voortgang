@@ -391,6 +391,11 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String noBaselineNotChecked(String range) {
+    return 'Deze app heeft $range nog niet helemaal opgehaald, dus er valt niets te vergelijken.';
+  }
+
+  @override
   String get cappedTimeOne =>
       'Eén oefening stond veel langer open dan eraan gewerkt is; die tijd is op een aannemelijk maximum gezet.';
 

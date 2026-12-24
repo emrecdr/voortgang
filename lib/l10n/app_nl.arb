@@ -74,6 +74,7 @@
   "noBaselineNoRecord": "Er is nog niets opgehaald, dus er valt niets te vergelijken.",
   "noBaselineStillRunning": "{range} is nog niet geweest, dus er valt niets te vergelijken.",
   "noBaselineRecordBeginsLater": "Deze app heeft geen gegevens die tot {range} teruggaan, dus er valt niets te vergelijken.",
+  "noBaselineNotChecked": "Deze app heeft {range} nog niet helemaal opgehaald, dus er valt niets te vergelijken.",
   "cappedTimeOne": "Eén oefening stond veel langer open dan eraan gewerkt is; die tijd is op een aannemelijk maximum gezet.",
   "cappedTimeMany": "{count} oefeningen stonden veel langer open dan eraan gewerkt is; die tijd is op een aannemelijk maximum gezet.",
   "cappedTimeNamesOne": " Wat StudyGo meldde staat er hieronder naast.",

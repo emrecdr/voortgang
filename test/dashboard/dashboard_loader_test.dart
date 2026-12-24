@@ -83,6 +83,19 @@ void main() {
           isTrue);
     });
 
+    test('is not an exercise that was counted all the same', () async {
+      // An odd grade is written down for Diagnostics. The attempt is there.
+      final results =
+          File('test/fixtures/exercise_results.json').readAsStringSync();
+      final odd = results.replaceFirst(
+          RegExp('"localized_grade": *"[^"]*"'), '"localized_grade": 7');
+      expect(odd, isNot(results));
+      expect(
+          await unreadAfter(
+              (fetch) => fetch(Endpoints.exerciseResults(1), odd, fetched)),
+          isFalse);
+    });
+
     test('is over once the same page reads well again', () async {
       expect(await unreadAfter((fetch) async {
         await fetch(topic, changed, fetched);

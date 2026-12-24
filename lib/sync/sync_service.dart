@@ -446,7 +446,7 @@ class SyncService {
     const testKey = 'finished_diagnostic_exercise_id';
     // Null until a chapter has answered in this run.
     bool? testKeySeen;
-    var refusedInARow = 0;
+    var failedInARow = 0;
 
     for (final (:chapterId, :leftAt) in await _suggestedChapters()) {
       final path = Endpoints.chapter(chapterId);
@@ -470,13 +470,14 @@ class SyncService {
         if (response == null) {
           draft.incomplete = true;
           // One the account may not open costs itself. All of them would cost
-          // a request each on every sync, since nothing settles a refusal.
-          refusedInARow =
-              draft.failures.last.statusCode == 403 ? refusedInARow + 1 : 0;
-          if (refusedInARow == maxConsecutiveUnanswered) return;
+          // a request each on every sync, since nothing settles a refusal. A
+          // 404 is about its own chapter and settles itself.
+          failedInARow =
+              draft.failures.last.statusCode == 404 ? 0 : failedInARow + 1;
+          if (failedInARow == maxConsecutiveUnanswered) return;
           continue;
         }
-        refusedInARow = 0;
+        failedInARow = 0;
         chapter = _at(_decoded(response.body), 'chapter');
         testKeySeen = (testKeySeen ?? false) ||
             (chapter is Map && chapter.containsKey(testKey));
@@ -710,7 +711,7 @@ class SyncService {
             ? error.toString()
             : '${error.runtimeType}',
       );
-      draft.unanswered();
+      draft.unanswered(endsRun: true);
       return null;
     }
 
@@ -722,7 +723,10 @@ class SyncService {
       if (holding == null ? found == null : found is! Map && found is! List) {
         draft.fail(path, response.statusCode,
             holding == null ? 'not JSON' : 'no $holding in the answer');
-        draft.unanswered();
+        // Counted for a part this account may not have as well, and left to
+        // the next request to end the run. The lesson pages are three in a
+        // row before the practice list, and are not StudyGo.
+        draft.unanswered(endsRun: !optional);
         return null;
       }
     }
@@ -1138,9 +1142,11 @@ class _ReportDraft {
   int consecutiveUnanswered = 0;
 
   /// Counts a request nothing answered, and ends the run at the last one it
-  /// allows.
-  void unanswered() {
-    if (++consecutiveUnanswered >= SyncService.maxConsecutiveUnanswered) {
+  /// allows when [endsRun].
+  void unanswered({required bool endsRun}) {
+    consecutiveUnanswered++;
+    if (endsRun &&
+        consecutiveUnanswered >= SyncService.maxConsecutiveUnanswered) {
       throw const _NetworkLost();
     }
   }

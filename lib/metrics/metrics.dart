@@ -1435,16 +1435,24 @@ final class MetricsEngine {
     final recordStartsOn = _recordStartsOn(events, referenceDay);
     final attempts = attemptsIn(bucket);
     final summary = _summarise(bucket, attempts);
+    final now = standing ?? standingAt(events, reference);
 
-    // The whole coverage rule, and the only place it is decided. The record
-    // spans a stretch when it began at or before the stretch's first day and
-    // the stretch ended at or before the reference: earlier than its start
-    // nobody was watching, later than the reference nothing has happened.
+    // Why the previous period cannot be compared with, or null when it can.
+    // The record spans a stretch when it began at or before the stretch's
+    // first day and the stretch ended at or before the reference: earlier than
+    // its start nobody was watching, later than the reference nothing has
+    // happened. And when somebody has looked since: `coversDays` is this rule.
     final start = recordStartsOn;
-    final previousCovered =
-        start != null &&
-        start.compareTo(previousDays.$1) <= 0 &&
-        previousDays.$2.compareTo(referenceDay) <= 0;
+    final checkedOn = now.checkedOn;
+    final gap = start == null
+        ? BaselineGap.noRecord
+        : previousDays.$2.compareTo(referenceDay) > 0
+        ? BaselineGap.stillRunning
+        : start.compareTo(previousDays.$1) > 0
+        ? BaselineGap.recordBeginsLater
+        : checkedOn != null && previousDays.$2.compareTo(checkedOn) > 0
+        ? BaselineGap.notChecked
+        : null;
 
     return PeriodReport<B>(
       period: period,
@@ -1454,7 +1462,7 @@ final class MetricsEngine {
       reference: reference,
       referenceDay: referenceDay,
       summary: summary,
-      comparison: previousCovered
+      comparison: gap == null
           ? PeriodChange(
               previousBucket: previousBucket,
               previousFirstDay: previousDays.$1,
@@ -1470,15 +1478,11 @@ final class MetricsEngine {
               previousBucket: previousBucket,
               previousFirstDay: previousDays.$1,
               previousLastDay: previousDays.$2,
-              gap: start == null
-                  ? BaselineGap.noRecord
-                  : previousDays.$2.compareTo(referenceDay) > 0
-                  ? BaselineGap.stillRunning
-                  : BaselineGap.recordBeginsLater,
+              gap: gap,
             ),
       subjects: accuracyBySubject(attempts),
       topics: accuracyByTopic(attempts),
-      standing: standing ?? standingAt(events, reference),
+      standing: now,
       recordStartsOn: recordStartsOn,
     );
   }
