@@ -124,6 +124,10 @@ final class SyncFreshness {
   /// The last run got no answer from StudyGo. See `SyncReport.unreachable`.
   final bool unreachable;
 
+  /// Some practice arrived in a shape this app could not read. See
+  /// `ParsedEventStore.practiceUnreadSince`.
+  final bool unread;
+
   /// What there is to say about the StudyGo sign-in. See [SignInStanding].
   final SignInStanding signIn;
 
@@ -135,6 +139,7 @@ final class SyncFreshness {
   const SyncFreshness.never({
     this.incomplete = false,
     this.unreachable = false,
+    this.unread = false,
     this.signIn = const SignInFine(),
   }) : newestObservation = null,
        age = null;
@@ -148,6 +153,7 @@ final class SyncFreshness {
     required DateTime reference,
     this.incomplete = false,
     this.unreachable = false,
+    this.unread = false,
     this.signIn = const SignInFine(),
   }) : newestObservation = newest,
        age = reference.difference(newest);
@@ -175,6 +181,7 @@ final class SyncFreshness {
       '${age == null ? '' : ', $age old'}'
       '${incomplete ? ', incomplete' : ''}'
       '${unreachable ? ', unreachable' : ''}'
+      '${unread ? ', unread' : ''}'
       '${signIn is SignInFine ? '' : ', $signIn'})';
 }
 
@@ -541,6 +548,7 @@ class _TodayStatus extends StatelessWidget {
           // may be the very practice StudyGo counted.
           if (report.bucket == report.referenceDay &&
               !freshness.incomplete &&
+              !freshness.unread &&
               report.standing.practiceUnseenThisWeek) {
             unseenLine = l.practiceUnseenThisWeek;
           }
@@ -1074,6 +1082,10 @@ class _LastSynced extends StatelessWidget {
             freshness.incomplete) ...[
           const SizedBox(height: 6),
           _Note(l.syncIncomplete),
+        ],
+        if (freshness.unread) ...[
+          const SizedBox(height: 6),
+          _Note(l.practiceUnread),
         ],
       ],
     );

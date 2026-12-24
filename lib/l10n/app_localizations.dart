@@ -901,6 +901,12 @@ abstract class AppLocalizations {
   /// **'Could not reach StudyGo. Check the internet connection, or try again later.'**
   String get studyGoUnreachable;
 
+  /// Under the synced line, when a topic or an exercise result fetched lately did not have the shape this app knows. Usually StudyGo changed something and the app needs an update.
+  ///
+  /// In en, this message translates to:
+  /// **'StudyGo sent something this app could not read. Some practice may be missing.'**
+  String get practiceUnread;
+
   /// No description provided for @syncIncomplete.
   ///
   /// In en, this message translates to:

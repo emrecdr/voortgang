@@ -493,6 +493,29 @@ class ParsedEventStore {
   Future<List<StudyGoEvent>> allEvents() async =>
       [for (final row in await _rowsInOrder(_db)) EventCodec.decode(row)];
 
+  /// Whether a topic or an exercise result fetched since [since] had a shape no
+  /// parser here knows, and has not been read well since.
+  ///
+  /// A failure is written down for a screen no parent opens, so a field StudyGo
+  /// renamed took practice off the dashboard and the day looked empty. Only
+  /// what an attempt is made of counts: a lesson that cannot be read is no
+  /// missing practice. And only lately: one odd exercise from last spring must
+  /// not hold a warning up for good.
+  Future<bool> practiceUnreadSince(DateTime since) async {
+    final row = await _db.customSelect(
+      'SELECT EXISTS (SELECT 1 FROM parse_failures f '
+      'JOIN snapshots s ON s.id = f.snapshot_id '
+      'JOIN observations o ON o.snapshot_id = s.id '
+      "WHERE (s.endpoint LIKE '%/public/topics/%' "
+      "OR s.endpoint LIKE '%/public/exercises/%/results%') "
+      'AND o.fetched_at >= ? '
+      'AND s.id = (SELECT MAX(id) FROM snapshots WHERE endpoint = s.endpoint)'
+      ') AS unread',
+      variables: [Variable.withDateTime(since)],
+    ).getSingle();
+    return row.read<bool>('unread');
+  }
+
   /// Every stored event's row, in the order they were written.
   static Future<List<ParsedEventRow>> _rowsInOrder(AppDatabase db) =>
       (db.select(db.parsedEvents)..orderBy([(e) => OrderingTerm.asc(e.id)]))

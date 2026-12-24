@@ -693,6 +693,10 @@
   "@studyGoUnreachable": {
     "description": "On the header strip with a tryAgain button, after a sync that StudyGo did not answer: no connection, a login page of a public network, or StudyGo being down."
   },
+  "practiceUnread": "StudyGo sent something this app could not read. Some practice may be missing.",
+  "@practiceUnread": {
+    "description": "Under the synced line, when a topic or an exercise result fetched lately did not have the shape this app knows. Usually StudyGo changed something and the app needs an update."
+  },
   "syncIncomplete": "The last sync did not get everything, so these numbers may be low.",
   "periodDay": "day",
   "@periodDay": {

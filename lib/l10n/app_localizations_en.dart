@@ -641,6 +641,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Could not reach StudyGo. Check the internet connection, or try again later.';
 
   @override
+  String get practiceUnread =>
+      'StudyGo sent something this app could not read. Some practice may be missing.';
+
+  @override
   String get syncIncomplete =>
       'The last sync did not get everything, so these numbers may be low.';
 

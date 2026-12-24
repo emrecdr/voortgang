@@ -567,6 +567,23 @@ void main() {
     });
   });
 
+  testWidgets('practice that could not be read is said, not left out',
+      (tester) async {
+    await pump(
+      tester,
+      reportOf(unseen: true),
+      freshness: SyncFreshness.observed(
+          newest: reference, reference: reference, unread: true),
+    );
+
+    expect(
+        find.text('StudyGo sent something this app could not read. '
+            'Some practice may be missing.'),
+        findsOneWidget);
+    expect(find.textContaining('such as a word list'), findsNothing,
+        reason: 'the practice StudyGo counted may be what could not be read');
+  });
+
   group('StudyGo could not be reached', () {
     SyncFreshness unreachable({SignInStanding signIn = const SignInFine()}) =>
         SyncFreshness.observed(

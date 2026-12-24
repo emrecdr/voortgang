@@ -845,6 +845,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
       reference: now,
       incomplete: widget.syncIncomplete,
       unreachable: widget.syncUnreachable,
+      unread: _data?.practiceUnread ?? false,
       signIn: widget.signIn,
     );
     final header = DashboardHeader(

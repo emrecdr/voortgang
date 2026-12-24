@@ -59,6 +59,9 @@ class DashboardLoader {
         earnBar: settings.earnQuestions,
         earnReward: settings.earnMinutes,
         nestwatchLinked: settings.nestwatchLinked,
+        practiceUnread: lastAnswered != null &&
+            await ParsedEventStore(database).practiceUnreadSince(
+                lastAnswered.subtract(const Duration(days: 14))),
       );
     } catch (error) {
       // **A type, never the object**, and narrowed here rather than at the
@@ -84,6 +87,7 @@ class DashboardData {
     this.earnBar,
     this.earnReward,
     this.nestwatchLinked = false,
+    this.practiceUnread = false,
   }) : errorType = null;
 
   const DashboardData.failed(String this.errorType)
@@ -93,7 +97,8 @@ class DashboardData {
         goal = null,
         earnBar = null,
         earnReward = null,
-        nestwatchLinked = false;
+        nestwatchLinked = false,
+        practiceUnread = false;
 
   final List<StudyGoEvent> events;
 
@@ -121,6 +126,10 @@ class DashboardData {
   final int? earnReward;
 
   final bool nestwatchLinked;
+
+  /// Whether practice StudyGo sent lately could not be read. See
+  /// [ParsedEventStore.practiceUnreadSince].
+  final bool practiceUnread;
 
   /// The *type* of whatever stopped the read, or null.
   final String? errorType;

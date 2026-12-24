@@ -642,6 +642,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'StudyGo is niet bereikbaar. Controleer de internetverbinding of probeer het later opnieuw.';
 
   @override
+  String get practiceUnread =>
+      'StudyGo heeft iets gestuurd dat deze app niet kon lezen. Er kan geoefend werk ontbreken.';
+
+  @override
   String get syncIncomplete =>
       'De laatste keer ophalen heeft niet alles binnengehaald, dus deze getallen kunnen te laag zijn.';
 

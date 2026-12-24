@@ -1,6 +1,11 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:voortgang/api/endpoints.dart';
+import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/dashboard/dashboard_loader.dart';
 import 'package:voortgang/metrics/goal.dart';
+import 'package:voortgang/parser/parser_service.dart';
 import 'package:voortgang/store/database.dart';
 
 import '../support/seeded_database.dart';
@@ -26,6 +31,58 @@ void main() {
     expect(data.failed, isFalse);
     expect(data.events, hasLength(1));
     expect(data.goal?.daysPerWeek, 4);
+  });
+
+  group('practice that could not be read', () {
+    final fetched = DateTime.utc(2026, 9, 1);
+
+    Future<bool> unreadAfter(
+        Future<void> Function(Future<void> Function(String, String, DateTime))
+            fetch) async {
+      final database = await databaseWithOneAttempt(fetched);
+      addTearDown(database.close);
+      await fetch((endpoint, body, at) => SnapshotStore(database).record(
+          RawResponse(
+              endpoint: endpoint, statusCode: 200, body: body, fetchedAt: at)));
+      await ParserService(database).parseNew();
+      return (await DashboardLoader(database).load()).practiceUnread;
+    }
+
+    final topic = Endpoints.topic(1620);
+    final good = File('test/fixtures/topic_detail.json').readAsStringSync();
+    final changed = good.replaceAll('"title"', '"name"');
+
+    test('is reported, for a topic and for an exercise', () async {
+      expect(await unreadAfter((fetch) => fetch(topic, good, fetched)), isFalse);
+      expect(
+          await unreadAfter((fetch) => fetch(topic, changed, fetched)), isTrue);
+      expect(
+          await unreadAfter((fetch) => fetch(
+              Endpoints.exerciseResults(1), '{"exercise":{}}', fetched)),
+          isTrue);
+    });
+
+    test('is over once the same page reads well again', () async {
+      expect(await unreadAfter((fetch) async {
+        await fetch(topic, changed, fetched);
+        await fetch(topic, good, fetched.add(const Duration(hours: 1)));
+      }), isFalse);
+    });
+
+    test('is not brought up for good over one old exercise', () async {
+      expect(await unreadAfter((fetch) async {
+        await fetch(topic, changed, fetched);
+        await fetch(
+            Endpoints.userData, '{}', fetched.add(const Duration(days: 15)));
+      }), isFalse);
+    });
+
+    test('is not the lessons, which are no practice', () async {
+      expect(
+          await unreadAfter(
+              (fetch) => fetch(Endpoints.scheduledLessons, '{}', fetched)),
+          isFalse);
+    });
   });
 
   test('an unset goal is null rather than zero', () async {
