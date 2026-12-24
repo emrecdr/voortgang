@@ -11,10 +11,11 @@ void main() {
       PeriodCursor(anchor: CalendarDay(y, m, d), period: p);
 
   group('opening', () {
-    test('starts on today, showing the day', () {
+    test('starts on today, showing the week', () {
       final cursor = PeriodCursor.now(buckets, now);
       expect(cursor.anchor, CalendarDay(2026, 8, 26));
-      expect(cursor.period, ReportPeriod.day);
+      expect(cursor.period, ReportPeriod.week,
+          reason: 'the header already says today');
     });
   });
 

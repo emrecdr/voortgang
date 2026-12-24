@@ -173,19 +173,31 @@ void main() {
     suggestedAt: reference,
   );
 
-  Future<void> pump(WidgetTester tester, Widget child) => tester.pumpWidget(
-    localisedApp(
-      home: Scaffold(
-        // Scrolled, because the panel is deliberately taller than a phone and
-        // an overflow banner would be a test failure about layout dressed up
-        // as one about copy. Task 5 owns the real layout.
-        body: SingleChildScrollView(
-          padding: const EdgeInsets.all(8),
-          child: child,
+  /// With the two lesson lists that start folded opened, since what is in them
+  /// is what most of these tests read. One about the folding says so.
+  Future<void> pump(WidgetTester tester, Widget child,
+      {bool unfold = true}) async {
+    await tester.pumpWidget(
+      localisedApp(
+        home: Scaffold(
+          // Scrolled, because the panel is deliberately taller than a phone and
+          // an overflow banner would be a test failure about layout dressed up
+          // as one about copy. Task 5 owns the real layout.
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(8),
+            child: child,
+          ),
         ),
       ),
-    ),
-  );
+    );
+    if (!unfold || child is! FocusPanel || child.collapsible) return;
+    for (final title in ['Recommended, not booked', 'Available to book']) {
+      if (find.text(title).evaluate().isEmpty) continue;
+      await tester.ensureVisible(find.text(title));
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+    }
+  }
 
   /// The topic ids of the weak-spot rows, top to bottom.
   List<int> renderedWeakSpotIds(WidgetTester tester) => tester
@@ -1502,6 +1514,58 @@ void main() {
       expect(find.text('Available to book'), findsOneWidget);
       expect(find.text('Nothing else on offer.'), findsOneWidget);
       expect(find.byType(OfferedLessonTile), findsNothing);
+    });
+
+    testWidgets('on a laptop, the lists nobody signed up for wait folded',
+        (tester) async {
+      // They stood open between the lesson he has to be at and the topics he
+      // gets wrong, which is most of a laptop screen.
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(
+            upcoming: [
+              lesson(
+                lessonId: 7,
+                title: 'Planten en dieren',
+                startsAt: DateTime.utc(2026, 8, 26, 15),
+                daysUntil: 1,
+              ),
+              lesson(
+                lessonId: 384,
+                title: 'Leren leren',
+                startsAt: DateTime.utc(2026, 8, 27, 16),
+                daysUntil: 2,
+                isPlanned: false,
+              ),
+            ],
+            offered: [
+              for (var i = 0; i < 3; i++)
+                offer(
+                  lessonId: 100 + i,
+                  title: 'Lesson $i',
+                  startsAt: DateTime.utc(2026, 8, 26 + i, 15),
+                  daysUntil: 1 + i,
+                ),
+            ],
+          ),
+        ),
+        unfold: false,
+      );
+
+      expect(find.text('Planten en dieren'), findsOneWidget,
+          reason: 'he has to be there');
+      expect(find.text('Leren leren'), findsNothing);
+      expect(find.byType(OfferedLessonTile), findsNothing);
+      expect(find.text('3'), findsOneWidget, reason: 'how many there are');
+
+      await tester.tap(find.text('Available to book'));
+      await tester.pumpAndSettle();
+      expect(find.byType(OfferedLessonTile), findsNWidgets(3));
+      expect(find.text('Leren leren'), findsNothing, reason: 'each its own');
+      await tester.tap(find.text('Recommended, not booked'));
+      await tester.pumpAndSettle();
+      expect(find.text('Leren leren'), findsOneWidget);
     });
 
     testWidgets('renders a lesson with its length', (tester) async {

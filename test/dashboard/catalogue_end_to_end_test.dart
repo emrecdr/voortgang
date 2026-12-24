@@ -137,9 +137,10 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Available to book'));
+    await tester.pumpAndSettle();
 
     final text = screenText(tester);
-    expect(text, contains('Available to book'));
     // A title from the real payload, and the field only this payload carries.
     expect(text, contains('Vlakke figuren'));
     expect(text, contains('50 min'));

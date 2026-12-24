@@ -131,6 +131,14 @@ class _FocusPanelState extends State<FocusPanel> {
   /// weak spots folded underneath.
   int? _open;
 
+  /// Whether the two lists nobody has signed up for are open on a wide layout.
+  ///
+  /// Shut at first: up to ten lessons StudyGo would like to sell stood between
+  /// the lesson he has to be at and the topics he gets wrong. Shut, each still
+  /// says how many there are.
+  bool _suggestedOpen = false;
+  bool _offeredOpen = false;
+
   /// The sections this household actually has, in order.
   ///
   /// Built as a list rather than rendered inline because the accordion has to
@@ -167,6 +175,12 @@ class _FocusPanelState extends State<FocusPanel> {
               strings: l,
               limit: widget.lessonLimit,
               collapse: collapse,
+              suggestedCollapse: collapse ??
+                  SectionCollapse(
+                    expanded: _suggestedOpen,
+                    onToggle: () =>
+                        setState(() => _suggestedOpen = !_suggestedOpen),
+                  ),
             ),
         ),
         (
@@ -176,7 +190,12 @@ class _FocusPanelState extends State<FocusPanel> {
               referenceDay: standing.referenceDay,
               strings: l,
               limit: widget.lessonLimit,
-              collapse: collapse,
+              collapse: collapse ??
+                  SectionCollapse(
+                    expanded: _offeredOpen,
+                    onToggle: () =>
+                        setState(() => _offeredOpen = !_offeredOpen),
+                  ),
             ),
         ),
       ],
@@ -514,10 +533,14 @@ class UpcomingLessonsSection extends StatelessWidget {
     required this.strings,
     this.limit = FocusPanel._defaultLimit,
     this.collapse,
+    this.suggestedCollapse,
   });
 
   /// Null on a wide layout. See [SectionCollapse].
   final SectionCollapse? collapse;
+
+  /// The same for the recommended lessons, which fold on a wide layout too.
+  final SectionCollapse? suggestedCollapse;
 
   /// Sorted soonest-first by `MetricsEngine.upcomingLessons`. Not re-sorted.
   final List<UpcomingLesson> lessons;
@@ -593,10 +616,10 @@ class UpcomingLessonsSection extends StatelessWidget {
         // parent was reading.
         const SizedBox(height: Gap.inner),
         _SectionCard(
-          // The same handle as the card above: these two are one question
-          // asked twice — committed to, and merely suggested — and a header
-          // that folded one without the other would split a pair.
-          collapse: collapse,
+          // On a phone the same handle as the card above: these two are one
+          // question asked twice — committed to, and merely suggested — and
+          // one row of the accordion.
+          collapse: suggestedCollapse,
           icon: Icons.event_outlined,
           title: strings.recommendedNotBooked,
           subtitle: strings.recommendedNotBookedSubtitle,
@@ -1039,8 +1062,8 @@ class _SectionCard extends StatelessWidget {
     this.collapse,
   });
 
-  /// Null on a wide layout, where all five sections are shown at once and
-  /// there is room for them.
+  /// Null for a section that is always open, as most are on a wide layout,
+  /// where there is room for them.
   final SectionCollapse? collapse;
 
   /// A navigational anchor, not a mood.

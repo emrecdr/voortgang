@@ -21,9 +21,13 @@ class PeriodCursor {
 
   const PeriodCursor({required this.anchor, required this.period});
 
-  /// Starts on the day [now] falls in, which is what a dashboard opens to.
+  /// Starts on the week [now] falls in, which is what a dashboard opens to.
+  ///
+  /// Not on the day: the header above it is about today, so the day's card
+  /// said the same minutes and questions a second time, and the one sentence
+  /// that says what to do about them stood a tap away on the week's.
   factory PeriodCursor.now(TimeBuckets buckets, DateTime now) =>
-      PeriodCursor(anchor: buckets.dayOf(now), period: ReportPeriod.day);
+      PeriodCursor(anchor: buckets.dayOf(now), period: ReportPeriod.week);
 
   /// The week the anchor falls in.
   ///
