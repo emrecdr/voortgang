@@ -698,8 +698,12 @@ void main() {
               endpoint: '/test/overview', fetchedAt: now),
           parserVersion: ParserVersion.current,
         ));
+    // The test before this one. It has been, so it is as good as no date.
+    await PreferencesStore(database)
+        .setTestDate(20814, CalendarDay(2026, 9, 3));
     await pump(tester, DashboardScreen(database: database, clock: () => now));
     await tester.pumpAndSettle();
+    expect(find.text('Tests coming up'), findsNothing);
 
     Future<void> choose() async {
       await tester.tap(find.byTooltip('Settings'));

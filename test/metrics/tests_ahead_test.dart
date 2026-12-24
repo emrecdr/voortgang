@@ -23,11 +23,12 @@ void main() {
         observedAt: at ?? DateTime.utc(2026, 12, 20),
       );
 
-  ExerciseAttempt chapterTest(int chapterId, DateTime finishedAt) =>
+  ExerciseAttempt chapterTest(int chapterId, DateTime finishedAt,
+          {int? topicId}) =>
       ExerciseAttempt(
         exerciseId: finishedAt.day,
-        topicId: null,
-        topicTitle: null,
+        topicId: topicId,
+        topicTitle: topicId == null ? null : 'Breuken',
         chapterId: chapterId,
         chapterTitle: 'Getallen',
         subjectId: 28,
@@ -94,6 +95,15 @@ void main() {
 
     expect(tests.first.testedOn, CalendarDay(2026, 12, 11));
     expect(tests.last.testedOn, isNull);
+  });
+
+  test('an exercise on one of its topics is not the chapter test', () {
+    final events = [
+      chapter(1, 'Getallen'),
+      chapterTest(1, DateTime.utc(2026, 12, 11, 16), topicId: 5),
+    ];
+
+    expect(ahead(events, {1: today.addDays(1)}).single.testedOn, isNull);
   });
 
   test('a chapter StudyGo stopped suggesting keeps its date and loses its '
