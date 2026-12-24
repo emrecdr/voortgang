@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/metrics/goal.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
 import 'package:voortgang/store/database.dart';
 
 void main() {
@@ -558,6 +559,23 @@ void main() {
       expect(await store.practiceGoal(), const PracticeGoal(4));
       expect(await store.earnQuestions(), 15);
       expect(await store.lastSync(), isNull);
+      expect(await store.testDates(), isEmpty);
+    });
+
+    test('a test date is kept, replaced and removed, one per chapter',
+        () async {
+      final migrated = upgraded();
+      addTearDown(migrated.close);
+      final store = PreferencesStore(migrated);
+
+      await store.setTestDate(1, CalendarDay(2026, 12, 30));
+      await store.setTestDate(2, CalendarDay(2027, 1, 8));
+      await store.setTestDate(1, CalendarDay(2027, 1, 4));
+      expect(await store.testDates(),
+          {1: CalendarDay(2027, 1, 4), 2: CalendarDay(2027, 1, 8)});
+
+      await store.setTestDate(1, null);
+      expect(await store.testDates(), {2: CalendarDay(2027, 1, 8)});
     });
 
     test('a fresh v7 database and a migrated one have the same schema',
@@ -566,7 +584,8 @@ void main() {
         await target.select(target.preferences).get();
         final rows = await target
             .customSelect("SELECT sql FROM sqlite_master "
-                "WHERE tbl_name IN ('preferences', 'observations')")
+                "WHERE tbl_name IN "
+                "('preferences', 'observations', 'test_dates')")
             .get();
         return {for (final row in rows) row.read<String?>('sql')};
       }
@@ -576,7 +595,9 @@ void main() {
       final fresh = AppDatabase(NativeDatabase.memory());
       addTearDown(fresh.close);
 
-      expect(await schemaOf(migrated), await schemaOf(fresh));
+      final wanted = await schemaOf(fresh);
+      expect(wanted.join(), contains('test_dates'));
+      expect(await schemaOf(migrated), wanted);
     });
 
     test('one endpoint is looked up without reading the whole log', () async {

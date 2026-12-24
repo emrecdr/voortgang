@@ -1263,6 +1263,40 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get testDates => 'Toetsdatums';
+
+  @override
+  String get testsComingUp => 'Toetsen die eraan komen';
+
+  @override
+  String get testsComingUpSubtitle => 'Op de datums die je hebt ingevuld.';
+
+  @override
+  String todayAt(String date) {
+    return 'Vandaag, $date';
+  }
+
+  @override
+  String get chapterTestNone => 'Geen hoofdstuktoets vastgelegd.';
+
+  @override
+  String chapterTestDoneOn(String date) {
+    return 'Hoofdstuktoets gemaakt op $date.';
+  }
+
+  @override
+  String get whichChapter => 'Over welk hoofdstuk gaat de toets?';
+
+  @override
+  String get changeTestDate => 'Toetsdatum wijzigen';
+
+  @override
+  String get pickAnotherDay => 'Een andere dag kiezen';
+
+  @override
+  String get removeTestDate => 'Toetsdatum verwijderen';
+
+  @override
   String get aboutTopic => 'Waar gaat dit onderwerp over?';
 
   @override

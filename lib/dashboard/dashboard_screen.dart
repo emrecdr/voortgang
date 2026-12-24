@@ -12,6 +12,7 @@ import '../metrics/metric_types.dart';
 import '../metrics/metrics.dart';
 import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
+import '../metrics/trend_types.dart';
 import '../parser/events.dart';
 import '../parser/topic_text.dart';
 import '../store/database.dart';
@@ -443,6 +444,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     label: l.weeklyAim,
                   ),
                 ),
+                if (widget.database != null && _knownChapters().isNotEmpty)
+                  PopupMenuItem(
+                    value: _chooseTestChapter,
+                    child: _MenuRow(
+                      icon: Icons.assignment_outlined,
+                      label: l.testDates,
+                    ),
+                  ),
                 if (widget.onBackUp case final backUp?)
                   PopupMenuItem(
                     value: () => backUp(),
@@ -680,6 +689,95 @@ class _DashboardScreenState extends State<DashboardScreen> {
     if (chosen == null) return;
     await PreferencesStore(database)
         .setPracticeGoal(chosen is _ClearGoal ? null : chosen as PracticeGoal);
+    await _load();
+  }
+
+  /// The chapters a test can be about, or none before there is anything read.
+  List<KnownChapter> _knownChapters() => switch ((_data, _today)) {
+        (final data?, final today?) => const MetricsEngine.device()
+            .knownChapters(data.events, today.daily.standing),
+        _ => const [],
+      };
+
+  /// The date entered for a chapter's test, unless that day has passed.
+  CalendarDay? _testDate(int chapterId) {
+    final day = _data?.testDates[chapterId];
+    return day == null || day.compareTo(_localToday) < 0 ? null : day;
+  }
+
+  CalendarDay get _localToday => const MetricsEngine.device()
+      .buckets
+      .dayOf((widget.clock ?? DateTime.now)());
+
+  Future<void> _chooseTestChapter() async {
+    final l = AppLocalizations.of(context)!;
+    final chosen = await showDialog<KnownChapter>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(l.whichChapter),
+        children: [
+          for (final chapter in _knownChapters())
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, chapter),
+              child: Text([
+                chapter.title,
+                chapter.subjectName,
+                if (_testDate(chapter.id) case final day?)
+                  dayLabel(l, day, relativeTo: _localToday),
+              ].join(' · ')),
+            ),
+        ],
+      ),
+    );
+    if (chosen == null || !mounted) return;
+    await _editTestDate(chosen.id, chosen.title);
+  }
+
+  /// Asks for the day of the test on a chapter. A chapter that has one can
+  /// lose it as well.
+  Future<void> _editTestDate(int chapterId, String title) async {
+    final database = widget.database;
+    if (database == null) return;
+    final l = AppLocalizations.of(context)!;
+    final current = _testDate(chapterId);
+
+    if (current != null) {
+      final remove = await showDialog<bool>(
+        context: context,
+        builder: (context) => SimpleDialog(
+          title: Text(title),
+          children: [
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, false),
+              child: Text(l.pickAnotherDay),
+            ),
+            SimpleDialogOption(
+              onPressed: () => Navigator.pop(context, true),
+              child: Text(l.removeTestDate),
+            ),
+          ],
+        ),
+      );
+      if (remove == null || !mounted) return;
+      if (remove) {
+        await PreferencesStore(database).setTestDate(chapterId, null);
+        return _load();
+      }
+    }
+
+    final today = _localToday;
+    DateTime at(CalendarDay day) => DateTime(day.year, day.month, day.day);
+    final picked = await showDatePicker(
+      context: context,
+      helpText: title,
+      currentDate: at(today),
+      initialDate: at(current ?? today),
+      firstDate: at(today),
+      lastDate: at(today.addMonthsClamped(12)),
+    );
+    if (picked == null) return;
+    await PreferencesStore(database).setTestDate(
+        chapterId, CalendarDay(picked.year, picked.month, picked.day));
     await _load();
   }
 
@@ -958,6 +1056,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         standing: daily.standing,
         collapsible: !wide,
         onAboutTopic: _openTopicText,
+        tests: today.tests,
+        onTestDate: _editTestDate,
       );
 
       return ListView(
@@ -1160,6 +1260,7 @@ final class _Today {
     required this.earned,
     required this.weeks,
     required this.newest,
+    required this.tests,
   });
 
   factory _Today.derive(
@@ -1215,6 +1316,7 @@ final class _Today {
           : null,
       weeks: engine.weeklySummaries(events),
       newest: newest,
+      tests: engine.testsAhead(events, standing, dates: data.testDates),
     );
   }
 
@@ -1229,6 +1331,7 @@ final class _Today {
   final EarnedProgress? earned;
   final Map<IsoWeek, WeeklySummary> weeks;
   final DateTime newest;
+  final List<ChapterTestAhead> tests;
 
   bool fits(DashboardData data, DateTime minute) =>
       identical(data, _data) && minute == _minute;

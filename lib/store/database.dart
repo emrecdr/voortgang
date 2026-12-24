@@ -13,6 +13,7 @@ import 'package:drift/native.dart';
 
 import '../api/studygo_client.dart';
 import '../metrics/goal.dart';
+import '../metrics/time_buckets.dart';
 
 part 'database.g.dart';
 
@@ -268,6 +269,20 @@ class SnapshotParses extends Table {
   Set<Column> get primaryKey => {snapshotId, parserVersion};
 }
 
+/// The day of a test at school, one per chapter, as a parent entered it.
+///
+/// A decision like [Preferences], in a table of its own because there can be
+/// several. The chapter's name is not here: the events have it.
+class TestDates extends Table {
+  IntColumn get chapterId => integer()();
+
+  /// The local day, `yyyy-mm-dd`.
+  TextColumn get day => text()();
+
+  @override
+  Set<Column> get primaryKey => {chapterId};
+}
+
 /// How the last sync ended.
 ///
 /// On disk because the app can be quit in the middle of one. What had arrived
@@ -286,10 +301,11 @@ enum LastSync {
 
 /// What the user chose, as opposed to what StudyGo said.
 ///
-/// The only table here that is not a record of an observation, and the only
-/// one that is updated in place. Everything else in this file is append-only
-/// because it is evidence and evidence does not change; a preference is a
-/// decision, and a decision that could not be changed would not be one.
+/// With [TestDates], the only table here that is not a record of an
+/// observation, and the only one that is updated in place. Everything else in
+/// this file is append-only because it is evidence and evidence does not
+/// change; a preference is a decision, and a decision that could not be
+/// changed would not be one.
 ///
 /// **A settings file was the alternative and was not taken.** Preferences are
 /// not relational and a JSON file beside the database would need no
@@ -453,6 +469,7 @@ Expression<bool> _holds(Expression<String> source, String key) =>
   ParseFailures,
   SnapshotParses,
   Preferences,
+  TestDates,
 ])
 class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
@@ -619,6 +636,7 @@ class AppDatabase extends _$AppDatabase {
           if (from >= 4 && from < 7) {
             await m.addColumn(preferences, preferences.lastSync);
           }
+          if (from < 7) await m.createTable(testDates);
           // On a table every version has had.
           if (from < 7) await m.createIndex(observationsSnapshot);
         },
@@ -1157,6 +1175,20 @@ class PreferencesStore {
               lastSync: Value(state.name),
             ),
           );
+
+  /// The tests at school a parent entered, by chapter id.
+  Future<Map<int, CalendarDay>> testDates() async => {
+        for (final row in await _db.select(_db.testDates).get())
+          row.chapterId: ?CalendarDay.tryParse(row.day),
+      };
+
+  /// Sets the day of the test on a chapter, or removes it when [day] is null.
+  Future<void> setTestDate(int chapterId, CalendarDay? day) => day == null
+      ? (_db.delete(_db.testDates)
+            ..where((row) => row.chapterId.equals(chapterId)))
+          .go()
+      : _db.into(_db.testDates).insertOnConflictUpdate(
+          TestDatesCompanion.insert(chapterId: Value(chapterId), day: '$day'));
 
   /// Everything one screen reads from this row, in one query.
   ///

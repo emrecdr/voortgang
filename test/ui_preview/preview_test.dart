@@ -309,7 +309,9 @@ void main() {
         FocusPanel(
             standing: daily.standing,
             collapsible: true,
-            onAboutTopic: (_, _) {}),
+            onAboutTopic: (_, _) {},
+            tests: fixtureTests(daily.standing.referenceDay),
+            onTestDate: (_, _) {}),
       ],
     ), locale: const Locale('nl'));
   }, tags: 'preview');
@@ -370,7 +372,9 @@ void main() {
         FocusPanel(
             standing: daily.standing,
             collapsible: true,
-            onAboutTopic: (_, _) {}),
+            onAboutTopic: (_, _) {},
+            tests: fixtureTests(daily.standing.referenceDay),
+            onTestDate: (_, _) {}),
       ],
     ));
   });
@@ -433,7 +437,9 @@ void main() {
         FocusPanel(
             standing: daily.standing,
             collapsible: true,
-            onAboutTopic: (_, _) {}),
+            onAboutTopic: (_, _) {},
+            tests: fixtureTests(daily.standing.referenceDay),
+            onTestDate: (_, _) {}),
       ],
     ), theme: AppTheme.dark());
   });
@@ -505,7 +511,9 @@ void main() {
                 child: FocusPanel(
                     standing: daily.standing,
                     collapsible: false,
-                    onAboutTopic: (_, _) {}),
+                    onAboutTopic: (_, _) {},
+                    tests: fixtureTests(daily.standing.referenceDay),
+                    onTestDate: (_, _) {}),
               ),
             ],
           ),

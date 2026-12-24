@@ -2798,6 +2798,201 @@ class PreferencesCompanion extends UpdateCompanion<Preference> {
   }
 }
 
+class $TestDatesTable extends TestDates
+    with TableInfo<$TestDatesTable, TestDate> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $TestDatesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _chapterIdMeta = const VerificationMeta(
+    'chapterId',
+  );
+  @override
+  late final GeneratedColumn<int> chapterId = GeneratedColumn<int>(
+    'chapter_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [chapterId, day];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'test_dates';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TestDate> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('chapter_id')) {
+      context.handle(
+        _chapterIdMeta,
+        chapterId.isAcceptableOrUnknown(data['chapter_id']!, _chapterIdMeta),
+      );
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {chapterId};
+  @override
+  TestDate map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TestDate(
+      chapterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}chapter_id'],
+      )!,
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+    );
+  }
+
+  @override
+  $TestDatesTable createAlias(String alias) {
+    return $TestDatesTable(attachedDatabase, alias);
+  }
+}
+
+class TestDate extends DataClass implements Insertable<TestDate> {
+  final int chapterId;
+
+  /// The local day, `yyyy-mm-dd`.
+  final String day;
+  const TestDate({required this.chapterId, required this.day});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['chapter_id'] = Variable<int>(chapterId);
+    map['day'] = Variable<String>(day);
+    return map;
+  }
+
+  TestDatesCompanion toCompanion(bool nullToAbsent) {
+    return TestDatesCompanion(chapterId: Value(chapterId), day: Value(day));
+  }
+
+  factory TestDate.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TestDate(
+      chapterId: serializer.fromJson<int>(json['chapterId']),
+      day: serializer.fromJson<String>(json['day']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'chapterId': serializer.toJson<int>(chapterId),
+      'day': serializer.toJson<String>(day),
+    };
+  }
+
+  TestDate copyWith({int? chapterId, String? day}) =>
+      TestDate(chapterId: chapterId ?? this.chapterId, day: day ?? this.day);
+  TestDate copyWithCompanion(TestDatesCompanion data) {
+    return TestDate(
+      chapterId: data.chapterId.present ? data.chapterId.value : this.chapterId,
+      day: data.day.present ? data.day.value : this.day,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TestDate(')
+          ..write('chapterId: $chapterId, ')
+          ..write('day: $day')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(chapterId, day);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TestDate &&
+          other.chapterId == this.chapterId &&
+          other.day == this.day);
+}
+
+class TestDatesCompanion extends UpdateCompanion<TestDate> {
+  final Value<int> chapterId;
+  final Value<String> day;
+  const TestDatesCompanion({
+    this.chapterId = const Value.absent(),
+    this.day = const Value.absent(),
+  });
+  TestDatesCompanion.insert({
+    this.chapterId = const Value.absent(),
+    required String day,
+  }) : day = Value(day);
+  static Insertable<TestDate> custom({
+    Expression<int>? chapterId,
+    Expression<String>? day,
+  }) {
+    return RawValuesInsertable({
+      if (chapterId != null) 'chapter_id': chapterId,
+      if (day != null) 'day': day,
+    });
+  }
+
+  TestDatesCompanion copyWith({Value<int>? chapterId, Value<String>? day}) {
+    return TestDatesCompanion(
+      chapterId: chapterId ?? this.chapterId,
+      day: day ?? this.day,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (chapterId.present) {
+      map['chapter_id'] = Variable<int>(chapterId.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TestDatesCompanion(')
+          ..write('chapterId: $chapterId, ')
+          ..write('day: $day')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -2808,6 +3003,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ParseFailuresTable parseFailures = $ParseFailuresTable(this);
   late final $SnapshotParsesTable snapshotParses = $SnapshotParsesTable(this);
   late final $PreferencesTable preferences = $PreferencesTable(this);
+  late final $TestDatesTable testDates = $TestDatesTable(this);
   late final Index observationsSnapshot = Index(
     'observations_snapshot',
     'CREATE INDEX observations_snapshot ON observations (snapshot_id)',
@@ -2836,6 +3032,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     parseFailures,
     snapshotParses,
     preferences,
+    testDates,
     observationsSnapshot,
     parsedEventsOccurredAt,
     parsedEventsSubject,
@@ -5218,6 +5415,125 @@ typedef $$PreferencesTableProcessedTableManager =
       Preference,
       PrefetchHooks Function()
     >;
+typedef $$TestDatesTableCreateCompanionBuilder =
+    TestDatesCompanion Function({Value<int> chapterId, required String day});
+typedef $$TestDatesTableUpdateCompanionBuilder =
+    TestDatesCompanion Function({Value<int> chapterId, Value<String> day});
+
+class $$TestDatesTableFilterComposer
+    extends Composer<_$AppDatabase, $TestDatesTable> {
+  $$TestDatesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get chapterId => $composableBuilder(
+    column: $table.chapterId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$TestDatesTableOrderingComposer
+    extends Composer<_$AppDatabase, $TestDatesTable> {
+  $$TestDatesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get chapterId => $composableBuilder(
+    column: $table.chapterId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$TestDatesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $TestDatesTable> {
+  $$TestDatesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get chapterId =>
+      $composableBuilder(column: $table.chapterId, builder: (column) => column);
+
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+}
+
+class $$TestDatesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $TestDatesTable,
+          TestDate,
+          $$TestDatesTableFilterComposer,
+          $$TestDatesTableOrderingComposer,
+          $$TestDatesTableAnnotationComposer,
+          $$TestDatesTableCreateCompanionBuilder,
+          $$TestDatesTableUpdateCompanionBuilder,
+          (TestDate, BaseReferences<_$AppDatabase, $TestDatesTable, TestDate>),
+          TestDate,
+          PrefetchHooks Function()
+        > {
+  $$TestDatesTableTableManager(_$AppDatabase db, $TestDatesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$TestDatesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$TestDatesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$TestDatesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> chapterId = const Value.absent(),
+                Value<String> day = const Value.absent(),
+              }) => TestDatesCompanion(chapterId: chapterId, day: day),
+          createCompanionCallback:
+              ({
+                Value<int> chapterId = const Value.absent(),
+                required String day,
+              }) => TestDatesCompanion.insert(chapterId: chapterId, day: day),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$TestDatesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $TestDatesTable,
+      TestDate,
+      $$TestDatesTableFilterComposer,
+      $$TestDatesTableOrderingComposer,
+      $$TestDatesTableAnnotationComposer,
+      $$TestDatesTableCreateCompanionBuilder,
+      $$TestDatesTableUpdateCompanionBuilder,
+      (TestDate, BaseReferences<_$AppDatabase, $TestDatesTable, TestDate>),
+      TestDate,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -5236,4 +5552,6 @@ class $AppDatabaseManager {
       $$SnapshotParsesTableTableManager(_db, _db.snapshotParses);
   $$PreferencesTableTableManager get preferences =>
       $$PreferencesTableTableManager(_db, _db.preferences);
+  $$TestDatesTableTableManager get testDates =>
+      $$TestDatesTableTableManager(_db, _db.testDates);
 }

@@ -82,10 +82,18 @@ class FocusPanel extends StatefulWidget {
     this.suggestionLimit = _defaultLimit,
     this.collapsible = false,
     this.onAboutTopic,
+    this.tests = const [],
+    this.onTestDate,
   });
 
   /// Null where there is no store to read an explanation from.
   final AboutTopic? onAboutTopic;
+
+  /// Tests at school, soonest first. No card at all without one.
+  final List<ChapterTestAhead> tests;
+
+  /// Changes the date of a test, by chapter id and title.
+  final void Function(int chapterId, String title)? onTestDate;
 
   /// Fold the sections behind their headers, one open at a time.
   ///
@@ -259,6 +267,16 @@ class _FocusPanelState extends State<FocusPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Outside the folding: one or two rows, and the reason to look at
+        // the rest.
+        if (widget.tests.isNotEmpty) ...[
+          TestsAheadSection(
+            tests: widget.tests,
+            referenceDay: widget.standing.referenceDay,
+            onTestDate: widget.onTestDate,
+          ),
+          const SizedBox(height: Gap.section),
+        ],
         for (var i = 0; i < sections.length; i++) ...[
           // `Gap.section` between sections, and `Gap.inner` in the one place
           // the old inline version used it: between the booked lessons and
@@ -288,6 +306,70 @@ class _FocusPanelState extends State<FocusPanel> {
     );
   }
 
+}
+
+/// Tests at school a parent entered a date for, and how far he is.
+class TestsAheadSection extends StatelessWidget {
+  const TestsAheadSection({
+    super.key,
+    required this.tests,
+    required this.referenceDay,
+    this.onTestDate,
+  });
+
+  final List<ChapterTestAhead> tests;
+  final CalendarDay referenceDay;
+  final void Function(int chapterId, String title)? onTestDate;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context)!;
+    final text = Theme.of(context).textTheme;
+    String date(CalendarDay day) => dayLabel(l, day, relativeTo: referenceDay);
+
+    return _SectionCard(
+      icon: Icons.assignment_outlined,
+      title: l.testsComingUp,
+      subtitle: l.testsComingUpSubtitle,
+      emptyHeadline: null,
+      emptyDetail: '',
+      shownOf: null,
+      children: [
+        for (final test in tests)
+          _Row(
+            key: ValueKey('test-ahead-${test.chapterId}'),
+            trailing: onTestDate == null
+                ? null
+                : IconButton(
+                    tooltip: l.changeTestDate,
+                    icon: const Icon(Icons.edit_calendar_outlined, size: 20),
+                    onPressed: () => onTestDate!(test.chapterId, test.title),
+                  ),
+            children: [
+              Text(test.title, style: text.titleSmall),
+              const SizedBox(height: 2),
+              Text(
+                '${test.subjectName} · ${test.daysUntil == 0 ? l.todayAt(date(test.on)) : dayPhrase(l, test.daysUntil, date(test.on))}',
+                style: text.bodyMedium,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                [
+                  if ((test.finishedTopics, test.totalTopics)
+                      case (final done?, final total?))
+                    '${l.topicsDone(done, total)}.',
+                  switch (test.testedOn) {
+                    null => l.chapterTestNone,
+                    final day => l.chapterTestDoneOn(date(day)),
+                  },
+                ].join(' '),
+                style: text.bodySmall,
+              ),
+            ],
+          ),
+      ],
+    );
+  }
 }
 
 /// Topics with recent wrong or skipped answers, in layer 5's order.
@@ -1229,7 +1311,7 @@ Widget? _about(
 
 /// The padding and alignment every tile shares.
 class _Row extends StatelessWidget {
-  const _Row({required this.children, this.trailing});
+  const _Row({super.key, required this.children, this.trailing});
 
   final List<Widget> children;
   final Widget? trailing;

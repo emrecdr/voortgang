@@ -5,6 +5,7 @@ import 'package:voortgang/api/endpoints.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/dashboard/dashboard_loader.dart';
 import 'package:voortgang/metrics/goal.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
 import 'package:voortgang/parser/parser_service.dart';
 import 'package:voortgang/store/database.dart';
 
@@ -31,6 +32,18 @@ void main() {
     expect(data.failed, isFalse);
     expect(data.events, hasLength(1));
     expect(data.goal?.daysPerWeek, 4);
+  });
+
+  test('reads the test dates, and drops one that is not a date', () async {
+    final database = await databaseWithOneAttempt(DateTime.utc(2026, 9, 1));
+    addTearDown(database.close);
+    await PreferencesStore(database).setTestDate(1, CalendarDay(2026, 12, 30));
+    await database.customStatement(
+        "INSERT INTO test_dates (chapter_id, day) VALUES (2, 'Thursday')");
+
+    final data = await DashboardLoader(database).load();
+
+    expect(data.testDates, {1: CalendarDay(2026, 12, 30)});
   });
 
   group('practice that could not be read', () {

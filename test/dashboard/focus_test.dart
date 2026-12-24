@@ -1516,6 +1516,89 @@ void main() {
       expect(find.byType(OfferedLessonTile), findsNothing);
     });
 
+    testWidgets('a test with a date comes first, with how far he is',
+        (tester) async {
+      final asked = <(int, String)>[];
+      await pump(
+        tester,
+        FocusPanel(
+          standing: standing(),
+          tests: [
+            ChapterTestAhead(
+                chapterId: 1,
+                title: 'Getallen',
+                subjectName: 'Wiskunde',
+                on: referenceDay.addDays(6),
+                daysUntil: 6,
+                finishedTopics: 3,
+                totalTopics: 8,
+                testedOn: null),
+            ChapterTestAhead(
+                chapterId: 3,
+                title: 'Het skelet',
+                subjectName: 'Biologie',
+                on: referenceDay,
+                daysUntil: 0,
+                finishedTopics: null,
+                totalTopics: null,
+                testedOn: CalendarDay(2026, 8, 20)),
+          ],
+          onTestDate: (id, title) => asked.add((id, title)),
+        ),
+      );
+
+      expect(tester.getTopLeft(find.text('Tests coming up')).dy,
+          lessThan(tester.getTopLeft(find.text('Booked lessons')).dy));
+      expect(find.text('Wiskunde · In 6 days, 31 Aug'), findsOneWidget);
+      expect(find.text('Topics done: 3 of 8. No chapter test on record.'),
+          findsOneWidget);
+      expect(find.text('Biologie · Today, 25 Aug'), findsOneWidget);
+      expect(find.text('Chapter test done on 20 Aug.'), findsOneWidget);
+
+      await tester.ensureVisible(find.byTooltip('Change the test date').last);
+      await tester.tap(find.byTooltip('Change the test date').last);
+      expect(asked, [(3, 'Het skelet')]);
+    });
+
+    testWidgets('without a date there is no card about tests', (tester) async {
+      await pump(tester, FocusPanel(standing: standing()));
+
+      expect(find.text('Tests coming up'), findsNothing);
+    });
+
+    testWidgets('a section stays open when a test appears above it',
+        (tester) async {
+      final panel = standing(
+          weakSpots: [weakSpot(topicId: 1620, title: 'Aanzichten', seen: 7)],
+          tutoringSeen: false);
+      await pump(tester, FocusPanel(standing: panel, collapsible: true));
+      await tester.tap(find.text('Suggested practice'));
+      await tester.pumpAndSettle();
+
+      await pump(
+        tester,
+        FocusPanel(
+          standing: panel,
+          collapsible: true,
+          tests: [
+            ChapterTestAhead(
+                chapterId: 1,
+                title: 'Getallen',
+                subjectName: 'Wiskunde',
+                on: referenceDay.addDays(6),
+                daysUntil: 6,
+                finishedTopics: 3,
+                totalTopics: 8,
+                testedOn: null),
+          ],
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('Topics StudyGo suggests'), findsOneWidget);
+      expect(find.text('Aanzichten'), findsNothing);
+    });
+
     testWidgets('a topic he gets wrong can say what it is about',
         (tester) async {
       final asked = <(int, String)>[];

@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/api/endpoints.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
+import 'package:voortgang/metrics/trend_types.dart';
 import 'package:voortgang/parser/events.dart';
 import 'package:voortgang/parser/parsers.dart';
 
@@ -65,3 +67,28 @@ List<StudyGoEvent> fixtureEvents(DateTime observedAt) {
 /// is public only so a caller assembling its own subset need not repeat it.
 String fixture(String name) =>
     File('test/fixtures/$name').readAsStringSync();
+
+/// Two tests at school, as a parent would have entered them: one on a chapter
+/// StudyGo counts for, and one on a chapter it no longer names.
+List<ChapterTestAhead> fixtureTests(CalendarDay today) => [
+      ChapterTestAhead(
+        chapterId: 162,
+        title: 'Geodriehoek en passer',
+        subjectName: 'Wiskunde',
+        on: today.addDays(6),
+        daysUntil: 6,
+        finishedTopics: 3,
+        totalTopics: 8,
+        testedOn: null,
+      ),
+      ChapterTestAhead(
+        chapterId: 163,
+        title: 'Rekenen met breuken en procenten',
+        subjectName: 'Wiskunde',
+        on: today.addDays(20),
+        daysUntil: 20,
+        finishedTopics: null,
+        totalTopics: null,
+        testedOn: today.addDays(-3),
+      ),
+    ];

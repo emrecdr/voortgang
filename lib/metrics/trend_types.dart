@@ -791,6 +791,39 @@ final class NotStartedTopic {
       '${flaggedDifficult ? ', flagged difficult' : ''})';
 }
 
+/// A chapter by name, without a claim about how far anybody is in it.
+typedef KnownChapter = ({int id, String title, String subjectName});
+
+/// A test at school that has not been yet, on the day a parent entered.
+final class ChapterTestAhead {
+  final int chapterId;
+  final String title;
+  final String subjectName;
+  final CalendarDay on;
+
+  /// Zero on the day itself.
+  final int daysUntil;
+
+  /// StudyGo's own counts, or null when it does not suggest the chapter now:
+  /// the last count it gave would read as today's.
+  final int? finishedTopics;
+  final int? totalTopics;
+
+  /// The last StudyGo test of this chapter on record, or null.
+  final CalendarDay? testedOn;
+
+  const ChapterTestAhead({
+    required this.chapterId,
+    required this.title,
+    required this.subjectName,
+    required this.on,
+    required this.daysUntil,
+    required this.finishedTopics,
+    required this.totalTopics,
+    required this.testedOn,
+  });
+}
+
 /// A chapter StudyGo suggests, and how far it says the child is in it.
 ///
 /// Unlike [NotStartedTopic] this is not filtered by what is on record: the

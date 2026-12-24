@@ -8,9 +8,12 @@ import 'package:voortgang/api/endpoints.dart';
 import 'package:voortgang/api/studygo_client.dart';
 import 'package:voortgang/dashboard/dashboard_screen.dart';
 import 'package:voortgang/metrics/goal.dart';
+import 'package:voortgang/metrics/time_buckets.dart';
 import 'package:voortgang/dashboard/header.dart';
 import 'package:voortgang/dashboard/practice_detail_screen.dart';
 import 'package:voortgang/dashboard/trends.dart';
+import 'package:voortgang/parser/events.dart';
+import 'package:voortgang/parser/parser_service.dart';
 import 'package:voortgang/store/database.dart';
 import '../support/captured.dart';
 import '../support/seeded_database.dart';
@@ -671,6 +674,68 @@ void main() {
 
     expect(find.byType(PracticeDetailScreen), findsOneWidget);
     expect(find.text('7 Sep'), findsOneWidget);
+  });
+
+  testWidgets('a parent enters a test date, moves it and takes it away',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final now = DateTime(2026, 9, 10, 17);
+    final database = await databaseWithOneAttempt(DateTime(2026, 9, 10, 16));
+    addTearDown(database.close);
+    await database.into(database.parsedEvents).insert(EventCodec.toCompanion(
+          ChapterSuggestion(
+            chapterId: 20814,
+            title: 'Getallen',
+            subjectId: capturedSubjectId,
+            subjectName: capturedSubjectName,
+            finishedTopics: 3,
+            totalTopics: 8,
+            observedAt: now,
+          ),
+          snapshotId: await seedSnapshot(database,
+              endpoint: '/test/overview', fetchedAt: now),
+          parserVersion: ParserVersion.current,
+        ));
+    await pump(tester, DashboardScreen(database: database, clock: () => now));
+    await tester.pumpAndSettle();
+
+    Future<void> choose() async {
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Test dates'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: find.byType(SimpleDialog),
+          matching: find.textContaining('Getallen')));
+      await tester.pumpAndSettle();
+    }
+
+    await choose();
+    await tester.tap(find.text('16'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tests coming up'), findsOneWidget);
+    expect(find.textContaining('In 6 days, 16 Sep'), findsOneWidget);
+
+    // From the menu again: a chapter that has a date offers to change it.
+    await choose();
+    await tester.tap(find.text('Pick another day'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('18'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('In 8 days, 18 Sep'), findsOneWidget);
+    expect(await PreferencesStore(database).testDates(),
+        {20814: CalendarDay(2026, 9, 18)});
+
+    await tester.tap(find.byTooltip('Change the test date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove the test date'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tests coming up'), findsNothing);
+    expect(await PreferencesStore(database).testDates(), isEmpty);
   });
 
   testWidgets('a topic explains itself, in the words StudyGo sent',

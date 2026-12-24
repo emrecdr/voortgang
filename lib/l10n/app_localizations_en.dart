@@ -1259,6 +1259,40 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get testDates => 'Test dates';
+
+  @override
+  String get testsComingUp => 'Tests coming up';
+
+  @override
+  String get testsComingUpSubtitle => 'On the dates you entered.';
+
+  @override
+  String todayAt(String date) {
+    return 'Today, $date';
+  }
+
+  @override
+  String get chapterTestNone => 'No chapter test on record.';
+
+  @override
+  String chapterTestDoneOn(String date) {
+    return 'Chapter test done on $date.';
+  }
+
+  @override
+  String get whichChapter => 'Which chapter is the test about?';
+
+  @override
+  String get changeTestDate => 'Change the test date';
+
+  @override
+  String get pickAnotherDay => 'Pick another day';
+
+  @override
+  String get removeTestDate => 'Remove the test date';
+
+  @override
   String get aboutTopic => 'What is this topic about?';
 
   @override

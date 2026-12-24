@@ -1,5 +1,6 @@
 import '../metrics/goal.dart';
 import '../metrics/metrics.dart';
+import '../metrics/time_buckets.dart';
 import '../parser/events.dart';
 import '../parser/parser_service.dart';
 import '../store/database.dart';
@@ -59,6 +60,7 @@ class DashboardLoader {
         earnBar: settings.earnQuestions,
         earnReward: settings.earnMinutes,
         nestwatchLinked: settings.nestwatchLinked,
+        testDates: await PreferencesStore(database).testDates(),
         practiceUnread: lastAnswered != null &&
             await ParsedEventStore(database).practiceUnreadSince(
                 lastAnswered.subtract(const Duration(days: 14))),
@@ -87,6 +89,7 @@ class DashboardData {
     this.earnBar,
     this.earnReward,
     this.nestwatchLinked = false,
+    this.testDates = const {},
     this.practiceUnread = false,
   }) : errorType = null;
 
@@ -98,6 +101,7 @@ class DashboardData {
         earnBar = null,
         earnReward = null,
         nestwatchLinked = false,
+        testDates = const {},
         practiceUnread = false;
 
   final List<StudyGoEvent> events;
@@ -126,6 +130,10 @@ class DashboardData {
   final int? earnReward;
 
   final bool nestwatchLinked;
+
+  /// The day of each test at school a parent entered, by chapter id. Days that
+  /// have passed are still in it.
+  final Map<int, CalendarDay> testDates;
 
   /// Whether practice StudyGo sent lately could not be read. See
   /// [ParsedEventStore.practiceUnreadSince].

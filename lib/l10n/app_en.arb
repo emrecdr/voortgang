@@ -1280,6 +1280,22 @@
       }
     }
   },
+  "testDates": "Test dates",
+  "@testDates": { "description": "In the settings menu: the days of tests at school, one per chapter." },
+  "testsComingUp": "Tests coming up",
+  "testsComingUpSubtitle": "On the dates you entered.",
+  "todayAt": "Today, {date}",
+  "@todayAt": {
+    "description": "When a test at school is today. Beside 'Tomorrow, 3 Sep' and 'In 6 days, 3 Sep'.",
+    "placeholders": { "date": { "type": "String" } }
+  },
+  "chapterTestNone": "No chapter test on record.",
+  "chapterTestDoneOn": "Chapter test done on {date}.",
+  "@chapterTestDoneOn": { "placeholders": { "date": { "type": "String" } } },
+  "whichChapter": "Which chapter is the test about?",
+  "changeTestDate": "Change the test date",
+  "pickAnotherDay": "Pick another day",
+  "removeTestDate": "Remove the test date",
   "aboutTopic": "What is this topic about?",
   "@aboutTopic": { "description": "Beside a topic he gets wrong, and under one he practised. Opens StudyGo's own explanation of it." },
   "topicTextSource": "StudyGo's own explanation.",

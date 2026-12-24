@@ -908,6 +908,76 @@ final class MetricsEngine {
     ];
   }
 
+  /// The chapters a test can be about: the ones StudyGo suggests now, in its
+  /// order, then every other one on record, latest first.
+  List<KnownChapter> knownChapters(
+      Iterable<StudyGoEvent> events, StandingMetrics standing) {
+    final latest = <int, (DateTime, KnownChapter)>{};
+    void see(int id, String title, String subjectName, DateTime at) {
+      final seen = latest[id];
+      if (seen == null || at.isAfter(seen.$1)) {
+        latest[id] = (at, (id: id, title: title, subjectName: subjectName));
+      }
+    }
+
+    for (final event in events) {
+      switch (event) {
+        case ChapterSuggestion():
+          see(event.chapterId, event.title, event.subjectName,
+              event.observedAt);
+        case ExerciseAttempt(:final chapterId?, :final chapterTitle?):
+          see(chapterId, chapterTitle, event.subjectName, event.finishedAt);
+        default:
+      }
+    }
+    final suggested = [
+      for (final chapter in standing.suggestedChapters)
+        ?latest.remove(chapter.chapterId)?.$2,
+    ];
+    final others = latest.values.toList()
+      ..sort((a, b) => b.$1.compareTo(a.$1));
+    return [...suggested, for (final (_, chapter) in others) chapter];
+  }
+
+  /// The tests at school still to come, soonest first.
+  ///
+  /// A test stands through its own day. [dates] is by chapter id, as the
+  /// parent entered them.
+  List<ChapterTestAhead> testsAhead(
+    Iterable<StudyGoEvent> events,
+    StandingMetrics standing, {
+    required Map<int, CalendarDay> dates,
+  }) {
+    if (dates.isEmpty) return const [];
+    final today = standing.referenceDay;
+    final testedOn = <int, CalendarDay>{};
+    for (final attempt in events.whereType<ExerciseAttempt>()) {
+      final chapterId = attempt.chapterId;
+      if (!attempt.isChapterTest || chapterId == null) continue;
+      final day = buckets.dayOf(attempt.finishedAt);
+      final seen = testedOn[chapterId];
+      if (seen == null || day.compareTo(seen) > 0) testedOn[chapterId] = day;
+    }
+    final suggested = {
+      for (final chapter in standing.suggestedChapters)
+        chapter.chapterId: chapter,
+    };
+    return [
+      for (final chapter in knownChapters(events, standing))
+        if (dates[chapter.id] case final on? when on.compareTo(today) >= 0)
+          ChapterTestAhead(
+            chapterId: chapter.id,
+            title: chapter.title,
+            subjectName: chapter.subjectName,
+            on: on,
+            daysUntil: today.daysUntil(on),
+            finishedTopics: suggested[chapter.id]?.finishedTopics,
+            totalTopics: suggested[chapter.id]?.totalTopics,
+            testedOn: testedOn[chapter.id],
+          ),
+    ]..sort((a, b) => a.on.compareTo(b.on));
+  }
+
   /// Topics StudyGo suggests that this app has never seen an attempt for.
   ///
   /// Half of "upcoming work and gaps". A suggestion describes no moment of

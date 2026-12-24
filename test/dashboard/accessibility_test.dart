@@ -128,7 +128,9 @@ void main() {
         FocusPanel(
             standing: daily.standing,
             collapsible: true,
-            onAboutTopic: (_, _) {}),
+            onAboutTopic: (_, _) {},
+            tests: fixtureTests(daily.standing.referenceDay),
+            onTestDate: (_, _) {}),
       ],
     );
   }
@@ -368,7 +370,8 @@ void main() {
       await pump(tester, dashboard(), AppTheme.light(),
           size: const Size(width, 2400));
 
-      final arrows = find.byType(IconButton);
+      final arrows = find.descendant(
+          of: find.byType(TrendsSection), matching: find.byType(IconButton));
       final last = tester.getRect(arrows.last);
       final switcher = tester.getRect(find.byType(PeriodSwitcher));
 

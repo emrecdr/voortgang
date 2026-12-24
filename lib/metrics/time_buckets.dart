@@ -132,6 +132,12 @@ final class CalendarDay implements Comparable<CalendarDay> {
 
   CalendarDay._(this._midnight);
 
+  /// Reads back what [toString] writes, or null for anything else.
+  static CalendarDay? tryParse(String text) {
+    final at = DateTime.tryParse(text);
+    return at == null ? null : CalendarDay(at.year, at.month, at.day);
+  }
+
   int get year => _midnight.year;
   int get month => _midnight.month;
   int get day => _midnight.day;

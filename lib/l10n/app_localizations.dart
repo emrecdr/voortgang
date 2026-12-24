@@ -1873,6 +1873,66 @@ abstract class AppLocalizations {
   /// **'Chapter test: {chapter}'**
   String chapterTest(String chapter);
 
+  /// In the settings menu: the days of tests at school, one per chapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Test dates'**
+  String get testDates;
+
+  /// No description provided for @testsComingUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Tests coming up'**
+  String get testsComingUp;
+
+  /// No description provided for @testsComingUpSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On the dates you entered.'**
+  String get testsComingUpSubtitle;
+
+  /// When a test at school is today. Beside 'Tomorrow, 3 Sep' and 'In 6 days, 3 Sep'.
+  ///
+  /// In en, this message translates to:
+  /// **'Today, {date}'**
+  String todayAt(String date);
+
+  /// No description provided for @chapterTestNone.
+  ///
+  /// In en, this message translates to:
+  /// **'No chapter test on record.'**
+  String get chapterTestNone;
+
+  /// No description provided for @chapterTestDoneOn.
+  ///
+  /// In en, this message translates to:
+  /// **'Chapter test done on {date}.'**
+  String chapterTestDoneOn(String date);
+
+  /// No description provided for @whichChapter.
+  ///
+  /// In en, this message translates to:
+  /// **'Which chapter is the test about?'**
+  String get whichChapter;
+
+  /// No description provided for @changeTestDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Change the test date'**
+  String get changeTestDate;
+
+  /// No description provided for @pickAnotherDay.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick another day'**
+  String get pickAnotherDay;
+
+  /// No description provided for @removeTestDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove the test date'**
+  String get removeTestDate;
+
   /// Beside a topic he gets wrong, and under one he practised. Opens StudyGo's own explanation of it.
   ///
   /// In en, this message translates to:
