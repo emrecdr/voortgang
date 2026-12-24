@@ -465,6 +465,22 @@ void main() {
       expect(report.failed, 3, reason: 'three failures, never three in a row');
     });
 
+    test('and are told apart from any other sync that stopped short',
+        () async {
+      api.throwFor.addAll([
+        Endpoints.userData,
+        Endpoints.itemsOverview,
+        Endpoints.scheduledLessons,
+      ]);
+      expect((await buildService().sync()).unreachable, isTrue);
+
+      api.throwFor.clear();
+      api.serveStatus(Endpoints.recentItems, 429);
+      final refused = await buildService().sync();
+      expect(refused.incomplete, isTrue, reason: 'the premise');
+      expect(refused.unreachable, isFalse);
+    });
+
     test('a server that answers with errors is not a dead network', () async {
       // 500s are responses. The counter resets on anything that came back,
       // because a server returning errors is one this app can still reach —

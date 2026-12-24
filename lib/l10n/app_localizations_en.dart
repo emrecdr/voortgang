@@ -551,6 +551,27 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get headlineNotChecked => 'Not checked today';
+
+  @override
+  String lastSyncedOn(String day) {
+    return 'Last synced $day.';
+  }
+
+  @override
+  String lastPracticeOnRecord(String day) {
+    return 'Last practice on record: $day.';
+  }
+
+  @override
+  String get weekNotChecked => 'Not checked yet this week.';
+
+  @override
+  String countedUpTo(String day) {
+    return 'Counted up to $day.';
+  }
+
+  @override
   String get notSynced => 'Not synced';
 
   @override
@@ -599,6 +620,10 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return 'The StudyGo sign-in runs out $_temp0. Sign in again now to keep syncing.';
   }
+
+  @override
+  String get studyGoUnreachable =>
+      'Could not reach StudyGo. Check the internet connection, or try again later.';
 
   @override
   String get syncIncomplete =>

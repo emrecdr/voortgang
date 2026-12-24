@@ -781,6 +781,36 @@ abstract class AppLocalizations {
   /// **'Last practised {day}.'**
   String lastPractised(String day);
 
+  /// In place of headlineNoPractice when the last answer from StudyGo is from before today: the day is empty because nobody looked, not because nothing was done.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked today'**
+  String get headlineNotChecked;
+
+  /// Under headlineNotChecked. day is 'yesterday', a weekday, or a date.
+  ///
+  /// In en, this message translates to:
+  /// **'Last synced {day}.'**
+  String lastSyncedOn(String day);
+
+  /// After lastSyncedOn. Not lastPractised, which would say there has been none since, on days nobody checked.
+  ///
+  /// In en, this message translates to:
+  /// **'Last practice on record: {day}.'**
+  String lastPracticeOnRecord(String day);
+
+  /// Under the week's marks, in place of a count, when the last answer from StudyGo is from before this week.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked yet this week.'**
+  String get weekNotChecked;
+
+  /// After the week's count, when the days since {day} have not been checked. day is 'yesterday' or a weekday.
+  ///
+  /// In en, this message translates to:
+  /// **'Counted up to {day}.'**
+  String countedUpTo(String day);
+
   /// No description provided for @notSynced.
   ///
   /// In en, this message translates to:
@@ -846,6 +876,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The StudyGo sign-in runs out {days, plural, =0{today} =1{tomorrow} other{in {days} days}}. Sign in again now to keep syncing.'**
   String signInRunsOut(int days);
+
+  /// On the header strip with a tryAgain button, after a sync that StudyGo did not answer: no connection, a login page of a public network, or StudyGo being down.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not reach StudyGo. Check the internet connection, or try again later.'**
+  String get studyGoUnreachable;
 
   /// No description provided for @syncIncomplete.
   ///

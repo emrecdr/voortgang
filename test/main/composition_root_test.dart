@@ -478,6 +478,30 @@ void main() {
     });
   });
 
+  testWidgets('with no connection it says so, and calls no day empty',
+      (tester) async {
+    final at = DateTime(2026, 9, 10, 17);
+    var online = false;
+    await launch(tester,
+        sessionStore:
+            storeHolding(realShapedToken(at.add(const Duration(days: 9)))),
+        at: at,
+        openStore: () => seededStore(DateTime(2026, 9, 9, 21)),
+        httpClient: MockClient((request) async => online
+            ? http.Response('{}', 404)
+            : throw http.ClientException('no route')));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+
+    expect(screenText(tester), contains('Could not reach StudyGo.'));
+    expect(screenText(tester), contains('Not checked today'));
+    expect(screenText(tester), isNot(contains('No finished exercise today')));
+
+    online = true;
+    await tester.tap(find.widgetWithText(TextButton, 'Try again'));
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(screenText(tester), isNot(contains('Could not reach StudyGo.')));
+  });
+
   group('a sync the app was quit in', () {
     final practised = DateTime.utc(2026, 9, 10, 15);
     final at = DateTime.utc(2026, 9, 10, 16);

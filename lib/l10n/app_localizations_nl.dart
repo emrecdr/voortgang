@@ -552,6 +552,27 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get headlineNotChecked => 'Vandaag nog niet opgehaald';
+
+  @override
+  String lastSyncedOn(String day) {
+    return 'Laatst opgehaald $day.';
+  }
+
+  @override
+  String lastPracticeOnRecord(String day) {
+    return 'Laatst bekende oefening: $day.';
+  }
+
+  @override
+  String get weekNotChecked => 'Deze week nog niet opgehaald.';
+
+  @override
+  String countedUpTo(String day) {
+    return 'Geteld tot en met $day.';
+  }
+
+  @override
   String get notSynced => 'Niet opgehaald';
 
   @override
@@ -600,6 +621,10 @@ class AppLocalizationsNl extends AppLocalizations {
     );
     return 'De StudyGo-login verloopt $_temp0. Log nu opnieuw in om te blijven ophalen.';
   }
+
+  @override
+  String get studyGoUnreachable =>
+      'StudyGo is niet bereikbaar. Controleer de internetverbinding of probeer het later opnieuw.';
 
   @override
   String get syncIncomplete =>

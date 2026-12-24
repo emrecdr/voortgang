@@ -89,6 +89,14 @@ class SyncReport {
   /// have a gap — which is why [isClean] needs no change to account for it.
   final bool cancelled;
 
+  /// True when the run stopped because StudyGo gave no answer several times in
+  /// a row: see `SyncService.maxConsecutiveUnanswered`. Always accompanied by
+  /// [incomplete].
+  ///
+  /// Its own flag because it has its own remedy: "did not get everything" says
+  /// nothing to somebody whose Wi-Fi is off.
+  final bool unreachable;
+
   /// Entries on the one page of `recent_items` this run received.
   final int recentItemsReceived;
 
@@ -149,6 +157,7 @@ class SyncReport {
     required this.sessionExpired,
     required this.budgetExhausted,
     this.cancelled = false,
+    this.unreachable = false,
     required this.recentItemsReceived,
     required this.recentItemsTotal,
     required this.topicsFetched,
@@ -180,5 +189,6 @@ class SyncReport {
       'recentItems: $recentItemsReceived of $recentItemsTotal, '
       'incomplete: $incomplete, sessionExpired: $sessionExpired, '
       'budgetExhausted: $budgetExhausted, cancelled: $cancelled, '
+      'unreachable: $unreachable, '
       'elapsed: ${elapsed.inMilliseconds}ms)';
 }

@@ -1285,6 +1285,7 @@ class _HomePageState extends State<HomePage> {
             syncIncomplete: _lastReport?.incomplete ??
                 (_lastSyncOnDisk == LastSync.started ||
                     _lastSyncOnDisk == LastSync.incomplete),
+            syncUnreachable: _lastReport?.unreachable ?? false,
             signIn: _signIn,
             syncError: _refreshError,
             // Set from `_now()`, the clock this state also hands the screen

@@ -147,7 +147,13 @@ void main() {
     Locale locale = const Locale('en'),
     Future<void> Function()? onSync,
     VoidCallback? onSeeToday,
-  }) => tester.pumpWidget(
+  }) {
+    final shown = week ??
+        weekOf(
+          practised: goal?.daysPractised ?? 0,
+          elapsed: goal?.daysElapsed ?? 2,
+        );
+    return tester.pumpWidget(
     localisedApp(
       locale: locale,
       theme: ThemeData(useMaterial3: true),
@@ -162,14 +168,15 @@ void main() {
             freshness:
                 freshness ??
                 SyncFreshness.observed(
-                  newest: reference.subtract(const Duration(minutes: 5)),
+                  // Checked on the last day the week shows, which a fixture
+                  // may put after the reference day.
+                  newest: shown.through.compareTo(today) > 0
+                      ? DateTime(shown.through.year, shown.through.month,
+                          shown.through.day)
+                      : reference.subtract(const Duration(minutes: 5)),
                   reference: reference,
                 ),
-            week: week ??
-                weekOf(
-                  practised: goal?.daysPractised ?? 0,
-                  elapsed: goal?.daysElapsed ?? 2,
-                ),
+            week: shown,
             goal: goal,
             earned: earned,
             questionsToday: questionsToday,
@@ -180,7 +187,8 @@ void main() {
         ),
       ),
     ),
-  );
+    );
+  }
 
 
   /// Today's answers, under the effort line.
@@ -463,6 +471,140 @@ void main() {
 
       expect(find.text('No finished exercise on Saturday'), findsOneWidget);
       expect(find.text('No finished exercise today'), findsNothing);
+    });
+  });
+
+  group('a day nobody has looked at yet', () {
+    // The reference is a Tuesday. An empty day after the last sync is this
+    // app's silence, and the largest type on the screen called it his.
+    final saturday = DateTime(2026, 8, 22, 21);
+
+    SyncFreshness checkedOn(DateTime at) =>
+        SyncFreshness.observed(newest: at, reference: reference);
+
+    testWidgets('is not called a day without practice', (tester) async {
+      await pump(
+        tester,
+        reportOf(
+            unseen: true,
+            streak: streakStatus(lastPractised: CalendarDay(2026, 8, 20))),
+        freshness: checkedOn(saturday),
+        earned: const EarnedProgress(
+            honestQuestions: 0, honestMinutes: 0, required: 20),
+      );
+
+      final text = screenText(tester);
+      expect(text, contains('Not checked today'));
+      expect(text,
+          contains('Last synced Saturday. Last practice on record: Thursday.'));
+      expect(text, isNot(contains('No finished exercise')));
+      expect(text, isNot(contains('PC time')));
+      expect(text, isNot(contains('cannot see')));
+    });
+
+    testWidgets('says only when it was checked if there is no practice on '
+        'record', (tester) async {
+      await pump(tester, reportOf(), freshness: checkedOn(saturday));
+
+      expect(find.text('Last synced Saturday.'), findsOneWidget);
+    });
+
+    testWidgets('one look today is enough, however long ago', (tester) async {
+      await pump(tester, reportOf(),
+          freshness: checkedOn(DateTime(2026, 8, 25, 0, 1)));
+
+      expect(find.text('No finished exercise today'), findsOneWidget);
+    });
+
+    testWidgets('is drawn as faintly as one still to come', (tester) async {
+      // Checked on the Monday, read on the Tuesday.
+      await pump(tester, reportOf(),
+          freshness: checkedOn(DateTime(2026, 8, 24, 21)));
+
+      final scheme = Theme.of(tester.element(find.byType(DashboardHeader)))
+          .colorScheme;
+      final rings = [
+        for (final box in tester
+            .widgetList<Container>(find.byType(Container))
+            .map((c) => c.decoration)
+            .whereType<BoxDecoration>())
+          if (box.shape == BoxShape.circle) (box.border! as Border).top.color
+      ];
+      expect(rings, [scheme.outline, for (var i = 0; i < 6; i++) scheme.outlineVariant]);
+      expect(find.text('No finished exercise yet this week. '
+          'Counted up to yesterday.'), findsOneWidget);
+    });
+
+    testWidgets('a week nobody has looked at has no count to give',
+        (tester) async {
+      await pump(tester, reportOf(), freshness: checkedOn(saturday));
+
+      expect(find.text('Not checked yet this week.'), findsOneWidget);
+      expect(screenText(tester), isNot(contains('yet this week. ')));
+      expect(find.bySemanticsLabel('Not checked yet this week.'),
+          findsAtLeastNWidgets(1));
+    });
+
+    testWidgets('an aim is not out of reach on days nobody looked at',
+        (tester) async {
+      final week = weekOf(practised: 0, elapsed: 5);
+      await pump(
+        tester,
+        reportOf(),
+        week: week,
+        goal: GoalProgress(
+            goal: const PracticeGoal(5),
+            week: week.week,
+            daysPractised: 0,
+            daysElapsed: 5),
+        freshness: checkedOn(DateTime(2026, 8, 24, 21)),
+      );
+
+      final text = screenText(tester);
+      expect(text, contains('0 of 5 days'));
+      expect(text, isNot(contains('cannot reach')));
+      expect(text, contains('Counted up to'));
+    });
+  });
+
+  group('StudyGo could not be reached', () {
+    SyncFreshness unreachable({SignInStanding signIn = const SignInFine()}) =>
+        SyncFreshness.observed(
+          newest: reference.subtract(const Duration(hours: 2)),
+          reference: reference,
+          incomplete: true,
+          unreachable: true,
+          signIn: signIn,
+        );
+
+    testWidgets('is said on the strip, with a way to try again',
+        (tester) async {
+      var synced = false;
+      await pump(tester, reportOf(),
+          freshness: unreachable(), onSync: () async => synced = true);
+
+      expect(
+          find.text('Could not reach StudyGo. Check the internet connection, '
+              'or try again later.'),
+          findsOneWidget);
+      expect(find.textContaining('did not get everything'), findsNothing,
+          reason: 'the strip has said why');
+      await tester.tap(find.widgetWithText(TextButton, 'Try again'));
+      await tester.pumpAndSettle();
+      expect(synced, isTrue);
+    });
+
+    testWidgets('outranks a sign-in that still works, not one that does not',
+        (tester) async {
+      await pump(tester, reportOf(),
+          freshness: unreachable(signIn: const SignInRunsOut(2)));
+      expect(find.textContaining('Could not reach'), findsOneWidget);
+      expect(find.textContaining('runs out'), findsNothing);
+
+      await pump(tester, reportOf(),
+          freshness: unreachable(signIn: const SignInExpired()));
+      expect(find.textContaining('Could not reach'), findsNothing);
+      expect(find.textContaining('sign-in has expired'), findsOneWidget);
     });
   });
 

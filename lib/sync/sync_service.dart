@@ -212,6 +212,7 @@ class SyncService {
       // much as the flag. The transport failures are already in the failure
       // list with their messages, which is where "the Wi-Fi is off" and
       // "StudyGo stopped answering" are told apart.
+      draft.unreachable = true;
       draft.incomplete = true;
     } on _BudgetExhausted {
       // Not a failure and not an error: the run did exactly as much as it was
@@ -1143,6 +1144,7 @@ class _ReportDraft {
   bool sessionExpired = false;
   bool budgetExhausted = false;
   bool cancelled = false;
+  bool unreachable = false;
   final List<SyncFailure> failures = [];
 
   /// Per-run memo of exercises already handled, so an exercise reachable from
@@ -1168,6 +1170,7 @@ class _ReportDraft {
         sessionExpired: sessionExpired,
         budgetExhausted: budgetExhausted,
         cancelled: cancelled,
+        unreachable: unreachable,
         recentItemsReceived: recentItemsReceived,
         recentItemsTotal: recentItemsTotal,
         topicsFetched: topicsFetched,

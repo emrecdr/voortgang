@@ -51,6 +51,7 @@ class DashboardScreen extends StatefulWidget {
     this.syncing = false,
     this.storeGeneration = 0,
     this.syncIncomplete = false,
+    this.syncUnreachable = false,
     this.signIn = const SignInFine(),
     this.syncError,
     this.onStopSync,
@@ -195,6 +196,9 @@ class DashboardScreen extends StatefulWidget {
   /// keeps, and for the same reason. It outlives a restart, as the shortfall
   /// does: see `LastSync`.
   final bool syncIncomplete;
+
+  /// The last sync got no answer from StudyGo. See `SyncReport.unreachable`.
+  final bool syncUnreachable;
 
   /// What the header says about the StudyGo sign-in. See [SignInStanding];
   /// the composition root is what knows which one holds.
@@ -842,6 +846,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         newest: today.newest,
         reference: now,
         incomplete: widget.syncIncomplete,
+        unreachable: widget.syncUnreachable,
         signIn: widget.signIn,
       ),
       week: today.week,

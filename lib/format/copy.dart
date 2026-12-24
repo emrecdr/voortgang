@@ -142,6 +142,22 @@ String practiceWeekSummary(AppLocalizations l, PracticeWeek week) =>
         ? l.practiceWeekSummaryOver(week.daysPractised)
         : l.practiceWeekSummary(week.daysPractised);
 
+/// [counted], a sentence about [week], with how far it was counted when
+/// nobody has looked since [lastChecked] — or that instead, when nobody has
+/// looked this week at all.
+///
+/// "No finished exercise yet this week", days after the last answer, is about
+/// this app and not about the child.
+String asFarAsChecked(AppLocalizations l, String counted, PracticeWeek week,
+    CalendarDay? lastChecked) {
+  if (lastChecked == null || lastChecked.compareTo(week.through) >= 0) {
+    return counted;
+  }
+  if (lastChecked.compareTo(week.week.start) < 0) return l.weekNotChecked;
+  final day = relativeDayName(l, lastChecked, relativeTo: week.through);
+  return '$counted ${l.countedUpTo(day)}';
+}
+
 /// What the strip is showing, for a reader who cannot see it.
 ///
 /// One label for the row rather than seven, because a screen reader working

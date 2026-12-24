@@ -118,11 +118,11 @@ final class SyncFreshness {
   /// The last run is known not to have seen everything. See
   /// `SyncReport.incomplete`.
   ///
-  /// Scoped to runs this app has made since it launched. A shortfall in the
-  /// store outlives the process; the report that described it does not, and
-  /// the composition root deliberately does not persist one — see
-  /// `_HomePageState._lastReport`.
+  /// It outlives a restart, as the shortfall does. See `LastSync`.
   final bool incomplete;
+
+  /// The last run got no answer from StudyGo. See `SyncReport.unreachable`.
+  final bool unreachable;
 
   /// What there is to say about the StudyGo sign-in. See [SignInStanding].
   final SignInStanding signIn;
@@ -134,6 +134,7 @@ final class SyncFreshness {
   /// reason would send a parent looking for a child who had done nothing.
   const SyncFreshness.never({
     this.incomplete = false,
+    this.unreachable = false,
     this.signIn = const SignInFine(),
   }) : newestObservation = null,
        age = null;
@@ -146,12 +147,20 @@ final class SyncFreshness {
     required DateTime newest,
     required DateTime reference,
     this.incomplete = false,
+    this.unreachable = false,
     this.signIn = const SignInFine(),
   }) : newestObservation = newest,
        age = reference.difference(newest);
 
   /// Whether the store has never held an observation.
   bool get neverSynced => age == null;
+
+  /// The day StudyGo last answered on, or null if it never has. An empty day
+  /// after this one is a day nobody looked at.
+  CalendarDay? get checkedOn => switch (newestObservation) {
+        final at? => const TimeBuckets.device().dayOf(at),
+        null => null,
+      };
 
   /// Whether the newest observation is old enough to stop presenting the
   /// numbers as current. See [syncStaleAfter].
@@ -165,6 +174,7 @@ final class SyncFreshness {
       'SyncFreshness(${newestObservation ?? 'never'}'
       '${age == null ? '' : ', $age old'}'
       '${incomplete ? ', incomplete' : ''}'
+      '${unreachable ? ', unreachable' : ''}'
       '${signIn is SignInFine ? '' : ', $signIn'})';
 }
 
@@ -340,7 +350,9 @@ class DashboardHeader extends StatelessWidget {
   final int? rewardMinutes;
 
   /// The strip above the numbers, if there is one: what the sign-in standing
-  /// says, or — when it says nothing — that the numbers are merely old.
+  /// says, or — when it says nothing — that StudyGo could not be reached, or
+  /// that the numbers are merely old. A sign-in that still works for a few
+  /// days waits for the connection.
   Widget? _strip(AppLocalizations l) {
     final signIn = switch (onSignIn) {
       final open? => (label: l.stepSignIn, onPressed: open),
@@ -351,6 +363,13 @@ class DashboardHeader extends StatelessWidget {
           icon: Icons.error_outline, text: l.sessionExpired, action: signIn),
       SignedOut() => Interrupt.panel(
           icon: Icons.error_outline, text: l.notSignedIn, action: signIn),
+      _ when freshness.unreachable => Interrupt.panel(
+          icon: Icons.cloud_off,
+          text: l.studyGoUnreachable,
+          action: switch (onSync) {
+            final sync? => (label: l.tryAgain, onPressed: sync),
+            null => null,
+          }),
       // A notice, not a fault: the sign-in still works.
       SignInRunsOut(:final days) => Interrupt.panel(
           icon: Icons.schedule,
@@ -436,7 +455,8 @@ class DashboardHeader extends StatelessWidget {
                 _Streaks(
                     streak: report.standing.streak,
                     reference: report.reference),
-                _ThisWeek(week: week, goal: goal),
+                _ThisWeek(
+                    week: week, goal: goal, checkedOn: freshness.checkedOn),
               ];
               return constraints.maxWidth >= wideLayoutWidth
                   ? _SideBySide(blocks: blocks)
@@ -486,6 +506,7 @@ class _TodayStatus extends StatelessWidget {
     final String headline;
     final String? detail;
     String? unseenLine;
+    var unchecked = false;
 
     if (report.recordStartsOn == null) {
       // The app's own silence, kept out of the child's mouth. See the library
@@ -495,7 +516,23 @@ class _TodayStatus extends StatelessWidget {
           ? l.nothingSyncedYet
           : l.noCompletedExercises;
     } else {
+      final checkedOn = freshness.checkedOn;
       switch (classifyDay(summary)) {
+        // Empty because nobody has looked, which is not news about a child.
+        case PracticeDay.none
+            when checkedOn != null &&
+                report.bucket == report.referenceDay &&
+                checkedOn.compareTo(report.bucket) < 0:
+          unchecked = true;
+          headline = l.headlineNotChecked;
+          detail = [
+            l.lastSyncedOn(relativeDayName(l, checkedOn,
+                relativeTo: report.referenceDay)),
+            if (report.standing.streak.computed.lastPractisedDay
+                case final last?)
+              l.lastPracticeOnRecord(
+                  relativeDayName(l, last, relativeTo: report.referenceDay)),
+          ].join(' ');
         case PracticeDay.none:
           headline = l.headlineNoPractice(when);
           detail = _lastPractisedLine(l, report);
@@ -523,7 +560,8 @@ class _TodayStatus extends StatelessWidget {
     // effort line are the two that attempted anything, and `_accuracyLine`
     // returns null for the rest anyway.
     final accuracyLine = _accuracyLine(l, summary);
-    final earnedLine = _earnedLine(l);
+    // Nothing towards PC time is as unfounded as nothing practised.
+    final earnedLine = unchecked ? null : _earnedLine(l);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -837,16 +875,25 @@ class _SideBySide extends StatelessWidget {
 /// set of days, and getting it wrong would make every week look worst on
 /// Monday.
 class _ThisWeek extends StatelessWidget {
-  const _ThisWeek({required this.week, this.goal});
+  const _ThisWeek({required this.week, this.goal, this.checkedOn});
 
   final PracticeWeek week;
   final GoalProgress? goal;
+
+  /// See [SyncFreshness.checkedOn].
+  final CalendarDay? checkedOn;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
     final l = AppLocalizations.of(context)!;
+
+    final checkedOn = this.checkedOn;
+    bool checked(CalendarDay day) =>
+        checkedOn == null || day.compareTo(checkedOn) <= 0;
+    String qualified(String counted) =>
+        asFarAsChecked(l, counted, week, checkedOn);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -861,7 +908,7 @@ class _ThisWeek extends StatelessWidget {
         const SizedBox(height: Gap.inner),
         // One label for the row, not seven. See `practiceWeekLabel`.
         Semantics(
-          label: practiceWeekLabel(l, week),
+          label: qualified(practiceWeekLabel(l, week)),
           // `container: true` so this owns a node rather than merging its
           // label into whatever ancestor happens to have one; `excludeSemantics`
           // so the seven letters underneath are not also announced, which would
@@ -877,7 +924,7 @@ class _ThisWeek extends StatelessWidget {
                     day: day,
                     strings: l,
                     practised: week.practisedOn(day),
-                    happened: week.hasHappened(day),
+                    settled: week.hasHappened(day) && checked(day),
                     today: !week.over && day == week.through,
                   ),
                 ),
@@ -892,14 +939,18 @@ class _ThisWeek extends StatelessWidget {
               style: theme.textTheme.headlineMedium),
           const SizedBox(height: Gap.tight),
           Text(
-            goalDetail(l, progress),
+            // What is left to reach the aim cannot be counted from days
+            // nobody has looked at.
+            checked(week.through)
+                ? goalDetail(l, progress)
+                : qualified(l.goalMet(l.goalCounted)),
             style: theme.textTheme.bodySmall?.copyWith(color: muted),
           ),
         ] else
           // Without an aim there is no fraction to state, so the row gets a
           // plain observation instead of a line inviting one to be set.
           Text(
-            practiceWeekSummary(l, week),
+            qualified(practiceWeekSummary(l, week)),
             style: theme.textTheme.bodyMedium?.copyWith(color: muted),
           ),
       ],
@@ -910,8 +961,8 @@ class _ThisWeek extends StatelessWidget {
 /// One day of the week strip: a mark, and the letter under it.
 ///
 /// Three states in two visual properties. A practised day is a filled disc; a
-/// day that has happened without one is a ring; a day still to come is a
-/// fainter ring. Fill separates the first from the other two and weight
+/// day that has happened without one is a ring; a day still to come, or one
+/// nobody has checked, is a fainter ring. Fill separates the first from the other two and weight
 /// separates those from each other, so the row is readable without relying on
 /// colour at all — which is both the tone `PracticeGoal` asks for and what
 /// makes it survive a colour-vision deficiency.
@@ -920,7 +971,7 @@ class _DayMark extends StatelessWidget {
     required this.day,
     required this.strings,
     required this.practised,
-    required this.happened,
+    required this.settled,
     this.today = false,
   });
 
@@ -930,7 +981,10 @@ class _DayMark extends StatelessWidget {
   /// come from a different locale than the label above the row.
   final AppLocalizations strings;
   final bool practised;
-  final bool happened;
+
+  /// Whether an empty mark is an answer: the day has come, and StudyGo has been
+  /// asked since.
+  final bool settled;
 
   /// Whether this is today, whose letter is set heavier so the strip says
   /// where in the week it is being read — the marks alone did not.
@@ -961,9 +1015,10 @@ class _DayMark extends StatelessWidget {
                 ? null
                 : Border.all(
                     // `outline` for a day that passed without practice and
-                    // `outlineVariant` for one still to come: the fainter of
-                    // the two reads as "not yet", which is what it is.
-                    color: happened ? scheme.outline : scheme.outlineVariant,
+                    // `outlineVariant` for one still to come or to be checked:
+                    // the fainter of the two reads as "not yet", which is what
+                    // it is.
+                    color: settled ? scheme.outline : scheme.outlineVariant,
                     width: 1.5,
                   ),
           ),
@@ -1012,8 +1067,11 @@ class _LastSynced extends StatelessWidget {
         // than a reason to distrust everything on screen, and it is only
         // shown when an expiry has not already explained it — SyncReport sets
         // both, and "did not get everything" underneath "the session expired"
-        // adds a sentence and no information.
-        if (freshness.signIn is! SignInExpired && freshness.incomplete) ...[
+        // adds a sentence and no information. The same goes for a StudyGo that
+        // could not be reached.
+        if (freshness.signIn is! SignInExpired &&
+            !freshness.unreachable &&
+            freshness.incomplete) ...[
           const SizedBox(height: 6),
           _Note(l.syncIncomplete),
         ],
