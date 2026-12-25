@@ -46,6 +46,7 @@ void main() {
     required int lessonId,
     required bool isPlanned,
     DateTime? startTime,
+    bool dated = true,
   }) =>
       PlannedLesson(
         lessonId: lessonId,
@@ -53,7 +54,8 @@ void main() {
         title: 'Ruimtefiguren',
         subjectId: 28,
         subjectName: 'Wiskunde',
-        startTime: startTime ?? DateTime.utc(2026, 9, 10, 13),
+        startTime:
+            dated ? (startTime ?? DateTime.utc(2026, 9, 10, 13)) : null,
         isPlanned: isPlanned,
         upcomingCount: 1,
         observedAt: reference,
@@ -95,6 +97,42 @@ void main() {
         diary(lessonId: 51, isPlanned: true),
       ], reference);
       expect(rows.single.lessonId, 454);
+    });
+
+    // StudyGo repeats a lesson, and its answer can still hold the time that
+    // has passed. No list shows that one, so subtracting it took the next
+    // date off the screen altogether.
+    for (final isPlanned in [true, false]) {
+      test(
+          'a ${isPlanned ? 'booking' : 'recommendation'} that has passed '
+          'does not hide the next date', () {
+        final rows = amsterdam.offeredLessons([
+          offered(lessonId: 51),
+          diary(
+            lessonId: 51,
+            isPlanned: isPlanned,
+            startTime: reference.subtract(const Duration(days: 7)),
+          ),
+        ], reference);
+        expect(rows.single.lessonId, 51);
+      });
+    }
+
+    test('a recommendation without a date does not hide one with a date', () {
+      final rows = amsterdam.offeredLessons([
+        offered(lessonId: 51),
+        diary(lessonId: 51, isPlanned: false, dated: false),
+      ], reference);
+      expect(rows.single.lessonId, 51);
+    });
+
+    test('a booking without a date still does', () {
+      // The card says nobody has signed up.
+      final rows = amsterdam.offeredLessons([
+        offered(lessonId: 51),
+        diary(lessonId: 51, isPlanned: true, dated: false),
+      ], reference);
+      expect(rows, isEmpty);
     });
   });
 

@@ -1257,6 +1257,37 @@ void main() {
       expect(rows.single.scheduledLessonId, 6362);
     });
 
+    test('a booking that has passed does not hide a new recommendation', () {
+      final rows = amsterdam.upcomingLessons([
+        lesson(
+          lessonId: 384,
+          scheduledLessonId: 6362,
+          startTime: reference.subtract(const Duration(days: 7)),
+        ),
+        lesson(
+          lessonId: 384,
+          scheduledLessonId: null,
+          startTime: lessonStart,
+          isPlanned: false,
+        ),
+      ], reference);
+      expect(rows.single.isPlanned, isFalse);
+    });
+
+    test('a booking without a date still hides it', () {
+      // The card says nobody has signed up.
+      final rows = amsterdam.upcomingLessons([
+        lesson(lessonId: 384, scheduledLessonId: 6362, startTime: null),
+        lesson(
+          lessonId: 384,
+          scheduledLessonId: null,
+          startTime: lessonStart,
+          isPlanned: false,
+        ),
+      ], reference);
+      expect(rows, isEmpty);
+    });
+
     test('two bookings in one series stay two lessons', () {
       final events = [
         lesson(lessonId: 384, scheduledLessonId: 6362, startTime: lessonStart),

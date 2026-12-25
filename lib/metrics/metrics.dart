@@ -1069,7 +1069,7 @@ final class MetricsEngine {
   /// The third of three lesson lists, and **disjoint from the other two by
   /// construction**. [upcomingLessons] holds the bookings and StudyGo's
   /// recommendations; this holds what is left of `tutoring/public/lessons`
-  /// once both have been subtracted by series id. Showing a lesson under two
+  /// once the series it shows have been subtracted. Showing a lesson under two
   /// headings would make a parent reconcile the lists by hand, which is the
   /// same argument `focus.dart` already makes for splitting booked from
   /// recommended.
@@ -1078,6 +1078,11 @@ final class MetricsEngine {
   /// StudyGo's String id to an int: the catalogue spells series 51 `"51"` and
   /// the diary spells it `51`, and without the coercion the two id spaces
   /// would never join and every booked lesson would also show as available.
+  ///
+  /// **Only what that list shows is subtracted, and [_bookedSeries].** A
+  /// booking or a suggestion whose time has passed is in neither list, and
+  /// StudyGo repeats a series: subtracting those too left its next date in no
+  /// list at all.
   ///
   /// Same time rules as [upcomingLessons], for the same reasons: an offer
   /// with no start time cannot be sorted into a list ordered by time, and one
@@ -1092,19 +1097,16 @@ final class MetricsEngine {
   ) {
     final referenceDay = buckets.dayOf(reference);
 
-    // Everything the household has already acted on OR been offered by name.
-    // Both, because a recommendation already has its own panel.
     final spokenFor = <int>{
-      for (final lesson in events.whereType<PlannedLesson>()) lesson.lessonId,
+      for (final lesson in upcomingLessons(events, reference)) lesson.lessonId,
+      ..._bookedSeries(events, reference),
     };
 
     final newest = <int, AvailableLesson>{};
     for (final lesson in events.whereType<AvailableLesson>()) {
       if (spokenFor.contains(lesson.lessonId)) continue;
       final start = lesson.startTime;
-      if (start == null || start.isBefore(reference.subtract(inProgressGrace))) {
-        continue;
-      }
+      if (start == null || _isOver(start, reference)) continue;
       final seen = newest[lesson.lessonId];
       if (seen == null || lesson.observedAt.isAfter(seen.observedAt)) {
         newest[lesson.lessonId] = lesson;
@@ -1141,6 +1143,25 @@ final class MetricsEngine {
     return rows;
   }
 
+  /// Whether a lesson that starts at [start] is over by [reference]. One
+  /// without a date is not known to be.
+  static bool _isOver(DateTime? start, DateTime reference) =>
+      start != null && start.isBefore(reference.subtract(inProgressGrace));
+
+  /// The series somebody has signed up for and that are not over.
+  ///
+  /// A booking without a date counts: it cannot be listed, but a card that
+  /// says nobody has signed up must not hold its series.
+  static Set<int> _bookedSeries(
+    Iterable<StudyGoEvent> events,
+    DateTime reference,
+  ) =>
+      {
+        for (final lesson in events.whereType<PlannedLesson>())
+          if (lesson.isPlanned && !_isOver(lesson.startTime, reference))
+            lesson.lessonId,
+      };
+
   /// Lessons that have not happened yet, soonest first.
   ///
   /// The other half of "upcoming work and gaps". This is the one metric in
@@ -1167,10 +1188,7 @@ final class MetricsEngine {
     DateTime reference,
   ) {
     final referenceDay = buckets.dayOf(reference);
-    final booked = <int>{
-      for (final lesson in events.whereType<PlannedLesson>())
-        if (lesson.isPlanned) lesson.lessonId,
-    };
+    final booked = _bookedSeries(events, reference);
 
     // Keyed by series *and* booking, because two bookings in one series are
     // two lessons; keeping only the series id would merge them.
@@ -1191,9 +1209,7 @@ final class MetricsEngine {
       // `upcoming_scheduled_lessons_count` to zero and rewrites its own
       // status text from "is nog niet begonnen" to "Welkom bij de les" — but
       // that text is untranslated free prose and a poor thing to depend on.
-      if (start == null || start.isBefore(reference.subtract(inProgressGrace))) {
-        continue;
-      }
+      if (start == null || _isOver(start, reference)) continue;
       if (!lesson.isPlanned && booked.contains(lesson.lessonId)) continue;
       final key = (lesson.lessonId, lesson.scheduledLessonId);
       final seen = newest[key];
