@@ -62,13 +62,15 @@ void main() {
       );
 
   Future<void> pump(WidgetTester tester, List<StudyGoEvent> events,
-          {void Function(int, String)? onAboutTopic}) =>
+          {void Function(int, String)? onAboutTopic, CalendarDay? from}) =>
       tester.pumpWidget(localisedApp(
         home: PracticeDetailScreen(
           title: '25 Aug',
-          sessions:
-              engine.practiceBreakdown(events, from: aug25, to: aug25),
+          sessions: engine.practiceBreakdown(events,
+              from: from ?? aug25, to: aug25),
           buckets: const TimeBuckets(EuropeAmsterdam()),
+          referenceDay: aug25,
+          oneDay: from == null,
           onAboutTopic: onAboutTopic,
         ),
       ));
@@ -87,6 +89,33 @@ void main() {
 
     await tester.tap(find.text('What is this topic about?'));
     expect(asked, [(capturedTopicId, capturedTopicTitle)]);
+  });
+
+  testWidgets('a week says on which day each exercise was', (tester) async {
+    // "17:59" in a week or a month is a time without a day.
+    await pump(
+      tester,
+      [
+        attempt(exerciseId: 1, finishedAt: DateTime.utc(2025, 12, 30, 7)),
+        attempt(exerciseId: 2, finishedAt: DateTime.utc(2026, 8, 24, 7)),
+        attempt(exerciseId: 3, finishedAt: DateTime.utc(2026, 8, 24, 8)),
+        attempt(exerciseId: 4, finishedAt: DateTime.utc(2026, 8, 25, 7)),
+      ],
+      from: CalendarDay(2025, 12, 1),
+    );
+
+    double top(Finder finder) => tester.getTopLeft(finder).dy;
+    final monday = find.text('24 Aug');
+    expect(find.text('30 Dec 2025'), findsOneWidget,
+        reason: 'the year where it is another one');
+    expect(monday, findsOneWidget, reason: 'once for both exercises of a day');
+    expect(top(monday), greaterThan(top(find.text('08:00'))));
+    expect(top(monday), lessThan(top(find.text('10:00'))));
+  });
+
+  testWidgets('a single day is named by the title alone', (tester) async {
+    await pump(tester, [attempt(finishedAt: DateTime.utc(2026, 8, 25, 7))]);
+    expect(find.textContaining('25 Aug'), findsOneWidget);
   });
 
   testWidgets('names the period it was opened for', (tester) async {
@@ -376,8 +405,8 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(QuestionsScreen), findsOneWidget);
-      expect(find.textContaining('Finished 09:00'), findsOneWidget);
-      expect(find.textContaining('Finished 10:00'), findsOneWidget);
+      expect(find.textContaining('Finished 25 Aug at 09:00'), findsOneWidget);
+      expect(find.textContaining('Finished 25 Aug at 10:00'), findsOneWidget);
     });
 
     testWidgets('one exercise gets no second way in', (tester) async {
@@ -432,6 +461,8 @@ void main() {
               to: aug25,
             ),
             buckets: const TimeBuckets(EuropeAmsterdam()),
+            referenceDay: aug25,
+            oneDay: true,
           ),
         ),
       ));

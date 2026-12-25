@@ -18,6 +18,9 @@ import '../support/real_time.dart';
 void main() {
   late List<(String path, String subject)> shared;
 
+  /// How the sheet said it ended.
+  FileOutcome? outcome;
+
   ExportService recordingService({
     Future<String?> Function(String name)? chooseWhere,
   }) {
@@ -35,12 +38,13 @@ void main() {
     bool temporary = false,
     Future<String?> Function(String name)? chooseWhere,
   }) async {
+    outcome = null;
     final service = recordingService(chooseWhere: chooseWhere);
     await tester.pumpWidget(localisedApp(
       home: Builder(
         builder: (context) => Center(
           child: TextButton(
-            onPressed: () => showFileReady(
+            onPressed: () async => outcome = await showFileReady(
               context,
               file: file,
               service: service,
@@ -108,6 +112,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(shared, [(file.path, 'StudyGo practice')]);
+    expect(outcome, FileOutcome.shared);
   });
 
   testWidgets('closes itself once the file has been handed over',
@@ -132,6 +137,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(shared, isEmpty);
+    expect(outcome, FileOutcome.left);
     expect(find.textContaining('voortgang-2026-09-09'), findsNothing);
   });
 
@@ -182,6 +188,16 @@ void main() {
 
       expect(chosen.readAsStringSync(), 'the history');
       expect(saveTo, findsNothing);
+      expect(outcome, FileOutcome.saved);
+    });
+
+    testWidgets('tapped away from, it was not saved', (tester) async {
+      await show(tester, file: made, chooseWhere: (_) async => null);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+
+      expect(saveTo, findsNothing);
+      expect(outcome, FileOutcome.left);
     });
 
     testWidgets('stays when nobody picks a place', (tester) async {

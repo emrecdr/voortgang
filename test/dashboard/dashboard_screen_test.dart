@@ -12,6 +12,7 @@ import 'package:voortgang/metrics/goal.dart';
 import 'package:voortgang/metrics/time_buckets.dart';
 import 'package:voortgang/dashboard/header.dart';
 import 'package:voortgang/dashboard/practice_detail_screen.dart';
+import 'package:voortgang/dashboard/questions_screen.dart';
 import 'package:voortgang/dashboard/trends.dart';
 import 'package:voortgang/parser/events.dart';
 import 'package:voortgang/parser/parser_service.dart';
@@ -811,6 +812,54 @@ void main() {
     expect(find.textContaining('de kortste afstand', findRichText: true),
         findsOneWidget);
     expect(find.text("StudyGo's own explanation."), findsOneWidget);
+  });
+
+  testWidgets('a weak spot opens every exercise on it, whatever the period',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final database = await databaseWithOneAttempt(DateTime(2026, 8, 20, 16));
+    addTearDown(database.close);
+    // Weeks after it: the card stands on a day without practice.
+    final now = DateTime(2026, 9, 10, 17);
+    await pump(tester, DashboardScreen(database: database, clock: () => now));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('See the questions'));
+    await tester.pumpAndSettle();
+
+    final opened = tester.widget<QuestionsScreen>(find.byType(QuestionsScreen));
+    expect(opened.title, capturedTopicTitle);
+    expect([for (final run in opened.runs) run.exerciseId], [1]);
+  });
+
+  testWidgets('a week names the days in it, and a day does not',
+      (tester) async {
+    tester.view.physicalSize = const Size(1400, 4000);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final now = DateTime(2026, 9, 10, 17);
+    final database = await databaseWithOneAttempt(DateTime(2026, 9, 10, 16));
+    addTearDown(database.close);
+    await pump(tester, DashboardScreen(database: database, clock: () => now));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('What he practised').last);
+    await tester.pumpAndSettle();
+    expect(find.text('10 Sep'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.textContaining('What he practised').first);
+    await tester.pumpAndSettle();
+    final detail = find.byType(PracticeDetailScreen);
+    expect(
+        find.descendant(
+            of: find.descendant(of: detail, matching: find.byType(ListView)),
+            matching: find.textContaining('10 Sep')),
+        findsNothing,
+        reason: 'the title says it');
   });
 
   testWidgets("today's drill-down is in the header, once", (tester) async {

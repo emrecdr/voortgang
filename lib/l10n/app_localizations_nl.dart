@@ -1135,6 +1135,16 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String backUpLastNotSaved(String date, String button) {
+    return 'Laatst gemaakt op $date. Nog niet bewaard met “$button”.';
+  }
+
+  @override
+  String backUpSavedOn(String date) {
+    return 'Buiten de app bewaard op $date';
+  }
+
+  @override
   String get backUpNotYet => 'Nog niet gemaakt';
 
   @override
@@ -1166,6 +1176,15 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get backUpDone =>
       'Back-up gemaakt. Bewaar hem ergens waar je hem nog hebt als dit apparaat weg is.';
+
+  @override
+  String get backUpSaved =>
+      'Back-up bewaard. Hij gaat alleen open met de wachtwoordzin die je hebt gekozen.';
+
+  @override
+  String backUpOnlyInside(String button) {
+    return 'Deze back-up staat alleen in de app, en is weg als de app weg is. Maak er nog een en kies “$button” om er ergens anders een te bewaren.';
+  }
 
   @override
   String backUpFailed(String type) {
@@ -1240,8 +1259,13 @@ class AppLocalizationsNl extends AppLocalizations {
   String get tryAgain => 'Opnieuw proberen';
 
   @override
-  String finishedAtRight(String time, String correct, String total) {
-    return 'Klaar om $time · $correct van $total goed';
+  String finishedAtRight(
+    String day,
+    String time,
+    String correct,
+    String total,
+  ) {
+    return 'Klaar op $day om $time · $correct van $total goed';
   }
 
   @override
@@ -1300,6 +1324,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get removeTestDate => 'Toetsdatum verwijderen';
+
+  @override
+  String get seeQuestions => 'Bekijk de vragen';
 
   @override
   String get aboutTopic => 'Waar gaat dit onderwerp over?';

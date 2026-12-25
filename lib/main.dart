@@ -25,7 +25,6 @@ import 'nestwatch/practice_push_factory.dart';
 import 'nestwatch/push_queue.dart';
 import 'parser/parser_service.dart';
 import 'metrics/metrics.dart';
-import 'metrics/time_buckets.dart';
 import 'refresh.dart';
 import 'session/login_page.dart';
 import 'session/session_cookies.dart';
@@ -479,12 +478,12 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// See [DashboardScreen.lastBackup].
-  CalendarDay? _lastBackup;
+  KeptBackup? _lastBackup;
 
   Future<void> _readLastBackup() async {
     try {
-      final day = await _export.newestKept(StoreBackup.extension);
-      if (mounted) setState(() => _lastBackup = day);
+      final backup = await lastBackup(_export);
+      if (mounted) setState(() => _lastBackup = backup);
     } catch (_) {
       // A folder that cannot be read says nothing about a backup, and the menu
       // goes on offering one.
@@ -508,7 +507,8 @@ class _HomePageState extends State<HomePage> {
     final l = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
     try {
-      final destination = await _export.fileFor(backupFilename(_now()));
+      final at = _now();
+      final destination = await _export.fileFor(backupFilename(at));
       // The same key the store is already open under. `loadOrCreate` returns
       // the existing entry; it only creates one when there is none, which
       // cannot be the case here because the store opened.
@@ -542,14 +542,27 @@ class _HomePageState extends State<HomePage> {
       // here: a backup nobody gets off the device is a file the parent
       // believes protects their history, sitting in the one place a dead
       // phone takes with it. This was a snackbar action for one commit.
-      await showFileReady(
+      final outcome = await showFileReady(
         context,
         file: destination,
         service: _export,
         subject: l.backUp,
       );
+      if (outcome == FileOutcome.saved) {
+        await rememberSaved(_export, at);
+        await _readLastBackup();
+      }
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(l.backUpDone)));
+        // Closing the sheet is not a backup made safe, and this used to say
+        // the same thing whichever way it closed.
+        messenger.showSnackBar(SnackBar(
+          content: Text(switch (outcome) {
+            FileOutcome.saved => l.backUpSaved,
+            FileOutcome.shared => l.backUpDone,
+            FileOutcome.left =>
+              l.backUpOnlyInside(_export.canSave ? l.saveTo : l.share),
+          }),
+        ));
       }
     } catch (e) {
       // The type, never the message: the statement that failed has the

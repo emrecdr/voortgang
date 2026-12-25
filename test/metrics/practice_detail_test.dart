@@ -620,6 +620,53 @@ void main() {
     });
   });
 
+  group('one topic, over the whole history', () {
+    List<ExerciseRun> onTopic(List<StudyGoEvent> events) => engine
+        .runsOnTopic(events, capturedTopicId, through: aug25);
+
+    test('is every exercise on it, the latest first', () {
+      final runs = onTopic([
+        attempt(exerciseId: 1, finishedAt: DateTime.utc(2025, 11, 3, 7)),
+        attempt(exerciseId: 2, finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        attempt(
+            exerciseId: 3, topicId: 9, finishedAt: DateTime.utc(2026, 8, 24)),
+        chapterTest(exerciseId: 4, finishedAt: DateTime.utc(2026, 8, 24, 8)),
+        attempt(exerciseId: 5, finishedAt: DateTime.utc(2026, 8, 20, 7)),
+      ]);
+      expect([for (final run in runs) run.exerciseId], [2, 5, 1]);
+    });
+
+    test('stops at the day asked about, as the weak spots do', () {
+      // 22:30 UTC on the 25th is already the 26th in Amsterdam.
+      expect(
+        onTopic([
+          attempt(finishedAt: DateTime.utc(2026, 8, 25, 22, 30)),
+        ]),
+        isEmpty,
+      );
+    });
+
+    test('carries the questions of each exercise', () {
+      final runs = onTopic([
+        attempt(exerciseId: 1, finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        QuestionOutcome(
+          exerciseId: 1,
+          questionId: 71,
+          questionType: 'Question::Open',
+          title: 'Bereken de afstand',
+          wasCorrect: false,
+          wasSkipped: false,
+          givenAnswers: const [],
+          expectedAnswer: null,
+          questionBody: null,
+          options: const [],
+          observedAt: DateTime.utc(2026, 8, 26),
+        ),
+      ]);
+      expect(runs.single.questions, hasLength(1));
+    });
+  });
+
   group('questions StudyGo counted but did not score', () {
     test('are named rather than left as arithmetic', () {
       // The three counts come off the payload independently and StudyGo does

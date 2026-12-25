@@ -25,12 +25,17 @@ import 'theme.dart';
 /// so rather than presenting the remainder as the whole question — the image
 /// itself is not fetched, which would be a new request against someone else's
 /// server for something a parent can see on StudyGo directly.
+///
+/// The text can be selected, for a parent who puts a Dutch question into a
+/// translator. What the child answered cannot, and neither can the mark on
+/// the option he picked: "select all" must not take them off this screen.
 class QuestionsScreen extends StatelessWidget {
   const QuestionsScreen({
     super.key,
     required this.title,
     required this.runs,
     required this.buckets,
+    required this.referenceDay,
   });
 
   /// The topic these questions belong to, named as the screen before named it.
@@ -41,6 +46,9 @@ class QuestionsScreen extends StatelessWidget {
   final List<ExerciseRun> runs;
 
   final TimeBuckets buckets;
+
+  /// Decides only whether a date needs its year printed.
+  final CalendarDay referenceDay;
 
   @override
   Widget build(BuildContext context) {
@@ -57,51 +65,58 @@ class QuestionsScreen extends StatelessWidget {
       appBar: AppBar(title: Text(title)),
       body: known.isEmpty
           ? _notFetched(context)
-          : ListView(
-              padding: scrollPadding(
-                context,
-                const EdgeInsets.symmetric(
-                  horizontal: Gap.section,
-                  vertical: Gap.inner,
-                ),
-              ),
-              children: [
-                Text(
-                  '${counted(l, total, CountedNoun.question)} · '
-                  '${l.answersRight(right)}, ${l.answersWrong(wrong)}'
-                  '${skipped == 0 ? '' : ', ${l.answersSkipped(skipped)}'}',
-                  style: theme.textTheme.titleMedium,
-                ),
-                if (known.any((run) => !run.marksAddUp)) ...[
-                  const SizedBox(height: Gap.inner),
-                  Text(
-                    l.answersAddUpDifferently,
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          : SelectionArea(
+              child: ListView(
+                padding: scrollPadding(
+                  context,
+                  const EdgeInsets.symmetric(
+                    horizontal: Gap.section,
+                    vertical: Gap.inner,
                   ),
-                ],
-                // Named when it happened rather than left as an absence. A
-                // topic whose second exercise failed to fetch would otherwise
-                // show one exercise and look complete.
-                if (known.length != runs.length) ...[
-                  const SizedBox(height: Gap.inner),
+                ),
+                children: [
                   Text(
-                    l.otherExercisesNotFetched(runs.length - known.length),
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    '${counted(l, total, CountedNoun.question)} · '
+                    '${l.answersRight(right)}, ${l.answersWrong(wrong)}'
+                    '${skipped == 0 ? '' : ', ${l.answersSkipped(skipped)}'}',
+                    style: theme.textTheme.titleMedium,
                   ),
-                ],
-                const SizedBox(height: Gap.section),
-                for (final run in known) ...[
-                  // Only when there is more than one exercise to tell apart.
-                  // A heading over the only section on the page is furniture.
-                  if (known.length > 1) _ExerciseHead(run: run, buckets: buckets),
-                  for (final question in run.questions)
-                    _QuestionRow(question: question),
+                  if (known.any((run) => !run.marksAddUp)) ...[
+                    const SizedBox(height: Gap.inner),
+                    Text(
+                      l.answersAddUpDifferently,
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                  // Named when it happened rather than left as an absence. A
+                  // topic whose second exercise failed to fetch would otherwise
+                  // show one exercise and look complete.
+                  if (known.length != runs.length) ...[
+                    const SizedBox(height: Gap.inner),
+                    Text(
+                      l.otherExercisesNotFetched(runs.length - known.length),
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                  const SizedBox(height: Gap.section),
+                  for (final run in known) ...[
+                    // Only when there is more than one exercise to tell apart.
+                    // A heading over the only section on the page is furniture.
+                    if (known.length > 1)
+                      _ExerciseHead(
+                        run: run,
+                        buckets: buckets,
+                        referenceDay: referenceDay,
+                      ),
+                    for (final question in run.questions)
+                      _QuestionRow(question: question),
 
-                  if (run != known.last) const SizedBox(height: Gap.section),
+                    if (run != known.last) const SizedBox(height: Gap.section),
+                  ],
                 ],
-              ],
+              ),
             ),
     );
   }
@@ -122,10 +137,15 @@ class QuestionsScreen extends StatelessWidget {
 
 /// Which exercise the questions below belong to.
 class _ExerciseHead extends StatelessWidget {
-  const _ExerciseHead({required this.run, required this.buckets});
+  const _ExerciseHead({
+    required this.run,
+    required this.buckets,
+    required this.referenceDay,
+  });
 
   final ExerciseRun run;
   final TimeBuckets buckets;
+  final CalendarDay referenceDay;
 
   @override
   Widget build(BuildContext context) {
@@ -136,6 +156,7 @@ class _ExerciseHead extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: Gap.inner),
       child: Text(
         l.finishedAtRight(
+          dayLabel(l, buckets.dayOf(run.finishedAt), relativeTo: referenceDay),
           clockTime(at.hour, at.minute),
           '${run.questionsCorrect}',
           counted(l, run.questionsTotal, CountedNoun.question),
@@ -360,16 +381,18 @@ class _QuestionDetail extends StatelessWidget {
             // gets its own line.
             _Line(label: l.correctAnswer, value: plainText(expected)),
           const SizedBox(height: Gap.tight),
-          _Line(
-            label: l.givenAnswer,
-            // Null means there was no text to record — a drawing, or a skip —
-            // rather than an empty answer, and the two read differently.
-            value: question.givenAnswer == null
-                ? question.wasSkipped
-                    ? l.answeredNothingSkipped
-                    : l.answeredByDrawing
-                : plainText(question.givenAnswer!),
-            emphasis: !question.wasCorrect && !question.wasSkipped,
+          SelectionContainer.disabled(
+            child: _Line(
+              label: l.givenAnswer,
+              // Null means there was no text to record — a drawing, or a skip
+              // — rather than an empty answer, and the two read differently.
+              value: question.givenAnswer == null
+                  ? question.wasSkipped
+                      ? l.answeredNothingSkipped
+                      : l.answeredByDrawing
+                  : plainText(question.givenAnswer!),
+              emphasis: !question.wasCorrect && !question.wasSkipped,
+            ),
           ),
         ],
       ],
@@ -397,10 +420,10 @@ class _Line extends StatelessWidget {
     final theme = Theme.of(context);
     return Padding(
       padding: const EdgeInsets.only(top: 2),
-      child: RichText(
-        text: TextSpan(
-          style: theme.textTheme.bodySmall
-              ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+      // Not a bare `RichText`, which keeps its own size whatever text size
+      // the reader has set, and cannot be selected.
+      child: Text.rich(
+        TextSpan(
           children: [
             TextSpan(text: '$label: '),
             TextSpan(
@@ -413,6 +436,8 @@ class _Line extends StatelessWidget {
             ),
           ],
         ),
+        style: theme.textTheme.bodySmall
+            ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
       ),
     );
   }
@@ -475,9 +500,11 @@ class _OptionRow extends StatelessWidget {
           if (chosen)
             Padding(
               padding: const EdgeInsets.only(left: Gap.tight),
-              child: Text(
-                AppLocalizations.of(context)!.givenSuffix,
-                style: theme.textTheme.bodySmall?.copyWith(color: colour),
+              child: SelectionContainer.disabled(
+                child: Text(
+                  AppLocalizations.of(context)!.givenSuffix,
+                  style: theme.textTheme.bodySmall?.copyWith(color: colour),
+                ),
               ),
             ),
         ],

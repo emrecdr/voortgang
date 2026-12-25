@@ -1153,7 +1153,7 @@
   },
   "weekWorthSittingWith": "Worth sitting down with: {topic}.",
   "@weekWorthSittingWith": {
-    "description": "Third sentence, and the only one that is a suggestion rather than a count. The topic is the highest-ranked entry of StandingMetrics.weakSpots, which the focus panel already ranks and shows — so this points at something the app decided elsewhere rather than inventing a rule for one paragraph. Omitted entirely when there is no weak spot, because an empty recommendation is worse than none.",
+    "description": "Third sentence, and the only one that is a suggestion rather than a count. {topic} is a subject and a topic, \"Wiskunde › Breuken\": the highest-ranked entry of StandingMetrics.weakSpots, which the focus panel already ranks and shows — so this points at something the app decided elsewhere rather than inventing a rule for one paragraph. Omitted entirely when there is no weak spot, because an empty recommendation is worse than none.",
     "placeholders": {"topic": {"type": "String"}}
   },
   "shareThisWeek": "Share",
@@ -1187,6 +1187,10 @@
   },
   "backUpLast": "Last made {date}",
   "@backUpLast": {"description": "Under Back up in the settings menu: the day of the newest backup kept on this device.", "placeholders": {"date": {"type": "String"}}},
+  "backUpLastNotSaved": "Last made {date}. Not saved with “{button}” yet.",
+  "@backUpLastNotSaved": {"description": "In place of backUpLast on a Mac, while no backup was ever saved to a folder the parent chose. {button} is saveTo.", "placeholders": {"date": {"type": "String"}, "button": {"type": "String"}}},
+  "backUpSavedOn": "Saved outside the app on {date}",
+  "@backUpSavedOn": {"description": "In place of backUpLast once a backup was saved to a folder the parent chose.", "placeholders": {"date": {"type": "String"}}},
   "backUpNotYet": "Not made yet",
   "@backUpNotYet": {"description": "In place of backUpLast when no backup is kept on this device."},
   "backUpExplain": "Makes a copy of everything this app has recorded, locked with a passphrase you choose. The copy can be opened on another device; this one cannot open it without the passphrase either.\n\nWorth doing before you change phones, reinstall, or reset. A sync afterwards fetches back only what StudyGo still shows. Earlier chapter tests and exercises it no longer shows do not come back, and nor does the record of when this app checked and found nothing had changed.",
@@ -1212,7 +1216,11 @@
     "description": "Under the fields on the backup dialog. Said plainly because it is the one irreversible thing about the feature, and because the app deliberately has no recovery path — see database_key.dart."
   },
   "backUpDone": "Backup made. Keep it somewhere you will still have it if this device is gone.",
-  "@backUpDone": {"description": "Snackbar after a successful backup, with the share action beside it."},
+  "@backUpDone": {"description": "Snackbar after a backup went to the share sheet, which does not say where it ended up."},
+  "backUpSaved": "Backup saved. It opens only with the passphrase you chose.",
+  "@backUpSaved": {"description": "Snackbar after a backup was saved to a folder the parent chose."},
+  "backUpOnlyInside": "This backup is only inside the app, and is lost if the app is. To keep one elsewhere, back up again and choose “{button}”.",
+  "@backUpOnlyInside": {"description": "Snackbar after a backup whose sheet was closed without saving or sharing. {button} is saveTo on a Mac and share on a phone.", "placeholders": {"button": {"type": "String"}}},
   "backUpFailed": "The backup could not be made ({type}).",
   "@backUpFailed": {
     "description": "The exception TYPE only, for the reason every other error string in this app gives: a sqlite message can quote a statement parameter, and here that parameter is the passphrase.",
@@ -1259,9 +1267,12 @@
     }
   },
   "tryAgain": "Try again",
-  "finishedAtRight": "Finished {time} · {correct} of {total} right",
+  "finishedAtRight": "Finished {day} at {time} · {correct} of {total} right",
   "@finishedAtRight": {
     "placeholders": {
+      "day": {
+        "type": "String"
+      },
       "time": {
         "type": "String"
       },
@@ -1304,6 +1315,8 @@
   "changeTestDate": "Change the test date",
   "pickAnotherDay": "Pick another day",
   "removeTestDate": "Remove the test date",
+  "seeQuestions": "See the questions",
+  "@seeQuestions": { "description": "Under a topic he gets wrong. Opens every question he was asked on it, the wrong ones unfolded." },
   "aboutTopic": "What is this topic about?",
   "@aboutTopic": { "description": "Beside a topic he gets wrong, and under one he practised. Opens StudyGo's own explanation of it." },
   "topicTextSource": "StudyGo's own explanation.",

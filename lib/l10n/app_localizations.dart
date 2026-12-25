@@ -1585,7 +1585,7 @@ abstract class AppLocalizations {
   /// **'{minutes} in all.'**
   String weekTotalMinutes(String minutes);
 
-  /// Third sentence, and the only one that is a suggestion rather than a count. The topic is the highest-ranked entry of StandingMetrics.weakSpots, which the focus panel already ranks and shows — so this points at something the app decided elsewhere rather than inventing a rule for one paragraph. Omitted entirely when there is no weak spot, because an empty recommendation is worse than none.
+  /// Third sentence, and the only one that is a suggestion rather than a count. {topic} is a subject and a topic, "Wiskunde › Breuken": the highest-ranked entry of StandingMetrics.weakSpots, which the focus panel already ranks and shows — so this points at something the app decided elsewhere rather than inventing a rule for one paragraph. Omitted entirely when there is no weak spot, because an empty recommendation is worse than none.
   ///
   /// In en, this message translates to:
   /// **'Worth sitting down with: {topic}.'**
@@ -1657,6 +1657,18 @@ abstract class AppLocalizations {
   /// **'Last made {date}'**
   String backUpLast(String date);
 
+  /// In place of backUpLast on a Mac, while no backup was ever saved to a folder the parent chose. {button} is saveTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Last made {date}. Not saved with “{button}” yet.'**
+  String backUpLastNotSaved(String date, String button);
+
+  /// In place of backUpLast once a backup was saved to a folder the parent chose.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved outside the app on {date}'**
+  String backUpSavedOn(String date);
+
   /// In place of backUpLast when no backup is kept on this device.
   ///
   /// In en, this message translates to:
@@ -1711,11 +1723,23 @@ abstract class AppLocalizations {
   /// **'Nothing here can recover this passphrase. Without it the backup cannot be opened, by anyone.'**
   String get passphraseWarning;
 
-  /// Snackbar after a successful backup, with the share action beside it.
+  /// Snackbar after a backup went to the share sheet, which does not say where it ended up.
   ///
   /// In en, this message translates to:
   /// **'Backup made. Keep it somewhere you will still have it if this device is gone.'**
   String get backUpDone;
+
+  /// Snackbar after a backup was saved to a folder the parent chose.
+  ///
+  /// In en, this message translates to:
+  /// **'Backup saved. It opens only with the passphrase you chose.'**
+  String get backUpSaved;
+
+  /// Snackbar after a backup whose sheet was closed without saving or sharing. {button} is saveTo on a Mac and share on a phone.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is only inside the app, and is lost if the app is. To keep one elsewhere, back up again and choose “{button}”.'**
+  String backUpOnlyInside(String button);
 
   /// The exception TYPE only, for the reason every other error string in this app gives: a sqlite message can quote a statement parameter, and here that parameter is the passphrase.
   ///
@@ -1834,8 +1858,8 @@ abstract class AppLocalizations {
   /// No description provided for @finishedAtRight.
   ///
   /// In en, this message translates to:
-  /// **'Finished {time} · {correct} of {total} right'**
-  String finishedAtRight(String time, String correct, String total);
+  /// **'Finished {day} at {time} · {correct} of {total} right'**
+  String finishedAtRight(String day, String time, String correct, String total);
 
   /// No description provided for @answerSkipped.
   ///
@@ -1938,6 +1962,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove the test date'**
   String get removeTestDate;
+
+  /// Under a topic he gets wrong. Opens every question he was asked on it, the wrong ones unfolded.
+  ///
+  /// In en, this message translates to:
+  /// **'See the questions'**
+  String get seeQuestions;
 
   /// Beside a topic he gets wrong, and under one he practised. Opens StudyGo's own explanation of it.
   ///

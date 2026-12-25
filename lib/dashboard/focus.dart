@@ -82,12 +82,16 @@ class FocusPanel extends StatefulWidget {
     this.suggestionLimit = _defaultLimit,
     this.collapsible = false,
     this.onAboutTopic,
+    this.onSeeQuestions,
     this.tests = const [],
     this.onTestDate,
   });
 
   /// Null where there is no store to read an explanation from.
   final AboutTopic? onAboutTopic;
+
+  /// Opens the questions he was asked on a weak spot, by topic id and title.
+  final void Function(int topicId, String title)? onSeeQuestions;
 
   /// Tests at school, soonest first. No card at all without one.
   final List<ChapterTestAhead> tests;
@@ -226,6 +230,7 @@ class _FocusPanelState extends State<FocusPanel> {
             limit: widget.weakSpotLimit,
             collapse: collapse,
             onAboutTopic: widget.onAboutTopic,
+            onSeeQuestions: widget.onSeeQuestions,
           ),
       ),
       (
@@ -388,9 +393,13 @@ class WeakSpotsSection extends StatelessWidget {
     this.limit = FocusPanel._defaultLimit,
     this.collapse,
     this.onAboutTopic,
+    this.onSeeQuestions,
   });
 
   final AboutTopic? onAboutTopic;
+
+  /// See [FocusPanel.onSeeQuestions].
+  final void Function(int topicId, String title)? onSeeQuestions;
 
   /// Null on a wide layout. See [SectionCollapse].
   final SectionCollapse? collapse;
@@ -433,6 +442,7 @@ class WeakSpotsSection extends StatelessWidget {
             referenceDay: referenceDay,
             strings: strings,
             onAboutTopic: onAboutTopic,
+            onSeeQuestions: onSeeQuestions,
           ),
       ],
     );
@@ -447,9 +457,13 @@ class WeakSpotTile extends StatelessWidget {
     required this.referenceDay,
     required this.strings,
     this.onAboutTopic,
+    this.onSeeQuestions,
   });
 
   final AboutTopic? onAboutTopic;
+
+  /// See [FocusPanel.onSeeQuestions].
+  final void Function(int topicId, String title)? onSeeQuestions;
 
   /// The row. Carries counts and dates and — by the design of the type —
   /// nothing the child wrote.
@@ -487,6 +501,11 @@ class WeakSpotTile extends StatelessWidget {
         // it did not put the row here.
         if (spot.flaggedDifficult)
           _FlagNote(strings.flagDifficultAlso),
+        if (onSeeQuestions case final see?)
+          DrillDownRow(
+            label: strings.seeQuestions,
+            onTap: () => see(spot.topicId, spot.topicTitle),
+          ),
       ],
     );
   }

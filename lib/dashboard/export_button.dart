@@ -9,6 +9,7 @@ import '../metrics/reports.dart';
 import '../metrics/time_buckets.dart';
 import '../parser/events.dart';
 import 'file_ready_sheet.dart';
+import 'theme.dart';
 
 /// Offers the current period as a spreadsheet or a document.
 ///
@@ -145,15 +146,17 @@ class _ExportButtonState extends State<ExportButton> {
     // The period as a word for a reader, not `ReportPeriod.label`, which
     // stays English because it also names the exported file.
     final period = periodName(l, widget.report.period);
+    final icon = _busy
+        ? const SizedBox(
+            width: 18, height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2))
+        : const Icon(Icons.ios_share);
+    final words = barHasWords(context);
     return PopupMenuButton<_Format>(
       enabled: !_busy,
       tooltip: l.export,
       onSelected: _export,
-      icon: _busy
-          ? const SizedBox(
-              width: 18, height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2))
-          : const Icon(Icons.ios_share),
+      icon: words ? null : icon,
       itemBuilder: (context) => [
         PopupMenuItem(
           value: _Format.pdf,
@@ -168,6 +171,7 @@ class _ExportButtonState extends State<ExportButton> {
           child: Text(l.everyAttemptAsSpreadsheet),
         ),
       ],
+      child: words ? BarButtonLabel(icon: icon, label: l.export) : null,
     );
   }
 }

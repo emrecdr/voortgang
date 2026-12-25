@@ -141,6 +141,56 @@ const double minimumTapTarget = 48;
 /// spacing scale does.
 const double wideLayoutWidth = 840;
 
+/// Whether the app bar has room for words on its buttons.
+///
+/// The window's width and not the bar's own, because the bar is as wide as
+/// the window, and measured in the reader's text size: larger words need more
+/// of it. Without the room the buttons are icons, or the name of the app has
+/// none left; `app_bar_test.dart` measures that.
+bool barHasWords(BuildContext context) {
+  final size = Theme.of(context).textTheme.labelLarge?.fontSize ?? 14;
+  return MediaQuery.sizeOf(context).width / wideLayoutWidth >=
+      MediaQuery.textScalerOf(context).scale(size) / size;
+}
+
+/// A button of the app bar with its word, where [barHasWords].
+///
+/// For the child of a [PopupMenuButton] too, which draws none of its own: the
+/// three buttons are one row, and must not look like two kinds. Nor sound
+/// like it: a tap on a plain child is no button to a screen reader.
+class BarButtonLabel extends StatelessWidget {
+  const BarButtonLabel({super.key, required this.icon, required this.label});
+
+  final Widget icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: minimumTapTarget),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: Gap.inner),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              icon,
+              const SizedBox(width: Gap.inner),
+              Text(
+                label,
+                style: theme.textTheme.labelLarge
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// A panel's heading row: a neutral icon, the title, and whatever the panel
 /// puts on the right.
 ///

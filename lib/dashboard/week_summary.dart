@@ -5,9 +5,10 @@ import '../format/copy.dart';
 import '../l10n/app_localizations.dart';
 import '../metrics/metric_types.dart';
 import '../metrics/time_buckets.dart';
+import '../metrics/trend_types.dart';
 import 'theme.dart';
 
-/// The week in three sentences, and a way to send them.
+/// The week in a few sentences, and a way to send them.
 ///
 /// **The value here is the sending, not the saying.** Every number in it is
 /// already on the screen somewhere: the header counts the days, the trends
@@ -30,7 +31,7 @@ class WeekSummaryCard extends StatelessWidget {
     super.key,
     required this.week,
     required this.timeSpent,
-    this.weakestTopic,
+    this.weakest,
     this.lastChecked,
     this.service,
   });
@@ -44,7 +45,7 @@ class WeekSummaryCard extends StatelessWidget {
   /// ranks and renders — so the topic named here is the one the app was
   /// already pointing at rather than a second opinion computed for one
   /// paragraph.
-  final String? weakestTopic;
+  final TopicWeakSpot? weakest;
 
   /// The day practice was last looked for on. See [asFarAsChecked].
   final CalendarDay? lastChecked;
@@ -60,7 +61,7 @@ class WeekSummaryCard extends StatelessWidget {
       l,
       week: week,
       timeSpent: timeSpent,
-      weakestTopic: weakestTopic,
+      weakest: weakest,
       lastChecked: lastChecked,
     );
 

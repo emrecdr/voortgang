@@ -129,6 +129,7 @@ void main() {
             standing: daily.standing,
             collapsible: true,
             onAboutTopic: (_, _) {},
+            onSeeQuestions: (_, _) {},
             tests: fixtureTests(daily.standing.referenceDay),
             onTestDate: (_, _) {}),
       ],
@@ -146,6 +147,8 @@ void main() {
         to: day,
       ),
       buckets: const TimeBuckets(FixedOffsetZone(Duration(hours: 2))),
+      referenceDay: day,
+      oneDay: false,
       onAboutTopic: (_, _) {},
     );
   }
@@ -160,6 +163,7 @@ void main() {
       title: session.topicTitle!,
       runs: session.runs,
       buckets: const TimeBuckets(FixedOffsetZone(Duration(hours: 2))),
+      referenceDay: day,
     );
   }
 

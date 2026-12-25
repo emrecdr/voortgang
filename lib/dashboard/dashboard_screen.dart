@@ -16,10 +16,12 @@ import '../metrics/trend_types.dart';
 import '../parser/events.dart';
 import '../parser/topic_text.dart';
 import '../store/database.dart';
+import 'backup_flow.dart';
 import 'dashboard_loader.dart';
 import 'export_button.dart';
 import 'period_cursor.dart';
 import 'practice_detail_screen.dart';
+import 'questions_screen.dart';
 import 'topic_text_screen.dart';
 import 'focus.dart';
 import 'theme.dart';
@@ -236,8 +238,8 @@ class DashboardScreen extends StatefulWidget {
   /// thing a parent does twice a year rather than a thing they do.
   final Future<void> Function()? onBackUp;
 
-  /// The day of the newest backup kept on this device, or null for none.
-  final CalendarDay? lastBackup;
+  /// The newest backup, or null for none.
+  final KeptBackup? lastBackup;
 
   /// Puts a backup back, or null to hide the button.
   ///
@@ -385,29 +387,39 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
   }
 
+  Widget _syncButton(AppLocalizations l, {required bool words}) {
+    final label = widget.syncing ? l.syncing : l.syncNow;
+    final icon = widget.syncing
+        ? const SizedBox(
+            width: 18, height: 18,
+            child: CircularProgressIndicator(strokeWidth: 2))
+        : const Icon(Icons.sync);
+    final onPressed = widget.syncing
+        ? null
+        : () async {
+            await widget.onSync!();
+            await _load();
+          };
+    return words
+        ? InkWell(
+            onTap: onPressed,
+            child: BarButtonLabel(icon: icon, label: label),
+          )
+        : IconButton(tooltip: label, onPressed: onPressed, icon: icon);
+  }
+
   Widget _scaffold(
     BuildContext context,
     AppLocalizations l,
     _DashboardView? view,
   ) {
+    final words = barHasWords(context);
     return Scaffold(
       appBar: AppBar(
         title: Text(l.appTitle),
         actions: [
           ?view?.exportButton,
-          if (widget.onSync != null)
-            IconButton(
-              tooltip: widget.syncing ? l.syncing : l.syncNow,
-              onPressed: widget.syncing ? null : () async {
-                await widget.onSync!();
-                await _load();
-              },
-              icon: widget.syncing
-                  ? const SizedBox(
-                      width: 18, height: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2))
-                  : const Icon(Icons.sync),
-            ),
+          if (widget.onSync != null) _syncButton(l, words: words),
           // **The three settings share one menu, and that is a fix rather than
           // a preference.** They were three separate icons, and adding the
           // third left five 48px buttons on a 320dp phone — 240 of 320 — so
@@ -429,7 +441,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           if (widget.database != null || widget.onOpenDebugShell != null)
             PopupMenuButton<VoidCallback>(
               tooltip: l.settings,
-              icon: const Icon(Icons.tune_outlined),
+              icon: words ? null : const Icon(Icons.tune_outlined),
               onSelected: (action) => action(),
               itemBuilder: (context) => [
                 if (widget.database != null)
@@ -461,11 +473,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     child: _MenuRow(
                       icon: Icons.save_alt_outlined,
                       label: l.backUp,
-                      detail: switch (widget.lastBackup) {
-                        null => l.backUpNotYet,
-                        final day => l.backUpLast(
-                            dayLabel(l, day, relativeTo: _localToday)),
-                      },
+                      detail: _backupLine(l),
                     ),
                   ),
                 if (widget.onRestore case final restore?)
@@ -511,8 +519,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                     ),
                   ),
               ],
+              child: words
+                  ? BarButtonLabel(
+                      icon: const Icon(Icons.tune_outlined), label: l.settings)
+                  : null,
             ),
-
+          // An icon button brings its own margin and a word does not.
+          if (words) const SizedBox(width: Gap.inner),
         ],
       ),
       // The error sits above the body rather than inside it because it is
@@ -832,7 +845,48 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           sessions: sessions,
           buckets: engine.buckets,
+          referenceDay: report.referenceDay,
+          oneDay: report.firstDay == report.lastDay,
           onAboutTopic: _openTopicText,
+        ),
+      ),
+    );
+  }
+
+  /// What the menu says under "Back up".
+  ///
+  /// The day one was saved outside the app wins over a newer one that never
+  /// left it: that is the copy a parent will have when the app is gone.
+  String _backupLine(AppLocalizations l) {
+    String on(CalendarDay day) => dayLabel(l, day, relativeTo: _localToday);
+    return switch (widget.lastBackup) {
+      null => l.backUpNotYet,
+      (:final saved?, made: _, canSave: _) => l.backUpSavedOn(on(saved)),
+      (:final made, saved: _, canSave: true) =>
+        l.backUpLastNotSaved(on(made), l.saveTo),
+      (:final made, saved: _, canSave: _) => l.backUpLast(on(made)),
+    };
+  }
+
+  /// Opens every question he was asked on a weak spot.
+  ///
+  /// The topic's whole history rather than the period on screen, because that
+  /// is what the row counts. Built on the tap, as [_openDetail] is.
+  void _openTopicQuestions(
+    List<StudyGoEvent> events,
+    MetricsEngine engine,
+    CalendarDay referenceDay,
+    int topicId,
+    String title,
+  ) {
+    final runs = engine.runsOnTopic(events, topicId, through: referenceDay);
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => QuestionsScreen(
+          title: title,
+          runs: runs,
+          buckets: engine.buckets,
+          referenceDay: referenceDay,
         ),
       ),
     );
@@ -1010,7 +1064,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           lastChecked: freshness.checkedOn,
           // The focus panel's own top row, so the card points at the
           // topic the app was already pointing at.
-          weakestTopic: daily.standing.weakSpots.firstOrNull?.topicTitle,
+          weakest: daily.standing.weakSpots.firstOrNull,
         ),
     };
 
@@ -1053,6 +1107,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         standing: daily.standing,
         collapsible: !wide,
         onAboutTopic: _openTopicText,
+        onSeeQuestions: (topicId, title) => _openTopicQuestions(
+            events, engine, daily.standing.referenceDay, topicId, title),
         tests: today.tests,
         onTestDate: _editTestDate,
       );

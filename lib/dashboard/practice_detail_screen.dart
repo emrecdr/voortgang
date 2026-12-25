@@ -29,6 +29,8 @@ class PracticeDetailScreen extends StatelessWidget {
     required this.title,
     required this.sessions,
     required this.buckets,
+    required this.referenceDay,
+    required this.oneDay,
     this.onAboutTopic,
   });
 
@@ -46,6 +48,14 @@ class PracticeDetailScreen extends StatelessWidget {
   /// For turning an instant into the wall clock a household reads. The screen
   /// never calls `toLocal()`: the zone is the engine's and travels with it.
   final TimeBuckets buckets;
+
+  /// Decides only whether a date needs its year printed.
+  final CalendarDay referenceDay;
+
+  /// Whether the whole screen is one day, which [title] then names. Anything
+  /// longer names the day above its exercises: a time alone does not say when
+  /// in a month something was.
+  final bool oneDay;
 
   /// How many topics may all stand open before the screen starts folding them.
   ///
@@ -77,6 +87,8 @@ class PracticeDetailScreen extends StatelessWidget {
                   : _TopicTile(
                       session: sessions[index - 1],
                       buckets: buckets,
+                      referenceDay: referenceDay,
+                      oneDay: oneDay,
                       onAboutTopic: onAboutTopic,
                       // The header row is index 0, so the first topic is 1.
                       startsOpen: index == 1 ||
@@ -167,6 +179,8 @@ class _TopicTile extends StatelessWidget {
   const _TopicTile({
     required this.session,
     required this.buckets,
+    required this.referenceDay,
+    required this.oneDay,
     required this.startsOpen,
     required this.onAboutTopic,
   });
@@ -175,7 +189,20 @@ class _TopicTile extends StatelessWidget {
 
   final TopicSession session;
   final TimeBuckets buckets;
+  final CalendarDay referenceDay;
+  final bool oneDay;
   final bool startsOpen;
+
+  /// The day of the run at [index], where it is another one than that of the
+  /// run before it. The runs of a topic come in the order they were done.
+  CalendarDay? _newDay(int index) {
+    if (oneDay) return null;
+    final day = buckets.dayOf(session.runs[index].finishedAt);
+    return index > 0 &&
+            day == buckets.dayOf(session.runs[index - 1].finishedAt)
+        ? null
+        : day;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -242,12 +269,22 @@ class _TopicTile extends StatelessWidget {
           ),
         ),
         children: [
-          for (final run in session.runs)
+          for (final (index, run) in session.runs.indexed) ...[
+            if (_newDay(index) case final day?)
+              Padding(
+                padding: const EdgeInsets.only(bottom: Gap.tight),
+                child: Text(
+                  dayLabel(l, day, relativeTo: referenceDay),
+                  style: theme.textTheme.labelLarge,
+                ),
+              ),
             _RunRow(
               run: run,
               buckets: buckets,
+              referenceDay: referenceDay,
               topicTitle: title,
             ),
+          ],
           // Only when there is more than one exercise, since with one the
           // row above already opens exactly these questions and a second way
           // in would just be a second thing to read.
@@ -258,6 +295,7 @@ class _TopicTile extends StatelessWidget {
                 title,
                 session.runs,
                 buckets,
+                referenceDay,
               ),
               label: l.allQuestionsOnTopic(counted(
                   l, session.allQuestions.length, CountedNoun.question)),
@@ -278,11 +316,13 @@ class _RunRow extends StatelessWidget {
   const _RunRow({
     required this.run,
     required this.buckets,
+    required this.referenceDay,
     required this.topicTitle,
   });
 
   final ExerciseRun run;
   final TimeBuckets buckets;
+  final CalendarDay referenceDay;
 
   /// Carried down so the screen this row opens is titled the same as the one
   /// it was opened from.
@@ -332,7 +372,8 @@ class _RunRow extends StatelessWidget {
       child: MergeSemantics(
         child: _wrapTap(
           enabled: run.questionDetailKnown,
-          onTap: () => _openQuestions(context, topicTitle, [run], buckets),
+          onTap: () => _openQuestions(
+              context, topicTitle, [run], buckets, referenceDay),
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: minimumTapTarget),
             child: Row(
@@ -450,11 +491,16 @@ void _openQuestions(
   String title,
   List<ExerciseRun> runs,
   TimeBuckets buckets,
+  CalendarDay referenceDay,
 ) {
   Navigator.of(context).push(
     MaterialPageRoute<void>(
-      builder: (_) =>
-          QuestionsScreen(title: title, runs: runs, buckets: buckets),
+      builder: (_) => QuestionsScreen(
+        title: title,
+        runs: runs,
+        buckets: buckets,
+        referenceDay: referenceDay,
+      ),
     ),
   );
 }

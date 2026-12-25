@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voortgang/dashboard/questions_screen.dart';
 import 'package:voortgang/metrics/metrics.dart';
@@ -85,6 +86,7 @@ void main() {
         title: session.topicTitle!,
         runs: session.runs,
         buckets: const TimeBuckets(EuropeAmsterdam()),
+        referenceDay: aug25,
       ),
     ));
   }
@@ -227,8 +229,8 @@ void main() {
       outcome(questionId: 1, exerciseId: 1, correct: true),
       outcome(questionId: 2, exerciseId: 2),
     ]);
-    expect(find.textContaining('Finished 09:00'), findsOneWidget);
-    expect(find.textContaining('Finished 10:00'), findsOneWidget);
+    expect(find.textContaining('Finished 25 Aug at 09:00'), findsOneWidget);
+    expect(find.textContaining('Finished 25 Aug at 10:00'), findsOneWidget);
   });
 
   testWidgets('says which exercises are missing rather than looking complete',
@@ -246,6 +248,87 @@ void main() {
           'questions fetched'),
       findsOneWidget,
     );
+  });
+
+  group('copied, to be translated', () {
+    // The questions are Dutch, and not every parent reads it.
+    String copied = '';
+
+    Future<void> copyAll(WidgetTester tester) async {
+      copied = '';
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform, (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied = (call.arguments as Map)['text'] as String;
+        }
+        return null;
+      });
+      addTearDown(() => tester.binding.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null));
+      // The texts offer themselves for selection a frame after they are drawn.
+      await tester.pumpAndSettle();
+      // What the keys for "select all" and "copy" ask for.
+      final inside = tester.element(find.descendant(
+          of: find.byType(SelectionArea), matching: find.byType(ListView)));
+      Actions.invoke(
+          inside, const SelectAllTextIntent(SelectionChangedCause.keyboard));
+      await tester.pumpAndSettle();
+      Actions.invoke(inside, CopySelectionTextIntent.copy);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('the question and the right answer go along', (tester) async {
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(
+            questionId: 1,
+            body: '<p>Bereken de afstand in millimeters.</p>',
+            given: '4mm',
+            expected: '40'),
+      ]);
+      await copyAll(tester);
+
+      expect(copied, contains('Bereken de afstand in millimeters.'));
+      expect(copied, contains('Correct answer: 40'));
+    });
+
+    testWidgets('his answer does not', (tester) async {
+      await pump(tester, [
+        attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+        outcome(questionId: 1, body: '<p>Bereken het.</p>'),
+        outcome(
+          questionId: 2,
+          body: '<p>Kies er een.</p>',
+          given: 'rood',
+          options: const [
+            QuestionOption(display: 'rood', isCorrect: false),
+            QuestionOption(display: 'blauw', isCorrect: true),
+          ],
+        ),
+      ]);
+      expect(screenText(tester), contains('TYPED-BY-THE-CHILD'),
+          reason: 'the premise: it is on the screen');
+      expect(find.textContaining('given'), findsOneWidget);
+      await copyAll(tester);
+
+      expect(copied, contains('blauw'), reason: 'the options are the question');
+      expect(copied, isNot(contains('TYPED-BY-THE-CHILD')));
+      expect(copied.toLowerCase(), isNot(contains('given')),
+          reason: 'nor which option he picked');
+    });
+  });
+
+  testWidgets('his answer grows with the text size', (tester) async {
+    await pump(tester, [
+      attempt(finishedAt: DateTime.utc(2026, 8, 25, 7)),
+      outcome(questionId: 1, body: '<p>Bereken het.</p>'),
+    ]);
+    final answer = find.textContaining('TYPED-BY-THE-CHILD', findRichText: true);
+    final before = tester.getSize(answer).height;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(answer).height, greaterThan(before * 1.5));
   });
 
   testWidgets('a topic with nothing fetched explains itself', (tester) async {

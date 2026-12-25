@@ -1131,6 +1131,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String backUpLastNotSaved(String date, String button) {
+    return 'Last made $date. Not saved with “$button” yet.';
+  }
+
+  @override
+  String backUpSavedOn(String date) {
+    return 'Saved outside the app on $date';
+  }
+
+  @override
   String get backUpNotYet => 'Not made yet';
 
   @override
@@ -1162,6 +1172,15 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get backUpDone =>
       'Backup made. Keep it somewhere you will still have it if this device is gone.';
+
+  @override
+  String get backUpSaved =>
+      'Backup saved. It opens only with the passphrase you chose.';
+
+  @override
+  String backUpOnlyInside(String button) {
+    return 'This backup is only inside the app, and is lost if the app is. To keep one elsewhere, back up again and choose “$button”.';
+  }
 
   @override
   String backUpFailed(String type) {
@@ -1236,8 +1255,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get tryAgain => 'Try again';
 
   @override
-  String finishedAtRight(String time, String correct, String total) {
-    return 'Finished $time · $correct of $total right';
+  String finishedAtRight(
+    String day,
+    String time,
+    String correct,
+    String total,
+  ) {
+    return 'Finished $day at $time · $correct of $total right';
   }
 
   @override
@@ -1296,6 +1320,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get removeTestDate => 'Remove the test date';
+
+  @override
+  String get seeQuestions => 'See the questions';
 
   @override
   String get aboutTopic => 'What is this topic about?';

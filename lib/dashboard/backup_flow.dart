@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 
 import '../l10n/app_localizations.dart';
 import '../export/export_service.dart';
+import '../metrics/time_buckets.dart';
 import '../store/store_backup.dart';
 import 'theme.dart';
 
@@ -298,3 +301,39 @@ String backupFilename(DateTime now) => ExportService.filenameFor(
       generatedAt: now,
       extension: StoreBackup.extension,
     );
+
+/// The last backup, as far as this app can know: the day it was [made] here,
+/// and the day one was last [saved] to a folder the parent chose.
+///
+/// [saved] is null both where none was and where nobody can say: a phone's
+/// share sheet ([canSave] false) does not tell where a file ended up.
+typedef KeptBackup = ({CalendarDay made, CalendarDay? saved, bool canSave});
+
+/// The newest backup kept among [files], or null for none.
+Future<KeptBackup?> lastBackup(ExportService files) async {
+  final made = await files.newestKept(StoreBackup.extension);
+  if (made == null) return null;
+  return (
+    made: made,
+    saved: await files.newestKept(_savedNote),
+    canSave: files.canSave,
+  );
+}
+
+/// Remembers that a backup was saved outside the app on [at].
+///
+/// An empty file beside the backups, named by its day as they are, so that
+/// [ExportService.newestKept] reads both. The backup is where the parent put
+/// it whether or not this can be written, so a failure here is not theirs to
+/// hear.
+Future<void> rememberSaved(ExportService files, DateTime at) async {
+  try {
+    final note = await files.fileFor(
+        ExportService.filenameFor(generatedAt: at, extension: _savedNote));
+    await note.writeAsBytes(const [], flush: true);
+  } on FileSystemException {
+    // The menu goes on saying what it said.
+  }
+}
+
+const _savedNote = 'backup-saved-elsewhere';

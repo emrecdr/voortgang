@@ -39,6 +39,31 @@ void main() {
     expect(await newest(), CalendarDay(2026, 12, 22));
   });
 
+  test('knows the last backup, and whether one was saved elsewhere', () async {
+    final svc = service();
+    expect(await lastBackup(svc), isNull);
+
+    (await svc.fileFor(backupFilename(DateTime(2026, 12, 22))))
+        .writeAsBytesSync([1]);
+    final made = CalendarDay(2026, 12, 22);
+    expect(await lastBackup(svc), (made: made, saved: null, canSave: false));
+
+    await rememberSaved(svc, DateTime(2026, 12, 22));
+    expect(await lastBackup(svc), (made: made, saved: made, canSave: false));
+
+    // A newer one that never left does not take the older one's place.
+    (await svc.fileFor(backupFilename(DateTime(2026, 12, 25))))
+        .writeAsBytesSync([1]);
+    expect(await lastBackup(svc),
+        (made: CalendarDay(2026, 12, 25), saved: made, canSave: false));
+  });
+
+  test('a note that cannot be written is no failed backup', () async {
+    final notAFolder = File('${temp.path}/documents')..writeAsStringSync('');
+    await rememberSaved(service(), DateTime(2026, 12, 22));
+    expect(notAFolder.existsSync(), isTrue);
+  });
+
   group('save', () {
     test('offers the file under its own name, and copies it whole', () async {
       final made = File('${temp.path}/voortgang-2026-12-24.pdf')

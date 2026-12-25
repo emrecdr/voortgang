@@ -57,6 +57,7 @@ void main() {
         export: ExportService(
           directory: () async => Directory('${dir.path}/inside the app'),
           chooseWhere: (_) async => chosen.path,
+          share: (_, _) async {},
         ),
       ),
     ));
@@ -87,20 +88,38 @@ void main() {
     await pumpUntilReal(tester, () => saveTo.evaluate().isEmpty);
     await tester.pumpAndSettle();
 
-    expect(screenText(tester), contains('Backup made.'));
+    expect(screenText(tester), contains('Backup saved.'));
     expect(StoreBackup.opens(chosen, passphrase), isTrue);
     expect(File('${dir.path}/inside the app/$name').existsSync(), isTrue,
         reason: 'the app keeps its own');
+
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved outside the app on 10 Sep'), findsOneWidget);
   });
 
-  testWidgets('and the menu says when it was made', (tester) async {
+  testWidgets('says so when the only copy is inside the app', (tester) async {
+    // It said "Backup made" whether or not one had been saved anywhere.
     await backUp(tester, chosen: File('${dir.path}/unused'));
     await tester.tap(find.widgetWithText(TextButton, 'Close'));
     await tester.pumpAndSettle();
 
+    expect(screenText(tester), isNot(contains('Backup saved')));
+    expect(screenText(tester), contains('only inside the app'));
+
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Not made yet'), findsNothing);
-    expect(find.textContaining('Last made'), findsOneWidget);
+    expect(find.text('Last made 10 Sep. Not saved with “Save to…” yet.'),
+        findsOneWidget);
+  });
+
+  testWidgets('claims nothing about one that was shared', (tester) async {
+    await backUp(tester, chosen: File('${dir.path}/unused'));
+    await tester.tap(find.widgetWithText(TextButton, 'Share'));
+    await tester.pumpAndSettle();
+
+    expect(screenText(tester), contains('Backup made. Keep it somewhere'));
+    expect(screenText(tester), isNot(contains('Backup saved')));
   });
 }

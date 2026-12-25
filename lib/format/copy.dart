@@ -765,6 +765,11 @@ String noSubjectPracticeLine(AppLocalizations l, {required bool anyPractice}) =>
 /// already ranks and shows. Nothing here decides what a weak spot is; that
 /// rule stays in one place.
 ///
+/// The topic comes with its subject, its counts and its dates. A weak spot
+/// stays one until he practises it again without a mistake, so its last miss
+/// can be weeks old, and whoever reads the message has no panel to see that
+/// on.
+///
 /// Returned as lines rather than one string so the block on screen and the
 /// text that gets shared are the same sentences in the same order, and
 /// neither can drift into saying something the other does not.
@@ -776,7 +781,7 @@ List<String> weekParagraph(
   AppLocalizations l, {
   required PracticeWeek week,
   required Duration timeSpent,
-  String? weakestTopic,
+  TopicWeakSpot? weakest,
   CalendarDay? lastChecked,
 }) {
   final heading = l.weekShareHeading(dayRange(
@@ -788,8 +793,11 @@ List<String> weekParagraph(
     asFarAsChecked(l, practiceWeekSummary(l, week), week, lastChecked),
     l.weekTotalMinutes(minutesPhrase(l, timeSpent)),
     // Ranked as of today, so not beside a week that is over.
-    if (weakestTopic != null && !week.over)
-      l.weekWorthSittingWith(weakestTopic),
+    if (weakest != null && !week.over) ...[
+      l.weekWorthSittingWith('${weakest.subjectName} › ${weakest.topicTitle}'),
+      '${weakSpotEvidence(l, weakest)}. '
+          '${weakSpotHistory(l, weakest, relativeTo: week.week.end, style: MonthStyle.full)}',
+    ],
   ];
 }
 

@@ -6,6 +6,13 @@ import '../export/export_service.dart';
 import '../l10n/app_localizations.dart';
 import 'theme.dart';
 
+/// How the sheet of [showFileReady] ended.
+///
+/// [shared] says only that the share sheet had the file: it does not tell
+/// where the file went, or whether it went anywhere. [left] is every way out
+/// that is neither.
+enum FileOutcome { saved, shared, left }
+
 /// What the app says after it has written a file the parent is meant to keep.
 ///
 /// **A sheet rather than a snackbar, because on Android the file is otherwise
@@ -33,14 +40,14 @@ import 'theme.dart';
 /// later (see `ExportService.write`), so the sheet says so instead of saying
 /// it is kept — and that another is a tap away, which is not true of a
 /// backup.
-Future<void> showFileReady(
+Future<FileOutcome> showFileReady(
   BuildContext context, {
   required File file,
   required ExportService service,
   required String subject,
   bool temporary = false,
-}) {
-  return showModalBottomSheet<void>(
+}) async {
+  final outcome = await showModalBottomSheet<FileOutcome>(
     context: context,
     builder: (_) => _FileReady(
       file: file,
@@ -49,6 +56,7 @@ Future<void> showFileReady(
       temporary: temporary,
     ),
   );
+  return outcome ?? FileOutcome.left;
 }
 
 class _FileReady extends StatefulWidget {
@@ -74,7 +82,7 @@ class _FileReadyState extends State<_FileReady> {
 
   Future<void> _share() async {
     await widget.service.share(widget.file, subject: widget.subject);
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) Navigator.of(context).pop(FileOutcome.shared);
   }
 
   /// Closes only once there is a file at the place that was chosen. Backing
@@ -84,7 +92,7 @@ class _FileReadyState extends State<_FileReady> {
     setState(() => _notSaved = null);
     try {
       final saved = await widget.service.save(widget.file);
-      if (saved && mounted) Navigator.of(context).pop();
+      if (saved && mounted) Navigator.of(context).pop(FileOutcome.saved);
     } catch (e) {
       // The type, never the message: it holds the path.
       if (mounted) setState(() => _notSaved = '${e.runtimeType}');

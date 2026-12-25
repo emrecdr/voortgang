@@ -210,6 +210,26 @@ void main() {
       .toList();
 
   group('weak spots', () {
+    testWidgets('a weak spot leads to its questions', (tester) async {
+      final asked = <(int, String)>[];
+      final spots = standing(weakSpots: [
+        weakSpot(topicId: 7, title: 'Breuken'),
+        weakSpot(topicId: 9, title: 'Procenten'),
+      ]);
+      await pump(
+          tester,
+          FocusPanel(
+              standing: spots,
+              onSeeQuestions: (id, title) => asked.add((id, title))));
+
+      await tester.tap(find.text('See the questions').last);
+      expect(asked, [(9, 'Procenten')]);
+
+      await pump(tester, FocusPanel(standing: spots));
+      expect(find.text('See the questions'), findsNothing,
+          reason: 'no way in where there is nothing to open');
+    });
+
     testWidgets('with none, says nothing is flagged and what was looked at', (
       tester,
     ) async {

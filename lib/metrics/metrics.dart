@@ -169,7 +169,6 @@ final class MetricsEngine {
     // without sorting again. A chapter test has no topic to join, and stands
     // alone under its own exercise id — see [TopicSession].
     final bySession = <({int? topic, int? test}), List<ExerciseAttempt>>{};
-    final wanted = <int>{};
     for (final attempt in attemptsOf(events)) {
       final day = buckets.dayOf(attempt.finishedAt);
       if (day.compareTo(from) < 0 || day.compareTo(to) > 0) continue;
@@ -177,25 +176,10 @@ final class MetricsEngine {
           ? (topic: null, test: attempt.exerciseId)
           : (topic: attempt.topicId, test: null);
       (bySession[session] ??= <ExerciseAttempt>[]).add(attempt);
-      wanted.add(attempt.exerciseId);
     }
 
-    // Keyed by exercise, the same join `weakSpots` makes — but only for the
-    // exercises this period actually holds. Bucketing every outcome the store
-    // has ever seen, to reach the thirty a Tuesday needs, is work done in the
-    // tap handler that opens the screen: it lands in the frame that starts the
-    // page transition, and it grows with the whole history rather than with
-    // the period being looked at.
-    //
-    // An exercise whose `/questions` response was never fetched simply has no
-    // entry, and `ExerciseRun` renders that as "not known" rather than as
-    // "nothing missed".
-    final answers = <int, List<QuestionOutcome>>{};
-    for (final outcome in events.whereType<QuestionOutcome>()) {
-      if (!wanted.contains(outcome.exerciseId)) continue;
-      (answers[outcome.exerciseId] ??= <QuestionOutcome>[]).add(outcome);
-    }
-
+    final answers =
+        _answersTo(events, bySession.values.expand((group) => group));
     final sessions = <TopicSession>[];
     for (final group in bySession.values) {
       final newest = group.last;
@@ -206,19 +190,67 @@ final class MetricsEngine {
         chapterTitle: newest.chapterTitle,
         subjectId: newest.subjectId,
         subjectName: newest.subjectName,
-        runs: [
-          for (final attempt in group)
-            ExerciseRun.of(
-              attempt,
-              plausibleSeconds: plausibleSecondsFor(attempt.questionsTotal),
-              outcomes: answers[attempt.exerciseId] ?? const [],
-            ),
-        ],
+        runs: [for (final attempt in group) _runOf(attempt, answers)],
       ));
     }
     sessions.sort((a, b) => b.lastFinishedAt.compareTo(a.lastFinishedAt));
     return sessions;
   }
+
+  /// Every exercise on one topic, the latest first, with its questions.
+  ///
+  /// What stands behind a weak spot, which counts a topic's whole history and
+  /// not a period of it. [through] is the day that ranking was taken on, for
+  /// the same reason [weakSpots] stops there.
+  List<ExerciseRun> runsOnTopic(
+    Iterable<StudyGoEvent> events,
+    int topicId, {
+    required CalendarDay through,
+  }) {
+    final attempts = [
+      for (final attempt in attemptsOf(events).reversed)
+        if (attempt.topicId == topicId &&
+            buckets.dayOf(attempt.finishedAt).compareTo(through) <= 0)
+          attempt,
+    ];
+    final answers = _answersTo(events, attempts);
+    return [for (final attempt in attempts) _runOf(attempt, answers)];
+  }
+
+  /// The questions put in [attempts], by exercise.
+  ///
+  /// Keyed by exercise, the same join `weakSpots` makes — but only for the
+  /// exercises asked about. Bucketing every outcome the store has ever seen,
+  /// to reach the thirty a Tuesday needs, is work done in the tap handler
+  /// that opens the screen: it lands in the frame that starts the page
+  /// transition, and it grows with the whole history rather than with the
+  /// part being looked at.
+  ///
+  /// An exercise whose `/questions` response was never fetched simply has no
+  /// entry, and `ExerciseRun` renders that as "not known" rather than as
+  /// "nothing missed".
+  Map<int, List<QuestionOutcome>> _answersTo(
+    Iterable<StudyGoEvent> events,
+    Iterable<ExerciseAttempt> attempts,
+  ) {
+    final wanted = {for (final attempt in attempts) attempt.exerciseId};
+    final answers = <int, List<QuestionOutcome>>{};
+    for (final outcome in events.whereType<QuestionOutcome>()) {
+      if (!wanted.contains(outcome.exerciseId)) continue;
+      (answers[outcome.exerciseId] ??= <QuestionOutcome>[]).add(outcome);
+    }
+    return answers;
+  }
+
+  ExerciseRun _runOf(
+    ExerciseAttempt attempt,
+    Map<int, List<QuestionOutcome>> answers,
+  ) =>
+      ExerciseRun.of(
+        attempt,
+        plausibleSeconds: plausibleSecondsFor(attempt.questionsTotal),
+        outcomes: answers[attempt.exerciseId] ?? const [],
+      );
 
   /// Did he practise on [day]?
   ///
