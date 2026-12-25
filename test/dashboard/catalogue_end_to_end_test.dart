@@ -137,16 +137,12 @@ void main() {
       ),
     ));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Available to book'));
-    await tester.pumpAndSettle();
 
     final text = screenText(tester);
     // A title from the real payload, and the field only this payload carries.
     expect(text, contains('Vlakke figuren'));
     expect(text, contains('50 min'));
-    // The default limit truncates seven, and the panel says so rather than
-    // silently showing fewer.
-    expect(text, contains('Showing'));
+    expect(find.byType(OfferedLessonTile), findsNWidgets(standing.offered.length));
     expect(text, isNot(contains('Nothing else on offer')));
   });
 }

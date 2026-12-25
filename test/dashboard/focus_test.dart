@@ -192,7 +192,11 @@ void main() {
     );
     if (!unfold || child is! FocusPanel || child.collapsible) return;
     for (final title in ['Recommended, not booked', 'Available to book']) {
-      if (find.text(title).evaluate().isEmpty) continue;
+      final folded = find.descendant(
+        of: find.ancestor(of: find.text(title), matching: find.byType(InkWell)),
+        matching: find.byIcon(Icons.expand_more),
+      );
+      if (folded.evaluate().isEmpty) continue;
       await tester.ensureVisible(find.text(title));
       await tester.tap(find.text(title));
       await tester.pumpAndSettle();
@@ -1618,10 +1622,10 @@ void main() {
       expect(find.byTooltip('What is this topic about?'), findsNothing);
     });
 
-    testWidgets('on a laptop, the lists nobody signed up for wait folded',
+    testWidgets('on a laptop, a lesson nobody signed up for is in sight',
         (tester) async {
-      // They stood open between the lesson he has to be at and the topics he
-      // gets wrong, which is most of a laptop screen.
+      // A parent wants to see it before registering, not a number beside a
+      // folded title.
       await pump(
         tester,
         FocusPanel(
@@ -1657,17 +1661,28 @@ void main() {
 
       expect(find.text('Planten en dieren'), findsOneWidget,
           reason: 'he has to be there');
-      expect(find.text('Leren leren'), findsNothing);
-      expect(find.byType(OfferedLessonTile), findsNothing);
-      expect(find.text('3'), findsOneWidget, reason: 'how many there are');
+      expect(find.text('Leren leren'), findsOneWidget);
+      expect(find.byType(OfferedLessonTile), findsNWidgets(3));
 
       await tester.tap(find.text('Available to book'));
       await tester.pumpAndSettle();
-      expect(find.byType(OfferedLessonTile), findsNWidgets(3));
-      expect(find.text('Leren leren'), findsNothing, reason: 'each its own');
+      expect(find.byType(OfferedLessonTile), findsNothing);
+      expect(find.text('3'), findsOneWidget, reason: 'how many there are');
+      expect(find.text('Leren leren'), findsOneWidget, reason: 'each its own');
       await tester.tap(find.text('Recommended, not booked'));
       await tester.pumpAndSettle();
-      expect(find.text('Leren leren'), findsOneWidget);
+      expect(find.text('Leren leren'), findsNothing);
+    });
+
+    testWidgets('on a laptop, a list with no lesson in it waits folded',
+        (tester) async {
+      await pump(tester, FocusPanel(standing: standing()), unfold: false);
+
+      expect(find.text('Available to book'), findsOneWidget);
+      expect(find.text('Nothing else on offer.'), findsNothing);
+      expect(find.text('Nothing suggested.'), findsNothing);
+      expect(find.text('0'), findsNWidgets(2),
+          reason: 'no number at all does not say there is nothing');
     });
 
     testWidgets('renders a lesson with its length', (tester) async {
@@ -1746,7 +1761,8 @@ void main() {
       expect(find.textContaining('2 upcoming in this series'), findsOneWidget);
     });
 
-    testWidgets('a truncated list says how many it is hiding', (tester) async {
+    testWidgets('every lesson on offer is shown', (tester) async {
+      // There was no way to the rest of a list that was cut off.
       await pump(
         tester,
         FocusPanel(
@@ -1761,12 +1777,11 @@ void main() {
                 ),
             ],
           ),
-          lessonLimit: 3,
         ),
       );
 
-      expect(find.byType(OfferedLessonTile), findsNWidgets(3));
-      expect(find.textContaining('Showing the 3 soonest of 6'), findsOneWidget);
+      expect(find.byType(OfferedLessonTile), findsNWidgets(6));
+      expect(find.textContaining('Showing'), findsNothing);
     });
   });
 

@@ -97,9 +97,9 @@ class FocusPanel extends StatefulWidget {
 
   /// Fold the sections behind their headers, one open at a time.
   ///
-  /// **Narrow layouts only.** A wide one folds just the two lists nobody has
-  /// signed up for, each on its own. Five sections of
-  /// up to five rows is a long scroll on a phone — the panel measured 992dp
+  /// **Narrow layouts only.** On a wide one just the two lists nobody has
+  /// signed up for can fold, each on its own. Five sections of
+  /// rows is a long scroll on a phone — the panel measured 992dp
   /// against an 811dp viewport before the empty case was gated out, and 528dp
   /// after, which is still most of a screen before the analysis starts. On a
   /// laptop there is a second column and no problem to solve.
@@ -147,11 +147,13 @@ class _FocusPanelState extends State<FocusPanel> {
 
   /// Whether the two lists nobody has signed up for are open on a wide layout.
   ///
-  /// Shut at first: the lessons StudyGo would like to sell stood between the
-  /// lesson he has to be at and the topics he gets wrong. Shut, each still says
-  /// how many there are.
-  bool _suggestedOpen = false;
-  bool _offeredOpen = false;
+  /// Null until a parent folds or opens one, and until then a list is open
+  /// when it holds a lesson. Both used to start shut, to keep them from
+  /// standing between the lesson he has to be at and the topics he gets
+  /// wrong; but a new lesson is something to see before signing up for it,
+  /// and a number beside a title did not show it. An empty one stays shut.
+  bool? _suggestedOpen;
+  bool? _offeredOpen;
 
   /// The sections this household actually has, in order.
   ///
@@ -162,6 +164,9 @@ class _FocusPanelState extends State<FocusPanel> {
   List<({Widget Function(SectionCollapse?) build, bool hasRows})> _sections(
       AppLocalizations l) {
     final standing = widget.standing;
+    final suggestedOpen =
+        _suggestedOpen ?? standing.upcoming.any((l) => !l.isPlanned);
+    final offeredOpen = _offeredOpen ?? standing.offered.isNotEmpty;
     return [
       // **Lessons first, analysis after.** They used to sit third, below the
       // weak spots and the fading topics, and the catalogue landed at the
@@ -191,9 +196,9 @@ class _FocusPanelState extends State<FocusPanel> {
               collapse: collapse,
               suggestedCollapse: collapse ??
                   SectionCollapse(
-                    expanded: _suggestedOpen,
+                    expanded: suggestedOpen,
                     onToggle: () =>
-                        setState(() => _suggestedOpen = !_suggestedOpen),
+                        setState(() => _suggestedOpen = !suggestedOpen),
                   ),
             ),
         ),
@@ -203,12 +208,11 @@ class _FocusPanelState extends State<FocusPanel> {
               lessons: standing.offered,
               referenceDay: standing.referenceDay,
               strings: l,
-              limit: widget.lessonLimit,
               collapse: collapse ??
                   SectionCollapse(
-                    expanded: _offeredOpen,
+                    expanded: offeredOpen,
                     onToggle: () =>
-                        setState(() => _offeredOpen = !_offeredOpen),
+                        setState(() => _offeredOpen = !offeredOpen),
                   ),
             ),
         ),
@@ -879,13 +883,15 @@ class UpcomingLessonTile extends StatelessWidget {
 /// *this child*: what he is committed to, and what StudyGo thinks he should
 /// do. This one is about what exists — every lesson offered to his school
 /// year, minus the ones already spoken for.
+///
+/// All of them, where the other lists stop at a limit: a school year has few,
+/// and a cut-off list has no way to the rest.
 class OfferedLessonsSection extends StatelessWidget {
   const OfferedLessonsSection({
     super.key,
     required this.lessons,
     required this.referenceDay,
     required this.strings,
-    this.limit = FocusPanel._defaultLimit,
     this.collapse,
   });
 
@@ -896,7 +902,6 @@ class OfferedLessonsSection extends StatelessWidget {
   final List<OfferedLesson> lessons;
   final CalendarDay referenceDay;
   final AppLocalizations strings;
-  final int limit;
 
   @override
   Widget build(BuildContext context) => _SectionCard(
@@ -911,11 +916,8 @@ class OfferedLessonsSection extends StatelessWidget {
         // cannot be told from a section that does not exist.
         emptyHeadline: lessons.isEmpty ? strings.nothingAvailable : null,
         emptyDetail: strings.nothingAvailableDetail,
-        shownOf: lessons.length > limit
-            ? strings.showingSoonest(limit, lessons.length)
-            : null,
         children: [
-          for (final lesson in lessons.take(limit))
+          for (final lesson in lessons)
             OfferedLessonTile(
               key: ValueKey('offered-${lesson.lessonId}'),
               lesson: lesson,
@@ -1209,8 +1211,9 @@ class _SectionCard extends StatelessWidget {
           // says whether opening it is worth the tap. Not the total — when a
           // list is truncated the total is stated inside, by `shownOf`, and
           // repeating a different number out here would read as a
-          // disagreement.
-          if (!open && children.isNotEmpty)
+          // disagreement. Zero is said too: a header without a number does not
+          // say that nothing is behind it.
+          if (!open)
             Text(
               '${children.length}',
               style: theme.textTheme.labelLarge?.copyWith(
