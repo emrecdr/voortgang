@@ -1711,6 +1711,9 @@ class AppLocalizationsNl extends AppLocalizations {
   }
 
   @override
+  String get topicNotNamed => 'Onderwerp niet genoemd';
+
+  @override
   String get answersAddUpDifferently =>
       'De telling is van StudyGo zelf. De antwoorden hieronder tellen anders op, en StudyGo zegt niet bij welke vraag.';
 

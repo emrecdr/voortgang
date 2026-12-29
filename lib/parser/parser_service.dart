@@ -36,6 +36,11 @@ import 'parsers.dart';
 abstract final class ParserVersion {
   /// Version 1: the six parsers introduced in Phase 3, Task 2.
   ///
+  /// Version 7 (2026-12-29): the topic of each question is carried.
+  ///
+  /// v1-v6 dropped it, so a chapter test was one count over a whole chapter.
+  /// The replay splits the tests already stored as well.
+  ///
   /// Version 6 (2026-12-22): chapter tests are read, and a target grade that
   /// arrives as a number.
   ///
@@ -78,7 +83,7 @@ abstract final class ParserVersion {
   /// only the first and recording a failure. That scored a question right
   /// where he had ticked one correct box and one incorrect one. v2 requires
   /// every entry to be correct, and a replay corrects the history v1 wrote.
-  static const int current = 6;
+  static const int current = 7;
 }
 
 /// What one run of [ParserService.parseNew] or [ParserService.replayAll] did.
@@ -734,6 +739,7 @@ abstract final class EventCodec {
                 isCorrect: option['isCorrect']! as bool,
               ),
           ],
+          topicTitle: json['topicTitle'] as String?,
           observedAt: observedAt,
         ),
       _EventType.topicSnapshot => TopicSnapshot(
@@ -878,6 +884,7 @@ abstract final class EventCodec {
               for (final option in event.options)
                 {'display': option.display, 'isCorrect': option.isCorrect},
             ],
+            'topicTitle': event.topicTitle,
             'observedAt': _iso(event.observedAt),
           },
         TopicSnapshot() => {

@@ -2557,6 +2557,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{One other exercise on this topic has not had its questions fetched, so it is not listed.} other{{count} other exercises on this topic have not had their questions fetched, so they are not listed.}}'**
   String otherExercisesNotFetched(int count);
 
+  /// Stands where a topic's title would, for the questions of a chapter test at which StudyGo names no topic.
+  ///
+  /// In en, this message translates to:
+  /// **'Topic not named'**
+  String get topicNotNamed;
+
   /// Under the count on the questions screen, when StudyGo's own right and wrong counts do not match the marks on its answers. A question with several right answers can be half right.
   ///
   /// In en, this message translates to:

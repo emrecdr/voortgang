@@ -66,6 +66,65 @@ void main() {
           from: from ?? aug25, to: to ?? aug25);
 
   group('a chapter test', () {
+    List<TopicResult> topicsOf(List<QuestionOutcome> questions) => breakdown([
+          chapterTest(
+              finishedAt: DateTime.utc(2026, 8, 25, 7),
+              questionsTotal: questions.length,
+              correctCount: questions.where((q) => q.wasCorrect).length),
+          ...questions,
+        ]).single.runs.single.topics;
+
+    test('says how each topic went, the weakest first', () {
+      final topics = topicsOf([
+        chapterTestQuestion(1, topicTitle: 'Afronden', correct: true),
+        chapterTestQuestion(2, topicTitle: 'Breuken', correct: true),
+        chapterTestQuestion(3, topicTitle: 'Machten', correct: true),
+        // The same topic again, further on in the test, and with the space
+        // StudyGo leaves behind some titles.
+        chapterTestQuestion(4, topicTitle: 'Breuken '),
+        chapterTestQuestion(5, topicTitle: 'Breuken', skipped: true),
+      ]);
+
+      expect(topics.map((t) => t.title), ['Breuken', 'Afronden', 'Machten'],
+          reason: 'topics that went as well as each other stay as asked');
+      expect(topics.first.questions.map((q) => q.questionId), [2, 4, 5]);
+      expect(topics.first.right, 1);
+      expect(topics.first.skipped, 1,
+          reason: 'not tried is not the same as wrong');
+    });
+
+    test('a skipped question StudyGo calls right was not right', () {
+      final topics = topicsOf([
+        chapterTestQuestion(1,
+            topicTitle: 'Breuken', correct: true, skipped: true),
+        chapterTestQuestion(2, topicTitle: 'Machten', correct: true),
+      ]);
+      expect(topics.first.title, 'Breuken');
+      expect(topics.first.right, 0);
+    });
+
+    test('loses no question that names no topic', () {
+      final topics = topicsOf([
+        chapterTestQuestion(1, topicTitle: 'Breuken', correct: true),
+        chapterTestQuestion(2, topicTitle: 'Machten', correct: true),
+        chapterTestQuestion(3, topicTitle: null),
+        chapterTestQuestion(4, topicTitle: ' '),
+      ]);
+      expect(topics.map((t) => t.title), [null, 'Breuken', 'Machten']);
+      expect(topics.first.questions, hasLength(2));
+    });
+
+    test('has nothing to split where one topic is all it names', () {
+      expect(
+          topicsOf([
+            chapterTestQuestion(1, topicTitle: 'Breuken', correct: true),
+            chapterTestQuestion(2, topicTitle: null),
+          ]),
+          isEmpty);
+      expect(topicsOf([chapterTestQuestion(1, topicTitle: null)]), isEmpty,
+          reason: 'as stored before the title was read');
+    });
+
     test('is a session of its own, beside the topics of its chapter', () {
       final sessions = breakdown([
         attempt(exerciseId: 1, finishedAt: DateTime.utc(2026, 8, 25, 7)),

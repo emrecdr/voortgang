@@ -83,7 +83,7 @@ void main() {
     final session = sessionsOf(events).single;
     return tester.pumpWidget(localisedApp(
       home: QuestionsScreen(
-        title: session.topicTitle!,
+        title: session.topicTitle ?? session.chapterTitle!,
         runs: session.runs,
         buckets: const TimeBuckets(EuropeAmsterdam()),
         referenceDay: aug25,
@@ -231,6 +231,32 @@ void main() {
     ]);
     expect(find.textContaining('Finished 25 Aug at 09:00'), findsOneWidget);
     expect(find.textContaining('Finished 25 Aug at 10:00'), findsOneWidget);
+  });
+
+  testWidgets('puts the questions of a chapter test under their topics',
+      (tester) async {
+    await pump(tester, [
+      chapterTest(
+          finishedAt: DateTime.utc(2026, 8, 25, 7),
+          questionsTotal: 4,
+          correctCount: 2),
+      chapterTestQuestion(1, topicTitle: 'Afronden', correct: true),
+      chapterTestQuestion(2, topicTitle: 'Breuken'),
+      chapterTestQuestion(3, topicTitle: 'Afronden', correct: true),
+      chapterTestQuestion(4, topicTitle: null),
+    ]);
+
+    final page = [
+      'Breuken · 0 of 1 question right',
+      'Vraag 2',
+      'Topic not named · 0 of 1 question right',
+      'Vraag 4',
+      'Afronden · 2 of 2 questions right',
+      'Vraag 1',
+      'Vraag 3',
+    ];
+    final down = [for (final t in page) tester.getTopLeft(find.text(t)).dy];
+    expect(down, [...down]..sort(), reason: 'in this order down the page');
   });
 
   testWidgets('says which exercises are missing rather than looking complete',

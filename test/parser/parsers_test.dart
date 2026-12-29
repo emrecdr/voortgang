@@ -6,6 +6,8 @@ import 'package:voortgang/api/endpoints.dart';
 import 'package:voortgang/parser/events.dart';
 import 'package:voortgang/parser/parsers.dart';
 
+import '../support/captured.dart' show capturedTopicTitle;
+
 /// Parser tests, driven by the seven real captures in `test/fixtures/`.
 ///
 /// The happy paths assert exact values a human can check against spec §4 — if
@@ -242,6 +244,28 @@ void main() {
       expect(wrong.expectedAnswer, '40');
       expect(wrong.questionType, 'Question::OpenQuestionMultipleAnswers');
       expect(wrong.title, 'Bereken de afstand ');
+    });
+
+    test('each question keeps the topic StudyGo names at it', () {
+      final outcomes = Parsers.exerciseQuestions(
+        fixture('exercise_questions.json'),
+        observedAt,
+        endpoint: questionsEndpoint,
+      ).events.cast<QuestionOutcome>();
+
+      expect(outcomes.map((o) => o.topicTitle).toSet(), {capturedTopicTitle});
+    });
+
+    test('a question without a topic is still an answer', () {
+      final raw = edited(fixture('exercise_questions.json'), (body) {
+        obj(arr(body['questions'])[1]).remove('topic_title');
+      });
+      final result = Parsers.exerciseQuestions(raw, observedAt,
+          endpoint: questionsEndpoint);
+
+      expect(result.failures, isEmpty);
+      expect(result.events.cast<QuestionOutcome>().map((o) => o.topicTitle),
+          [capturedTopicTitle, null, capturedTopicTitle]);
     });
 
     test('a right answer keeps both halves: "55" given against "55" expected',

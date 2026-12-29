@@ -87,6 +87,10 @@ final class QuestionResult {
   /// The first correct answer, per StudyGo. See [options] for the rest.
   final String? expectedAnswer;
 
+  /// The topic StudyGo names at the question. Trimmed like [title], and null
+  /// where it names none.
+  final String? topicTitle;
+
   const QuestionResult({
     required this.questionId,
     required this.title,
@@ -96,6 +100,7 @@ final class QuestionResult {
     this.options = const [],
     this.givenAnswers = const [],
     this.expectedAnswer,
+    this.topicTitle,
   });
 
   factory QuestionResult.of(QuestionOutcome outcome) => QuestionResult(
@@ -107,6 +112,10 @@ final class QuestionResult {
         options: outcome.options,
         givenAnswers: outcome.givenAnswers,
         expectedAnswer: outcome.expectedAnswer,
+        topicTitle: switch (outcome.topicTitle?.trim()) {
+          '' => null,
+          final title => title,
+        },
       );
 
   /// Whether there is anything to show beyond the title and the verdict.
@@ -188,6 +197,24 @@ Score scoreByCounters({
       wrong: incorrect,
       skipped: math.max(0, total - correct - incorrect),
     );
+
+/// How one topic went inside an exercise that covers several: a chapter test.
+final class TopicResult {
+  /// Null for the questions StudyGo names no topic at.
+  final String? title;
+
+  /// In the order StudyGo served them.
+  final List<QuestionResult> questions;
+
+  const TopicResult({required this.title, required this.questions});
+
+  /// By the marks: StudyGo counts an exercise and not its topics. A skipped
+  /// question is not a right one, whatever its mark says.
+  int get right =>
+      questions.where((q) => !q.wasSkipped && q.wasCorrect).length;
+
+  int get skipped => questions.where((q) => q.wasSkipped).length;
+}
 
 /// One exercise, as it was done.
 final class ExerciseRun {
@@ -303,6 +330,33 @@ final class ExerciseRun {
   /// The questions left untried.
   Iterable<QuestionResult> get skippedQuestions =>
       questions.where((q) => q.wasSkipped);
+
+  /// [questions] by topic, the weakest topic first, or empty where they do not
+  /// name more than one: the count over all of them says it then.
+  ///
+  /// By title, which is all a question carries. See
+  /// [QuestionOutcome.topicTitle].
+  List<TopicResult> get topics {
+    final byTitle = <String?, List<QuestionResult>>{};
+    for (final question in questions) {
+      (byTitle[question.topicTitle] ??= []).add(question);
+    }
+    if (byTitle.keys.nonNulls.length < 2) return const [];
+
+    double share(TopicResult topic) => topic.right / topic.questions.length;
+    final inOrder = [
+      for (final MapEntry(key: title, value: questions) in byTitle.entries)
+        TopicResult(title: title, questions: questions),
+    ];
+    // Topics that went as well as each other keep the order of the test, which
+    // `sort` alone does not promise.
+    final ranked = inOrder.indexed.toList()
+      ..sort((a, b) {
+        final byShare = share(a.$2).compareTo(share(b.$2));
+        return byShare != 0 ? byShare : a.$1.compareTo(b.$1);
+      });
+    return [for (final (_, topic) in ranked) topic];
+  }
 
   /// Whether StudyGo's figure was too large to believe and was cut down.
   bool get timeWasCapped => measuredTime > timeSpent;

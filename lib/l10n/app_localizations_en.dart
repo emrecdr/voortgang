@@ -1706,6 +1706,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get topicNotNamed => 'Topic not named';
+
+  @override
   String get answersAddUpDifferently =>
       'The count is StudyGo\'s own. The answers below add up differently, and StudyGo does not say at which question.';
 

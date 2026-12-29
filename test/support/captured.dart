@@ -92,3 +92,25 @@ ExerciseAttempt chapterTest({
       targetGrade: '8,5',
       observedAt: observedAt ?? DateTime.utc(2026, 8, 26, 6),
     );
+
+/// One question of a [chapterTest]. StudyGo names the topic at each of them,
+/// by its title alone.
+QuestionOutcome chapterTestQuestion(
+  int questionId, {
+  required String? topicTitle,
+  bool correct = false,
+  bool skipped = false,
+  int exerciseId = 9001,
+}) =>
+    QuestionOutcome(
+      exerciseId: exerciseId,
+      questionId: questionId,
+      questionType: 'Question::InYourMind',
+      title: 'Vraag $questionId',
+      wasCorrect: correct,
+      wasSkipped: skipped,
+      givenAnswers: const ['TYPED-BY-THE-CHILD'],
+      expectedAnswer: 'THE-MODEL-ANSWER',
+      topicTitle: topicTitle,
+      observedAt: DateTime.utc(2026, 8, 26, 6),
+    );

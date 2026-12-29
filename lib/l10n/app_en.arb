@@ -1663,6 +1663,8 @@
       }
     }
   },
+  "topicNotNamed": "Topic not named",
+  "@topicNotNamed": { "description": "Stands where a topic's title would, for the questions of a chapter test at which StudyGo names no topic." },
   "answersAddUpDifferently": "The count is StudyGo's own. The answers below add up differently, and StudyGo does not say at which question.",
   "@answersAddUpDifferently": { "description": "Under the count on the questions screen, when StudyGo's own right and wrong counts do not match the marks on its answers. A question with several right answers can be half right." },
   "questionsNotFetched": "The questions for this topic have not been fetched yet. Sync again and they will appear here.",

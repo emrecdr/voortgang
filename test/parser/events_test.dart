@@ -71,6 +71,7 @@ QuestionOutcome outcome({
   bool wasSkipped = false,
   Object? givenAnswer = _unset,
   Object? expectedAnswer = _unset,
+  Object? topicTitle = _unset,
   DateTime? observedAt,
 }) =>
     QuestionOutcome(
@@ -85,6 +86,7 @@ QuestionOutcome outcome({
         _ => const <String>[],
       },
       expectedAnswer: _optString(expectedAnswer, '40'),
+      topicTitle: _optString(topicTitle, capturedTopicTitle),
       observedAt: observedAt ?? _observedAt,
     );
 
@@ -336,6 +338,8 @@ void main() {
         'givenAnswer -> null': outcome(givenAnswer: null),
         'expectedAnswer': outcome(expectedAnswer: '55'),
         'expectedAnswer -> null': outcome(expectedAnswer: null),
+        'topicTitle': outcome(topicTitle: 'Breuken'),
+        'topicTitle -> null': outcome(topicTitle: null),
         'observedAt': outcome(observedAt: _otherObservedAt),
       }.forEach((field, mutated) =>
           expectFieldDistinguishes(field, base, mutated));

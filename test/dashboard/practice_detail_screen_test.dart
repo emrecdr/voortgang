@@ -200,6 +200,51 @@ void main() {
     expect(find.textContaining('9 of 12 questions right'), findsNWidgets(2));
   });
 
+  group('a chapter test, topic by topic', () {
+    final asked = [
+      chapterTestQuestion(1, topicTitle: 'Afronden', correct: true),
+      chapterTestQuestion(2, topicTitle: 'Breuken'),
+      chapterTestQuestion(3, topicTitle: 'Breuken', correct: true),
+      chapterTestQuestion(4, topicTitle: 'Breuken', skipped: true),
+    ];
+
+    testWidgets('says how each went, and leads to its questions',
+        (tester) async {
+      await pump(tester, [
+        chapterTest(
+            finishedAt: DateTime.utc(2026, 8, 25, 7),
+            questionsTotal: 4,
+            correctCount: 2),
+        ...asked,
+      ]);
+
+      final weakest =
+          find.text('Breuken · 1 of 3 questions right, 1 skipped');
+      final other = find.text('Afronden · 1 of 1 question right');
+      expect(tester.getTopLeft(weakest).dy,
+          lessThan(tester.getTopLeft(other).dy));
+      expect(find.textContaining('add up differently'), findsNothing);
+
+      await tester.tap(weakest);
+      await tester.pumpAndSettle();
+      expect(find.byType(QuestionsScreen), findsOneWidget);
+    });
+
+    testWidgets('says so where the topics do not come to the count above them',
+        (tester) async {
+      await pump(tester, [
+        chapterTest(
+            finishedAt: DateTime.utc(2026, 8, 25, 7),
+            questionsTotal: 4,
+            correctCount: 1),
+        ...asked,
+      ]);
+      final note = find.textContaining('add up differently');
+      expect(tester.getTopLeft(note).dy,
+          lessThan(tester.getTopLeft(find.textContaining('Breuken · ')).dy));
+    });
+  });
+
   testWidgets('does not count a chapter test as a topic', (tester) async {
     final test = chapterTest(finishedAt: DateTime.utc(2026, 8, 25, 7));
     await pump(tester, [test]);

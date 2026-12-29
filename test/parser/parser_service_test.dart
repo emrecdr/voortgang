@@ -287,6 +287,23 @@ void main() {
       expect(snapshots, hasLength(1));
     });
 
+    test('and so does the topic v6 dropped, for a test done long ago',
+        () async {
+      await record(questionsEndpoint, fixture('exercise_questions.json'));
+      Future<Set<String?>> topics() async => {
+            for (final o in (await ParsedEventStore(db).allEvents())
+                .whereType<QuestionOutcome>())
+              o.topicTitle,
+          };
+
+      // v2 dropped the topic too, so its parser stands in for v6 here.
+      await ParserService(db, version: 6, parserFor: (_) => asV2()).parseNew();
+      expect(await topics(), {null});
+
+      await ParserService(db).parseNew();
+      expect(await topics(), {capturedTopicTitle});
+    });
+
     test('a v3 row decodes even though it stored the joined form', () async {
       // The other half of the upgrade a live store has to make. v3 wrote
       // `givenAnswer` as one joined string; v4 writes `givenAnswers` as the
@@ -401,8 +418,11 @@ void main() {
       // 2026-12-22, second change: an attempt may name a chapter and no topic,
       // and a target grade may be a number. **Bumped, to version 6:** an
       // attempt on disk with such a target was stored without it.
+      // 2026-12-29: a question carries the topic StudyGo names at it.
+      // **Bumped, to version 7:** the answers on disk hold it already, and a
+      // chapter test done before today is split only by reading them again.
       const expected =
-          '7eba218c46bb49b4204691fd550ce29583b1a5cff9d95e1820781fe4f53b909a';
+          '1e42420a8d56bc01161518132f8ad1329bf30e101b2f4f8224c5084f9875999a';
 
       const sources = ['lib/parser/parsers.dart', 'lib/parser/events.dart'];
       final code = [
@@ -449,7 +469,9 @@ void main() {
       // 2026-12-22, second change: an attempt's topic may be null. Every row
       // already stored has one and reads as before, so version 6 is for the
       // parser's sake too.
-      const expected = '74b486adc2f5636f0e222d0c1b115f39858871ee4a565965f9c0fb0abb70cfa5';
+      // 2026-12-29: `topicTitle` on a question. A row without it reads as a
+      // question that names no topic, until version 7 replays it.
+      const expected = 'd9a0968ac613c336785623994c0f72017219434f3062d39f349bf6d0c368dc07';
 
       // Only the codec, not the whole file. `parser_service.dart` also holds
       // `ParsedEventStore` and a good deal of prose; firing on a doc edit
@@ -641,6 +663,7 @@ void main() {
               QuestionOption(display: '3/6', isCorrect: true),
               QuestionOption(display: '2/5', isCorrect: false),
             ],
+            topicTitle: 'Breuken',
             observedAt: at,
           ),
           TopicSnapshot(

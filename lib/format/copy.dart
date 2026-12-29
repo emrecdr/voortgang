@@ -484,6 +484,15 @@ String? cappedTimeNote(
       _ => l.cappedTimeMany(count) + (namesThem ? l.cappedTimeNamesMany : ''),
     };
 
+/// How one topic of a chapter test went: "Breuken · 2 of 5 questions right".
+///
+/// In words shared by the two screens that say it, so a reader who follows the
+/// line finds the same one above its questions.
+String topicResultLine(AppLocalizations l, TopicResult topic) =>
+    '${topic.title ?? l.topicNotNamed} · '
+    '${l.correctOfQuestions(topic.right, counted(l, topic.questions.length, CountedNoun.question))}'
+    '${topic.skipped == 0 ? '' : ', ${l.answersSkipped(topic.skipped)}'}';
+
 /// What to call a question in a list.
 ///
 /// The question's own words, not StudyGo's label for it. `title` looked like

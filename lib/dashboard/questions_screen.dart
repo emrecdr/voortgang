@@ -110,15 +110,35 @@ class QuestionsScreen extends StatelessWidget {
                         buckets: buckets,
                         referenceDay: referenceDay,
                       ),
-                    for (final question in run.questions)
-                      _QuestionRow(question: question),
-
+                    ..._questionsOf(context, run),
                     if (run != known.last) const SizedBox(height: Gap.section),
                   ],
                 ],
               ),
             ),
     );
+  }
+
+  /// A chapter test asks about several topics, and its questions stand under
+  /// the lines the screen before this one gave them.
+  List<Widget> _questionsOf(BuildContext context, ExerciseRun run) {
+    final topics = run.topics;
+    if (topics.isEmpty) {
+      return [for (final q in run.questions) _QuestionRow(question: q)];
+    }
+    final l = AppLocalizations.of(context)!;
+    return [
+      for (final topic in topics) ...[
+        Padding(
+          padding: const EdgeInsets.only(bottom: Gap.inner),
+          child: Text(
+            topicResultLine(l, topic),
+            style: Theme.of(context).textTheme.titleSmall,
+          ),
+        ),
+        for (final q in topic.questions) _QuestionRow(question: q),
+      ],
+    ];
   }
 
   Widget _notFetched(BuildContext context) => Center(

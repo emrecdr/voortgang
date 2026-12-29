@@ -878,6 +878,9 @@ class Parsers {
           question, 'question', '$path.question', draft,
           required: false);
       final options = _options(question, path, draft);
+      final topicTitle = _read<String>(
+          question, 'topic_title', '$path.topic_title', draft,
+          required: false);
 
       if (questionId == null ||
           questionType == null ||
@@ -898,6 +901,7 @@ class Parsers {
         expectedAnswer: expectedAnswer,
         questionBody: questionBody,
         options: options,
+        topicTitle: topicTitle,
         observedAt: observedAt,
       ));
     }

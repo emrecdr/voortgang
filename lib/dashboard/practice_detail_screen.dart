@@ -337,6 +337,7 @@ class _RunRow extends StatelessWidget {
     final at = buckets.clockAt(run.finishedAt);
     final accuracy = run.accuracy;
     final score = run.score;
+    final topics = run.topics;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: Gap.inner),
@@ -438,6 +439,18 @@ class _RunRow extends StatelessWidget {
                         describeDuration(l, run.timeSpent)),
                     style: muted,
                   ),
+                // Which topic of a chapter test to sit down with. The count
+                // above is one figure for the whole chapter.
+                if (topics.isNotEmpty) ...[
+                  const SizedBox(height: Gap.tight),
+                  if (!run.marksAddUp)
+                    Text(l.answersAddUpDifferently, style: muted),
+                  for (final topic in topics)
+                    Text(
+                      topicResultLine(l, topic),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                ],
                 // The questions themselves are one tap away and are shown
                 // there properly. This row used to list the missed ones by
                 // StudyGo's label for them, which against a live account is

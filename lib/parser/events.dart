@@ -393,6 +393,14 @@ final class QuestionOutcome extends StudyGoEvent {
   /// removed cannot be understood after the fact.
   final List<QuestionOption> options;
 
+  /// The topic StudyGo names at the question, in its own words, or null where
+  /// it names none.
+  ///
+  /// The only way to tell the topics of a chapter test apart. A title and no
+  /// id, so it cannot be joined to [ExerciseAttempt.topicId], and nothing that
+  /// counts by topic may count by this.
+  final String? topicTitle;
+
   const QuestionOutcome({
     required this.exerciseId,
     required this.questionId,
@@ -405,6 +413,7 @@ final class QuestionOutcome extends StudyGoEvent {
     required super.observedAt,
     this.questionBody,
     this.options = const [],
+    this.topicTitle,
   });
 
   @override
@@ -421,6 +430,7 @@ final class QuestionOutcome extends StudyGoEvent {
           expectedAnswer == other.expectedAnswer &&
           questionBody == other.questionBody &&
           _sameValues(options, other.options) &&
+          topicTitle == other.topicTitle &&
           observedAt == other.observedAt;
 
   /// Every entry, as one line. What a screen prints when it is showing the
@@ -443,6 +453,7 @@ final class QuestionOutcome extends StudyGoEvent {
         // The options' own hashes, so two questions differing only in their
         // distractors are not equal.
         Object.hashAll(options),
+        topicTitle,
         observedAt,
       );
 
