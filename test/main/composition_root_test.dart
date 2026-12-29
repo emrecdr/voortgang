@@ -857,6 +857,11 @@ void main() {
 
 
   group('an expired session over a store that has data', () {
+    /// Noon, and never the real clock: a sync some hours before it has to be on
+    /// the same day. At night it was the day before, and the dashboard rightly
+    /// said that nobody had looked today.
+    final noon = DateTime(2026, 9, 10, 12);
+
     testWidgets('offers a way to sign in, where it says to sign in',
         (tester) async {
       // **Reported from use, 2026-09-26: "there is no link, no place to log
@@ -919,13 +924,12 @@ void main() {
       // live token in hand. The token's own
       // `exp` is live here on purpose: only the refusal can be keeping the
       // strip up.
-      final live = realShapedToken(DateTime.now().add(const Duration(days: 30)));
+      final live = realShapedToken(noon.add(const Duration(days: 30)));
       await launch(
         tester,
         sessionStore: storeHolding(live),
-        at: DateTime.now(),
-        openStore: () => seededStore(
-            DateTime.now().subtract(const Duration(hours: 4))),
+        at: noon,
+        openStore: () => seededStore(noon.subtract(const Duration(hours: 4))),
         // StudyGo refuses the old token and takes a new one, as it would:
         // signing in now syncs, and a server refusing everything would make
         // that sync refuse the new sign-in too.
@@ -938,7 +942,7 @@ void main() {
           reason: 'stale on launch, so it synced, and StudyGo said 401');
 
       await signIn(
-          tester, realShapedToken(DateTime.now().add(const Duration(days: 31))));
+          tester, realShapedToken(noon.add(const Duration(days: 31))));
 
       expect(screenText(tester), contains('Last practised'));
       expect(screenText(tester),
@@ -953,14 +957,13 @@ void main() {
       // strip, while the sync was still out. Recorded as "the session was
       // refused", it called the brand-new sign-in expired and put the strip
       // back over it.
-      final now = DateTime.now();
       final respond = Completer<http.Response>();
       await tester.pumpWidget(localisedApp(
         home: HomePage(
           sessionStore:
-              storeHolding(realShapedToken(now.add(const Duration(days: 1)))),
-          openStore: () => seededStore(now.subtract(const Duration(hours: 4))),
-          clock: () => now,
+              storeHolding(realShapedToken(noon.add(const Duration(days: 1)))),
+          openStore: () => seededStore(noon.subtract(const Duration(hours: 4))),
+          clock: () => noon,
           httpClient: MockClient((_) => respond.future),
           clearBrowserCookies: () async {},
           sendEarnedTime: (_, _) async => null,
@@ -980,7 +983,7 @@ void main() {
       tester.widget<LoginPage>(find.byType(LoginPage)).onSessionCaptured(
           SessionCookies({
         StudyGoClient.authCookieName:
-            realShapedToken(now.add(const Duration(days: 31))),
+            realShapedToken(noon.add(const Duration(days: 31))),
       }));
       tester.state<NavigatorState>(find.byType(Navigator).first).pop();
       for (var i = 0; i < 5; i++) {
@@ -1005,13 +1008,12 @@ void main() {
       // predicate `_login` really hands the page; the page's own use of it
       // sits behind the WebView, which a widget test cannot build.
       final refused =
-          realShapedToken(DateTime.now().add(const Duration(days: 30)));
+          realShapedToken(noon.add(const Duration(days: 30)));
       await launch(
         tester,
         sessionStore: storeHolding(refused),
-        at: DateTime.now(),
-        openStore: () => seededStore(
-            DateTime.now().subtract(const Duration(hours: 4))),
+        at: noon,
+        openStore: () => seededStore(noon.subtract(const Duration(hours: 4))),
         httpClient: MockClient((_) async => http.Response('{}', 401)),
       );
 
@@ -1028,7 +1030,7 @@ void main() {
           reason: 'a token whose own exp passed on 2026-09-03');
       expect(
           isDead(jar(realShapedToken(
-              DateTime.now().add(const Duration(days: 31))))),
+              noon.add(const Duration(days: 31))))),
           isFalse,
           reason: 'a new token is the sign-in this page exists for');
     });
